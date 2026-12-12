@@ -19,6 +19,7 @@ import { angle, clamp, distance, forward, local, sites } from './world.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
 import { impacts } from './render/impacts.ts'
+import { fallingScenery } from './render/scenery.ts'
 import { paceCar } from './render/rally.ts'
 import { passengers } from './render/fares.ts'
 import { gates } from './render/gates.ts'
@@ -47,6 +48,7 @@ export class Game {
   readonly streets
   hud = new Hud()
   fx = effects(this.view.scene, this.view.grain)
+  private readonly debris = fallingScenery(this.view.scene)
   private pace = paceCar(this.view.scene)
   private fares = passengers(this.view.scene)
   private checkpoints = gates(this.view.scene)
@@ -54,7 +56,7 @@ export class Game {
   private cinema = cinema(this.view.scene)
   establishing = 0
   hero = makePerson('ilie')
-  impacts = impacts(this.view.scene, this.hero.emitter)
+  impacts = impacts(this.view.scene, this.hero.emitter, this.view.grain)
   dacia = makeCar('dacia')
   private driver = new Driver()
   private ride = this.dacia
@@ -265,7 +267,7 @@ export class Game {
     // At road speed keep the sight line above the roof. A photograph
     // orbits the body itself so a close view can still include the wheels.
     const pivot = this.photo ? body.height * 0.49 : body.heavy ? body.height + 0.65 : 2.02
-    const onFoot = this.photo ? 1 + g.hero.lift : 1.51 + g.hero.lift * 0.62
+    const onFoot = this.photo ? 1 + g.hero.lift : 1.51 + g.hero.lift - Math.min(1, g.hero.lift) * 0.38
     const anchor = (1 - drive) * (onFoot - 0.64 * g.hero.down) + drive * pivot - 0.07 * act.kick
     const back =
       (3.41 + drive * (2.96 + boost + (body.d - 4.42) * 0.88 + (body.heavy ? 1.79 : 0)) - 1.58 * aim) * this.zoom
@@ -353,7 +355,8 @@ export class Game {
         : seated
           ? { ...local(s.car, -v.seatX, v.seatZ), yaw: s.car.yaw, y: v.seatY }
           : { ...s.hero, y: 0.009 }
-    this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : 0) + p.y + g.hero.lift, p.z)
+    const sink = (1 - seat) * g.hero.sink + seat * g.car.sink
+    this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : 0) + p.y + g.hero.lift - sink, p.z)
     this.hero.root.rotation.set(0, p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
     this.hero.animate(
       g.time,
@@ -363,6 +366,7 @@ export class Game {
       g.hero.reaction,
       {
         jump: a.hop,
+        immersion: (1 - seat) * g.hero.immersion,
         punch: a.punch,
         aim: a.aim,
         fire: a.recoil,
@@ -383,7 +387,7 @@ export class Game {
       const occupied = selected && (s.driving || !!g.traffic?.leaving)
       model.root.visible = distance(car, g.player) < 165 && !s.upstairs
       if (!model.root.visible) return
-      model.root.position.set(car.x, 0, car.z)
+      model.root.position.set(car.x, -car.sink, car.z)
       model.root.rotation.y = car.yaw
       const door = selected ? (g.traffic?.leaving?.exit ?? t ?? g.plan.cab.transfer) : null
       model.animate(
@@ -436,7 +440,7 @@ export class Game {
       const d = distance(ev.at, g.player)
       const right = forward(g.viewYaw - Math.PI / 2, 1)
       const pan = ((ev.at.x - g.player.x) * right.x + (ev.at.z - g.player.z) * right.z) / Math.max(1, d)
-      if (ev.type === 'impact') this.audio.impact(ev.kind, ev.speed, pan, d)
+      if (ev.type === 'impact') this.audio.impact(ev.kind, ev.speed, pan, d, ev.broken)
       else this.audio.action(ev.kind, pan, d)
     }
     this.audio.update(
@@ -453,7 +457,7 @@ export class Game {
         yaw: g.viewYaw,
         vehicle: s.style,
         load: g.motor.load,
-        surface: roadSound(g.player, s.style, s.driving),
+        surface: g.wading > 0 ? { water: 1, pan: 0 } : roadSound(g.player, s.style, s.driving),
         cabin: this.inCabin,
         fires: this.city.fires,
         traffic: g.traffic?.engines,
@@ -486,7 +490,8 @@ export class Game {
       dusk,
       this.view.camera,
       this.archive.done.has('press'),
-      this.archive.done.has('anexa-zero')
+      this.archive.done.has('anexa-zero'),
+      g.space.scenery.broken
     )
     this.underground.update(
       g.time,
@@ -502,6 +507,7 @@ export class Game {
     this.checkpoints(g)
     this.rumours(g)
     this.cinema(g)
+    this.debris(g.space.scenery, g.time, this.view.camera)
     this.fx(g)
     this.impacts(g, this.view.camera)
     const broadcast = this.transmission

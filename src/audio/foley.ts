@@ -27,7 +27,7 @@ export type Surroundings = {
   aircraft?: Place & { y: number; occluded: boolean }
   vehicle?: number
   load?: number
-  surface?: { water: number; pan: number }
+  surface?: { water: number; pan: number; loose?: number }
   cabin?: boolean
   integrity?: number
   indoors?: boolean
@@ -170,6 +170,7 @@ export class Foley {
   private shiftedAt = -1
   private brakeCharged = false
   private knockAt = 0
+  private gritAt = 0
   private sputterAt = 0
   private driven = false
   private stalled = false
@@ -206,13 +207,16 @@ export class Foley {
     const i = (this.foot = (this.foot + (Math.random() < 0.7 ? 1 : 3)) % step.length)
     const pan = i % 2 ? 0.16 : -0.16
     const level = 0.48 + 0.28 * clamp(speed / 5)
-    f.shot(step[i], now, level, pan, variation(0.055) * (run ? 1.13 : 1))
+    const soil = scene?.surface?.loose ?? 0
+    f.shot(step[i], now, level * (1 - 0.24 * soil), pan, variation(0.055) * (run ? 1.13 : 1))
     f.note('sine', now, 116 * variation(), 0.124, level * 0.21, pan, 0.39)
     if (!f.ready) f.burst(now, 560, 0.15, 0.16)
     if (!scene || scene.indoors) return
     const wet = scene.surface?.water ?? 0.5
+    const dirt = clamp(soil / 0.34)
+    if (dirt) f.burst(now + 0.013, (3200 - 1650 * soil) * variation(0.28), 0.22, level * 0.21 * dirt, pan)
     const n = (run ? 3 : 0) + (i % 3)
-    f.shot(splash[n], now + 0.017, (n < 2 ? 0.11 : 0.24) * (0.24 + wet), pan, variation(0.17))
+    f.shot(splash[n], now + 0.017, (n < 2 ? 0.11 : 0.24) * (0.24 * (1 - dirt) + wet), pan, variation(0.17))
   }
 
   private drive(dt: number, speed: number, driving: boolean, sliding: boolean, scene?: Surroundings) {
@@ -304,13 +308,35 @@ export class Foley {
     }
     this.scrape(driving ? damage * 0.058 * clamp(v / 16) : 0, 0.39 + 0.01 * v, -0.2)
     const water = scene?.surface?.water ?? 0.3
+    const soil = scene?.surface?.loose ?? 0
+    const dirt = clamp(soil / 0.34)
+    const pan = scene?.surface?.pan ?? 0
     this.tires(
-      driving ? (truck ? 0.33 : small ? 0.2 : 0.25) * clamp(v / 28) * (0.69 + 1.12 * water) : 0,
-      (0.51 + v * 0.021) * (truck ? 0.78 : small ? 1.13 : 1),
-      scene?.surface?.pan ?? 0,
+      driving ? (truck ? 0.33 : small ? 0.2 : 0.25) * clamp(v / 28) * (0.69 + 1.12 * water + 0.28 * dirt) : 0,
+      (0.51 + v * 0.021) * (truck ? 0.78 : small ? 1.13 : 1) * (1 - 0.14 * dirt - 0.35 * soil),
+      pan,
       0.048
     )
-    this.skid(driving && sliding ? 0.35 * clamp(v / 9) : 0, 0.9 + v * 0.009, 0.09, 0.029)
+    this.skid(driving && sliding ? 0.35 * clamp(v / 9) * (1 - 0.88 * dirt) : 0, 0.9 + v * 0.009, 0.09, 0.029)
+    // Stones tick against the wheel well. On rough grass the suspension's
+    // lower knock comes forward. Route both through the existing cabin filter.
+    if (driving && dirt && v > 1.2 && now >= this.gritAt) {
+      const speed = clamp(v / 19)
+      const amount = dirt * speed * (sliding ? 1.2 : 1) * variation(0.39)
+      const side = pan * 0.72 + (Math.random() - 0.5) * 0.96
+      const at = now + 0.002
+      f.shot('bump', at, (0.024 + 0.044 * soil) * amount, side, variation(0.33) * 0.87, this.cabin.engine, 0.11)
+      f.burst(
+        at + 0.014,
+        (3750 - 2650 * soil) * variation(0.41),
+        0.094,
+        0.102 * amount,
+        side,
+        this.cabin.engine,
+        0.001
+      )
+      this.gritAt = now + (0.27 - 0.176 * speed) * variation(0.47)
+    }
   }
 
   storm() {

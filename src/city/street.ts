@@ -1,6 +1,7 @@
-import { Batch, surface, type Vec } from './batch'
-import { banner, bark, blank, foliage, grate, metro, notice, random } from './atlas'
-import { distance, kiosks, sites } from '../world'
+import { Batch, surface, type Vec } from './batch.ts'
+import { banner, bark, blank, foliage, grate, metro, notice, random } from './atlas.ts'
+import { distance, kiosks, sites } from '../world.ts'
+import { lamps as streetLamps } from '../obstacles.ts'
 
 const iron = 0x353b3a
 const protectedAreas = [...kiosks, ...Object.values(sites)]
@@ -11,7 +12,7 @@ function fork(g: Batch, a: Vec, b: Vec, r: number, end: number, tint: number) {
   g.quad(offset(a, -r, 0), offset(a, r, 0), offset(b, end, 0), offset(b, -end, 0), tint, bark)
   g.quad(offset(a, 0, -r), offset(a, 0, r), offset(b, 0, end), offset(b, 0, -end), tint, bark)
 }
-export function tree(g: Batch, rng: () => number, x: number, z: number) {
+export function tree(g: Batch, rng: () => number, x: number, z: number, wild = false) {
   // Six district samples per tree keep adjoining streets and colliders fixed.
   // Extra variation comes from a local seed so changing branch counts is safe.
   const size = 4.7 + rng() * 4
@@ -24,10 +25,12 @@ export function tree(g: Batch, rng: () => number, x: number, z: number) {
   const bare = rnd() < 0.36
   const h = 2.9 + size * 0.29
   g.frame(x, z)
+  if (!wild)
+    g.quad([-0.62, 0.021, 0.62], [0.62, 0.021, 0.62], [0.62, 0.021, -0.62], [-0.62, 0.021, -0.62], 0xc6b39a, grate)
+  g.beginProp('tree')
   g.pool(0.38, 1.08, size * (bare ? 0.46 : 0.74), size * (bare ? 0.63 : 0.9))
   g.pool(0, 0, 2.67, 2.67)
   g.solid(0, 0, 0.32, 0.32, h, 'tree')
-  g.quad([-0.62, 0.021, 0.62], [0.62, 0.021, 0.62], [0.62, 0.021, -0.62], [-0.62, 0.021, -0.62], 0xc6b39a, grate)
   const crotch: Vec = [bend * 0.33, 2.08 + split * 0.83, rnd() * 0.28 - 0.14]
   const tip: Vec = [bend * 0.83, h - 0.64, rnd() * 0.54 - 0.27]
   const ring = (center: Vec, r: number): Vec[] =>
@@ -94,10 +97,12 @@ export function tree(g: Batch, rng: () => number, x: number, z: number) {
     ]
     g.quad(leaf(-1, 0), leaf(1, 0), leaf(1, 1), leaf(-1, 1), tint, foliage(twig), 0.61 + 0.28 * rnd())
   }
+  g.endProp()
 }
 
 export function bench(g: Batch, x: number, z: number, angle: number) {
   g.frame(x, z, angle)
+  g.beginProp('bench')
   g.pool(0, 0, 3.6, 1.74)
   g.solid(0, 0, 2.14, 0.6, 1.04, 'wood')
   for (const sign of [-1, 1]) {
@@ -106,10 +111,12 @@ export function bench(g: Batch, x: number, z: number, angle: number) {
   }
   g.box(0, 0.5, 0, 2.14, 0.09, 0.59, 0xad7554)
   g.box(0, 0.84, -0.235, 2.14, 0.27, 0.075, 0xa36551)
+  g.endProp()
 }
 
 function stop(g: Batch, x: number, z: number, angle: number) {
   g.frame(x, z, angle)
+  g.beginProp('shelter')
   g.pool(0, 0, 6.8, 3.75)
   g.solid(0, 0, 3.8, 0.46, 0.54, 'wood')
   g.solid(0, -0.56, 4.12, 0.14, 2.8, 'glass')
@@ -121,6 +128,7 @@ function stop(g: Batch, x: number, z: number, angle: number) {
   g.panel(-1.33, 1.76, -0.52, 1.04, 1.04, metro)
   g.box(0, 0.48, 0, 3.8, 0.11, 0.45, 0x965c57)
   for (const u of [-1.4, 1.4]) g.box(u, 0.24, 0, 0.17, 0.48, 0.42, iron)
+  g.endProp()
 }
 
 export function verge(g: Batch, rng: () => number, x: number, z: number) {
@@ -143,28 +151,44 @@ export function verge(g: Batch, rng: () => number, x: number, z: number) {
       else if (rng() < 0.43) bench(g, u, v, yaw + Math.PI)
       else if (rng() < 0.52) {
         g.frame(u, v)
+        g.beginProp('bin')
         g.pool(0, 0, 1.71, 1.71)
         g.solid(0, 0, 0.68, 0.62, 1.18, 'metal')
         g.box(0, 0.56, 0, 0.64, 1.12, 0.58, 0x354051)
         g.box(0, 1.14, 0, 0.68, 0.09, 0.62, 0x69556e)
         g.box(0, 0.87, 0, 0.65, 0.06, 0.6, 0xd38167)
+        g.endProp()
       }
     }
   }
 }
 
+// The insulators sit a few centimetres off the centre of their support.
+// Match in world metres so the wires share the actual streetlight indices.
+const anchor = (x: number, z: number) => Math.round(x) + ',' + Math.round(z)
+const supports = new Map(streetLamps.map(([x, z], i) => [anchor(x, z), i]))
+export function lampAnchor(x: number, z: number) {
+  const index = supports.get(anchor(x, z))
+  if (index === undefined) throw Error('Missing cable support at ' + x + ', ' + z)
+  return index
+}
+
 export function trolley(g: Batch) {
   g.frame()
+  const braces = (x: number) => [lampAnchor(x, 92), lampAnchor(x, 108)]
   for (let i = -12; i < 12; i++) {
     const x = ((i + 0.5) * 100) / 3
+    g.suspend(braces(x))
     g.strut([x, 6.42, 92], [x, 6.42, 108], 0.024, iron)
+    g.endProp()
+    if (i === 11) continue
+    const length = 100 / 3
+    g.suspend([...braces(x), ...braces(x + length)])
     for (const z of [98, 102]) {
-      const length = 100 / 3
-      if (i !== 11) {
-        g.strut([x, 6.42, z], [x + length / 2, 6.18, z], 0.027, iron)
-        g.strut([x + length / 2, 6.18, z], [x + length, 6.42, z], 0.027, iron)
-      }
+      g.strut([x, 6.42, z], [x + length / 2, 6.18, z], 0.027, iron)
+      g.strut([x + length / 2, 6.18, z], [x + length, 6.42, z], 0.027, iron)
     }
+    g.endProp()
   }
   for (let k = -4; k <= 4; k++)
     for (let j = -4; j < 4; j++) {
@@ -177,17 +201,21 @@ export function trolley(g: Batch) {
           const a = (span * 100) / 3,
             b = ((span + 1) * 100) / 3,
             m = (a + b) / 2
+          g.suspend([lampAnchor(x + u, z + a), lampAnchor(x + u, z + b)])
           g.strut([u, 5.85, a], [u, 5.19, m], 0.023, iron)
           g.strut([u, 5.19, m], [u, 5.85, b], 0.023, iron)
+          g.endProp()
         }
       }
       if ((j * 2 - k) % 5 === 0) {
+        g.suspend([lampAnchor(x - 8, z), lampAnchor(x + 8, z)])
         g.strut([-8, 6.4, 0], [8, 6.4, 0], 0.033, iron)
         g.strut([-8, 5.18, 0], [8, 5.18, 0], 0.033, iron)
         g.surface = surface.fabric
         g.panel(0, 5.79, 0, 9.6, 1.27, banner)
         g.panel(0, 5.79, -0.025, -9.6, 1.27, banner)
         g.surface = surface.render
+        g.endProp()
       }
     }
 }
@@ -201,6 +229,8 @@ export function trafficLights(g: Batch, lamps: Batch) {
         const yaw = (side * Math.PI) / 2
         g.frame(x, z, yaw)
         lamps.frame(x, z, yaw)
+        const id = g.beginProp('signal')
+        lamps.beginProp('signal', id, 'hide')
         g.solid(8.42, 8.56, 0.16, 0.16, 5.52, 'metal')
         g.box(8.42, 2.76, 8.56, 0.13, 5.52, 0.13, iron)
         g.box(6.82, 5.45, 8.56, 3.31, 0.12, 0.13, iron)
@@ -210,6 +240,8 @@ export function trafficLights(g: Batch, lamps: Batch) {
           const h = 5.21 - j * 0.42
           lamps.panel(5.5, h, 8.794, 0.3, 0.3, blank)
         }
+        lamps.endProp()
+        g.endProp()
       }
     }
   return groups

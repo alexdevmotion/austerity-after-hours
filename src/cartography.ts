@@ -1,4 +1,6 @@
 import { halfChannel, riverZ } from './city/riverPath.ts'
+import { perimeterLimit, terrainFields, terrainSize } from './fringe.ts'
+import { mapSpan } from './trails.ts'
 import { kiosks, race, sites, type Box, type Point } from './world.ts'
 import { windows } from './paperwork.ts'
 import { booth, jobs, offices, routes, type Job } from './plan/districts.ts'
@@ -14,6 +16,7 @@ type MapData = {
   goal: Point | null
   pursuers: Point[]
   solids: Box[]
+  broken: ReadonlyMap<string, unknown>
   hacked: number[]
   raceIndex: number
   waypoint: Point | null
@@ -37,7 +40,7 @@ const districts: [number, number, string][] = [
   [-39, -147, 'UNIVERSITATE'],
   [267, -43, 'OBOR'],
   [-69, -40, 'LIPSCANI'],
-  [30, 147, 'PIAȚA UNIRII'],
+  [87, 147, 'PIAȚA UNIRII'],
   [-185, 260, 'COTROCENI'],
   [174, 260, 'TINERETULUI'],
 ]
@@ -66,6 +69,50 @@ function stroke(c: Pen, width: number, color: string) {
   c.stroke()
 }
 
+// Read the same depth and trail texels as the ground shader once. A harbour
+// curve on the radar should line up with the current wheel tracks.
+function banks(c: Pen) {
+  const sheet = document.createElement('canvas')
+  const n = (sheet.width = sheet.height = terrainSize)
+  const ctx = sheet.getContext('2d')!,
+    ink = ctx.createImageData(n, n)
+  const fields = terrainFields()
+  for (let j = 0; j < n; j++) {
+    const z = j + 0.5 - n / 2
+    for (let i = 0; i < n; i++) {
+      const x = i + 0.5 - n / 2
+      if (Math.max(Math.abs(x), Math.abs(z)) < 408) continue
+      const k = j * n + i
+      const depth = (fields[k * 2] * 64) / 255 - 32,
+        rut = (fields[k * 2 + 1] * 16) / 255
+      const tint =
+        depth > 13
+          ? 0x173641
+          : depth > 5
+            ? 0x1b4453
+            : depth > 0
+              ? 0x295664
+              : depth > -2.35
+                ? 0x548478
+                : z < -410 && z > -426 && Math.abs(x) < 93
+                  ? 0x303838
+                  : rut < 1.6
+                    ? 0xa99874
+                    : rut < 3
+                      ? 0x726952
+                      : depth > -8
+                        ? 0x34554b
+                        : 0x233d34
+      ink.data[k * 4] = tint >> 16
+      ink.data[k * 4 + 1] = (tint >> 8) & 255
+      ink.data[k * 4 + 2] = tint & 255
+      ink.data[k * 4 + 3] = 255
+    }
+  }
+  ctx.putImageData(ink, 0, 0)
+  c.drawImage(sheet, -n / 2, -n / 2)
+}
+
 // Streets and building footprints are shared by both views. The live overlay
 // stays separate so changing a waypoint doesn't rasterize every block again.
 function basemap(solids: Box[]) {
@@ -74,15 +121,17 @@ function basemap(solids: Box[]) {
   const image = document.createElement('canvas')
   image.width = image.height = 1440
   const c = image.getContext('2d')!
-  c.setTransform(1.6, 0, 0, 1.6, 720, 720)
-  c.fillStyle = ink
-  c.fillRect(-450, -450, 900, 900)
+  const scale = image.width / mapSpan
+  c.setTransform(scale, 0, 0, scale, 720, 720)
+  c.fillStyle = '#173641'
+  c.fillRect(-perimeterLimit, -perimeterLimit, mapSpan, mapSpan)
   c.fillStyle = '#162329'
   c.fillRect(-411, -411, 822, 822)
+  banks(c)
   c.beginPath()
-  for (let i = -900; i < 900; i += 9) {
-    c.moveTo(i, -450)
-    c.lineTo(i + 900, 450)
+  for (let i = -mapSpan; i < mapSpan; i += 9) {
+    c.moveTo(i, -perimeterLimit)
+    c.lineTo(i + mapSpan, perimeterLimit)
   }
   stroke(c, 1, '#66797e16')
   for (const [x, z] of [
@@ -101,10 +150,13 @@ function basemap(solids: Box[]) {
     }
   }
   c.lineJoin = 'round'
-  for (const { x, z, w, d, floor, height } of solids) {
-    if (floor === 1 || w * d < 4 || (height ?? 5) < 1.9) continue
-    const l = x - w / 2,
-      t = z - d / 2
+  for (const { x, z, w, d, floor, height, prop, yaw } of solids) {
+    if (prop || floor === 1 || w * d < 4 || (height ?? 5) < 1.9) continue
+    c.save()
+    c.translate(x, z)
+    if (yaw) c.rotate(-yaw)
+    const l = -w / 2,
+      t = -d / 2
     c.fillStyle = '#131c1c'
     c.fillRect(l + 1.3, t + 2.5, w, d)
     c.fillStyle = x > -288 && x < -245 && z > 212 && z < 248 ? '#866941' : '#334143'
@@ -112,10 +164,11 @@ function basemap(solids: Box[]) {
     c.strokeStyle = '#4b5a58'
     c.lineWidth = 0.75
     c.strokeRect(l, t, w, d)
+    c.restore()
   }
-  // Paint water over the collision strips, then draw the road decks on top.
+  // The two terminal decks join the river to the floodplain.
   c.beginPath()
-  for (let x = -410; x <= 410; x += 5) c.lineTo(x, riverZ(x))
+  for (let x = -412.5; x <= 412.5; x += 5) c.lineTo(x, riverZ(x))
   stroke(c, halfChannel * 2 + 5, '#428279')
   stroke(c, halfChannel * 2, '#1b4453')
   stroke(c, halfChannel * 2 - 7, '#295664')
@@ -227,7 +280,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
   const selected = data.waypoint ?? data.goal
   const range = selected ? Math.hypot(data.player.x - selected.x, data.player.z - selected.z) : 60
   const span = 129 + 66 * Math.min(1, Math.max(0, (range - 12) / 42))
-  const scale = w / (full ? 900 : span)
+  const scale = w / (full ? mapSpan : span)
   const angle = full ? 0 : data.yaw,
     sin = Math.sin(angle),
     cos = Math.cos(angle)
@@ -246,7 +299,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
 
   c.save()
   c.setTransform(1, 0, 0, 1, 0, 0)
-  c.fillStyle = ink
+  c.fillStyle = '#173641'
   c.fillRect(0, 0, w, w)
   c.lineCap = c.lineJoin = 'round'
   c.save()
@@ -254,24 +307,31 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
   c.rotate(angle)
   c.scale(scale, scale)
   c.translate(-center.x, -center.z)
-  c.drawImage(basemap(data.solids), -450, -450, 900, 900)
+  c.drawImage(basemap(data.solids), -perimeterLimit, -perimeterLimit, mapSpan, mapSpan)
   if (full) {
     for (const [x, z, text] of districts) caption(c, x, z, text, 20, '#eeeadd')
-    caption(c, -256, 200, 'AFI PARK 1', 11, peach)
-    caption(c, -250, 150, 'AFI COTROCENI', 11, cream)
-    caption(c, 0, -429, 'PALATUL PARLAMENTULUI', 13.5, '#c5cec2')
-    caption(c, 409, -428, 'N', 17, cream)
+    caption(c, -231, 220, 'AFI PARK 1', 13, peach)
+    caption(c, -245, 150, 'AFI COTROCENI', 13, cream)
+    caption(c, 0, -458, 'PALATUL PARLAMENTULUI', 13.5, '#c5cec2')
+    caption(c, 228, -480, 'ȘANTIERUL DE NORD', 13, '#96bcb5')
+    caption(c, -39, 488, 'LUNCA DE SUD', 13, '#96bcb5')
+    c.save()
+    c.rotate(-Math.PI / 2)
+    caption(c, -130, -487, 'TERMOCENTRALA', 13, '#96bcb5')
+    caption(c, 0, 490, 'TRIAJ', 13, '#96bcb5')
+    c.restore()
+    caption(c, 478, -478, 'N', 17, cream)
     c.beginPath()
-    c.moveTo(391, -421)
-    c.lineTo(395, -436)
-    c.lineTo(399, -421)
-    c.lineTo(395, -425)
+    c.moveTo(458, -471)
+    c.lineTo(463, -487)
+    c.lineTo(468, -471)
+    c.lineTo(463, -475)
     c.fillStyle = red
     c.fill()
     c.fillStyle = cream
-    c.fillRect(-408, 429, 100, 2)
-    for (const x of [-408, -358, -308]) c.fillRect(x, 425, 2, 6)
-    caption(c, -282, 429, '100 M', 13, cream)
+    c.fillRect(-486, 488, 100, 2)
+    for (const x of [-486, -436, -386]) c.fillRect(x, 484, 2, 6)
+    caption(c, -359, 488, '100 M', 13, cream)
   }
   if (data.raceIndex >= 0) {
     lines(c, race)
@@ -527,7 +587,7 @@ export function floorPlan(canvas: HTMLCanvasElement, data: MapData, reception: b
   c.fillStyle = '#455a57'
   c.fillRect(-284, 214, 18, 26)
   for (const b of data.solids) {
-    if (!b.floor) continue
+    if (!b.floor || (b.prop && data.broken.has(b.prop.id))) continue
     c.fillStyle = b.floor === 1 ? '#253536' : '#9ba696'
     c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
   }

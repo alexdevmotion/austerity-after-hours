@@ -234,6 +234,16 @@ export function weather(scene: T.Scene, grain: T.Texture, sources: Fire[], audio
     const age = t - flash
     smoke(t, sources, g)
     flame(t, sources, g)
+    const positions = sparks.geometry.getAttribute('position') as T.BufferAttribute
+    for (let i = 0; i < sources.length; i++) {
+      const origin = sources[i],
+        start = i * 60
+      if (Math.abs(positions.getX(start) - origin.x) < 0.001 && Math.abs(positions.getZ(start) - origin.z) < 0.001)
+        continue
+      for (let j = start; j < start + 60; j++) positions.setXYZ(j, origin.x, 0.68, origin.z)
+      positions.addUpdateRange(start * 3, 180)
+      positions.needsUpdate = true
+    }
     sparks.material.uniforms.time.value = t
     rain.material.uniforms.time.value = t
     rain.visible = outdoors

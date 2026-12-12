@@ -1,6 +1,22 @@
 import * as T from 'three'
 import { blank, type Tile } from './atlas.ts'
-import type { Box } from '../world'
+import type { Box, PropKind, Scenery } from '../world.ts'
+
+type Motion = 'move' | 'hide' | 'wire'
+export type PropSpan = { id: string; start: number; count: number; motion: Motion; supports?: string[] }
+// No per-vertex id, extra draw call or copy of the intact city. The renderer
+// only backs up positions for spans which have actually been struck.
+export const propSpans = new WeakMap<T.Mesh, PropSpan[]>()
+export let propVersion = 0
+
+/** Attach geometry emitted independently of a street batch (e.g. the projector). */
+export function tagProp(node: T.Object3D, id: string, motion: Motion = 'move') {
+  node.traverse((mesh) => {
+    if (!(mesh instanceof T.Mesh)) return
+    propSpans.set(mesh, [{ id, start: 0, count: mesh.geometry.getAttribute('position').count, motion }])
+    propVersion++
+  })
+}
 
 export const surface = {
   render: 0,
@@ -31,16 +47,58 @@ export function pigment(tint: Tint) {
 // Coordinates below are local to a façade. Z points out, X runs along its shopfront.
 // Each spatial batch shares one atlas and emits one indexed draw.
 export class Batch {
+  private spans: PropSpan[] = []
+  private current?: { prop: Scenery; start: number; shadow: number; motion: Motion; supports?: string[] }
   constructor(
     private contacts?: Batch,
     private obstacles?: Box[]
   ) {}
 
+  /** Group draws and any number of fixtures, even in different frames.
+   * Explicit ids allow a separate neon, wire or detail batch to move with it. */
+  beginProp(
+    kind: PropKind,
+    id = 'street:' + this.obstacles?.length,
+    motion: Motion = 'move',
+    supports?: string[]
+  ) {
+    if (this.current) throw new Error('Already drawing ' + this.current.prop.id)
+    this.current = { prop: { id, kind }, start: this.count, shadow: this.contacts?.count ?? 0, motion, supports }
+    return id
+  }
+  suspend(lamps: number[]) {
+    const [first, ...others] = lamps.map((i) => 'lamp:' + i)
+    this.beginProp('pole', first, 'wire', others)
+  }
+  endProp() {
+    if (!this.current) throw new Error('Missing prop start')
+    const {
+      prop: { id },
+      start,
+      shadow,
+      motion,
+      supports,
+    } = this.current
+    if (this.count > start) this.spans.push({ id, start, count: this.count - start, motion, supports })
+    if (this.contacts && this.contacts.count > shadow) {
+      this.contacts.spans.push({
+        id,
+        start: shadow,
+        count: this.contacts.count - shadow,
+        motion: 'hide',
+        supports,
+      })
+    }
+    this.current = undefined
+  }
+
   // Attach collision geometry in the same frame and units as the visible prop.
-  solid(x: number, z: number, w: number, d: number, height: number, kind = 'concrete') {
+  solid(x: number, z: number, w: number, d: number, height: number, kind = 'concrete', lift = 0) {
     if (!this.obstacles) return
     const [px, , pz] = this.point(x, 0, z)
     const b: Box = { x: px, z: pz, w, d, height, kind }
+    if (lift) b.lift = lift
+    if (this.current) b.prop = this.current.prop
     if (Math.abs(this.c) < 1e-6) [b.w, b.d] = [d, w]
     else if (Math.abs(this.s) > 1e-6) b.yaw = Math.atan2(this.s, this.c)
     this.obstacles.push(b)
@@ -155,6 +213,7 @@ export class Batch {
   }
 
   emit(scene: T.Object3D, material: T.Material, name: string) {
+    if (this.current) throw new Error('Unclosed prop ' + this.current.prop.id)
     const geo = new T.BufferGeometry()
     geo.setIndex(this.faces)
     geo.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
@@ -174,6 +233,10 @@ export class Batch {
     }
     geo.computeBoundingSphere()
     const mesh = new T.Mesh(geo, material)
+    if (this.spans.length) {
+      propSpans.set(mesh, this.spans)
+      propVersion++
+    }
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = lit
     scene.add(mesh)

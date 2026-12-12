@@ -29,11 +29,13 @@ export function passengers(scene: T.Scene) {
         : seated
           ? { ...local(g.car, v.seatX, v.seatZ), yaw: g.car.yaw, y: v.seatY }
           : { x: a.x, z: a.z, yaw: a.yaw, y: a.lift + 0.009 }
+      const seat = boarding?.seat ?? (seated ? 1 : 0)
       person.root.visible = true
-      person.root.position.set(p.x, p.y, p.z)
+      person.root.position.set(p.x, p.y - seat * g.car.sink - (1 - seat) * a.sink, p.z)
       person.root.rotation.set(0, p.yaw, a.fall?.roll ?? 0, 'YXZ')
       person.animate(g.time, a.active ? a.speed : 0, false, false, a.reaction, {
-        seat: boarding?.seat ?? (seated ? 1 : 0),
+        seat,
+        immersion: (1 - seat) * a.immersion,
         down: a.down,
         passenger: true,
         side: 1,

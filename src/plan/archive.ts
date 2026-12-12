@@ -1,6 +1,7 @@
 import { jobs, tapes, type Job } from './districts.ts'
 import { angle, clamp, type Pose } from '../world.ts'
 import { fleetCount } from '../fleet.ts'
+import { perimeterLimit } from '../fringe.ts'
 
 export const archiveKey = 'after-hours:plan:v1'
 export const bonus = ['portocale', 'viteza', 'protocol'] as const
@@ -37,7 +38,7 @@ export class Archive {
         samples.length < 6 ||
         samples.length > 5406 ||
         samples.length % 3 ||
-        !samples.every((v, i) => Number.isInteger(v) && Math.abs(v) <= (i % 3 === 2 ? 3142 : 41400))
+        !samples.every((v, i) => Number.isInteger(v) && Math.abs(v) <= (i % 3 === 2 ? 3142 : perimeterLimit * 100))
       )
         return
       if (Math.abs(samples.length / 30 - this.best.rally) > 0.24) return

@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { Batch, surface, type Vec } from './batch.ts'
+import { Batch, surface, tagProp, type Vec } from './batch.ts'
 import { random, type Tile } from './atlas.ts'
 import { ink } from './queue-paper.ts'
-import { ramp } from './queue-life.ts'
+import { marketCrates, queueRails, ramp } from './queue-life.ts'
 
 const dark = 0x202120,
   steel = 0x808781,
@@ -132,13 +132,17 @@ function officeFixture(g: Batch) {
     for (let i = 0; i < 5 - k; i++)
       b(0.038, y + 0.04 + i * 0.06, -0.6, 0.303, 0.055, 0.35, i % 2 ? 0xa4895e : linen)
   }
+  g.beginProp('bench', 'queue:counter')
+  g.pool(-0.67, 1.3, 3.2, 0.81)
   b(-0.67, 0.975, 1.174, 2.5, 0.111, 0.557, 0x392d26, true)
   b(-0.67, 1.035, 1.174, 2.51, 0.017, 0.57, 0xbe9767)
+  g.endProp()
   b(-1.41, 1.153, 0.54, 0.39, 0.218, 0.36, 0x81796a)
   b(-1.41, 1.405, 0.538, 0.57, 0.45, 0.46, 0xb6b6a8)
   b(-1.41, 1.417, 0.776, 0.479, 0.355, 0.029, dark)
   g.panel(-1.41, 1.417, 0.792, 0.428, 0.32, ink.dial)
   for (let j = 0; j < 4; j++) b(-1.209 - j * 0.026, 1.218, 0.773, 0.016, 0.014, 0.026, steel)
+  g.beginProp('bench', 'queue:counter')
   for (let i = 0; i < 10; i++)
     b(0.123 + i * 0.003, 1.065 + i * 0.023, 1.107, 0.306, 0.02, 0.322, i % 3 ? linen : 0xdb814b)
   b(-1.12, 1.07, 1.23, 0.124, 0.05, 0.078, red)
@@ -155,6 +159,7 @@ function officeFixture(g: Batch) {
     ],
     dark
   )
+  g.endProp()
   for (const x of [-1.97, 0.623]) b(x, 1.815, 1.038, 0.106, 1.67, 0.137, cobalt)
   for (let i = 0; i < 9; i++) b(-1.912 + i * 0.302, 1.893, 0.882, 0.022, 1.321, 0.027, steel)
   b(-0.682, 1.22, 0.888, 2.522, 0.038, 0.051, steel)
@@ -178,13 +183,17 @@ function officeFixture(g: Batch) {
       steel
     )
   hanging(g, [-1.69, 4.08, -0.43], [0.91, 3.62, -0.13], 0.52, 0.012, dark)
+  g.beginProp('crate', 'queue:files')
+  g.pool(2.64, 0.47, 1.35, 1.61)
   for (let k = 0; k < 2; k++) {
     b(2.64, 0.181 + k * 0.37, 0.47, 0.733, 0.36, 0.867, 0xa48663)
     b(2.64, 0.354 + k * 0.37, 0.47, 0.758, 0.05, 0.883, 0xd1ae7c)
     g.panel(2.64, 0.189 + k * 0.37, 0.91, 0.44, 0.173, ink.stamp)
   }
+  g.endProp()
   // Individually cast posts and drooping red belts define two physical rails.
-  for (const x of [-1.77, 0.35]) {
+  for (const { x, id } of queueRails) {
+    g.beginProp('rail', id)
     for (let i = 0; i < 3; i++) {
       const z = 1.65 + i * 1.5
       g.pool(x, z, 0.57, 0.57)
@@ -215,7 +224,9 @@ function officeFixture(g: Batch) {
         g.quad(point(j, -0.054), point(j, 0), point(j + 1, 0), point(j + 1, -0.054), red)
       }
     }
+    g.endProp()
   }
+  g.beginProp('cabinet', 'queue:ticket')
   g.pool(1.38, 1.73, 1.41, 1.09)
   b(1.38, 0.054, 1.73, 0.655, 0.107, 0.52, dark)
   b(1.38, 0.56, 1.694, 0.416, 1.031, 0.318, cobalt)
@@ -224,6 +235,7 @@ function officeFixture(g: Batch) {
   g.surface = surface.canvas
   g.panel(1.38, 1.299, 2.047, 0.463, 0.29, ink.bon)
   b(1.38, 1.091, 2.056, 0.318, 0.04, 0.034, steel)
+  g.endProp()
   for (let k = 0; k < 5; k++) {
     g.frame(1.12 + k * 0.137, 2.3 + (k % 2) * 0.178, k * 1.414)
     g.quad(
@@ -285,8 +297,11 @@ function market(g: Batch) {
   const b = g.box.bind(g)
   const rnd = random(86)
   g.surface = surface.canvas
+  g.beginProp('bench', 'queue:produce:counter')
+  g.pool(0, 1.26, 5.4, 0.85)
   b(0, 0.981, 1.197, 4.85, 0.115, 0.637, 0x71412e, true)
   b(0, 1.046, 1.199, 4.857, 0.031, 0.641, 0xb68146)
+  g.endProp()
   // Scalloped striped fabric and metal awning supports.
   for (let i = 0; i < 24; i++) {
     const x = -2.83 + (i * 5.66) / 24,
@@ -324,6 +339,7 @@ function market(g: Batch) {
     }
   }
   // Old mechanical scales with a brass pan.
+  g.beginProp('bench', 'queue:produce:counter')
   b(0.96, 1.12, 1.224, 0.504, 0.097, 0.38, green)
   b(0.96, 1.306, 1.18, 0.393, 0.414, 0.304, mint)
   g.panel(0.96, 1.314, 1.34, 0.378, 0.354, ink.scale)
@@ -383,20 +399,24 @@ function market(g: Batch) {
   placard(g, 0.437, 0.807, 1.542, 1.039, 0.434, ink.sample)
   b(-0.56, 1.148, 1.27, 0.23, 0.18, 0.176, 0x544d40)
   b(-0.56, 1.179, 1.362, 0.194, 0.073, 0.018, dark)
-  for (const x of [1.328, 2.056]) for (let i = 0; i < 2; i++) crate(g, x, 0.01 + i * 0.36, 2.01, 0.702, 0.914)
-  for (let i = 0; i < 2; i++) crate(g, -2.01, 0.01 + i * 0.36, 1.95, 0.832, 0.805)
-  g.pool(1.69, 2.02, 2.56, 1.64)
-  g.pool(-2.011, 1.93, 1.5, 1.52)
-  for (let i = 0; i < 16; i++) {
-    const x = 1.67 + rnd() * 0.7,
-      z = 1.78 + rnd() * 0.49
-    g.quad(
-      [x, 0.427, z],
-      [x + 0.075, 0.43, z + 0.093],
-      [x + 0.151, 0.447, z + 0.057],
-      [x + 0.067, 0.454, z - 0.03],
-      i % 2 ? green : 0x727655
-    )
+  g.endProp()
+  for (const { x, z, w, d, id } of marketCrates) {
+    g.beginProp('crate', id)
+    for (let i = 0; i < 2; i++) crate(g, x, 0.01 + i * 0.36, z, w, d)
+    g.pool(x, z, w * 1.8, d * 1.8)
+    if (x > 0)
+      for (let i = 0; i < 8; i++) {
+        const u = x - w * 0.4 + rnd() * w * 0.61,
+          v = z - d * 0.32 + rnd() * d * 0.56
+        g.quad(
+          [u, 0.427, v],
+          [u + 0.075, 0.43, v + 0.093],
+          [u + 0.151, 0.447, v + 0.057],
+          [u + 0.067, 0.454, v - 0.03],
+          i % 2 ? green : 0x727655
+        )
+      }
+    g.endProp()
   }
   placard(g, 2.16, 1.668, 1.126, 0.767, 0.349, ink.dossiers)
   // The hand-painted fruit-shop sign is visible to pedestrians arriving along the kerb.
@@ -505,15 +525,19 @@ export function buildCounter(root: T.Group, g: Batch, material: T.Material, offi
     }
     slip = paper.emit(root, material, 'Bon de ordine')
     slip.position.set(1.38, 1.088, 2.071)
+    tagProp(slip, 'queue:ticket', 'hide')
   } else {
     const produce = new Batch()
     produce.surface = surface.canvas
     const rnd = random(2312)
-    for (const x of [-2.016, 1.328, 2.056])
+    for (const { x, z, id } of marketCrates) {
+      produce.beginProp('crate', id)
       for (let j = 0; j < 3; j++)
         for (let k = 0; k < 4; k++) {
-          orange(produce, x + (j - 1) * 0.18, 0.697 + rnd() * 0.057, 1.707 + k * 0.18, 0.092)
+          orange(produce, x + (j - 1) * 0.18, 0.697 + rnd() * 0.057, z - 0.27 + k * 0.18, 0.092)
         }
+      produce.endProp()
+    }
     stock = produce.emit(root, material, 'Marfă')
   }
   return (t: number, closed: number, free: boolean, range: number) => {

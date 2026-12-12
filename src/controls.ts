@@ -1,5 +1,6 @@
 import type { Game } from './game.ts'
-import { clamp, pos, street } from './world.ts'
+import { clamp } from './world.ts'
+import { mapWaypoint } from './trails.ts'
 import { mapJob } from './cartography.ts'
 import { tapes } from './plan/districts.ts'
 
@@ -164,7 +165,7 @@ export function bindControls(game: Game) {
     }
     if (g.raceIndex >= 0 || g.plan.ride || g.plan.restricted) return
     g.plan.track(null)
-    g.waypoint = street(pos(clamp(x * 900 - 450, -400, 400), clamp(y * 900 - 450, -400, 400)))
+    g.waypoint = mapWaypoint(x, y)
     game.audio.cue('ping')
     game.drawHud()
   }

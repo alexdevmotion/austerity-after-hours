@@ -1,6 +1,6 @@
-import { Batch, surface, type Vec } from './batch'
-import { barrier, occupationFence, scattered, weeds } from './debris'
-import { prints } from './posters'
+import { Batch, surface, type Vec } from './batch.ts'
+import { barrier, occupationFence, scattered, weeds } from './debris.ts'
+import { prints } from './posters.ts'
 
 const dark = 0x202826,
   rim = 0x494941,
@@ -52,6 +52,7 @@ function wheel(g: Batch, x: number, y: number, z: number, s: number) {
 
 function newsVan(g: Batch) {
   g.frame(-214.44, -50, halfPi)
+  g.beginProp('wreck')
   g.pool(0, 0, 9, 4.25)
   g.solid(0, 0, 5.75, 2.38, 3.1, 'wreck')
   g.surface = surface.metal
@@ -98,12 +99,15 @@ function newsVan(g: Batch) {
   g.surface = surface.light
   g.box(1.27, 5.26, -0.56, 0.103, 0.15, 0.1, 0xf6591f)
   g.surface = surface.render
+  g.endProp()
   g.frame(-212.27, -53.3, 0.22)
+  g.beginProp('cabinet')
   g.solid(0, 0, 1.03, 0.72, 0.68, 'metal')
   g.box(0, 0.35, 0, 1.03, 0.66, 0.72, dark)
   for (const u of [-0.38, 0.38]) g.box(u, 0.36, 0, 0.049, 0.69, 0.74, steel)
   g.box(0, 0.35, 0.37, 0.19, 0.07, 0.046, rim)
   g.panel(0.11, 0.47, 0.387, 0.43, 0.15, prints.recorder)
+  g.endProp()
   scattered(g, -212.53, -49.44, 2.28, 8.35, 39)
 }
 
@@ -120,6 +124,7 @@ function terminal(g: Batch, x: number, y: number, z: number) {
 
 function lan(g: Batch) {
   g.frame(114.1, -135, -halfPi)
+  g.beginProp('stall')
   g.pool(0, 0, 8.3, 4.82)
   g.solid(0, -0.78, 5.21, 0.14, 3.58, 'metal')
   g.surface = surface.metal
@@ -156,7 +161,9 @@ function lan(g: Batch) {
   g.panel(1.88, 2.29, -0.691, 0.7, 1.12, prints.dissent)
   g.box(-1.4, 4.84, 0, 0.069, 3.26, 0.07, rim)
   for (let i = 0; i < 5; i++) g.box(-1.4, 5.44 + i * 0.24, 0, 0.69 + i * 0.31, 0.044, 0.061, steel)
+  g.endProp()
   g.frame(114.13, -138.67, -halfPi)
+  g.beginProp('cabinet')
   g.solid(0, 0, 1.32, 0.92, 1.99, 'metal')
   g.box(0, 0.93, 0, 1.31, 1.86, 0.93, 0x2d3536)
   for (let i = 0; i < 9; i++) {
@@ -167,6 +174,7 @@ function lan(g: Batch) {
       g.box(-0.41 + j * 0.11, y, 0.498, 0.054, 0.041, 0.016, j === i % 4 ? 0xfc9b21 : 0x42c7b9)
     g.surface = surface.render
   }
+  g.endProp()
   scattered(g, 111.31, -136.21, 3, 7.36, 44)
 }
 
@@ -333,6 +341,7 @@ function tvYard(g: Batch) {
 function transmitter(g: Batch) {
   tvYard(g)
   g.frame(-184.24, -167.6, -halfPi)
+  g.beginProp('cabinet')
   g.solid(0, 0, 3.78, 1.92, 2.3, 'metal')
   g.pool(0, 0, 6.41, 3.52)
   g.surface = surface.metal
@@ -344,6 +353,7 @@ function transmitter(g: Batch) {
   g.box(-1.29, 2.36, -0.38, 0.19, 1.34, 0.19, 0x544e42)
   g.strut([-1.29, 2.93, -0.38], [-1.41, 3.2, -0.53], 0.12, steel)
   g.surface = surface.render
+  g.endProp()
   g.frame(-186, -165)
   for (let i = 0; i < 4; i++) {
     const tint = i < 2 ? dark : copper

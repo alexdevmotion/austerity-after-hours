@@ -28,11 +28,18 @@ function course(style, late = false) {
   return (g) => {
     const { car, speed } = g
     gate ??= g.traffic.dispatch.intercept
+    // The relief tents collapse on impact. Brake in the forecourt instead
+    // of relying on the first tent to hold a driver at full throttle.
+    if (late && car.x > -284) return brake
     if (!leg && car.z < entry) leg = 1
     if (leg === 1 && car.x > exit) leg = 2
     let lane = 202.2
-    if (gate && car.x > gate.x - Math.max(52, speed * 2.7) && car.x < gate.x + 14)
-      lane = gate.z + gate.side * (style === 21 ? 4 : 4.85)
+    if (gate && car.x > gate.x - Math.max(52, speed * 2.7)) {
+      // Hold the opening through the junction and return to the nearest
+      // inner lane. Avoid cutting across the entire boulevard afterward.
+      const gap = style === 21 ? 4 : 4.85
+      lane = gate.z + gate.side * (car.x < gate.x + 8 ? gap : 2.2)
+    }
     const look = Math.max(7, speed * 0.66)
     const target =
       leg === 0
@@ -48,7 +55,7 @@ function course(style, late = false) {
     if (!leg) limit = Math.sqrt(cornerSpeed ** 2 + 31 * (car.z - entry))
     else if (leg === 1 && (car.x > -282 || car.yaw < -1.3))
       limit = Math.min(35, Math.sqrt(cornerSpeed ** 2 + (heavy ? 18 : 31) * (exit - car.x)))
-    else if (leg === 2 && (Math.abs(car.z - 200) > 18 || Math.abs(Math.sin(car.yaw)) < 0.24)) limit = 51
+    else if (leg === 2 && (Math.abs(car.z - 200) > 18 || Math.abs(Math.sin(car.yaw)) < 0.24)) limit = 45
     if (speed < limit - 0.2) keys.add('ArrowUp')
     else if (speed > limit + 1.6) keys.add('ArrowDown')
     else if (speed > limit + 0.55) keys.add('Space')

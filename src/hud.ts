@@ -2,7 +2,8 @@ import './hud.css'
 import * as T from 'three'
 import { drawMap, floorPlan } from './cartography.ts'
 import { act, acts, beats } from './story.ts'
-import { clamp, distance, district, pathLength, race, route, sites, type Point } from './world.ts'
+import { clamp, distance, district, pathLength, race, sites, type Point } from './world.ts'
+import { navigation } from './trails.ts'
 import { holdDuration, type Simulation } from './simulation.ts'
 import { cellSize, rechargeTime } from './action.ts'
 import { vehicleFor } from './fleet.ts'
@@ -132,7 +133,7 @@ export class Hud {
       p = g.player,
       goal = g.goal,
       action = g.action
-    const path = goal ? (distance(p, goal) < 32 ? [p, goal] : route(p, goal, g.viewYaw)) : []
+    const path = goal ? navigation(p, goal, g.viewYaw) : []
     const pursuit = g.driveMode === 'Pursuit',
       result = g.chaseResult
     const displayResult = result && g.canRetry
@@ -172,6 +173,7 @@ export class Hud {
       block: g.roadblock,
       pursuers,
       solids: g.blocks,
+      broken: g.space.scenery.broken,
       hacked: s.hacked,
       raceIndex: g.raceIndex,
       waypoint: g.pin,

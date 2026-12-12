@@ -1,21 +1,30 @@
 # Build and play checks
 
-The game runs locally in the browser. The Planul cincinal simulation checks used Node 24 and geometry from a local Chromium WebGL 2 build on Linux. Browser captures used software rendering. Simulation time measures game progress. Frame-by-frame captures do not measure display performance.
+The Marginea orașului checks used Node 24 and geometry exported by a local Chromium WebGL 2 build on Linux. The local browser used software rendering. Times below measure simulation progress. The [gameplay reel](progress/fringe/Marginea-Orasului.mp4) uses scripted cameras and fixed steps, so its frame rate is independent of real-time performance.
+
+## Outskirts and breakage
+
+- The [scenery sweep](city.md#check-the-routes) tested 3,675 shapes in 3,544 assemblies. A Dacia starting at 25 m/s dislodged 3,516. The other 28, including raised stair fittings and furniture upstairs at AFI, were reached with strikes on foot. Each trial starts near its target with neighbouring collision shapes present. This checks local access and detachment.
+- The sweep includes all 1,164 trees, 864 road lamps, 162 other poles and 324 signals. A separate browser stress test broke the whole set plus the campaign server in a single frame. All 5,545 affected mesh sections moved or disappeared, including 613 wire sections. Reload restored every sampled position and normal with zero mismatches.
+- The river tests cover all nine dry decks, entering and reversing out of the shallows, resuming a save midstream and recovery with a blocked landing site. A separate browser check tracked the driver and vehicle through a splash, submersion and tow. The height of the driver's seat relative to the chassis stayed constant.
+- Navigation tests cover road and trail pins, the two river mouths, short routes around the bank and the Palace frontage. Player collision and the map use the same shoreline function.
+- A second sweep started each of the 22 vehicles from rest in the right lane on all 36 outbound roads with the surrounding scenery present. All 770 drives along the 35 open roads crossed the old boundary, entered water and returned to clear, dry ground. On the central northern approach, all 22 vehicles met the Palace staircase.
+- In the [standalone file](../play/Austerity.html) with the browser offline, an ARO 244 pinned the northwest trail. The distance fell from 710 to 704 metres under arrow input. The handbrake brought the car to a stop and right-click cleared the pin. The browser reported zero HTTP resources and no WebGL error.
 
 ## Campaign and city
 
-- The [input-driven replay](playthrough.md) took 18,681 fixed steps, or 311.35 simulated seconds. Ilie entered and exited the Dacia twice, reached a peak of nine pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. He ended with 93 health, 100% car integrity and no detentions. This is one scripted route through live traffic.
+- The [input-driven replay](playthrough.md) took 18,591 fixed steps, or 309.85 simulated seconds. Ilie entered and exited the Dacia twice, reached a peak of nine pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. He ended with 100 health, 100% car integrity and no detentions. This is one scripted route through live traffic.
 - Reloading all 13 campaign snapshots retained story order, health, vehicle state, alert level, signal and floor. The two free-roam snapshots cover the celebration and the return downstairs.
-- The [city survey](city.md#check-the-routes) checked 3,687 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives, six radio kiosks, five jobs, eight tapes and the projection booth. It also checked all 110 vehicle and quick-start pairings and 88 combinations of vehicle and taxi stop.
+- The [city survey](city.md#check-the-routes) checked 4,640 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives, six radio kiosks, five jobs, eight tapes and the projection booth. It also checked all 110 vehicle and quick-start pairings and 88 combinations of vehicle and taxi stop.
 - Over 180 simulated seconds beside AFI, an average of 15.8 of 21 cars were moving. A second 180-second run on the tram corridor averaged 15.4. The drivers stopped 126 and 123 times respectively. Both runs had zero red-light entries or collisions with traffic, pedestrians or fixed obstacles. The tram run recorded one contact with a loose prop.
-- `npm test` passed 158 tests and 12 skinned character checks, including controls, active drivers, police, props, archive recovery, the projector and the Palace projection volume.
+- `npm test` passed 204 tests and 12 skinned character checks, including controls, active drivers, police, props, archive recovery, the projector, the Palace stairs and the projection volume.
 
 ## Planul cincinal
 
 | Scripted job | Score or time | Result |
 | --- | ---: | --- |
 | Logan · Ultima tură | 163 lei | 66.95 seconds, all three passengers, 100% car integrity |
-| M3 E30 · Caseta cu probă | 32.05 s | Three copies, 71.06% tape, five stars to zero |
+| M3 E30 · Caseta cu probă | 42.32 s | Three copies, 71.06% tape, five stars to zero |
 | Dacia 1300 · Raliu | 49.33 s | Beat the state ghost by 7.67 s |
 | 911 Turbo · Raliu | 36.98 s | Beat the state ghost by 20.02 s |
 
@@ -27,16 +36,16 @@ The standalone file ran from disk with the browser offline. I selected job 03, c
 
 ## Five-star pursuit
 
-The [pursuit controller](playthrough.md#five-star-pursuit) started behind the same five-unit formation with a fixed launch delay. In all four escape runs the radio warned of a moving roadblock in advance, the reserve pair joined the pursuit, the vehicle made one clean pass through the open lane and patrols entered a search. Peak patrol speed was 136 km/h. A ninth run missed the turn in the Tico and ended in detention after 12.48 seconds.
+The [pursuit controller](playthrough.md#five-star-pursuit) started behind the same five-unit formation with a fixed launch delay. In all four escape runs the radio warned of a moving roadblock in advance, the reserve pair joined the pursuit, the vehicle made one clean pass through the open lane and patrols entered a search. Peak patrol speed was 136 km/h. A ninth run missed the turn in the Tico and ended in detention after 12.22 seconds.
 
 | Five-star start | Escaped after a right turn | Detained after braking |
 | --- | ---: | ---: |
-| Daewoo Tico | 27.20 s | 14.37 s |
-| ARO 244 | 34.18 s | 15.22 s |
-| DAC 26.280 | 37.17 s | 14.27 s |
-| Porsche 911 Turbo (930) | 23.68 s | 19.65 s |
+| Daewoo Tico | 25.02 s | 15.48 s |
+| ARO 244 | 31.98 s | 15.72 s |
+| DAC 26.280 | 38.05 s | 14.27 s |
+| Porsche 911 Turbo (930) | 25.73 s | 18.77 s |
 
-The [camera replay](playthrough.md#check-the-chase-camera) compared fixed pitch and automatic lift on 38,621 ticks in 44 fresh pursuits. The view shortened below 36% of its normal distance on 4,941 ticks at fixed pitch and 7 with automatic lift. The largest automatic pitch change was 3.55 degrees in one tick. The sightline test ignores people and the player's own car.
+The [camera replay](playthrough.md#check-the-chase-camera) compared fixed pitch and automatic lift on 38,824 ticks in 44 fresh pursuits. The view shortened below 36% of its normal distance on 3,904 ticks at fixed pitch and zero with automatic lift. The largest automatic pitch change was 3.75 degrees in one tick. The sightline test ignores people and the player's own car.
 
 ## Earlier releases
 

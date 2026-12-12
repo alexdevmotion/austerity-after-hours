@@ -2,6 +2,7 @@ import * as T from 'three'
 import { type Simulation } from '../simulation.ts'
 import { clamp, distance } from '../world.ts'
 import { fragments } from './fragments.ts'
+import { breakEffects } from './break-effects.ts'
 
 type Piece = {
   p: T.Vector3
@@ -19,8 +20,9 @@ const flakes = [new T.Color(0.07, 0.057, 0.044), new T.Color(0.21, 0.176, 0.147)
 const arc = [new T.Color(0.19, 2.1, 3.8), new T.Color(1, 2.4, 3.6)]
 const up = new T.Vector3(0, 1, 0)
 
-export function impacts(scene: T.Scene, emitter: T.Object3D) {
+export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
   const debris = fragments(scene)
+  const scenery = breakEffects(scene, grain)
   const capacity = 300
   const mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), capacity)
   mesh.count = 0
@@ -88,6 +90,7 @@ export function impacts(scene: T.Scene, emitter: T.Object3D) {
     const dt = clamp(g.time - last, 0, 0.14)
     last = g.time
     debris(g, dt)
+    scenery(g)
     beam = Math.max(0, beam - dt)
     const floor = g.state.upstairs ? 5.1 : 0
     for (const ev of g.events) {
@@ -107,7 +110,14 @@ export function impacts(scene: T.Scene, emitter: T.Object3D) {
         beam = 0.138
         if (ev.hit) burst(stop.x, stop.y, stop.z, floor, 17, 5.6, arc, true)
       }
-      if (ev.type !== 'impact' || ev.speed < 2.8 || ev.kind === 'person' || distance(g.player, ev.at) > 32)
+      if (
+        ev.type !== 'impact' ||
+        ev.broken ||
+        ev.kind === 'water' ||
+        ev.speed < 2.8 ||
+        ev.kind === 'person' ||
+        distance(g.player, ev.at) > 32
+      )
         continue
       const { x, z } = ev.at,
         strength = clamp(ev.speed * 0.37, 1, 9)

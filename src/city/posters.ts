@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import { random, type Tile } from './atlas'
+import { random, type Tile } from './atlas.ts'
 
 // Batch UVs are in 4096 units. This second, smaller sheet is only used by
 // the street furniture and the resistance's signage, never the skyline.

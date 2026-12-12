@@ -1,7 +1,9 @@
 import { AABB, Body, Box as Rect, Circle, Transform, Vec2, World, testOverlap, type Fixture } from 'planck'
 import { doorSpace, vehicles } from './fleet.ts'
 import { type Fall, updateFall } from './streets/fall.ts'
-import { angle, clamp, forward, type Point, type Box, type Pose } from './world.ts'
+import { angle, clamp, forward, type Point, type Box, type Pose, type Scenery } from './world.ts'
+import { SceneryField, type Broken } from './scenery.ts'
+import { drySite, Water } from './water.ts'
 
 export const panels = () => ({ front: 0, rear: 0, left: 0, right: 0 })
 export type Damage = ReturnType<typeof panels>
@@ -50,6 +52,8 @@ export class Actor implements Pose {
   damage = panels()
   material: string
   lamp?: number
+  scenery?: Scenery
+  immersion = 0
   x = 0
   z = 0
   yaw = 0
@@ -97,6 +101,10 @@ export class Actor implements Pose {
   get top() {
     return this.lift + this.height * (1 - this.down * 0.77)
   }
+  /** Shared by the chassis, its occupants and people wading on foot. */
+  get sink() {
+    return this.immersion * (this.person ? 0.96 : Math.min(1, this.height * 0.48))
+  }
   get velocity() {
     return this.body.getLinearVelocity()
   }
@@ -109,6 +117,7 @@ export class Actor implements Pose {
     return d.x * v.x + d.z * v.y
   }
   place(p: Point & { yaw?: number }, floor = this.floor) {
+    this.immersion = 0
     this.floor = floor
     this.x = p.x
     this.z = p.z
@@ -222,14 +231,14 @@ export class Actor implements Pose {
     const a = clamp((accel * dt) / (Math.hypot(vx - v.x, vz - v.y) || 1), 0, 1)
     this.body.setLinearVelocity(vec(v.x + (vx - v.x) * a, v.y + (vz - v.y) * a))
   }
-  walk(yaw: number, speed: number, dt: number, facing = yaw) {
+  walk(yaw: number, speed: number, dt: number, facing = yaw, grounded = this.lift === 0) {
     if (this.fall?.rolling) return
     if (this.stunned || this.down || this.fall) {
       this.seek(0, 0, this.fall ? (this.lift > 0 ? 8 : 21) : 13, dt)
       return
     }
     const v = forward(yaw, speed)
-    this.seek(v.x, v.z, this.lift > 0 ? 12 : speed ? 40 : 52, dt)
+    this.seek(v.x, v.z, grounded ? (speed ? 40 : 52) : 12, dt)
     this.yaw += angle(facing - this.yaw) * (1 - Math.exp(-dt * 17))
     this.yaw = angle(this.yaw)
   }
@@ -246,23 +255,21 @@ export class Actor implements Pose {
     return panel
   }
 }
-export type Impact = { a: Actor; b: Actor; at: Point; speed: number; normal: Point }
+export type Impact = { a: Actor; b: Actor; at: Point; speed: number; normal: Point; broken?: Broken }
 export type Trace = { actor: Actor | null; x: number; z: number; y: number; t: number }
 const who = (f: Fixture) => f.getBody().getUserData() as Actor
 const onFloor = (actor: Actor, floor: number) => actor.floor === floor || actor.floor === -1
 
 export class Physics {
   world = new World({ gravity: Vec2.zero(), allowSleep: true, continuousPhysics: true })
+  readonly scenery = new SceneryField()
+  readonly water = new Water()
   actors: Actor[] = []
   private pending: Impact[] = []
   private time = 0
   private lastContact = new WeakMap<Body, WeakMap<Body, number>>()
   constructor(solids: Box[] = []) {
     for (const b of solids) this.wall(b)
-    for (const k of [-1, 1]) {
-      this.wall({ x: k * 412, z: 0, w: 2, d: 828, kind: 'edge', floor: -1 })
-      this.wall({ z: k * 412, x: 0, w: 828, d: 2, kind: 'edge', floor: -1 })
-    }
     this.world.on('pre-solve', (contact) => {
       const a = who(contact.getFixtureA()),
         b = who(contact.getFixtureB())
@@ -279,22 +286,48 @@ export class Physics {
         contact.setEnabled(false)
         return
       }
+      // Only authored risers can be climbed. A car still hits the face
+      // of the steps, and the cheek walls keep their full height.
+      const step = a.person ? b : b.person ? a : undefined
+      if (step?.material === 'stair') {
+        const walker = step === a ? b : a
+        if (!walker.fall && step.top - walker.lift <= 0.19) {
+          walker.lift = step.top
+          contact.setEnabled(false)
+          return
+        }
+      }
       const m = contact.getWorldManifold(null)
       if (!m || !m.pointCount) return
-      const prior = this.lastContact.get(a.body)?.get(b.body)
-      if (prior !== undefined && this.time - prior < 0.24) return
+      const prop = a.scenery ?? b.scenery
+      if (prop && this.scenery.broken.has(prop.id)) {
+        contact.setEnabled(false)
+        return
+      }
       const point = m.points[0],
         normal = m.normal
       const v1 = a.body.getLinearVelocityFromWorldPoint(point),
         v2 = b.body.getLinearVelocityFromWorldPoint(point)
       const closing = (v1.x - v2.x) * normal.x + (v1.y - v2.y) * normal.y
-      if (closing < (a.person && b.person ? 1.7 : 0.9)) return
+      const pressing = prop && (a.motor || b.motor)
+      if (closing < (pressing ? 0.04 : a.person && b.person ? 1.7 : 0.9)) return
+      const other = m.pointCount === 2 ? m.points[1] : point
+      const at = { x: (point.x + other.x) / 2, z: (point.y + other.y) / 2 }
+      const event: Impact = { a, b, speed: closing, at, normal: { x: normal.x, z: normal.y } }
+      if (pressing) {
+        event.broken = this.scenery.contact(event, this.time)
+        if (event.broken) {
+          contact.setEnabled(false)
+          this.pending.push(event)
+          return
+        }
+        if (closing < 0.9) return
+      }
+      const prior = this.lastContact.get(a.body)?.get(b.body)
+      if (prior !== undefined && this.time - prior < 0.24) return
       const pair = this.lastContact.get(a.body) ?? new WeakMap<Body, number>()
       pair.set(b.body, this.time)
       this.lastContact.set(a.body, pair)
-      const other = m.pointCount === 2 ? m.points[1] : point
-      const at = { x: (point.x + other.x) / 2, z: (point.y + other.y) / 2 }
-      const event = { a, b, speed: closing, at, normal: { x: normal.x, z: normal.y } }
       // A facade is often assembled from several coplanar sections. Let the
       // solver handle all its contacts, but count a simultaneous strike once.
       if (a.kind === 'wall' || b.kind === 'wall') {
@@ -303,7 +336,12 @@ export class Physics {
         for (let i = 0; i < this.pending.length; i++) {
           const e = this.pending[i]
           const previous = e.a === mover ? e.b : e.b === mover ? e.a : null
-          if (previous?.kind !== 'wall' || previous.material !== fixed.material || previous.lamp !== fixed.lamp)
+          if (
+            previous?.kind !== 'wall' ||
+            previous.material !== fixed.material ||
+            previous.lamp !== fixed.lamp ||
+            previous.scenery?.id !== fixed.scenery?.id
+          )
             continue
           const parallel = Math.abs(e.normal.x * normal.x + e.normal.z * normal.y)
           const gap = Math.abs((at.x - e.at.x) * normal.x + (at.z - e.at.z) * normal.y)
@@ -316,7 +354,7 @@ export class Physics {
       this.pending.push(event)
     })
   }
-  wall(b: Box & { lamp?: number }) {
+  wall(b: Box) {
     const a = new Actor(
       this.world,
       'wall',
@@ -328,7 +366,10 @@ export class Physics {
       b.floor ?? 0
     )
     a.material = b.kind ?? 'concrete'
+    a.lift = b.lift ?? 0
     a.lamp = b.lamp
+    if (b.prop) this.scenery.attach(a, b.prop)
+    else if (b.lamp !== undefined) this.scenery.attach(a, { id: 'lamp:' + b.lamp, kind: 'pole' })
     return a
   }
   actor(kind: Motor | Role | Cargo, p: Pose = empty(), floor = 0, style = 0) {
@@ -344,12 +385,15 @@ export class Physics {
     this.actors.push(a)
     return a
   }
-  step(dt: number) {
-    this.time += dt
+  step(dt: number, time = this.time + dt) {
+    this.time = time
     this.world.step(dt, 10, 5)
+    this.scenery.commit()
+    this.water.events.length = 0
     for (const a of this.actors)
       if (a.active) {
         a.sync()
+        this.water.step(a, this, dt)
         if (a.fall) updateFall(a, this, dt)
         else if (a.person && a.kind !== 'hero' && a.lift > 0) {
           const support = this.support(a, a.lift)
@@ -367,12 +411,17 @@ export class Physics {
     this.world.queryAABB(new AABB(vec(x1, z1), vec(x2, z2)), (fixture) => fn(who(fixture), fixture))
   }
   fits(p: Point, w: number, d: number, yaw: number, round: boolean, floor: number, ...ignore: Actor[]) {
+    if (floor === 0 && !drySite(p, w, d, yaw, round)) return false
+    return this.clear(p, w, d, yaw, round, floor, ...ignore)
+  }
+  /** Physical clearance independent of the dry-ground rule for new spawns. */
+  clear(p: Point, w: number, d: number, yaw: number, round: boolean, floor: number, ...ignore: Actor[]) {
     const r = Math.hypot(w, d) * 0.5 + 0.03
     const shape = shapeOf(w, d, round)
     const transform = new Transform(plane(p), -yaw)
     let free = true
     this.each(p.x - r, p.z - r, p.x + r, p.z + r, (a, f) => {
-      if (ignore.includes(a) || !onFloor(a, floor)) return true
+      if (ignore.includes(a) || !onFloor(a, floor) || (round && a.material === 'stair')) return true
       free = !testOverlap(shape, 0, f.getShape(), 0, transform, a.body.getTransform())
       return free
     })
@@ -380,6 +429,25 @@ export class Physics {
   }
   fitsPerson(p: Point, floor: number, ...ignore: Actor[]) {
     return this.fits(p, 0.74, 0.74, 0, true, floor, ...ignore)
+  }
+  /** An authored fixture may touch its mounting wall. A pedestrian or parked
+   * vehicle in that footprint must be clear before the fixture returns. */
+  occupied(base: Actor) {
+    let occupied = false
+    const r = Math.hypot(base.w, base.d) * 0.5 + 0.03
+    this.each(base.x - r, base.z - r, base.x + r, base.z + r, (a, f) => {
+      if (a.kind === 'wall' || !onFloor(a, base.floor)) return true
+      occupied = testOverlap(
+        base.fixture.getShape(),
+        0,
+        f.getShape(),
+        0,
+        base.body.getTransform(),
+        a.body.getTransform()
+      )
+      return !occupied
+    })
+    return occupied
   }
   above(p: Actor): Actor | null {
     let vehicle: Actor | null = null
@@ -396,10 +464,11 @@ export class Physics {
   canSpawn(a: Actor, p: Pose, ...ignore: Actor[]) {
     return this.fits(p, a.w + 0.08, a.d + 0.08, p.yaw, a.round, a.floor, a, ...ignore)
   }
-  support(hero: Actor, previousHeight: number) {
+  support(hero: Actor, previousHeight: number, stairsOnly = false) {
     let h = 0
     const r = hero.w * 0.5
     this.each(hero.x - r, hero.z - r, hero.x + r, hero.z + r, (a) => {
+      if (stairsOnly && a.material !== 'stair') return true
       if (!onFloor(a, hero.floor) || a === hero || a.person || a.top > previousHeight + 0.002 || a.top <= h)
         return true
       if (

@@ -213,7 +213,7 @@ export function cinema(scene: T.Scene) {
     root.add(picture, rail, frame, beam, flecks)
     const loader = new T.TextureLoader()
     let lastImage = 0
-    return (g: Simulation, n: number) => {
+    return (g: Simulation, n: number, running: boolean) => {
       const show = g.plan.cinema
       if (lastImage !== n) {
         lastImage = n
@@ -233,6 +233,9 @@ export function cinema(scene: T.Scene) {
       picture.position.set(0, top - (h * deployed) / 2, z)
       picture.scale.y = deployed
       rail.position.set(0, top - h * deployed, z)
+      // The screening can finish if a passing car knocks the trolley away.
+      // The light shaft and dust, however, originate at its upright lens.
+      beam.visible = flecks.visible = running
       for (const m of [beam.material, flecks.material]) {
         m.uniforms.clock.value = g.time
         m.uniforms.light.value = light
@@ -243,12 +246,13 @@ export function cinema(scene: T.Scene) {
     const s = g.plan.cinema
     const close = Math.abs(projector.x - g.player.x) < 120 && Math.abs(projector.z - g.player.z) < 120
     if (close) kit ??= makeProjector(scene, projector.x, projector.z)
-    kit?.update(g.time, close, !!s.active)
+    const running = !!s.active && !g.space.scenery.broken.has('projector')
+    kit?.update(g.time, close, running)
     guide.visible = close && !s.active && !g.state.driving && distance(g.player, booth) < 20
     root.visible = close && !!s.active
     if (root.visible) {
       screen ??= rig()
-      screen(g, s.active!.n)
+      screen(g, s.active!.n, running)
     }
   }
 }

@@ -1,8 +1,9 @@
 import * as T from 'three'
 import { helicopter } from './models/aircraft.ts'
 import { roadSpray } from './render/spray.ts'
+import { wheelGround } from './render/pavement.ts'
 import { fitment } from './render/fitment.ts'
-import { distance, forward, offset, race, sites, type Point } from './world.ts'
+import { distance, local, race, sites, type Point } from './world.ts'
 import type { Simulation } from './simulation.ts'
 
 function glowTexture() {
@@ -18,54 +19,73 @@ function glowTexture() {
   return new T.CanvasTexture(c)
 }
 
-// A small pool of tire marks persists after a slide, even if the driver gets out.
-function tireMarks(scene: T.Scene) {
+// Skids and pressed ruts share a fixed pool. A cross section along the tread
+// keeps the ribs continuous even as the distance between frames changes.
+export function tireMarks(scene: T.Scene) {
+  const tread = [0, 98, 227, 247, 215, 83, 238, 242, 138, 242, 238, 83, 215, 247, 227, 98, 0]
+  const profile = new T.DataTexture(new Uint8Array(tread.flatMap((v) => [0, v, 0, 255])), tread.length, 1)
+  profile.magFilter = profile.minFilter = T.LinearFilter
+  profile.needsUpdate = true
   const mesh = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({
-      color: 0x151126,
+      alphaMap: profile,
       transparent: true,
       opacity: 0.59,
       depthWrite: false,
     }),
     360
   )
+  const asphalt = new T.Color(0x151126),
+    earth = new T.Color(0x30200f),
+    gravel = new T.Color(0x59402a)
+  mesh.name = 'Tyre tracks'
+  mesh.setColorAt(0, asphalt)
+  mesh.instanceColor!.setUsage(T.DynamicDrawUsage)
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled = false
   mesh.count = 0
   scene.add(mesh)
-  let last: Point[] = []
+  const last: (Point | undefined)[] = []
   let run: Simulation | undefined
   let index = 0
   const obj = new T.Object3D()
   return (g: Simulation) => {
     if (run !== g) {
       run = g
-      last = []
+      last.length = 0
       index = mesh.count = 0
     }
-    if (!g.skid || !g.state.driving) {
-      last = []
+    if (!g.state.driving || g.car.immersion > 0) {
+      last.length = 0
       return
     }
     const car = g.state.car
     const tires = fitment[g.state.style]
-    const rear = offset(car, forward(car.yaw, -tires.rear))
-    const pair = [-1, 1].map((s) => offset(rear, forward(car.yaw + Math.PI / 2, s * tires.tread)))
-    if (last.length) {
-      if (distance(pair[0], last[0]) < 0.13) return
-      pair.forEach((p, i) => {
-        const q = last[i]
-        obj.position.set((p.x + q.x) / 2, 0.016, (p.z + q.z) / 2)
-        obj.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
-        obj.scale.set(tires.tread > 0.9 ? 0.34 : 0.18, 1, distance(p, q) + 0.06)
-        obj.updateMatrix()
-        mesh.setMatrixAt(index, obj.matrix)
-        mesh.count = Math.max(mesh.count, index + 1)
-        index = (index + 1) % 360
-      })
-      mesh.instanceMatrix.needsUpdate = true
+    const before = index
+    for (let i = 0; i < 2; i++) {
+      const p = local(car, i ? tires.tread : -tires.tread, tires.rear)
+      const soil = wheelGround(p.x, p.z)
+      const dirt = soil > 0.08
+      if (soil < 0 || (!dirt && !g.skid)) {
+        last[i] = undefined
+        continue
+      }
+      const q = last[i]
+      const length = q ? distance(p, q) : 0
+      if (q && length < (dirt && !g.skid ? 0.34 : 0.13)) continue
+      last[i] = p
+      if (!q || length > 12) continue
+      obj.position.set((p.x + q.x) / 2, 0.016, (p.z + q.z) / 2)
+      obj.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
+      obj.scale.set((tires.tread > 0.9 ? 0.34 : 0.2) * (dirt ? 1.28 : 1), 1, length + 0.025)
+      obj.updateMatrix()
+      mesh.setMatrixAt(index, obj.matrix)
+      mesh.setColorAt(index, dirt ? (soil > 0.65 ? earth : gravel) : asphalt)
+      mesh.count = Math.max(mesh.count, index + 1)
+      index = (index + 1) % mesh.instanceMatrix.count
     }
-    last = pair
+    if (index !== before) mesh.instanceColor!.needsUpdate = mesh.instanceMatrix.needsUpdate = true
   }
 }
 export function effects(scene: T.Scene, grain: T.Texture) {

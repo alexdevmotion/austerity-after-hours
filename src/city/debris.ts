@@ -1,6 +1,6 @@
-import { blank, random, type Tile } from './atlas'
-import { Batch, surface, type Vec } from './batch'
-import { prints } from './posters'
+import { blank, random, type Tile } from './atlas.ts'
+import { Batch, surface, type Vec } from './batch.ts'
+import { prints } from './posters.ts'
 
 const ash = 0x262724,
   cable = 0x262523,
@@ -23,7 +23,7 @@ function ground(g: Batch, x: number, z: number, w: number, d: number, y: number,
 }
 
 // Loose masonry, crushed glass, dry grass and papers are below ankle height.
-// Larger, fixed heaps get a separate collider and a mound of fractured slabs.
+// Larger heaps get a separate collider and a mound of fractured slabs.
 function chunk(
   g: Batch,
   x: number,
@@ -124,9 +124,10 @@ export function weeds(g: Batch, x: number, z: number, size: number) {
 export function collapse(g: Batch, x: number, z: number, yaw: number, width: number, depth: number, h: number) {
   const rnd = rngAt(x, z)
   g.frame(x, z, yaw)
+  ground(g, 0, 0, width * 1.41, depth * 1.72, 0.012, prints.scorch)
+  g.beginProp('rubble')
   g.solid(0, 0, width * 0.88, depth * 0.81, h)
   g.pool(0, 0, width * 1.83, depth * 2.1)
-  ground(g, 0, 0, width * 1.41, depth * 1.72, 0.012, prints.scorch)
   // The pile's lower course is a rough volume. Broken pieces sit on top
   // of that volume, so it has a slumping profile from every approach.
   const crown: Vec = [-0.08 * width, h * 0.96, 0.04 * depth]
@@ -170,11 +171,13 @@ export function collapse(g: Batch, x: number, z: number, yaw: number, width: num
     g.strut([u, y * 0.5, v], up, 0.021, 0x4b3324)
     g.strut(up, [u + 0.43, up[1] + 0.09, v + 0.13], 0.023, 0x4b3324)
   }
+  g.endProp()
   scattered(g, x, z, width + 1, depth + 1, 36)
 }
 
 export function barrel(g: Batch, x: number, z: number, h = 0.91, r = 0.325) {
   g.frame(x, z, rngAt(x, z)() * 1.7)
+  const id = g.beginProp('barrel')
   g.solid(0, 0, r * 1.95, r * 1.96, h, 'metal')
   g.pool(0, 0, 2.4, 2.4)
   g.surface = surface.metal
@@ -205,10 +208,13 @@ export function barrel(g: Batch, x: number, z: number, h = 0.91, r = 0.325) {
     g.quad(p(i, h), p(i + 1, h), [0, h - 0.19, 0], [0, h - 0.19, 0], ash)
   }
   g.surface = surface.render
+  g.endProp()
+  return id
 }
 
 export function barrier(g: Batch, x: number, z: number, yaw: number, w = 2.65) {
   g.frame(x, z, yaw)
+  const id = g.beginProp('barrier')
   g.pool(0, 0, w * 1.75, 1.7)
   g.solid(0, 0, w, 0.66, 0.92)
   const l = -w * 0.5,
@@ -257,10 +263,13 @@ export function barrier(g: Batch, x: number, z: number, yaw: number, w = 2.65) {
       prints.curfew
     )
   g.surface = surface.render
+  g.endProp()
+  return id
 }
 
 export function occupationFence(g: Batch, x: number, z: number, yaw: number, w: number, sign?: Tile) {
   g.frame(x, z, yaw)
+  g.beginProp('fence')
   g.solid(0, 0, w, 0.15, 2.34, 'metal')
   g.pool(0, 0, w * 1.6, 1.98)
   g.surface = surface.metal
@@ -285,10 +294,12 @@ export function occupationFence(g: Batch, x: number, z: number, yaw: number, w: 
   }
   g.panel(0, 0.72, 0.066, w, 0.135, prints.cordon)
   g.surface = surface.render
+  g.endProp()
 }
 
 export function shelter(g: Batch, x: number, z: number, yaw: number, w = 5.5, d = 4) {
   g.frame(x, z, yaw)
+  const id = g.beginProp('shelter')
   g.pool(0, 0, w * 1.54, d * 1.74)
   const l = -w * 0.5,
     r = w * 0.5,
@@ -357,6 +368,8 @@ export function shelter(g: Batch, x: number, z: number, yaw: number, w = 5.5, d 
     g.box(u, 0.33, b + 0.43, 0.87, 0.66, 0.72, 0x655444)
     g.panel(u, 0.41, b + 0.8, 0.27, 0.25, prints.ration)
   }
+  g.endProp()
+  return id
 }
 
 // An original burned-out compact. The cabin is hollow, with torn pillars,
@@ -364,8 +377,9 @@ export function shelter(g: Batch, x: number, z: number, yaw: number, w = 5.5, d 
 export function wreck(g: Batch, x: number, z: number, yaw: number, paint = 0x764736, burning = false) {
   const rnd = rngAt(x, z)
   g.frame(x, z, yaw)
-  g.pool(0, 0, 3.8, 6.64)
   ground(g, 0, 0, 3.71, 6.17, 0.019, prints.scorch)
+  const id = g.beginProp('wreck')
+  g.pool(0, 0, 3.8, 6.64)
   g.solid(0, 0, 1.83, 4.27, 1.38, 'wreck')
   g.surface = surface.metal
   g.box(0, 0.31, 0, 1.64, 0.24, 4.08, 0x302a26, true)
@@ -440,13 +454,16 @@ export function wreck(g: Batch, x: number, z: number, yaw: number, paint = 0x764
       )
   }
   g.surface = surface.render
+  g.endProp()
   scattered(g, x, z, 5.2, 6.4, 49)
+  return id
 }
 
 // Tall weathered containers fill the old loading bays. Separate prismatic
 // boards and hinges keep their silhouettes readable against the light.
 export function skip(g: Batch, x: number, z: number, yaw: number) {
   g.frame(x, z, yaw)
+  g.beginProp('bin')
   g.pool(0, 0, 2.86, 2.2)
   g.solid(0, 0, 1.72, 1.04, 1.38, 'metal')
   g.surface = surface.metal
@@ -463,6 +480,7 @@ export function skip(g: Batch, x: number, z: number, yaw: number) {
   g.panel(0.14, 0.81, 0.47, 0.36, 0.48, prints.curfew)
   g.panel(-0.32, 0.56, 0.475, 0.25, 0.32, prints.ration)
   g.surface = surface.render
+  g.endProp()
 }
 
 // Short sections of broken kerb sit on the painted road joint. Their highest

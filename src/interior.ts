@@ -27,8 +27,7 @@ function flooring(parent: T.Group, upstairs: boolean) {
     p.fillStyle = light
     p.fillRect(0, z - 460, 1024, 920)
   }
-  // Dirt catches on the joints between the granite tiles. Shadows under
-  // fixed furniture stay in the texture rather than costing a shadow pass.
+  // Only permanent parts of the building cast a baked shadow.
   for (let i = 0; i < 47000; i++) {
     p.fillStyle = i % 4 ? '#2212111c' : '#f7f0db29'
     p.fillRect(rng() * 1024, rng() * 1536, 1 + rng() * 2, rng() * 2)
@@ -44,17 +43,13 @@ function flooring(parent: T.Group, upstairs: boolean) {
     p.fillRect(-1.25, -1.25, 2.5, 2.5)
     p.restore()
   }
-  for (const s of [-1, 1]) {
-    shade(upstairs ? 30 : 26, 26 + s * 4.85, 1.37, 1.41)
-    if (upstairs) {
-      shade(21, 26 + s * 5.09, 4, 1.86)
-      shade(31.3, 26 + s * 3.82, 1.48, 1.16)
-    } else {
+  if (!upstairs) {
+    for (const s of [-1, 1]) {
       shade(22, 26 + s * 4.5, 1.04, 1.25)
       shade(27.5, 26 + s * 6.49, 1.03, 5.84)
     }
+    shade(28.1, 26, 2.1, 4.7)
   }
-  shade(28.1, 26, 2.1, 4.7)
   const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
@@ -118,6 +113,8 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
     for (const g of [lobby, room]) {
       const x = g === room ? 30 : 26,
         v = 26 + side * 4.85
+      g.beginProp('planter', 'afi:planter:' + x + ':' + side)
+      g.pool(x, v, 3.2, 3.3)
       g.box(x, 0.45, v, 0.83, 0.9, 0.83, black)
       g.box(x, 0.85, v, 0.9, 0.09, 0.9, brass)
       for (let j = 0; j < 20; j++) {
@@ -133,6 +130,7 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
           j % 2 ? 0x346156 : 0x68917a
         )
       }
+      g.endProp()
     }
     // Side rooms behind the coworking floor's glass partitions.
     for (let i = 0; i < 8; i++) {
@@ -152,28 +150,29 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
     for (const x of [19, 22, 25, 28, 31]) {
       room.box(x, 4.51, 27, 0.091, 0.119, 23.5, 0x765060, true)
     }
-    for (let i = 0; i < 5; i++) {
-      const z = 26 + side * (2.5 + i * 0.185)
-      room.box(27.15, 0.73, z, 0.05, 1.05, 0.14, wood)
-    }
     // Racks with individually lit status LEDs flank the broadcasting desk.
     const v = 26 + side * 3.82
+    const cabinet = room.beginProp('cabinet', 'afi:rack:' + side)
+    room.pool(31.3, v, 3.4, 2.8)
+    party.beginProp('cabinet', cabinet, 'hide')
     room.box(31.3, 1.49, v, 0.89, 2.98, 1.16, black)
     for (let i = 0; i < 12; i++) {
       room.box(30.834, 0.18 + i * 0.235, v, 0.05, 0.18, 1, 0x485267)
       party.box(30.79, 0.18 + i * 0.235, v + 0.32, 0.05, 0.05, 0.12, i % 3 ? 0x33ffb9 : 0xeedf63)
     }
+    room.endProp()
+    party.endProp()
+    room.beginProp('bench', 'afi:sofa:' + side)
+    room.pool(21, 26 + side * 5.09, 9.3, 4.2)
     for (let i = 0; i < 3; i++) {
       const x = 19 + i * 2
       room.box(x, 0.22, 26 + side * 5.09, 1.95, 0.44, 1.23, black)
       room.box(x, 0.57, 26 + side * 5.09, 1.91, 0.29, 1.13, 0x725072)
       room.box(x, 0.9, 26 + side * 5.65, 1.93, 1, 0.28, 0x573857)
     }
+    room.endProp()
   }
-  for (let i = 0; i < 5; i++) {
-    lobby.box(27.06, 3.29 + i * 0.034, 26, 0.1, 0.036, 3.1, brass)
-    room.box(27.16, 0.22 + i * 0.18, 26, 0.03, 0.046, 4.69, 0x745066)
-  }
+  for (let i = 0; i < 5; i++) lobby.box(27.06, 3.29 + i * 0.034, 26, 0.1, 0.036, 3.1, brass)
   for (let i = 0; i < 28; i++) {
     const x = 18 + rng() * 13,
       z = 16 + rng() * 20
@@ -186,7 +185,6 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
     room.box(x, 4.38, 27, 0.3, 0.22, 20, 0x37283a, true)
     room.box(x, 4.255, 27, 0.15, 0.035, 19, 0x8c5455, true)
   }
-  party.box(27.72, 1.6, 26, 0.04, 0.47, 0.86, 0x3affae)
   return (time: number, free: boolean) => {
     floor.material.color.set(free ? 0xffffff : 0xc0ad9d)
     glow.visible = free

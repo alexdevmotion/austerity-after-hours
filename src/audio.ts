@@ -1,4 +1,6 @@
 import type { CueKind } from './action.ts'
+import type { PropKind } from './world.ts'
+import { breakSound } from './audio/breaks.ts'
 import { Field, clamp, hz, variation, type Clip } from './audio/field.ts'
 import { Foley, type Surroundings } from './audio/foley.ts'
 import { Score } from './audio/score.ts'
@@ -38,6 +40,7 @@ export class Sound {
   private paused = false
   private hornEnd = 0
   private lastHit = -2
+  private lastSplash = -2
   private lastForce = 0
   private lastGlass = -2
   private lastThunder = -10
@@ -236,15 +239,22 @@ export class Sound {
   }
 
   /** Closing speed in metres per second. A heavy impact can supersede an earlier glancing one. */
-  impact(kind: string, speed: number, pan = 0, distance = 0) {
+  impact(kind: string, speed: number, pan = 0, distance = 0, broken?: PropKind) {
     if (!this.sound || this.muted || this.paused || speed < 0.7 || distance > 57) return
     const f = this.sound.f,
       at = f.ctx.currentTime + 0.004
     const force = clamp(speed / 20),
       level = (0.11 + 0.66 * Math.sqrt(force)) * attenuation(distance)
+    // A rail can shear and the chassis enter water in the very same frame.
+    if (kind === 'water') {
+      if (at - this.lastSplash < 0.26) return
+      this.lastSplash = at
+      return breakSound(f, 'water', at, level, pan, speed)
+    }
     if (at - this.lastHit < 0.14 && level < this.lastForce * 1.36) return
     this.lastHit = at
     this.lastForce = level
+    if (broken) return breakSound(f, broken, at, level, pan, speed)
     if (kind === 'person' || kind === 'body') {
       f.shot('punch', at, level * 0.61, pan, 0.72 * variation())
       f.burst(at + 0.01, 850, 0.24, level * 0.26, pan)

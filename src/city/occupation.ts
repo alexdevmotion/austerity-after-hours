@@ -1,6 +1,6 @@
-import { distance, garage, kiosks, sites, start, type Box } from '../world'
-import { random } from './atlas'
-import { Batch, surface, type Vec } from './batch'
+import { distance, garage, kiosks, sites, start, type Box } from '../world.ts'
+import { random } from './atlas.ts'
+import { Batch, surface, type Vec } from './batch.ts'
 import {
   barrel,
   barrier,
@@ -12,11 +12,13 @@ import {
   skip,
   weeds,
   wreck,
-} from './debris'
-import { prints } from './posters'
-import { relay } from './transmitters'
+} from './debris.ts'
+import { prints } from './posters.ts'
+import { relay } from './transmitters.ts'
+import { lampAnchor } from './street.ts'
+import { mallMarquee } from './cotroceni.ts'
 
-export type Fire = { x: number; z: number; size: number }
+export type Fire = { x: number; z: number; size: number; prop?: string }
 const quarter = Math.PI / 2
 const missions = [...kiosks, ...Object.values(sites), garage, start]
 
@@ -48,15 +50,16 @@ function gate(g: Batch, fires: Fire[]) {
   weeds(g, -290.82, 232.8, 0.26)
   // Leave the doorway and the short path to the server clear of fire.
   skip(g, -285.63, 233.7, -1.62)
-  barrel(g, -286.21, 230.45)
-  fires.push({ x: -286.21, z: 230.45, size: 0.76 })
+  const drum = barrel(g, -286.21, 230.45)
+  fires.push({ x: -286.21, z: 230.45, size: 0.76, prop: drum })
   scattered(g, -286.1, 232.88, 2.18, 4, 43)
   weeds(g, -286.49, 233.55, 0.61)
-  barrier(g, -291.52, 219.88, quarter - 0.06, 2.7)
+  const quarantine = barrier(g, -291.52, 219.88, quarter - 0.06, 2.7)
   barrier(g, -291.45, 215.94, quarter + 0.08, 2.34)
   weeds(g, -291.17, 217.91, 0.56)
   weeds(g, -291.29, 215.02, 0.37)
   g.frame(-291.56, 219.82)
+  g.beginProp('barrier', quarantine)
   g.surface = surface.metal
   g.box(0, 1.61, 0, 0.074, 1.66, 0.08, 0x654733)
   g.solid(0, 0, 0.078, 0.084, 2.44, 'metal')
@@ -64,6 +67,7 @@ function gate(g: Batch, fires: Fire[]) {
   g.panel(0, 2.01, 0.058, 1.31, 0.53, prints.quarantine)
   g.panel(0, 2.01, -0.058, -1.31, 0.53, prints.quarantine, 0xd7bda0)
   g.surface = surface.render
+  g.endProp()
   // Bent sockets on the defaced right-hand façade and the first improvised grid.
   g.frame(-284.43, 233.77, -quarter)
   g.panel(0, 1.19, 0.013, 1.22, 1.74, prints.curfew)
@@ -75,15 +79,19 @@ function gate(g: Batch, fires: Fire[]) {
   sag(g, [-313, 12.7, 218], [-284.31, 9.43, 215.7], 1.28, 0.022)
   sag(g, [-313, 12.1, 217.6], [-284.31, 9.51, 215.9], 1.85, 0.024)
   sag(g, [-313, 11.99, 217.6], [-284.31, 9.29, 219.2], 0.96, 0.018)
+  g.suspend([lampAnchor(-307.91, 216.64)])
   sag(g, [-313, 6.3, 228], [-307.91, 6.39, 216.64], 1.23, 0.019)
+  g.endProp()
+  g.suspend([lampAnchor(-292.06, 216.64)])
   sag(g, [-292.06, 6.36, 216.64], [-285.8, 7.4, 231.1], 1.04, 0.024)
+  g.endProp()
   for (let i = 0; i < 5; i++) {
     const u = -311 + i * 0.36
     g.strut([u, 11.41 - i * 0.11, 217.51], [u + 0.11, 10.82 - i * 0.18, 217.51], 0.019, 0x222522)
   }
   // Burnt commuter cars against the opposite façades and a small salvage fire.
-  wreck(g, -308.69, 215.66, 0.093, 0x725244, true)
-  fires.push({ x: -308.82, z: 214.06, size: 1.75 })
+  const car = wreck(g, -308.69, 215.66, 0.093, 0x725244, true)
+  fires.push({ x: -308.82, z: 214.06, size: 1.75, prop: car })
   barrier(g, -308.16, 220.2, quarter - 0.22)
   collapse(g, -311.51, 217.13, 0.03, 2.48, 5, 1.48)
   weeds(g, -310.16, 218.11, 0.61)
@@ -97,7 +105,13 @@ function gate(g: Batch, fires: Fire[]) {
 function mall(g: Batch, fires: Fire[]) {
   // AFI's loading court is now a relief queue and temporary power station.
   for (const x of [-266, -259, -233]) {
-    shelter(g, x, 188.03, x === -233 ? -0.055 : 0.02, 5.2, 3.6)
+    const tent = shelter(g, x, 188.03, x === -233 ? -0.055 : 0.02, 5.2, 3.6)
+    if (x === -266) {
+      g.frame()
+      g.beginProp('shelter', tent, 'wire', [mallMarquee])
+      sag(g, [-282.81, 6.14, 181.51], [-269, 3.21, 187.47], 1.4)
+      g.endProp()
+    }
     barrel(g, x - 2.27, 190.41, 0.84, 0.27)
     scattered(g, x, 190, 6.83, 2.76, 31)
   }
@@ -105,34 +119,38 @@ function mall(g: Batch, fires: Fire[]) {
     occupationFence(g, x, 189, 0, 6.3, x === -253 ? prints.relief : prints.quarantine)
   for (let i = 0; i < 4; i++) barrier(g, -270 + i * 3.48, 190.96, i * 0.025)
   skip(g, -278.2, 184.69, 0.13)
-  wreck(g, -290.65, 183.65, Math.PI - 0.13, 0x4d635f, true)
-  fires.push({ x: -290.85, z: 185.14, size: 1.6 })
+  const east = wreck(g, -290.65, 183.65, Math.PI - 0.13, 0x4d635f, true)
+  fires.push({ x: -290.85, z: 185.14, size: 1.6, prop: east })
   weeds(g, -289.83, 186.13, 0.63)
   collapse(g, -282.59, 181.6, 0.09, 4, 2.32, 1.09)
   barrier(g, -287.91, 188.43, -0.14)
   // The emergency signage is deliberately lower than the original mall sign.
   g.frame(-283.6, 180.8, -0.35)
+  g.beginProp('sign', mallMarquee)
   g.panel(-1.32, 3.28, 0.36, 5.31, 1.38, prints.quarantine)
   g.box(-1.32, 3.28, 0.28, 5.53, 1.55, 0.1, 0x3e322b)
+  g.endProp()
   g.frame()
+  g.beginProp('sign', mallMarquee, 'wire', ['lamp:' + lampAnchor(-292.04, 183.33)])
   sag(g, [-288.1, 7.44, 179.75], [-292.04, 6.32, 183.33], 1.1)
-  sag(g, [-282.81, 6.14, 181.51], [-269, 3.21, 187.47], 1.4)
+  g.endProp()
   collapse(g, -311.39, 184.63, -0.17, 3.16, 5.5, 2.62)
   collapse(g, -315.17, 188.5, -0.05, 6.4, 2.73, 2.1)
-  fires.push({ x: -317.66, z: 190.6, size: 2.38 })
   weeds(g, -309.33, 188.06, 0.58)
-  wreck(g, -319.27, 190.78, -quarter + 0.09, 0x685748, true)
+  const west = wreck(g, -319.27, 190.78, -quarter + 0.09, 0x685748, true)
+  fires.push({ x: -317.66, z: 190.6, size: 2.38, prop: west })
   barrel(g, -308.78, 179.1, 0.94, 0.33)
   g.frame(-313, 183.6, quarter)
   g.panel(0, 2.38, 0.16, 4.7, 2.21, prints.wall)
 }
 
-function refuge(g: Batch, x: number, z: number) {
+function refuge(g: Batch, fires: Fire[], x: number, z: number) {
   for (const s of [-1, 1]) {
     shelter(g, x + 21 * s, z - 6, -s * quarter, 5.9, 4)
     shelter(g, x + 21 * s, z + 1, -s * quarter, 5.9, 4)
     occupationFence(g, x + 18 * s, z + 8, -s * quarter, 5.4, prints.cordon)
-    barrel(g, x + 17 * s, z - 6.94)
+    const drum = barrel(g, x + 17 * s, z - 6.94)
+    if (s > 0) fires.push({ x: x + 17, z: z - 6.94, size: 0.79, prop: drum })
     scattered(g, x + 16 * s, z, 5.13, 13.07, 59)
     for (let i = 0; i < 4; i++) barrier(g, x + s * (8.4 + i * 3.58), z - 14, 0.03 * i)
   }
@@ -170,8 +188,7 @@ export function occupation(g: Batch, solids: Box[], fires: Fire[], cx: number, c
     return
   }
   if ((cx === -250 && cz === -50) || (cx === 150 && cz === -150)) {
-    refuge(g, cx, cz)
-    fires.push({ x: cx + 17, z: cz - 6.94, size: 0.79 })
+    refuge(g, fires, cx, cz)
   }
   // Keep authored areas and heavy scenery clear of story interactions and
   // ordinary street furniture. The test only runs during district construction.
@@ -222,13 +239,14 @@ export function occupation(g: Batch, solids: Box[], fires: Fire[], cx: number, c
     if (chance < 0.21 && available(x, z, 1.63)) {
       const lit = rnd() < 0.37
       const a = yaw + quarter + (rnd() - 0.5) * 0.24
-      wreck(g, x, z, a, [0x614738, 0x444c4c, 0x4e4934, 0x7d653e][side], lit)
-      if (lit) fires.push({ x: x - 1.42 * Math.sin(a), z: z - 1.42 * Math.cos(a), size: 1.28 + rnd() * 0.61 })
+      const prop = wreck(g, x, z, a, [0x614738, 0x444c4c, 0x4e4934, 0x7d653e][side], lit)
+      if (lit)
+        fires.push({ x: x - 1.42 * Math.sin(a), z: z - 1.42 * Math.cos(a), size: 1.28 + rnd() * 0.61, prop })
     } else if (chance < 0.43 && available(x, z, 1.22)) {
       barrier(g, x, z, yaw + (rnd() - 0.5) * 0.29)
     } else if (chance < 0.54 && available(x, z, 0.58)) {
-      barrel(g, x, z)
-      fires.push({ x, z, size: 0.62 + rnd() * 0.31 })
+      const prop = barrel(g, x, z)
+      fires.push({ x, z, size: 0.62 + rnd() * 0.31, prop })
     } else if (chance < 0.69 && available(x, z, 1.02)) skip(g, x, z, yaw)
     else if (chance < 0.84) {
       const u = (rnd() - 0.5) * 54

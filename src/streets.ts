@@ -200,7 +200,7 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
   function place(model: { root: T.Object3D }, a: Actor, p: Point, range: number) {
     const show = (model.root.visible = a.active && distance(a, p) < range)
     if (show) {
-      model.root.position.set(a.x, a.lift, a.z)
+      model.root.position.set(a.x, a.lift - a.sink, a.z)
       model.root.rotation.set(0, a.yaw, a.fall?.roll ?? 0, 'YXZ')
     }
     return show
@@ -213,11 +213,11 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
       if (a.tumble) {
         dummy.rotation.set(a.tumble.tilt, a.yaw, 0, 'YXZ')
         dummy.rotateY(a.tumble.spin)
-        dummy.position.set(a.x, a.lift + a.height * 0.5, a.z)
+        dummy.position.set(a.x, a.lift + a.height * (0.5 - a.immersion * 0.62), a.z)
         dummy.translateY(-cargoSpecs[a.kind as Cargo][2] * 0.5)
       } else {
         dummy.rotation.set(0, a.yaw, a.reaction * Math.sin(13 * time) * 0.27, 'YXZ')
-        dummy.position.set(a.x, a.reaction * 0.097, a.z)
+        dummy.position.set(a.x, a.reaction * 0.097 - a.immersion * a.height * 0.62, a.z)
       }
       dummy.updateMatrix()
       mesh.setMatrixAt(mesh.count++, dummy.matrix)
@@ -236,7 +236,7 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
         const person = walkers[i],
           p = exit.pose(car)
         person.root.visible = true
-        person.root.position.set(p.x, p.y, p.z)
+        person.root.position.set(p.x, p.y - exit.seat * car.sink - (1 - exit.seat) * a.sink, p.z)
         person.root.rotation.y = p.yaw
         person.animate(time + phase, 0, false, false, 0, {
           seat: exit.seat,
@@ -248,7 +248,10 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
         return
       }
       if (place(walkers[i], a, player, 95))
-        walkers[i].animate(time + phase, a.speed, dancing, false, a.reaction, { down: a.down })
+        walkers[i].animate(time + phase, a.speed, dancing, false, a.reaction, {
+          down: a.down,
+          immersion: a.immersion,
+        })
     })
     traffic.trams.forEach(({ actor: a }, i) => {
       if (place(trams[i], a, player, 214)) trams[i].animate(time, a.speed, 0, a.speed < 8, a.damage, true)
@@ -273,7 +276,11 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
             a.hp > 0 && traffic.dispatch.units.includes(a)
           )
       } else if (place(officers[i], a, player, 97))
-        officers[i].animate(time + i, a.speed, false, false, a.reaction, { down: a.down, punch: a.punch })
+        officers[i].animate(time + i, a.speed, false, false, a.reaction, {
+          down: a.down,
+          punch: a.punch,
+          immersion: a.immersion,
+        })
     })
   }
 }

@@ -1,5 +1,5 @@
-import { type Actor, type Physics, type Cargo } from './physics.ts'
-import { afi, distance, garage, kiosks, sites, start, type Box, type Pose } from './world.ts'
+import type { Actor, Physics, Cargo } from './physics.ts'
+import { afi, distance, garage, kiosks, sites, start, type Box, type Pose, type PropKind } from './world.ts'
 
 export const lamps: [number, number, number, number][] = []
 for (let a = -4; a <= 4; a++)
@@ -27,6 +27,12 @@ export const facade: Box[] = [
   { x: 25, z: 39.5, w: 18, d: 1 },
   { x: 33.5, z: 27, w: 1, d: 26 },
 ]
+// Leave a metre of walking space beside the north sofa.
+export const workDesks = [
+  { x: 26.5, z: 18 },
+  { x: 26.5, z: 20 },
+  { x: 22, z: 36 },
+]
 const inside = (x: number, z: number, w: number, d: number, height = 4.8, floor = 0, kind = 'metal'): Box => ({
   ...afi(x, z),
   w,
@@ -35,6 +41,7 @@ const inside = (x: number, z: number, w: number, d: number, height = 4.8, floor 
   floor,
   kind,
 })
+const fitting = (id: string, kind: PropKind, box: Box): Box => ({ ...box, prop: { id, kind } })
 export const houseWalls: Box[] = [
   // Shutter slats, notices and mullions stand proud of the west wall.
   // Keep the corridor edge fixed and extend just the pavement side.
@@ -43,24 +50,26 @@ export const houseWalls: Box[] = [
     return inside(b.x - trim / 2, b.z, b.w + trim, b.d, 42, -1, 'glass')
   }),
   ...[14.3, 20, 23.9, 28.1, 32, 36, 39.7].map((z) => inside(15.84, z, 0.52, 0.45)),
-  ...[21.2, 30.8].map((z) => inside(14.47, z, 0.14, 0.14, 3.68)),
+  ...[21.2, 30.8].map((z) => fitting('afi:canopy:' + z, 'pole', inside(14.47, z, 0.14, 0.14, 3.68))),
   inside(14.98, 17.26, 1.43, 4.52, 2.2),
   inside(28.1, 26, 1.68, 6),
-  inside(24, 19, 3, 4, 1),
-  inside(22, 36, 6, 1.51, 1.2),
+  fitting('afi:storage', 'cabinet', inside(24, 19, 3, 4, 1)),
+  fitting('afi:bench', 'bench', inside(22, 36, 6, 1.51, 1.2, 0, 'wood')),
   ...[21.5, 30.5].map((z) => inside(22, z, 0.62, 0.62)),
   inside(16.6, 26, 1.05, 4, 4.8, 1),
-  inside(28, 26, 1.7, 6.16, 1.7, 1),
-  ...[18, 20, 36].map((z) => inside(z === 36 ? 22 : 24, z, 3, 1.36, 1.47, 1)),
+  fitting('reception', 'cabinet', inside(28, 26, 1.7, 6.16, 1.875, 1)),
+  ...workDesks.map(({ x, z }) => fitting('afi:desk:' + z, 'bench', inside(x, z, 3, 1.36, 1.53, 1, 'wood'))),
   ...[-1, 1].flatMap((side) => [
     inside(27.5, 26 + side * 6.49, 0.22, 6.8),
-    inside(26, 26 + side * 4.85, 0.9, 0.9, 1.26),
-    inside(30, 26 + side * 4.85, 0.9, 0.9, 1.26, 1),
-    inside(31.3, 26 + side * 3.82, 0.89, 1.16, 2.98, 1),
-    inside(21, 26 + side * 5.09, 5.95, 1.45, 0.94, 1),
+    fitting('afi:planter:26:' + side, 'planter', inside(26, 26 + side * 4.85, 0.9, 0.9, 1.26)),
+    fitting('afi:planter:30:' + side, 'planter', inside(30, 26 + side * 4.85, 0.9, 0.9, 1.26, 1)),
+    fitting('afi:rack:' + side, 'cabinet', inside(31.3, 26 + side * 3.82, 0.89, 1.16, 2.98, 1)),
+    fitting('afi:sofa:' + side, 'bench', inside(21, 26 + side * 5.09, 5.95, 1.45, 0.94, 1, 'wood')),
   ]),
-  ...kiosks.map((p) => ({ ...p, w: 1.34, d: 0.76, height: 2.4, kind: 'metal' })),
-  { ...sites.tower, w: 1.65, d: 0.75, height: 2, kind: 'metal' },
+  ...kiosks.map((p, i) =>
+    fitting('relay:' + i, 'cabinet', { ...p, w: 1.34, d: 0.76, height: 2.4, kind: 'metal' })
+  ),
+  fitting('tvr', 'cabinet', { ...sites.tower, w: 1.65, d: 0.75, height: 2, kind: 'metal' }),
   ...lamps.map(([x, z], lamp) => ({ lamp, x, z, w: 0.22, d: 0.22, height: 6.5, kind: 'metal' })),
 ]
 

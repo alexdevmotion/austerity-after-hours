@@ -4,6 +4,9 @@ Enter the game to start audio. A click or keypress at the title gives the browse
 
 ## What to listen for
 
+- Take one side of the car off the asphalt. Tyre noise changes on gravel and long grass, and the spray turns to a displacing wake in the shallows. Walk into the river to hear the footfalls change again.
+- A broken tree cracks and rustles. A snapped signal spits electrical arcs. Barriers and stalls have separate impact sounds. The force and direction of the hit affect the sound in the stereo field.
+
 - A four-note station call accompanies the opening. The Ministry airs six original Romanian addresses through street loudspeakers, including the order to surrender the yellow Dacia and an interrupted transmission.
 - Listen for eighteen satirical notices between conversations. Try the horn on a quiet stretch, run through the city or visit Obor, Gara de Nord, Cotroceni and Piața Victoriei. Each of the six performance cars also provokes a different reaction. Short captions follow the announcements. Urgent messages can interrupt them, and liberation silences the Ministry.
 - At the counter, seven clicks feed the ticket through the printer. The stamp lands a quarter of a second later.

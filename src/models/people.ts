@@ -9,6 +9,7 @@ import { vehicleFor, doorSpace } from '../fleet.ts'
 type Role = 'ilie' | 'alex' | 'nicu' | 'builder' | 'citizen' | 'inspector'
 export type PersonAction = {
   jump?: number
+  immersion?: number
   punch?: number
   aim?: number
   /** Camera pitch in radians, positive down. */
@@ -308,9 +309,9 @@ function pulseStance(actor: T.Object3D) {
   return { restore, apply }
 }
 
-// The same transfer clock runs in reverse on exit. Work in the chassis frame,
-// so hinge and foot targets move with the car, including at the passenger door.
-function boardingRig(actor: T.Object3D) {
+// A two-link rig places arms and legs relative to the moving chassis during
+// transfers, or keeps the hands above the waterline when crossing a channel.
+function limbRig(actor: T.Object3D) {
   const path = [new Transfer(true, -1, []), new Transfer(true, 1, [])]
   const origin = { x: 0, z: 0, yaw: 0, style: 0 }
   const up = new T.Vector3(0, 1, 0)
@@ -392,9 +393,28 @@ function boardingRig(actor: T.Object3D) {
     if (shoe) c.quaternion.slerp(frame.invert().multiply(foot), weight)
     else rotate(c, delta)
   }
-  function apply(t: number, side: number, style: number, doorAngle?: number, passenger = false) {
+  function capture() {
     for (const [b, q] of source) q.copy(b.quaternion)
     posed = true
+  }
+  function wade(weight: number, cycle: number, time: number, move: number) {
+    capture()
+    const stroke = Math.sin(cycle * 2 * Math.PI) * move
+    spine.rotateX(weight * move * 0.08)
+    head.rotateX(-weight * move * 0.07)
+    for (let i = 0; i < 2; i++) {
+      const sign = i === 0 ? 1 : -1
+      point.set(
+        sign * (0.49 + 0.043 * Math.cos(cycle * 2 * Math.PI) * move),
+        1.18 + sign * stroke * 0.071 + 0.027 * Math.sin(time * 2.7 + sign),
+        0.26 + sign * stroke * 0.182
+      )
+      pole.set(sign * 0.46, -0.57, -0.8)
+      solve(limbs[i].arm, weight, false)
+    }
+  }
+  function apply(t: number, side: number, style: number, doorAngle?: number, passenger = false) {
+    capture()
     const outside = side < 0 ? 0 : 1,
       inside = 1 - outside
     const transfer = path[outside]
@@ -481,7 +501,7 @@ function boardingRig(actor: T.Object3D) {
       solve(limbs[i].leg, rise(0, 0.055) * (1 - rise(0.682, 0.801)), true)
     }
   }
-  return { restore, apply }
+  return { restore, apply, wade }
 }
 
 const extras = ['worker', 'ana', 'commuter', 'ema', 'anton', 'vera', 'doru']
@@ -535,7 +555,7 @@ export function makePerson(role: Role, seed = 0) {
   const hand = actor.getObjectByName('RightHand')!
   const cuff = hero ? induction(hand) : undefined
   const stance = hero ? pulseStance(actor) : undefined
-  let boarding: ReturnType<typeof boardingRig> | undefined
+  let rig: ReturnType<typeof limbRig> | undefined
   const emitter = cuff?.emitter ?? hand
   const mixer = new T.AnimationMixer(actor)
   const actions = new Map<string, T.AnimationAction>()
@@ -607,7 +627,7 @@ export function makePerson(role: Role, seed = 0) {
     turnLegs += (clamp(heading, -1.13, 1.13) - turnLegs) * rate
     const advance = 0.5 * dt * freq * move
     if (advance) cycle = (cycle + (reverse ? 1 - advance : advance)) % 1
-    boarding?.restore()
+    rig?.restore()
     stance?.restore()
     const talk = mara || role === 'alex' || role === 'nicu' ? smooth(Math.sin(t * 0.86), 0.24, 0.91) * 0.55 : 0
     for (const a of actions.values()) a.enabled = false
@@ -659,8 +679,11 @@ export function makePerson(role: Role, seed = 0) {
     actor.position.set(0, -turn * 0.07, 0)
     const phase = action.doorPhase
     if (phase !== undefined && phase > 0 && phase < 1 && !fall) {
-      boarding ??= boardingRig(actor)
-      boarding.apply(phase, side, action.vehicle ?? 0, action.doorAngle, action.passenger)
+      rig ??= limbRig(actor)
+      rig.apply(phase, side, action.vehicle ?? 0, action.doorAngle, action.passenger)
+    } else if (!carry && !point && (action.immersion ?? 0) > 0.4 && amount > 0) {
+      rig ??= limbRig(actor)
+      rig.wade(amount * smooth(action.immersion!, 0.4, 0.98), cycle, t, move)
     }
     footprint.visible = !air && sit < 0.7
     footprint.scale.set(1.14 + fall * 0.38, 1, 0.86 + fall * 1.4)

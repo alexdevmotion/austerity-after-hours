@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { random } from '../city/atlas.ts'
-import type { Batch } from '../city/batch.ts'
+import { tagProp, type Batch } from '../city/batch.ts'
 
 // Veneer and scuffed paint in the office are much finer than the exposed
 // concrete on the street. Project the grain in metres, across adjoining slats.
@@ -79,6 +79,22 @@ function terminal(office: T.Group, room: Batch) {
       896
     )
   })
+  // The wall sign stays up when the desk, monitor and trim are knocked over.
+  const desk = room.beginProp('cabinet', 'reception')
+  room.pool(28, 26, 4.9, 10.8)
+  room.box(28, 0.61, 26, 1.55, 1.22, 6, 0x22262b, true)
+  room.box(28, 1.24, 26, 1.7, 0.1, 6.16, 0x664630, true)
+  room.box(27.2, 0.78, 26, 0.06, 0.12, 6, 0xff3752)
+  room.box(27.88, 1.58, 26, 0.22, 0.59, 1, 0x241d35, true)
+  room.box(27.731, 1.596, 26, 0.079, 0.52, 0.925, 0x151d21)
+  for (let i = 0; i < 5; i++) {
+    room.box(27.165, 0.22 + i * 0.18, 26, 0.03, 0.046, 4.69, 0x745066)
+    for (const side of [-1, 1]) {
+      const z = 26 + side * (2.5 + i * 0.125)
+      room.box(27.175, 0.73, z, 0.05, 1.05, 0.14, 0xb87854)
+    }
+  }
+  room.endProp()
   const displays = [false, true].map((live) =>
     panel(office, 27.688, 1.596, 26, 0.853, 0.459, 448, (p) => {
       p.fillStyle = live ? '#061d21' : '#290f0f'
@@ -105,6 +121,7 @@ function terminal(office: T.Group, room: Batch) {
     strip.setMatrixAt(5 + i, matrix.makeTranslation(27.135, 0.262, 24 + i))
   }
   office.add(strip)
+  for (const light of [...displays, strip]) tagProp(light, desk, 'hide')
   return (time: number, live: boolean) => {
     title.material.color.setScalar(live ? 1.32 : 0.49)
     displays[+live].visible = true

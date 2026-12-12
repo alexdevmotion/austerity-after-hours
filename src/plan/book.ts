@@ -52,10 +52,10 @@ export const mapView = `
     <header><span class="caps"><i></i> București &nbsp; / &nbsp; Arhiva subterană</span><h2>Planul cincinal</h2></header>
     <div id="tabs">${pages.map((p, i) => '<button data-map="' + p + '"><kbd>' + ['L', 'V', 'O', '0'][i] + '</kbd> ' + titles[i] + '</button>').join('')}</div>
     <div id="pages"></div>
-    <div id="task-line"><button data-map="back"><kbd>M</kbd> Back to city</button><span>Click a street for GPS · Right-click to clear</span></div>
+    <div id="task-line"><button data-map="back"><kbd>M</kbd> Back to city</button><span>Click a road or trail · Right-click to clear</span></div>
   </aside>
   <div id="atlas">
-    <canvas width="1440" height="1440" id="cityMap" aria-label="Bucharest street map with numbered activity sites and police positions"></canvas>
+    <canvas width="1440" height="1440" id="cityMap" aria-label="Bucharest roads and riverside trails with numbered activity sites and police positions"></canvas>
     <div id="legend"><span>◆ Story</span><span>01 Street job</span><span>● GPS</span><span>● Miliția</span></div>
   </div>
   <section id="replay" hidden></section>
@@ -374,7 +374,7 @@ export class FieldBook {
     player.hidden = !watching
     set('task-line').lastElementChild!.textContent = watching
       ? 'Pick another tape or eject to see the map.'
-      : 'Click a street for GPS · Right-click to clear'
+      : 'Click a road or trail · Right-click to clear'
     if (watching) {
       player.innerHTML =
         '<header><b>VHS</b> &nbsp; Arhiva subterană &nbsp; / &nbsp; 0' +

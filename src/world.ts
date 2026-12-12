@@ -1,11 +1,37 @@
 export type Point = { x: number; z: number }
 export type Pose = Point & { yaw: number }
+export type PropKind =
+  | 'tree'
+  | 'pole'
+  | 'signal'
+  | 'bench'
+  | 'shelter'
+  | 'bin'
+  | 'fence'
+  | 'barrier'
+  | 'wreck'
+  | 'rubble'
+  | 'stall'
+  | 'barrel'
+  | 'rail'
+  | 'sign'
+  | 'planter'
+  | 'cabinet'
+  | 'bollard'
+  | 'glass'
+  | 'monument'
+  | 'crate'
+/** Fixtures sharing this identity detach as one assembly. */
+export type Scenery = { id: string; kind: PropKind }
 export type Box = Point & {
   w: number
   d: number
   yaw?: number
   kind?: string
+  prop?: Scenery
+  lamp?: number
   height?: number
+  lift?: number
   floor?: number
 }
 /** Local +X is right and local -Z is forward, in metres. */
@@ -45,6 +71,12 @@ export const race = [
   pos(0, 200),
 ]
 export function district({ x, z }: Point) {
+  if (Math.max(Math.abs(x), Math.abs(z)) > 412) {
+    if (Math.abs(x) > Math.abs(z))
+      return Math.abs(z - 350) < 29 ? 'Gura Dâmboviței' : x < 0 ? 'Termocentrala' : 'Triaj'
+    if (z > 0) return 'Lunca de Sud'
+    return Math.abs(x) < 95 ? 'Casa Poporului' : 'Șantierul de Nord'
+  }
   if (x < -180 && z > 90) return 'Cotroceni'
   return z < -225
     ? x < 0
@@ -65,6 +97,7 @@ export function district({ x, z }: Point) {
               : 'Lipscani'
 }
 export function street(p: Point) {
+  if (Math.max(Math.abs(p.x), Math.abs(p.z)) > 400) return pos(clamp(p.x, -400, 400), clamp(p.z, -400, 400))
   const x = Math.round(p.x / 100) * 100,
     z = Math.round(p.z / 100) * 100
   return Math.abs(x - p.x) < Math.abs(z - p.z) ? pos(x, p.z) : pos(p.x, z)

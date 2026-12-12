@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { penumbra, type Tile } from './atlas.ts'
-import { Batch, surface } from './batch.ts'
+import { Batch, surface, tagProp } from './batch.ts'
 import { makeWeatheredMaterial } from './surfaces.ts'
 import { concessionSheet } from './underground-print.ts'
 import { press, video } from './underground-media.ts'
@@ -26,7 +26,7 @@ function tubes() {
   return new T.CanvasTexture(mask)
 }
 
-/** Fixed stalls and retrievable cassettes share the city's weathering shader.
+/** Street stalls and retrievable cassettes share the city's weathering shader.
  * All coordinates are in metres from the footprint centre, +Z faces the street. */
 export function underground(scene: T.Scene, sites: readonly Stand[]) {
   const labels = sites.filter((site) => site.kind === 'cache').map((site) => site.label)
@@ -83,7 +83,7 @@ export function underground(scene: T.Scene, sites: readonly Stand[]) {
       mesh.rotation.y = -yaw
       return mesh
     }
-    fixed(body, site.label)
+    const shell = fixed(body, site.label)
     const rig = stand && {
       ...stand,
       detail: fixed(trim, 'Accesorii'),
@@ -91,8 +91,15 @@ export function underground(scene: T.Scene, sites: readonly Stand[]) {
       mechanism: motion.emit(group, material, 'Mecanism'),
     }
     if (rig) rig.on.castShadow = rig.mechanism.castShadow = false
-    shade.emit(group, drop, 'Umbră')
+    const shadow = shade.emit(group, drop, 'Umbră')
     const gleam = glow.emit(group, light, 'Reflexe')
+    if (rig) {
+      const key = 'job:' + id
+      tagProp(shell, key)
+      tagProp(rig.detail, key)
+      // The moving parts use the original upright pivots while powered.
+      for (const mesh of [rig.mechanism, rig.on, shadow, gleam]) tagProp(mesh, key, 'hide')
+    }
     return (t: number, p: Point, done: ReadonlySet<string>, active: string | null, dusk: number) => {
       const distance2 = (x - p.x) ** 2 + (z - p.z) ** 2
       const completed = done.has(id)

@@ -14,6 +14,18 @@ Choose **New game**. Watch Canal 0 cut from the Ministry’s decree to the occup
 | --- | --- |
 | ![Taking the Cielo](docs/progress/blackout/29-taxi.png) | ![Five-star pursuit in the ARO](docs/progress/blackout/105-respond.png) |
 
+## Marginea orașului
+
+Take the ARO west past the last traffic lights. The boulevard runs out between garden plots, but a gravel track continues along the reeds toward the cooling towers. The railway is on the eastern shore. The roof of a flooded church marks the south. Press **M** and click a dirt track for directions.
+
+| Where the road used to end | The same crossing today |
+| --- | --- |
+| ![Old western boundary](docs/progress/fringe/01-west-before.png) | ![Road into the western meadow](docs/progress/fringe/02-west-after.png) |
+
+Try pushing through a fence, felling a tree or breaking a bridge railing. A small car loses more speed than a truck on impact. Back out of the shallows before the engine floods. A tow returns the car to shore with its damage and wanted level intact. On foot, Ilie can wade across the river and climb the Palace steps.
+
+[Watch the gameplay clip with sound](docs/progress/fringe/Marginea-Orasului.mp4) · [See the development shots](docs/progress/fringe/)
+
 ## Planul cincinal
 
 Choose **Street Jobs** to start a side story with a suggested vehicle. Use **1–5** to choose, **G** to swap cars on driving jobs, **Enter** to visit the location and **E** to begin there. For a first run, try **3** in the M3. Deliver the copies without wrecking the tape, then shake the patrols.
@@ -38,7 +50,7 @@ After liberation you can revisit the party, return to the streets, pirate six st
 ### On the street
 
 - **Watch the crossings.** Drivers try to brake. A late crossing can put Ilie on the ground, cost health and interrupt an attack or an attempt to get in a car. Hit someone while driving and the crowd scatters. The Miliția responds.
-- **Streetlights break.** A hard hit can tear a pole from its base, darken that patch of pavement and dent the bumper. A glancing scrape may leave the pole standing. The fallen mast stays down for that session.
+- **Watch the overhead wires.** Break the supporting lamp and the span comes down. Trees, traffic lights, benches, shelters, guardrails and office furniture can all give way. A glancing scrape may leave a trunk standing. Repeated hits or sustained pressure count. Wreckage stays down for the run. You can still use mission equipment with **E**.
 - **Watch for a rolling roadblock.** At four or five stars a pair of reserves can cut off the next crossing. The radio calls the open lane. Drive through it cleanly to shed a star.
 - **Lose the patrol.** Pull away on a boulevard or cut around a block. Blue stars indicate a search or a widening gap. During a search the ring marks the last sighting. If the police spot you again, listen for a radio chirp. A patrol can box you in at low speed. On foot, officers have to catch you. The TVR broadcast and the return to AFI keep the alert active until you finish those objectives.
 - **Dosar cu șină.** Open **M** and press **G**. Take a number at Ghișeul Unic, visit APROZAR in Piața Victoriei and bring the file back. Your certificate of existence cuts vehicle repair time in half. Story checkpoints retain the paperwork.
@@ -62,7 +74,7 @@ After liberation you can revisit the party, return to the streets, pirate six st
 | R · H | Recharge the Pulse on foot or change the radio while driving · Honk |
 | C · Hold B | Switch between the driver's seat and chase camera · Look behind |
 | T | Call or recover a vehicle. Hold for 2.5 seconds beside it or while stationary to repair damage. |
-| M | Open the map. Click a road to set GPS, right-click to clear it. Press **G** on the map to follow the side job. |
+| M | Open the map. Click a road or trail to set GPS, right-click to clear it. Press **G** on the map to follow the side job. |
 | X | Abandon a street job, clear its pin or leave a screening |
 | U · Y | Toggle the portable radio or VHS camera after unlocking them |
 | P | Freeze for a photo. Orbit with the mouse and scroll to zoom. Press again to restore your original view. |

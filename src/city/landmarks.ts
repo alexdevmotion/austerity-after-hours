@@ -1,11 +1,12 @@
 import { Batch, surface, type Vec } from './batch.ts'
-import { blank, broadcaster, facade, flag, grass, metro, random } from './atlas.ts'
-import { portico } from './palace.ts'
+import { blank, broadcaster, facade, flag, grass, metro } from './atlas.ts'
+import { portico, serviceEntrance } from './palace.ts'
 import type { Box } from '../world'
 
 export function palace(g: Batch) {
   // The Palace's staggered wings, raised central loggia and receding terraces.
   g.frame(0, -460)
+  g.solid(0, -5, 182, 80, 47)
   function terrace(
     x: number,
     y: number,
@@ -38,6 +39,40 @@ export function palace(g: Batch) {
     }
     g.box(x, y + height + 0.33, front - depth / 2, width + 1.4, 0.76, depth + 3.6, 0xf5cba1, true)
     g.box(x, y + height + 0.91, front - depth / 2, width + 0.5, 0.47, depth + 2.8, 0xe2af8d)
+    if (x !== 0) return
+    // At ground level the colonnade is part of the building footprint.
+    // Its open bays remain accessible from the forecourt.
+    if (!y)
+      for (let j = 0; j < columns; j++) g.solid(x - width / 2 + 0.9 + j * step, front + 0.51, 1.61, 1.53, height)
+    for (const sign of [-1, 1]) {
+      g.frame((sign * width) / 2, -460 + front - depth / 2, (sign * Math.PI) / 2)
+      const bays = Math.round(depth / 20)
+      const wall = sign > 0 ? 0xb9ac9f : 0xe0c2a8
+      const tile = facade(3)
+      tile[3] = (1024 / 6) * Math.round(height / 5)
+      for (let j = 0; j < bays; j++) {
+        const u = ((j + 0.5) * depth) / bays - depth / 2
+        g.panel(u, y + height / 2, 0.055, depth / bays, height, tile, wall)
+      }
+      for (let i = 0; i <= bays * 3; i++) {
+        const u = (depth - 1.6) * (i / (bays * 3) - 0.5)
+        const pier = i % 3 === 0,
+          w = pier ? 1.52 : 0.73
+        g.box(u, y + height / 2, 0.18, w, height, 0.47, wall)
+        g.box(u, y + height - 0.46, 0.24, w + 0.29, 0.37, 0.71, 0xe9c9a9)
+        g.box(u, y + 0.45, 0.24, w + 0.22, 0.93, 0.59, 0xb69983)
+        if (!y) g.solid(u, 0.24, w + 0.23, 0.62, height)
+      }
+      g.box(0, y + height - 0.21, 0.25, depth, 0.43, 0.84, 0x927c70)
+      g.box(0, y + height - 0.12, 0.33, depth, 0.14, 0.95, 0xe6c9a8)
+      g.box(0, y + 0.42, 0.16, depth, 0.83, 0.47, 0x8c766a)
+      if (!y) {
+        g.box(0, 1.04, 0.21, depth, 0.23, 0.58, 0xdfc095)
+        g.solid(0, 0.19, depth, 0.42, 1.17)
+        serviceEntrance(g, -sign * 30)
+      }
+    }
+    g.frame(0, -460)
   }
   terrace(0, 0, 35, 182, 9.5, 80, 31)
   terrace(0, 10.5, 30, 176, 14, 80, 35)
@@ -144,9 +179,11 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
     }
   }
   g.frame(x, z)
-  solids.push({ x, z, w: 12, d: 12 })
+  g.beginProp('monument')
+  g.solid(0, 0, 12, 12, 1.72)
   for (let i = 0; i < 4; i++) g.box(0, 0.21 + i * 0.43, 0, 12 - i, 0.43, 12 - i, 0xb4a1a1)
   if (victory) {
+    g.solid(0, 0, 6, 6, 23.75)
     for (let i = 0; i < 4; i++) {
       g.frame(x, z, (i * Math.PI) / 2)
       g.quad([-3, 1.6, 3], [3, 1.6, 3], [0.8, 23, 0.8], [-0.8, 23, 0.8], i % 2 ? 0xd2a790 : 0xffdbc3)
@@ -156,6 +193,7 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
     for (let k = 0; k < 4; k++)
       g.box(0, 2.04 + k * 0.22, 0, 7.35 - k * 0.28, 0.2, 7.35 - k * 0.28, k % 2 ? 0xe9a062 : 0x37334c)
   } else {
+    g.solid(0, 0, 3, 3, 7.5)
     for (let i = 0; i < 12; i++) {
       g.frame(x, z, (i * Math.PI) / 6)
       const r = 5,
@@ -167,39 +205,27 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
     g.box(0, 6, 0, 3, 3, 3, 0x12223b, true)
     for (let i = 0; i < 4; i++) g.frame(x, z, (i * Math.PI) / 2).panel(0, 6, 1.51, 2.9, 2.9, metro)
   }
+  g.endProp()
   for (const side of [-1, 1]) {
     const sz = z + 24 * side
     g.frame(x, sz)
+    let last = ''
     for (let k = -4; k <= 4; k++) {
+      const id = g.beginProp('monument')
+      g.solid(k * 5, 0, 1.47, 1.47, 5.74)
       g.box(k * 5, 2.7, 0, 1.1, 5.4, 1.1, 0xc3a499)
       g.box(k * 5, 0.39, 0, 1.47, 0.78, 1.47, 0xba867f)
       g.box(k * 5, 4.65, 0, 1.33, 0.37, 1.33, 0xe8c29a, true)
       g.pool(k * 5, 0, 4.4, 4.1)
       if (k % 3 === 0) g.panel(k * 5, 3.42, -side * 0.72, -side * 1.95, 2.87, flag)
-      solids.push({ x: x + k * 5, z: sz, w: 1.47, d: 1.47, height: 5.74 })
-    }
-    g.box(0, 5.5, 0, 42, 0.62, 1.58, 0xdcb98a, true)
-  }
-}
-
-export function outskirts(g: Batch) {
-  const rng = random(592)
-  for (let side = 0; side < 4; side++) {
-    const angle = (side * Math.PI) / 2
-    for (let j = -17; j <= 17; j++) {
-      if (!side && Math.abs(j) < 5) continue
-      const x = 25 * j,
-        h = 10 + Math.floor(rng() * 12) * 3.2
-      g.frame(0, 0, angle)
-      g.box(x, h / 2, -435, 24.9, h, 27, 0xa97780)
-      const tile = facade(4 + Math.floor(rng() * 7))
-      for (let y = 0; y < h; y += 20) {
-        const height = Math.min(20, h - y)
-        const region: [number, number, number, number] = [...tile]
-        region[3] *= height / 20
-        g.panel(x, y + height / 2, -421.4, 24.9, height, region, 0xffc6ae)
+      if (Math.abs(k) === 4) g.box(k * 5 + Math.sign(k) * 0.5, 5.5, 0, 1, 0.62, 1.58, 0xdcb98a, true)
+      g.endProp()
+      if (last) {
+        g.beginProp('monument', last, 'wire', [id])
+        g.box(k * 5 - 2.5, 5.5, 0, 5, 0.62, 1.58, 0xdcb98a, true)
+        g.endProp()
       }
-      g.box(x + 5, h + 1, -437, 7, 2, 10, 0x543d56)
+      last = id
     }
   }
 }

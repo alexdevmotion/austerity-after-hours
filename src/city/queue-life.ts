@@ -1,6 +1,6 @@
 import type { Actor } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
-import { angle, clamp, distance, local, type Pose } from '../world.ts'
+import { angle, clamp, distance, local, type Box, type Pose, type Scenery } from '../world.ts'
 
 function spot(x: number, z: number, yaw: number, office: boolean, marks: number[][]) {
   const centre = { x, z, yaw }
@@ -97,29 +97,45 @@ export function queueLife(stall: Counter) {
   return { update, view, trigger }
 }
 
+// Each belt pulls its three stanchions down together. Each pair of stacked
+// crates has its own footprint, including the fruit in the top tray.
+export const queueRails = [-1.77, 0.35].map((x, i) => ({ x, id: 'queue:rail:' + i }))
+export const marketCrates = [
+  { x: -2.01, z: 1.95, w: 0.832, d: 0.805 },
+  { x: 1.328, z: 2.01, w: 0.702, d: 0.914 },
+  { x: 2.056, z: 2.01, w: 0.702, d: 0.914 },
+].map((stack, i) => ({ ...stack, id: 'queue:produce:' + i }))
+
 // Both kiosks face along the X axis, so widths and depths exchange axes.
 // Thin overhead awnings remain open underneath for a person on the pavement.
 export const queueSolids = counters.flatMap((p) => {
-  const block = (x: number, z: number, width: number, depth: number, height: number, kind = 'metal') => ({
+  const block = (
+    x: number,
+    z: number,
+    width: number,
+    depth: number,
+    height: number,
+    kind = 'metal',
+    prop?: Scenery
+  ): Box => ({
     ...local(p, x, z),
     w: depth,
     d: width,
     height,
     kind,
+    prop,
   })
   return p.office
     ? [
         block(0, 0, 4.46, 2.16, 3.28),
-        block(-0.67, 1.28, 2.5, 0.35, 1.03),
-        block(1.38, 1.73, 0.66, 0.54, 1.53),
-        block(-1.77, 3.15, 0.1, 3, 0.94),
-        block(0.35, 3.15, 0.1, 3, 0.94),
-        block(2.64, 0.47, 0.75, 0.9, 0.74, 'wood'),
+        block(-0.67, 1.174, 2.51, 0.57, 1.29, 'wood', { id: 'queue:counter', kind: 'bench' }),
+        block(1.38, 1.73, 0.66, 0.54, 1.53, 'metal', { id: 'queue:ticket', kind: 'cabinet' }),
+        ...queueRails.map(({ x, id }) => block(x, 3.15, 0.1, 3, 0.94, 'metal', { id, kind: 'rail' })),
+        block(2.64, 0.47, 0.75, 0.9, 0.74, 'wood', { id: 'queue:files', kind: 'crate' }),
       ]
     : [
         block(0, 0, 5.4, 2.2, 3.47, 'wood'),
-        block(0, 1.32, 4.85, 0.38, 1.03, 'wood'),
-        block(1.69, 2.01, 1.48, 0.96, 0.84, 'wood'),
-        block(-2.01, 1.95, 0.85, 0.82, 0.82, 'wood'),
+        block(0, 1.22, 4.857, 0.68, 1.71, 'wood', { id: 'queue:produce:counter', kind: 'bench' }),
+        ...marketCrates.map(({ x, z, w, d, id }) => block(x, z, w, d, 0.84, 'wood', { id, kind: 'crate' })),
       ]
 })

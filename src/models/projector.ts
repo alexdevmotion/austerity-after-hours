@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { tagProp } from '../city/batch.ts'
 import { Coach, tube, tau, type Surface } from './vehicles/fabrication.ts'
 import { weathering } from './vehicles/enamel.ts'
 import type { P } from './forms.ts'
@@ -789,6 +790,7 @@ export function makeProjector(scene: T.Scene, x: number, z: number) {
   fan.position.set(fanX, fanY, 0.358)
   root.add(chassis, labels, fan)
   scene.add(root)
+  tagProp(root, 'projector')
   return {
     update(seconds: number, near: boolean, running: boolean) {
       root.visible = near

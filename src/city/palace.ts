@@ -341,10 +341,12 @@ function colonnade(g: Batch) {
 
 function gates(g: Batch) {
   g.box(0, 5.084, 35.591, 52.866, 10.168, 2.487, 0x806758)
+  g.solid(0, 35.81, 52.866, 2.54, 10.168)
   // The middle bay is wider so both column bases clear the carpet.
   const columns = [-18.9, -13.6, -8.3, -3.08, 3.08, 8.3, 13.6, 18.9]
   for (const [i, x] of columns.entries()) {
     if (i) portal(g, (x + columns[i - 1]) / 2, i - 4)
+    g.solid(x, 38.072, 1.56, 1.62, 8.75)
     g.box(x, 3.762, 38.072, 1.427, 1.055, 1.467, 0xa48d76)
     g.box(x, 3.369, 38.072, 1.593, 0.249, 1.626, stone)
     shaft(
@@ -383,6 +385,7 @@ function gates(g: Batch) {
   }
   for (const s of [-1, 1]) {
     const x = 23.186 * s
+    g.solid(x, 37.83, 6.12, 2.32, 8.76)
     g.box(x, 6.075, 37.655, 6.074, 5.826, 2.033, shadow)
     g.box(x, 6.048, 38.717, 5.58, 5.37, 0.185, stone)
     g.panel(x, 6.021, 38.845, 4.903, 4.715, undefined, 0x675044)
@@ -436,6 +439,7 @@ function stair(g: Batch) {
     }
   }
   g.box(0, summit / 2, (36.714 + end) / 2, 52.663, summit, end - 36.714, stone)
+  g.solid(0, (36.714 + end) / 2, 52.663, end - 36.714, summit, 'stair')
   runner(summit, end, end - 36.841, false, 0)
   const half = 16.48
   for (let k = 0; k < 2; k++) {
@@ -444,6 +448,7 @@ function stair(g: Batch) {
     for (let i = 0; i < flight; i++) {
       const y = base + (i + 1) * stepHeight,
         z = front - i * run
+      g.solid(0, z - run / 2, 2 * half, run, y, 'stair')
       const tint = [0xa69384, 0x9f8c7d, 0xaf9989][i % 3]
       // Tile joints, the lip of each tread and the narrow line of shadow underneath.
       g.panel(0, y - 0.095, z, 2 * half, 0.173, undefined, tint)
@@ -465,11 +470,16 @@ function stair(g: Batch) {
     if (!k) {
       const z = front - flight * run,
         y = flight * stepHeight
+      g.solid(0, z - landing / 2, 2 * half, landing, y, 'stair')
       g.quad([-half, y, z], [half, y, z], [half, y, z - landing], [-half, y, z - landing], 0xe4caaa)
       runner(y, z, landing, false, 1)
     }
     for (const s of [-1, 1]) {
       const x = 4.261 * s
+      g.beginProp('rail')
+      for (let j = 0; j < flight; j += 3)
+        g.solid(x, front - (j + 1.5) * run, 0.113, run * 3, 1.25, 'metal', base + j * stepHeight)
+      if (!k) g.solid(x, front - flight * run - landing / 2, 0.113, landing, 1.1, 'metal', flight * stepHeight)
       for (let j = 0; j <= flight; j += 3) {
         const y = base + (j + 0.32) * stepHeight,
           z = front - j * run
@@ -483,6 +493,7 @@ function stair(g: Batch) {
         g.strut(a, b, 0.055, h < 1 ? bronze : gold)
         if (k === 0) g.strut(b, [x, b[1], b[2] - landing], 0.055, h < 1 ? bronze : gold)
       }
+      g.endProp()
     }
   }
 }
@@ -490,6 +501,7 @@ function stair(g: Batch) {
 function plinth(g: Batch, s: number) {
   const front = 43.196
   const x = s * 21.565
+  g.solid(x, (front + 39.4) / 2, 9.614, front - 39.4, summit, 'stair')
   g.box(x, 1.614, (front + 39.4) / 2, 9.614, 3.228, front - 39.4, 0x8c786a)
   g.box(x, 0.237, front, 9.81, 0.465, 0.529, granite)
   g.box(x, 2.966, front, 9.81, 0.526, 0.414, shadow)
@@ -509,6 +521,8 @@ function plinth(g: Batch, s: number) {
       y = i * flight * stepHeight
     const a = flight * run,
       h = flight * stepHeight
+    for (let j = 0; j < flight; j++) g.solid(rail, z - run * (j + 0.5), 0.89, run, y + (j + 1) * stepHeight + 0.31)
+    if (!i) g.solid(rail, z - a - landing / 2, 0.91, landing, 2.994)
     for (const edge of [-0.441, 0.441]) {
       const u = rail + edge
       g.quad([u, 0, z], [u, 0, z - a], [u, y + h + 0.312, z - a], [u, y + 0.312, z], 0x8a7568)
@@ -520,6 +534,9 @@ function plinth(g: Batch, s: number) {
       [rail - 0.461, y + h + 0.312, z - a],
       stone
     )
+    g.beginProp('rail')
+    for (let j = 0; j < flight; j += 3)
+      g.solid(rail, z - run * (j + 1.5), 0.23, 3 * run, 1.37, 'concrete', y + j * stepHeight + 0.31)
     for (let j = 1; j < 6; j++) {
       const v = z - (a * j) / 6,
         u = y + (h * j) / 6
@@ -527,6 +544,7 @@ function plinth(g: Batch, s: number) {
       g.box(rail, u + 0.569, v, 0.302, 0.231, 0.306, pearl)
     }
     g.strut([rail, y + 1.242, z], [rail, y + h + 1.242, z - a], 0.117, pearl)
+    g.endProp()
     if (i === 0) {
       g.box(rail, 1.183, z - a - landing / 2, 0.894, 2.366, landing, 0x8a7568)
       g.box(rail, 2.552, z - a - landing / 2, 1.047, 0.687, landing, stone)
@@ -538,6 +556,8 @@ function plinth(g: Batch, s: number) {
     [rail, 40.615, summit],
     [s * 25.636, 42.535, summit],
   ]) {
+    g.beginProp('pole')
+    g.solid(u, z, 1.5, 1.514, 3.88, 'metal', y)
     g.box(u, y + 0.734, z, 1.251, 1.468, 1.31, granite)
     g.box(u, y + 0.176, z, 1.503, 0.349, 1.514, shadow)
     g.box(u, y + 1.517, z, 1.526, 0.201, 1.52, pearl)
@@ -545,20 +565,27 @@ function plinth(g: Batch, s: number) {
     g.panel(u, y + 0.861, z + 0.681, 0.799, 0.841, undefined, 0x423738)
     medallion(g, u, y + 0.861, z + 0.705, 0.31)
     portLight(g, u, y + 1.611, z, true)
+    g.endProp()
   }
+  g.beginProp('rail')
+  g.solid(x, 42.542, 8.107, 0.388, 1.08, 'concrete', summit)
   g.box(x, summit + 1.012, 42.542, 8.107, 0.136, 0.389, pearl)
   for (let j = -5; j <= 5; j++) {
     const u = x + j * 0.756
     g.box(u, summit + 0.496, 42.542, 0.228, 0.914, 0.245, 0xb7a185)
     g.box(u, summit + 0.319, 42.542, 0.357, 0.281, 0.347, stone)
   }
+  g.endProp()
   for (const [z, y] of [
     [48.131, 0],
     [40.479, summit],
   ]) {
+    g.beginProp('pole')
+    g.solid(s * 4.242, z, 0.7, 0.732, 2.68, 'metal', y)
     g.box(s * 4.242, y + 0.478, z, 0.605, 0.941, 0.618, granite)
     g.box(s * 4.242, y + 0.941, z, 0.736, 0.122, 0.732, pearl)
     portLight(g, s * 4.242, y + 1.002, z, false)
+    g.endProp()
   }
 }
 
@@ -567,4 +594,32 @@ export function portico(g: Batch) {
   gates(g)
   stair(g)
   for (const s of [-1, 1]) plinth(g, s)
+}
+
+/** Recessed loading door on each return of the ministry. */
+export function serviceEntrance(g: Batch, x: number) {
+  g.solid(x, 0.6, 6.41, 1.2, 6.7)
+  g.box(x, 3.37, 0.59, 6.49, 6.74, 1.12, granite)
+  g.panel(x, 2.88, 1.165, 5.64, 5.4, undefined, 0x2a2221)
+  for (const s of [-1, 1]) {
+    const u = x + 2.993 * s
+    g.box(u, 2.79, 1.13, 0.53, 5.58, 0.44, stone)
+    g.box(u, 0.454, 1.19, 0.751, 0.91, 0.59, granite)
+    g.box(u, 5.39, 1.16, 0.85, 0.39, 0.66, pearl)
+    g.box(x + 1.345 * s, 2.83, 1.2, 2.605, 5.41, 0.054, 0x372b24)
+    for (let i = 0; i < 5; i++) {
+      const px = x + s * (0.342 + i * 0.495)
+      g.panel(px, 3.816, 1.239, 0.435, 2.03, undefined, 0x746054)
+      g.panel(px, 3.816, 1.256, 0.348, 1.901, undefined, i === 1 ? 0x9a7046 : 0x534135)
+      g.panel(px, 1.346, 1.241, 0.425, 2.124, undefined, 0x4a3831)
+    }
+    g.box(x + s * 0.167, 1.762, 1.295, 0.058, 0.673, 0.118, gold)
+    g.box(u, 3.657, 1.408, 0.34, 0.714, 0.29, bronze)
+    g.panel(u, 3.639, 1.561, 0.274, 0.554, undefined, filament)
+  }
+  g.box(x, 5.647, 1.034, 6.96, 0.21, 1.711, pearl)
+  g.box(x, 6.071, 1.201, 6.158, 0.805, 0.212, 0x4a2421)
+  inscription(g, 'ACCES PERSONAL', x, 6.078, 1.318, 0.401)
+  g.box(x, 6.61, 1.022, 7.109, 0.221, 1.223, stone)
+  g.panel(x + 0.826, 1.86, 1.29, 0.634, 0.873, notice)
 }

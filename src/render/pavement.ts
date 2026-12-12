@@ -1,4 +1,6 @@
 import { clamp, local, type Pose } from '../world.ts'
+import { looseGround } from '../fringe.ts'
+import { waterDepth } from '../water.ts'
 import { fitment } from './fitment.ts'
 
 // Keep CPU contact samples on the same repeating height field as the asphalt shader.
@@ -32,15 +34,35 @@ export function puddle(x: number, z: number) {
   return t * t * (3 - 2 * t)
 }
 
+// A leading wheel can already be in the water while the axle centre is dry.
+// Negative means there is no ground contact. The wake owns this area.
+export function wheelGround(x: number, z: number) {
+  const loose = looseGround(x, z)
+  return !loose && waterDepth(x, z) > 0 ? -1 : loose
+}
+
+export function surfaceWater(x: number, z: number, loose: number) {
+  // Match the glaze on the beaten track (61%) and in the meadow (16%).
+  return loose < 0 ? 1 : puddle(x, z) * (1 - 0.16 * Math.min(1, loose / 0.34) - 0.68 * loose)
+}
+
 export function roadSound(p: Pose, style: number, driving: boolean) {
-  if (!driving) return { water: puddle(p.x, p.z), pan: 0 }
-  const tires = fitment[style]
-  function side(x: number) {
-    const a = local(p, x, tires.front),
-      b = local(p, x, tires.rear)
-    return (puddle(a.x, a.z) + puddle(b.x, b.z)) * 0.5
+  if (!driving) {
+    const loose = wheelGround(p.x, p.z)
+    return { water: surfaceWater(p.x, p.z, loose), pan: 0, loose: Math.max(0, loose) }
   }
-  const left = side(-tires.tread),
-    right = side(tires.tread)
-  return { water: (left + right) * 0.5, pan: (right - left) * 0.65 }
+  const tires = fitment[style]
+  let water = 0,
+    loose = 0,
+    pan = 0
+  for (let k = 0; k < 4; k++) {
+    const sign = k % 2 ? 1 : -1
+    const { x, z } = local(p, sign * tires.tread, k < 2 ? tires.rear : tires.front)
+    const soil = wheelGround(x, z)
+    const wet = surfaceWater(x, z, soil)
+    water += wet
+    loose += Math.max(0, soil)
+    pan += sign * Math.max(wet, soil)
+  }
+  return { water: water * 0.25, pan: pan * 0.325, loose: loose * 0.25 }
 }

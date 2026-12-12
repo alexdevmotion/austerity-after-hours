@@ -25,6 +25,9 @@ import { fleetCount, vehicleFor, type DriveMode } from './fleet.ts'
 import { AirPatrol } from './aircraft.ts'
 import { Traffic } from './streets/traffic.ts'
 import { PoleField } from './poles.ts'
+import { equipment, type Broken } from './scenery.ts'
+import { perimeterLimit } from './fringe.ts'
+import { waterDepth } from './water.ts'
 import { knockOver } from './streets/fall.ts'
 import { counters, queueLife } from './city/queue-life.ts'
 import { atWindow, presentFile, windowPrompt, windows, type Progress, type Receipt } from './paperwork.ts'
@@ -37,7 +40,7 @@ export const holdDuration = 25
 const pose = (p: Point) => ({ x: p.x, z: p.z, yaw: 0 })
 type Stowed = { pose: Pose; integrity: number; damage: Damage }
 const validPose = (p: Pose) =>
-  !!p && [p.x, p.z, p.yaw].every(Number.isFinite) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= 411
+  !!p && [p.x, p.z, p.yaw].every(Number.isFinite) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= perimeterLimit
 function readDamage(raw: Damage | undefined, hp: number) {
   const damage = panels()
   for (const zone of Object.keys(damage) as (keyof Damage)[]) {
@@ -114,6 +117,9 @@ export class Simulation {
   waypoint: Point | null = null
   readonly queues = counters.map(queueLife)
   readonly poles = new PoleField()
+  get wading() {
+    return this.state.driving ? this.car.immersion : this.hero.immersion
+  }
   receipt?: { paper: Receipt; until: number }
   trackFile = false
   tuning = -1
@@ -150,7 +156,14 @@ export class Simulation {
     this.dacia = this.car = this.space.actor('dacia', this.state.car)
     this.state.damage = this.car.damage
     this.gate = this.space.wall(barrier)
-    this.server = this.space.wall({ ...afi(14.2, 17), w: 0.83, d: 1.34, height: 1.06, kind: 'metal' })
+    this.server = this.space.wall({
+      ...afi(14.2, 17),
+      w: 0.83,
+      d: 1.34,
+      height: 1.06,
+      kind: 'metal',
+      prop: { id: 'server', kind: 'cabinet' },
+    })
     this.cast = contacts.map((p, i) => this.space.actor('friend', p, i < 3 ? 0 : 1))
     this.cargo = populate ? scatterCargo(this.space) : []
     this.traffic = populate ? new Traffic(this.space) : null
@@ -302,11 +315,18 @@ export class Simulation {
     if (this.state.driving) this.cue('enter')
   }
   load(raw: string | null) {
+    this.events.length = 0
+    this.waypoint = null
+    this.toastEnd = 0
     this.plan.cancel()
     this.plan.cab.reset()
     this.plan.tracking = null
     this.plan.result = undefined
     this.poles.reset()
+    this.space.scenery.reset()
+    this.space.water.reset()
+    this.tuning = -1
+    this.dial = 0
     let state = fresh()
     try {
       const s: Save = JSON.parse(raw || 'null')
@@ -389,14 +409,21 @@ export class Simulation {
     this.motor = new Powertrain()
     // Older save games can start inside a newly solid prop. Move just the
     // overlapping participant to the nearest vacant patch, preserving progress.
-    if (
+    if (this.space.water.resume(this.car, this.space)) {
+      copyPose(state.car, this.car)
+    } else if (
       !this.space.fits(this.car, this.car.w - 0.07, this.car.d - 0.07, this.car.yaw, false, 0, this.car, this.hero)
     )
       this.parkNearby(this.car)
-    if (this.hero.active && !this.space.fitsPerson(this.hero, this.hero.floor, this.hero)) {
-      const safe = this.safeFooting(this.hero)
-      this.hero.place(safe)
+    if (this.hero.active) {
+      if (
+        !this.space.water.resume(this.hero, this.space) &&
+        !this.space.fitsPerson(this.hero, this.hero.floor, this.hero)
+      ) {
+        this.hero.place(this.safeFooting(this.hero))
+      }
       copyPose(state.hero, this.hero)
+      this.hero.lift = this.space.support(this.hero, Infinity, true)
     }
     this.viewYaw = state.driving ? state.car.yaw : state.hero.yaw + 0.09
     this.grace = 6
@@ -419,8 +446,8 @@ export class Simulation {
   syncStory() {
     const stage = this.state.stage
     this.gate.active = !['lift', 'desk', 'free'].includes(stage)
-    this.server.active = stage === 'brief' || stage === 'server'
-    this.cast[0].active = this.server.active
+    this.cast[0].active = stage === 'brief' || stage === 'server'
+    this.server.active = this.cast[0].active && !this.space.scenery.broken.has('server')
   }
   sound(kind: CueKind, at: Point = this.player) {
     this.events.push({ type: 'action', kind, at: pos(at.x, at.z) })
@@ -527,6 +554,7 @@ export class Simulation {
     )
       return
     const s = this.state
+    this.restoreEquipment(true)
     if (this.tuning >= 0) {
       if (Math.abs(this.dial - this.frequency[this.tuning]) <= 0.085) {
         this.cue('ping')
@@ -926,7 +954,40 @@ export class Simulation {
       a.active = false
     }
   }
-  impact({ a, b, speed, at }: Impact) {
+  // A mission never depends on a kiosk staying upright. Reset its hardware
+  // on use or after leaving the block, only if the original footprint is free.
+  private restoreEquipment(using: boolean) {
+    const scenery = this.space.scenery
+    for (const [id, f] of scenery.broken) {
+      if (!equipment(id)) continue
+      if (using ? distance(f, this.player) > 9 : distance(f, this.player) < 75) continue
+      const joints = scenery.joints.get(id)!.bases
+      if (joints.some((a) => this.space.occupied(a))) continue
+      scenery.restore(id)
+      if (id === 'server') this.syncStory()
+    }
+  }
+  private snapped(base: Actor, part: Broken, at: Point) {
+    const lamp = base.lamp !== undefined
+    this.events.push({
+      type: 'impact',
+      kind: base.material,
+      at: { x: at.x, z: at.z },
+      speed: Math.max(4, part.speed),
+      broken: lamp ? undefined : part.kind,
+      dx: part.dx,
+      dz: part.dz,
+      part,
+    })
+  }
+  strikeProp(base: Actor, at: Point, dx: number, dz: number, power: number) {
+    const part = this.space.scenery.strike(base, this.time, dx, dz, power)
+    if (!part) return
+    this.poles.snap(base, part, this.time)
+    this.snapped(base, part, at)
+    if (!this.state.upstairs && !this.state.stars && (part.kind === 'signal' || part.kind === 'pole')) this.heat(1)
+  }
+  impact({ a, b, speed, at, broken }: Impact) {
     if (this.hero.floor || distance(at, this.player) > 62) return
     const involved = a === this.car || b === this.car
     const first = a.motor ? a : b,
@@ -958,15 +1019,17 @@ export class Simulation {
       if (self.person || self.prop) self.reaction = Math.min(1, speed * 0.14)
       if (self.prop) this.damageProp(self, speed)
       if (!self.motor || speed < 2.8 || (hit.person && self.speed <= 2.25)) continue
-      const scale = hit.prop
-        ? 0.065
-        : hit.person
-          ? 0.095
-          : hit.motor
-            ? clamp((hit.body.getMass() / (self.body.getMass() + hit.body.getMass())) * 1.37, 0.12, 1)
-            : hit.lamp !== undefined && !hit.active
-              ? 0.56
-              : 1
+      const scale = broken
+        ? broken.resistance
+        : hit.prop
+          ? 0.065
+          : hit.person
+            ? 0.095
+            : hit.motor
+              ? clamp((hit.body.getMass() / (self.body.getMass() + hit.body.getMass())) * 1.37, 0.12, 1)
+              : hit.lamp !== undefined && !hit.active
+                ? 0.56
+                : 1
       const severity = clamp(((speed - 2.7) / 29) ** 1.37 * scale * (vehicleFor(self).heavy ? 0.72 : 1), 0, 1.14)
       if (self !== this.car && severity > 0.16) self.stunned = clamp(severity * 2, 0.35, 2.1)
       if (self === this.car && this.state.upstairs) continue
@@ -992,7 +1055,8 @@ export class Simulation {
       if (b.kind === 'walker') b.panic = 1.6
     }
     if ((a.person || b.person) && !a.motor && !b.motor && !(a.prop || b.prop || (a.person && b.person))) return
-    this.events.push({ type: 'impact', kind: other.material, at, speed })
+    if (broken) this.snapped(other, broken, at)
+    else this.events.push({ type: 'impact', kind: other.material, at, speed })
   }
   walk(keys: Input, dt: number) {
     const a = this.action,
@@ -1009,7 +1073,7 @@ export class Simulation {
           : keys.has('ShiftLeft') || keys.has('ShiftRight')
             ? 7.4
             : 4.1
-    h.walk(yaw, x || z ? pace : 0, dt, face)
+    h.walk(yaw, x || z ? pace * (1 - h.immersion * 0.48) : 0, dt, face, !a.airborne)
   }
   step(keys: Input, dt: number) {
     if (this.plan.panel) {
@@ -1091,12 +1155,50 @@ export class Simulation {
       this.notice('Roadblock cleared   /   −1 star', 2.4)
       this.cue('ping')
     }
-    const collisions = this.space.step(dt)
+    const collisions = this.space.step(dt, this.time)
+    for (const ev of this.space.water.events) {
+      const { actor: a, at, speed } = ev
+      const driver = s.driving && this.car === a
+      if (ev.type === 'enter') {
+        if (!s.upstairs && distance(this.player, at) < 49)
+          this.events.push({
+            type: 'impact',
+            kind: 'water',
+            at,
+            speed,
+            dx: a.velocity.x / Math.max(0.001, a.speed),
+            dz: a.velocity.y / Math.max(0.001, a.speed),
+          })
+        if (driver) {
+          this.shake = Math.max(this.shake, Math.min(0.2, speed * 0.005))
+          this.notice('Deep water   /   Reverse to shore', 2.4)
+        } else if (a === this.hero && waterDepth(at.x, at.z) > 0 && Math.max(Math.abs(at.x), Math.abs(at.z)) > 411)
+          this.notice('Floodplain   /   Turn inland', 2.6)
+      } else if (driver || a === this.hero) {
+        if (driver) {
+          this.cancelRace()
+          this.plan.cancel('Vehicle recovered')
+          this.viewYaw = a.yaw
+          this.orbit = 0
+          this.notice('Towed to dry ground   /   Tractări de stat', 3)
+        } else {
+          this.action.ground()
+          this.viewYaw = a.yaw
+          this.notice('Back on the bank   /   Apă adâncă', 3)
+        }
+      }
+    }
+    if (this.space.scenery.broken.size && this.time % 1 < dt) this.restoreEquipment(false)
     this.checkDoor()
     if (this.hero.active) copyPose(s.hero, this.hero)
     copyPose(s.car, this.car)
     for (const hit of collisions) {
-      if (this.poles.hit(hit, this.time) && s.driving && (hit.a === this.car || hit.b === this.car) && !s.stars)
+      if (
+        (this.poles.hit(hit, this.time) || hit.broken?.kind === 'signal' || hit.broken?.kind === 'pole') &&
+        s.driving &&
+        (hit.a === this.car || hit.b === this.car) &&
+        !s.stars
+      )
         this.heat(1)
       this.impact(hit)
     }

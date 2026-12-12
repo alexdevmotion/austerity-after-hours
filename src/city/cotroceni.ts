@@ -1,10 +1,11 @@
 import * as T from 'three'
-import { Batch, surface, type Vec } from './batch'
-import { blank, brokenWindow, flag, random, shop, type Tile } from './atlas'
-import { tree } from './street'
-import type { Box } from '../world'
+import { Batch, surface, type Vec } from './batch.ts'
+import { blank, brokenWindow, flag, random, shop, type Tile } from './atlas.ts'
+import { tree } from './street.ts'
+import type { Box } from '../world.ts'
 
 const glass: Tile = [0, 0, 2048, 4096]
+export const mallMarquee = 'afi:marquee'
 const mall: Tile = [2048, 0, 2048, 768]
 const lobby: Tile = [2048, 768, 2048, 1536]
 const park = (number: number): Tile => [2048 + (number - 2) * 512, 2304, 512, 1792]
@@ -145,10 +146,14 @@ function tower(
       panes.panel(u, height - 4.1, offset + 0.84, 4.15, 8.52, park(num))
     }
     if (j === 3 || j === 0) {
-      for (const u of [-2, 0, 2]) g.solid(u, offset + 0.12, 0.12, 0.11, 3.3, 'metal')
       g.box(0, 3.48, offset + 1.35, 9.5, 0.2, 3.1, trim, true)
       g.box(0, 3.31, offset + 2.9, 9.5, 0.15, 0.16, cyan)
-      for (const u of [-2, 0, 2]) g.box(u, 1.65, offset + 0.12, 0.12, 3.3, 0.11, ice)
+      for (const u of [-2, 0, 2]) {
+        g.beginProp('pole')
+        g.solid(u, offset + 0.12, 0.12, 0.11, 3.3, 'metal')
+        g.box(u, 1.65, offset + 0.12, 0.12, 3.3, 0.11, ice)
+        g.endProp()
+      }
       g.pool(0, offset + 1, 15, 5, 0x433451)
     }
   }
@@ -271,10 +276,17 @@ function shoppingCentre(g: Batch, panes: Batch, solids: Box[]) {
   g.box(0, 14, 1, 22.36, 3.6, 3, ice, true)
   panes.panel(0, 14, 2.52, 16, 3.12, mall)
   g.box(0, 3.66, 2.15, 19.8, 0.32, 4, steel, true)
-  for (let i = -3; i <= 3; i++) g.box(i * 2.72, 1.8, 0.57, 0.15, 3.6, 0.16, ice)
+  for (let i = -3; i <= 3; i++) {
+    g.beginProp('pole')
+    g.solid(i * 2.72, 0.57, 0.15, 0.16, 3.6, 'metal')
+    g.box(i * 2.72, 1.8, 0.57, 0.15, 3.6, 0.16, ice)
+    g.endProp()
+  }
   // A street-facing marquee floats in front of the metal dome on two support rails.
   g.frame(-284.9, 180.5, -0.36)
   panes.frame(-284.9, 180.5, -0.36)
+  g.beginProp('sign', mallMarquee)
+  panes.beginProp('sign', mallMarquee)
   for (const u of [-2.2, 2.2]) g.solid(u, -0.22, 0.21, 0.21, 8.2, 'metal')
   for (const u of [-2.2, 2.2]) g.box(u, 4.1, -0.22, 0.21, 8.2, 0.21, steel)
   g.box(0, 7.45, 0, 6.5, 5.78, 0.52, ice, true)
@@ -282,24 +294,31 @@ function shoppingCentre(g: Batch, panes: Batch, solids: Box[]) {
   panes.panel(0, 8.4, 0.36, 5.24, 3.46, [2048, 0, 589, 768])
   panes.panel(0, 5.81, 0.36, 6.15, 1.76, [2641, 0, 1455, 768])
   g.pool(0, 0, 22, 6, 0x802337)
+  panes.endProp()
+  g.endProp()
   for (const u of [8.6, 12]) {
+    g.beginProp('pole')
     g.solid(u, 0, 0.13, 0.13, 9.2, 'metal')
     g.box(u, 4.6, 0, 0.13, 9.2, 0.13, trim)
     g.surface = surface.fabric
     g.panel(u, 6.61, 0.075, 2.12, 4.8, flag)
     g.surface = surface.render
+    g.endProp()
   }
   // Bollards and reflected light divide the taxi court from café seating.
   g.frame(-247, 181)
   g.pool(0, 3, 26, 12, 0x9a634d)
   for (let i = -4; i <= 4; i++) {
     if (!i) continue
+    g.beginProp('bollard')
     g.solid(i * 2.7, 5.46, 0.24, 0.24, 0.84, 'metal')
     g.box(i * 2.7, 0.42, 5.46, 0.22, 0.84, 0.22, steel)
     g.box(i * 2.7, 0.71, 5.46, 0.24, 0.085, 0.24, 0xffc040)
+    g.endProp()
   }
   for (const x of [-268, -261, -231, -223]) {
     g.frame(x, 183)
+    g.beginProp('stall')
     g.pool(0, 0, 7.5, 4)
     for (let i = 0; i < 8; i++) {
       const t = (Math.PI * i) / 4
@@ -309,13 +328,16 @@ function shoppingCentre(g: Batch, panes: Batch, solids: Box[]) {
       g.quad(a, b, [0, 3.29, 0], [0, 3.29, 0], i % 2 ? 0xb03945 : 0xe9b07c)
     }
     g.solid(0, 0, 1.38, 1, 3.2, 'metal')
-    for (const s of [-1, 1]) g.solid(0.98 * s, 0, 0.47, 0.52, 1.11, 'metal')
     g.box(0, 1.58, 0, 0.068, 3.2, 0.068, steel)
     g.box(0, 0.82, 0, 1.38, 0.08, 1, 0xd4a08a)
+    g.endProp()
     for (const s of [-1, 1]) {
+      g.beginProp('bench')
+      g.solid(0.98 * s, 0, 0.47, 0.52, 1.11, 'metal')
       g.box(0.98 * s, 0.42, 0, 0.46, 0.11, 0.52, trim)
       g.box(0.98 * s, 0.22, 0, 0.1, 0.44, 0.1, steel)
       g.box(1.19 * s, 0.77, 0, 0.08, 0.68, 0.52, trim)
+      g.endProp()
     }
   }
   g.frame(-250, 150)
@@ -332,25 +354,31 @@ export function campus(scene: T.Scene, g: Batch, solids: Box[], mallBlock: boole
     tower(g, panes, solids, 5, -229, 245, 23, 20, 12)
     const rng = random(1977)
     for (const x of [-281, -271, -260, -249]) {
-      tree(g, rng, x, 252)
+      tree(g, rng, x, 252, true)
       g.frame(x, 252)
+      g.beginProp('planter')
       g.solid(0, 0, 4, 2.2, 0.55)
       g.box(0, 0.25, 0, 4, 0.48, 2.2, trim)
       g.box(0, 0.5, 0, 3.8, 0.1, 2, 0x40473c)
+      g.endProp()
     }
     for (const x of [-276, -266, -255]) {
       g.frame(x, 252)
+      g.beginProp('bench')
       g.solid(0, 0, 3.75, 0.68, 0.52, 'wood')
       g.box(0, 0.46, 0, 3.75, 0.12, 0.68, 0xb06043)
       for (const u of [-1.25, 1.25]) g.box(u, 0.2, 0, 0.16, 0.42, 0.58, steel)
       g.pool(0, 0, 5.1, 2.43)
+      g.endProp()
     }
     g.frame(-243, 249)
+    g.beginProp('pole')
     g.solid(0, 0, 0.12, 0.12, 6.8, 'metal')
     g.box(0, 3.4, 0, 0.11, 6.8, 0.11, trim)
     g.surface = surface.fabric
     g.panel(0, 4.5, 0.1, 2, 4.1, flag)
     g.surface = surface.render
+    g.endProp()
   }
   panes.emit(scene, material, mallBlock ? 'AFI Cotroceni' : 'AFI Park 2–5')
 }

@@ -40,6 +40,7 @@ export const officeWalls: Box[] = Object.values(offices).map(({ x, z, yaw, id })
   d: 1.4,
   height: id === 'power' ? 3.2 : 2.7,
   kind: 'metal',
+  prop: { id: 'job:' + id, kind: id === 'power' ? 'cabinet' : 'stall' },
 }))
 
 export const papers: Record<Job, { name: string; brief: string; start: string; scrap: string; line: string }> = {
@@ -204,6 +205,7 @@ export const projector = {
   d: 1.06,
   height: 1.84,
   kind: 'metal' as const,
+  prop: { id: 'projector', kind: 'cabinet' } as const,
 }
 export const booth = local(projector, 0, 1.53)
 export const stands: Stand[] = [...Object.values(offices), ...tapes]

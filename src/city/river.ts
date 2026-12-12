@@ -1,9 +1,9 @@
 import * as T from 'three'
-import { grass, random, shop } from './atlas'
-import { Batch, type Vec } from './batch'
-import { bench, tree } from './street'
-import { channelWidth, halfChannel, riverZ } from './riverPath'
-import type { Box } from '../world'
+import { grass, random, shop } from './atlas.ts'
+import { Batch, type Vec } from './batch.ts'
+import { bench, tree } from './street.ts'
+import { channelWidth, halfChannel, riverZ } from './riverPath.ts'
+import type { Box } from '../world.ts'
 
 const cream = 0xffc997,
   violet = 0x423448,
@@ -11,32 +11,50 @@ const cream = 0xffc997,
 const blue = 0x46d1ff,
   rose = 0xff498a
 
+// Each bow lands on two shoes at the ends of the rail. The overhead
+// crossbeams also depend on the shoes on the far side of the road.
+const shoes = (x: number) => ['bridge:' + x + ':a', 'bridge:' + x + ':b']
+
 function deck(g: Batch, x: number, z: number, direction: number, end: boolean) {
   const central = Math.round(x / 100) % 2 === 0
   const accent = central ? rose : blue
   const stone = 0xd4a08b
+  const [leftShoe, rightShoe] = shoes(x)
+  const rails: string[] = []
   g.frame(x, z, (direction * Math.PI) / 2)
-  g.solid(0, 0, 35, 0.76, 1.36)
-  g.box(0, 0.22, 0, 35, 0.43, 0.76, stone)
-  g.box(0, 1.15, 0, 35, 0.14, 0.24, violet)
-  for (let k = -8; k <= 8; k++) {
-    g.box(k * 2, 0.75, 0, 0.13, 0.85, 0.13, violet)
-    g.box(k * 2, 1.28, 0, 0.2, 0.18, 0.2, cream)
+  for (let i = 0; i < 8; i++) {
+    const u = i * 4 - 16
+    const from = i === 0 ? -16.5 : u,
+      to = i === 7 ? 16.5 : u + 4
+    const middle = (from + to) / 2,
+      width = to - from
+    rails.push(g.beginProp('rail', i === 0 ? leftShoe : i === 7 ? rightShoe : undefined))
+    g.solid(middle, 0, width, 0.76, 1.36, 'metal')
+    g.box(middle, 0.22, 0, width, 0.43, 0.76, stone)
+    g.box(middle, 1.15, 0, width, 0.14, 0.24, violet)
+    for (let post = u; post < to; post += 2) {
+      g.box(post, 0.75, 0, 0.13, 0.85, 0.13, violet)
+      g.box(post, 1.28, 0, 0.2, 0.18, 0.2, cream)
+    }
+    g.box(middle, 0.45, 0.38, width, 0.065, 0.065, accent)
+    g.endProp()
   }
-  g.box(0, 0.45, 0.38, 35, 0.065, 0.065, accent)
   for (const sign of [-1, 1]) {
     const u = sign * 17
+    g.beginProp('pole')
     g.solid(u, 0, 1.09, 0.92, 4.58)
     g.box(u, 0.89, 0, 1.07, 1.78, 0.89, stone)
     g.box(u, 1.83, 0, 1.22, 0.21, 1.06, cream)
     g.box(u, 2.8, 0, 0.25, 2, 0.25, brass)
     g.box(u, 4.07, 0, 0.58, 0.86, 0.58, 0xffe6a3)
     g.box(u, 4.55, 0, 0.76, 0.13, 0.76, violet)
+    g.endProp()
   }
   if (end) return
   const color = central ? 0x8e3542 : 0x33617b
   const height = central ? 11 : 6
   const peak = (u: number) => 0.72 + height * (1 - (u / 16) ** 2)
+  g.beginProp('rail', leftShoe, 'wire', [rightShoe])
   for (let k = -8; k < 8; k++) {
     const u = k * 2,
       a = peak(u),
@@ -45,15 +63,29 @@ function deck(g: Batch, x: number, z: number, direction: number, end: boolean) {
       g.strut([u, a, offset], [u + 2, b, offset], 0.23, color)
       g.strut([u, a + 0.2, offset], [u + 2, b + 0.2, offset], 0.047, accent)
     }
-    if (k > -8) {
-      g.strut([u, 1.22, 0], [u, a, 0], 0.052, violet)
-      g.box(u, a, 0, 0.16, 0.3, 0.81, cream, true)
-    }
+  }
+  g.endProp()
+  for (let k = -7; k < 8; k++) {
+    const u = k * 2,
+      h = peak(u)
+    const rail = rails[Math.floor((k + 8) / 2)]
+    g.beginProp(
+      'rail',
+      rail,
+      'wire',
+      [leftShoe, rightShoe].filter((id) => id !== rail)
+    )
+    g.strut([u, 1.22, 0], [u, h, 0], 0.052, violet)
+    g.box(u, h, 0, 0.16, 0.3, 0.81, cream, true)
+    g.endProp()
   }
 }
 
-function light(g: Batch, x: number, z: number) {
+const lantern = (block: number, slice: number, side: number) => 'quay:' + block + ':' + slice + ':' + side
+
+function light(g: Batch, x: number, z: number, id: string) {
   g.frame(x, z)
+  g.beginProp('pole', id)
   g.solid(0, 0, 0.42, 0.42, 4.9, 'metal')
   g.box(0, 0.44, 0, 0.42, 0.88, 0.42, violet)
   g.box(0, 2.13, 0, 0.14, 4.25, 0.14, violet)
@@ -64,44 +96,48 @@ function light(g: Batch, x: number, z: number) {
     g.box(k * 0.68, y + 0.37, 0, 0.56, 0.11, 0.57, violet)
   }
   g.pool(0, 0, 7, 7, 0xa05132)
+  g.endProp()
 }
 
 function coffee(g: Batch, solids: Box[], x: number, z: number, side: number, i: number) {
   g.frame(x, z, side > 0 ? Math.PI : 0)
   solids.push({ x, z, w: 6.8, d: 3.6, height: 3.34 })
-  for (const u of [-3.23, 3.23]) g.solid(u, 2.92, 0.1, 0.1, 3.1, 'metal')
   g.box(0, 1.57, 0, 6.8, 3.14, 3.6, violet)
   g.panel(0, 1.55, 1.81, 6.7, 3.1, shop(i))
   g.box(0, 3.23, 0.6, 7.3, 0.27, 5.2, 0x9c3e51, true)
   g.box(0, 3.21, 3.22, 7.25, 0.12, 0.08, 0xff815b)
-  for (const x of [-3.23, 3.23]) g.box(x, 1.55, 2.92, 0.09, 3.1, 0.09, brass)
+  for (const u of [-3.23, 3.23]) {
+    g.beginProp('pole')
+    g.solid(u, 2.92, 0.1, 0.1, 3.1, 'metal')
+    g.box(u, 1.55, 2.92, 0.09, 3.1, 0.09, brass)
+    g.endProp()
+  }
   g.pool(0, 2.8, 11, 6, 0x854433)
 }
 
 const basins = [-250, -50, 50, 250]
+const slices = 12
 export function waterfront(g: Batch, solids: Box[], cx: number) {
   const rng = random(12659 + cx)
   const left = cx - channelWidth / 2
-  const slices = 12,
-    length = channelWidth / slices
+  const length = channelWidth / slices
   for (const side of [-1, 1]) {
     const bridge = cx + side * 50
     deck(g, cx + (side * channelWidth) / 2, riverZ(bridge), -side, Math.abs(bridge) === 400)
+    if (Math.abs(bridge) === 400) deck(g, bridge + side * 12.5, riverZ(bridge), side, true)
   }
   for (let k = 0; k < slices; k++) {
     const x = left + k * length,
       z = riverZ(x),
       end = riverZ(x + length)
-    solids.push({
-      x: x + length / 2,
-      z: (z + end) / 2,
-      w: length,
-      height: 4,
-      d: 2 * halfChannel + 0.4 + Math.abs(z - end),
-    })
     for (const side of [-1, 1]) {
       const start = z + side * halfChannel,
         stop = end + side * halfChannel
+      // The bank bends between crossings. Align each breakable section to
+      // its actual slope and leave the channel itself free of fixtures.
+      g.frame(x + length / 2, (start + stop) / 2, -Math.atan2(stop - start, length))
+      g.beginProp('rail')
+      g.solid(0, 0, Math.hypot(length, stop - start), 0.42, 1.27, 'metal')
       g.frame()
       g.strut([x, 0.21, start], [x + length, 0.21, stop], 0.21, 0xb78783)
       g.strut([x, 0.91, start], [x + length, 0.91, stop], 0.058, brass)
@@ -110,6 +146,7 @@ export function waterfront(g: Batch, solids: Box[], cx: number) {
       g.box(x, 1.18, start, 0.39, 0.18, 0.39, k % 2 ? cream : blue)
       for (let j = 1; j <= 4; j++)
         g.box(x + j * 1.25, 0.63, start + ((stop - start) * j) / 5, 0.047, 0.56, 0.047, violet)
+      g.endProp()
       const inner = side * 5.8,
         outer = side * 9.75
       if (k !== 5 && k !== 6) {
@@ -123,7 +160,7 @@ export function waterfront(g: Batch, solids: Box[], cx: number) {
         )
         g.strut([x, 0.09, start + inner], [x + length, 0.09, stop + inner], 0.08, 0xcba688)
       }
-      if (k % 3 === 1) light(g, x, start + side * 0.94)
+      if (k % 3 === 1) light(g, x, start + side * 0.94, lantern(cx, k, side))
       if (k % 2 === 0 && k !== 6) {
         tree(g, rng, x + 1.4, start + side * 7.49)
         bench(g, x + 1.4, start + side * 5.12, side > 0 ? Math.PI : 0)
@@ -133,12 +170,15 @@ export function waterfront(g: Batch, solids: Box[], cx: number) {
   if (cx === 50 || cx === 250 || cx === -150) {
     const x = cx - 50
     g.frame(x, riverZ(x))
+    const [left, ...others] = [...shoes(x - 12.5), ...shoes(x + 12.5)]
+    g.beginProp('rail', left, 'wire', others)
     for (const z of [-6, 0, 6]) {
       const y = 0.72 + 11 * (1 - (z / 16) ** 2)
       g.box(0, y, z, 25.25, 0.31, 0.46, 0x80364b, true)
       g.box(0, y - 0.18, z, 24.9, 0.044, 0.08, 0xffc36e, true)
       for (const d of [-1, 1]) g.strut([12.5 * d, y - 2.7, z], [8.8 * d, y, z], 0.12, 0x80364b)
     }
+    g.endProp()
   }
   const side = Math.sin(cx * 0.025) < 0 ? 1 : -1
   coffee(g, solids, cx, riverZ(cx) + side * (halfChannel + 8.2), side, basins.includes(cx) ? 8 : 11)
@@ -149,6 +189,7 @@ uniform float clock, free;
 uniform vec3 haze;
 varying vec3 world;
 varying vec2 bank;
+varying vec2 lit;
 float hash(vec2 p){return fract(sin(dot(mod(p,512.),vec2(119.1,73.7)))*14971.37);}
 float noise(vec2 p) {
   vec2 i=floor(p),f=fract(p);
@@ -169,7 +210,8 @@ void main() {
   col+=vec3(.94,.4,.21)*pow(glint,145.)*.81;
   float edge=1.-abs(bank.y);
   float lamps=abs(mod(bank.x+3.125+ripple*(2.+edge*7.),18.75)-9.375);
-  col+=vec3(1.,.47,.15)*exp(-lamps*1.25-edge*3.)*(ripple+.58);
+  float light=mix(lit.x,lit.y,smoothstep(-.36,.36,bank.y));
+  col+=vec3(1.,.47,.15)*exp(-lamps*1.25-edge*3.)*(ripple+.58)*light;
   float fountain=min(abs(abs(p.x)-50.),abs(abs(p.x)-250.));
   float d=length(vec2(fountain,bank.y*17.));
   col+=free*vec3(.115,.23,.47)*(1.+sin(d*3.-5.*t+ripple*4.))*(1.-smoothstep(3.,11.,d));
@@ -186,10 +228,17 @@ export function riverScene(scene: T.Scene) {
   const free = { value: 0 },
     haze = { value: scene.fog?.color ?? new T.Color(0x958373) }
   const water = new Batch()
+  const reflections: { id: string; first: number; channel: number }[] = []
   for (let cx = -350; cx < 400; cx += 100) {
-    for (let i = 0; i < 12; i++) {
-      const a = cx - channelWidth / 2 + (i * channelWidth) / 12,
-        b = a + channelWidth / 12
+    for (let i = 0; i < slices; i++) {
+      if (i % 3 === 0) {
+        reflections.push(
+          { id: lantern(cx, i + 1, -1), first: water.count, channel: 0 },
+          { id: lantern(cx, i + 1, 1), first: water.count, channel: 1 }
+        )
+      }
+      const a = cx - channelWidth / 2 + (i * channelWidth) / slices,
+        b = a + channelWidth / slices
       const pt = (x: number, side: number): Vec => [x, 0.06, riverZ(x) + halfChannel * side]
       water.quad(pt(a, -1), pt(b, -1), pt(b, 1), pt(a, 1), 0xffffff, [0, 0, 4096, 4096])
     }
@@ -202,9 +251,11 @@ export function riverScene(scene: T.Scene) {
       side: T.DoubleSide,
       forceSinglePass: true,
       uniforms: { clock, free, haze },
-      vertexShader: `varying vec3 world; varying vec2 bank;
+      vertexShader: `attribute vec2 bankLights;
+    varying vec3 world; varying vec2 bank; varying vec2 lit;
     void main() {
       world=position;
+      lit=bankLights;
       bank=vec2(mod(position.x+400.,100.)-12.5,uv.y*2.-1.);
       gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
     }`,
@@ -212,6 +263,10 @@ export function riverScene(scene: T.Scene) {
     }),
     'Dâmbovița'
   )
+  // One quad per bank section. Three adjoining quads share the light
+  // cast by a lantern, with separate channels for each side of the water.
+  const lights = new T.Uint8BufferAttribute(new Uint8Array(water.count * 2).fill(1), 2)
+  surface.geometry.setAttribute('bankLights', lights)
   surface.renderOrder = -1
   const points: number[] = [],
     params: number[] = []
@@ -253,9 +308,15 @@ export function riverScene(scene: T.Scene) {
   )
   jets.name = 'Fântânile'
   scene.add(jets)
-  return (time: number, liberated: boolean) => {
+  return (time: number, liberated: boolean, broken?: { has(id: string): boolean }) => {
     clock.value = time
     jets.visible = liberated
     free.value = liberated ? 1 : 0
+    for (const { id, first, channel } of reflections) {
+      const value = broken?.has(id) ? 0 : 1
+      if (lights.array[first * 2 + channel] === value) continue
+      for (let j = first; j < first + 12; j++) lights.array[j * 2 + channel] = value
+      lights.needsUpdate = true
+    }
   }
 }

@@ -3,12 +3,14 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { grainPixels, grainSize, puddle, roadSound } from '../src/render/pavement.ts'
 import { roadSpray } from '../src/render/spray.ts'
+import { tireMarks } from '../src/effects.ts'
+import { riverZ } from '../src/city/riverPath.ts'
 import { fitment } from '../src/render/fitment.ts'
 import { vehicles } from '../src/fleet.ts'
 
 function drive() {
   const car = { style: 7, x: -298, z: 219, yaw: 0, speed: 20, active: true, velocity: { x: 0, y: -20 } }
-  return { car, state: { driving: true }, player: car, time: 0 }
+  return { car, state: { driving: true, car, style: car.style }, player: car, time: 0 }
 }
 
 test('Contacts match the reflective stretch on the AFI run and pan toward the wet side', () => {
@@ -68,4 +70,98 @@ test('Released droplets stay in world space through a turn, freeze when paused a
   assert.equal(geo.instanceCount, contact.count)
   assert.ok(contact.array.every(Number.isFinite))
   assert.ok(launch.array.every(Number.isFinite))
+})
+
+test('Gravel and grass throw distinct dust and clods in the existing spray pool, with dry foot and tyre sound', () => {
+  const scene = new T.Scene()
+  const step = roadSpray(scene, new T.Texture())
+  const [mesh] = scene.children
+  for (const [x, z, soil, material] of [
+    [430, -4.25, 0.34, 4],
+    [423, 46, 1, 5],
+  ]) {
+    const g = drive()
+    Object.assign(g.car, { x, z })
+    const sound = roadSound(g.car, 7, true)
+    assert.equal(sound.loose, soil)
+    assert.equal(sound.water, 0)
+    assert.equal(roadSound(g.car, 7, false).loose, soil)
+    step(g)
+    const {
+      instanceCount,
+      attributes: { launch, contact },
+    } = mesh.geometry
+    const ids = Array.from({ length: instanceCount }, (_, i) => Math.trunc(launch.getW(i)))
+    assert.deepEqual(new Set(ids), new Set([material, -material]))
+    assert.ok(launch.getX(0) < 0 && launch.getX(ids.indexOf(material, 1)) > 0)
+    assert.ok(contact.getW(0) > 0 && contact.getW(0) < 1)
+    g.car.immersion = 0.3
+    g.time = 0.17
+    step(g)
+    assert.equal(mesh.geometry.instanceCount, instanceCount)
+    g.time = 1.1
+    step(g)
+    assert.equal(mesh.visible, false)
+  }
+  assert.equal(scene.children.length, 1)
+})
+
+test('Tracks require a skid on asphalt, follow each rear tyre on grass and never bridge water or a tow', () => {
+  const scene = new T.Scene(),
+    update = tireMarks(scene)
+  const [mesh] = scene.children
+  const g = drive()
+  function move(x, z) {
+    Object.assign(g.car, { x, z })
+    update(g)
+    return mesh.count
+  }
+  move(-298, 219)
+  assert.equal(move(-298, 218), 0)
+  g.skid = true
+  move(-298, 217)
+  assert.equal(move(-298, 216), 2)
+  g.skid = false
+  move(423, 46)
+  assert.equal(move(423, 45), 4)
+  assert.notEqual(mesh.instanceColor.getX(0), mesh.instanceColor.getX(2))
+  const m = new T.Matrix4()
+  mesh.getMatrixAt(2, m)
+  assert.ok(Math.abs(m.elements[12] - (423 - fitment[7].tread)) < 0.001)
+  assert.equal(move(423, 45), 4)
+  assert.equal(move(423, 20), 4)
+  g.car.immersion = 0.1
+  assert.equal(move(423, 19), 4)
+  g.car.immersion = 0
+  assert.equal(move(423, 18), 4)
+  assert.equal(move(423, 17), 6)
+  update(drive())
+  assert.equal(mesh.count, 0)
+})
+
+test('A mixed shore samples both sides independently and an open channel emits no road particles', () => {
+  const scene = new T.Scene()
+  const spray = roadSpray(scene, new T.Texture()),
+    tracks = tireMarks(scene)
+  const [mist, marks] = scene.children
+  const g = drive()
+  Object.assign(g.car, { x: 460, z: 46 })
+  assert.equal(roadSound(g.car, 7, true).loose, 0.5)
+  spray(g)
+  const {
+    instanceCount,
+    attributes: { contact },
+  } = mist.geometry
+  assert.ok(instanceCount > 0)
+  for (let i = 0; i < instanceCount; i++) assert.ok(contact.getX(i) < g.car.x)
+  const river = drive()
+  river.skid = true
+  Object.assign(river.car, { x: -41, z: riverZ(-41) })
+  assert.deepEqual(roadSound(river.car, 7, true), { water: 1, pan: 0, loose: 0 })
+  tracks(river)
+  river.car.z--
+  tracks(river)
+  spray(river)
+  assert.equal(mist.geometry.instanceCount, 0)
+  assert.equal(marks.count, 0)
 })

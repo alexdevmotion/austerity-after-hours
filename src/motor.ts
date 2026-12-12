@@ -1,4 +1,5 @@
 import { doorSpace, vehicleFor } from './fleet.ts'
+import { looseGround } from './fringe.ts'
 import { type Actor, type Physics } from './physics.ts'
 import { angle, clamp, distance, forward, local, type Point, type Pose } from './world.ts'
 
@@ -46,7 +47,8 @@ export class Powertrain {
         : throttle
           ? 0.79 + (tune?.drag ?? 0.0062) * speed ** 2
           : 2.6 + speed * 0.038
-    let along = damp(forwardSpeed + drive * dt, dt * drag)
+    const loose = looseGround(car.x, car.z)
+    let along = damp(forwardSpeed + drive * dt, dt * (drag + loose * (0.48 + 0.092 * speed)))
     // Keep an impact's momentum even when it pushes the vehicle past its engine limit.
     if (along > top) along = Math.max(top, along - 9 * dt)
     if (along < -11) along = Math.min(-11, along + 8 * dt)
@@ -59,7 +61,7 @@ export class Powertrain {
       (handbrake ? (vehicle.heavy ? 1.23 : 1.64) : 1) *
       Math.sign(along)
     const grip = parked ? 19 : handbrake ? (vehicle.heavy ? 2.45 : 1.55) : vehicle.grip - 1.6 * broken.rear
-    const cross = lateral * Math.exp(-dt * grip)
+    const cross = lateral * Math.exp(-dt * grip * (1 - 0.37 * loose))
     this.slip = Math.atan2(-cross * Math.sign(along), Math.max(speed, 2))
     this.skid = !parked && ((handbrake && speed > 5.8) || Math.abs(cross) > 4.8)
     car.body.setLinearVelocity({ x: along * n.x - cross * n.z, y: along * n.z + cross * n.x })

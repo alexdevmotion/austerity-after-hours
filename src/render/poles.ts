@@ -203,7 +203,8 @@ function debris(scene: T.Scene, body: T.InstancedMesh) {
     origin.set(base.x + ax * 2.22, 6.31, base.z + az * 2.22)
     burst(age, id + 1, 19, 0.68)
 
-    const u = Math.min(1, age / duration),
+    // The vehicle has already crossed the contact during this physics tick.
+    const u = Math.min(1, (age + 1 / 60) / duration),
       v = Math.min(1, age / (0.42 * duration))
     const along = travel * (1 - (1 - u) ** 2.2),
       across = lateral * v * (2 - v)

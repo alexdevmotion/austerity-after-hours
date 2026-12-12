@@ -6,10 +6,12 @@ import { gusts, makeWeatheredMaterial } from './city/surfaces'
 import { Batch, pigment } from './city/batch'
 import { campus, glazing } from './city/cotroceni'
 import { block } from './city/blocks'
-import { mast, outskirts, palace, plaza } from './city/landmarks'
+import { mast, palace, plaza } from './city/landmarks'
+import { createOutskirts } from './city/outskirts'
 import { riverScene, waterfront } from './city/river'
 import { trafficLights, tree, trolley, verge } from './city/street'
 import type { Box } from './world'
+import type { Broken } from './scenery'
 
 // The fog conceals all window detail at the far end of a boulevard. Keep
 // silhouettes there with one roof and four textured quads per building.
@@ -90,6 +92,7 @@ export function createCity(scene: T.Scene, quality: number) {
         main: g.emit(scene, material, 'Block ' + x + ' / ' + z),
       })
     }
+  const outer = createOutskirts(scene, material, horizon, contacts, solids)
   contacts.emit(
     scene,
     new T.MeshBasicMaterial({
@@ -100,9 +103,8 @@ export function createCity(scene: T.Scene, quality: number) {
     }),
     'Contact shadows'
   )
-  const skyline = new Batch()
+  const skyline = new Batch(undefined, solids)
   palace(skyline)
-  outskirts(skyline)
   skyline.emit(scene, horizon, 'Skyline')
   const landmarks = new Batch(undefined, solids)
   trolley(landmarks)
@@ -118,6 +120,7 @@ export function createCity(scene: T.Scene, quality: number) {
   const day = new T.Color(0xffffff),
     evening = new T.Color(0xa6a6e2)
   let state = 0
+  const fireOrigins = fires.map(({ x, z }) => ({ x, z }))
   function update(
     time: number,
     liberated: boolean,
@@ -125,7 +128,8 @@ export function createCity(scene: T.Scene, quality: number) {
     dusk = 0,
     camera?: T.Camera,
     printed = false,
-    screened = false
+    screened = false,
+    broken?: ReadonlyMap<string, Broken>
   ) {
     material.color.copy(day).lerp(evening, dusk)
     windows.color.copy(material.color)
@@ -147,7 +151,22 @@ export function createCity(scene: T.Scene, quality: number) {
       }
     }
     gusts.value = time
-    river(time, liberated)
+    outer(time, camera, dusk)
+    river(time, liberated, broken)
+    for (let i = 0; i < fires.length; i++) {
+      const fire = fires[i],
+        origin = fireOrigins[i]
+      const f = fire.prop && broken?.get(fire.prop)
+      fire.x = origin.x
+      fire.z = origin.z
+      if (!f) continue
+      const elapsed = Math.max(0, time - f.at + 1 / 60)
+      const along = f.slide * (1 - (1 - Math.min(1, elapsed / f.duration)) ** 3) * (f.kind === 'wreck' ? 0.85 : 1)
+      const u = Math.min(1, elapsed / 0.2)
+      const side = f.side * u * (2 - u)
+      fire.x += along * f.dx + side * f.dz
+      fire.z += along * f.dz - side * f.dx
+    }
     const mode = broadcast ? 1 : screened && time % 16 > 7 ? 4 : liberated ? 2 : printed ? 3 : 0
     if (state !== mode) {
       state = mode

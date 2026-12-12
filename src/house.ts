@@ -2,9 +2,10 @@ import * as T from 'three'
 import { joinery, workstation } from './render/workspace.ts'
 import { headquarters } from './render/park.ts'
 import { detailInterior } from './interior'
-import { Batch, surface } from './city/batch'
+import { penumbra } from './city/atlas.ts'
+import { Batch, surface, tagProp } from './city/batch'
 import { makeWeatheredMaterial } from './city/surfaces'
-import { facade, contacts } from './obstacles.ts'
+import { facade, contacts, workDesks } from './obstacles.ts'
 import type { Actor } from './physics.ts'
 import { makePerson } from './models'
 import { kiosks, sites } from './world.ts'
@@ -109,7 +110,11 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
   b(14.13, 3.68, 26, 0.1, 0.116, 10.3, 0xff9f58)
   b(14.27, 4.52, 26, 0.22, 1.46, 10.3, dark)
   sign(campus, 14.145, 4.51, 26, 10, 1.37, 'A F I    P A R K    1', '#1b102c', '#ffd995')
-  for (const z of [21.2, 30.8]) b(14.47, 1.84, z, 0.14, 3.68, 0.14, steel)
+  for (const z of [21.2, 30.8]) {
+    house.beginProp('pole', 'afi:canopy:' + z)
+    b(14.47, 1.84, z, 0.14, 3.68, 0.14, steel)
+    house.endProp()
+  }
   flags.push(sign(campus, 15.61, 1.94, 30, 3.26, 1.27, '★  M.N.D.  001', '#b32237', '#ffedb9'))
   flags.push(sign(campus, 15.61, 2.48, 34, 3.39, 0.86, 'CONSTRUCȚIA INTERZISĂ', '#eac390', '#421329'))
   flags.push(sign(campus, 15.61, 1.51, 34, 3.39, 0.86, 'PRIN ORDIN PREZIDENȚIAL', '#eac390', '#421329'))
@@ -128,7 +133,8 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
   for (let i = 0; i < 16; i++) gateBatch.box(15, 1, 24.125 + i * 0.25, 0.23, 0.46, 0.25, i % 2 ? coral : light)
   const barricade = gateBatch.emit(scene, mat, 'Ministry barricade')
   const seal = sign(campus, 15.68, 2.26, 26, 3.57, 1.17, '★  SIGILAT  ★', '#a10e2a', '#fff3c1')
-  const front = new Batch()
+  const lobbyShade = new Batch()
+  const front = new Batch(lobbyShade)
   b = front.box.bind(front)
   b(25, 0.008, 27, 16, 0.014, 24, 0x302a3e)
   for (const z of [19, 33, 36]) b(25, 4.54, z, 15, 0.05, 0.1, 0xe3b7a7)
@@ -139,9 +145,16 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     b(22, 2.32, z, 0.62, 4.64, 0.62, 0x98869c)
     b(21.67, 2.32, z, 0.06, 4.55, 0.11, 0xfabf74)
   }
+  front.beginProp('cabinet', 'afi:storage')
+  front.pool(24, 19, 5.2, 6.1)
   b(24, 0.5, 19, 3, 1, 4, 0x43354f)
+  front.endProp()
+  front.beginProp('bench', 'afi:bench')
+  front.pool(22, 36, 8.6, 3.8)
   b(22, 0.6, 36, 6, 1.2, 1.51, 0x534563)
-  const room = new Batch()
+  front.endProp()
+  const roomShade = new Batch()
+  const room = new Batch(roomShade)
   party.surface = surface.light
   b = room.box.bind(room)
   for (const a of facade) b(a.x, 2.4, a.z, a.w, 4.8, a.d, steel)
@@ -149,33 +162,41 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
   for (const z of [25.24, 26.76]) b(17.16, 1.6, z, 0.11, 3.2, 1.48, 0x978da5)
   sign(office, 17.26, 3.75, 26, 5.7, 0.74, '↓   P    AFI PARK 1', '#170f23', '#ffcf71', Math.PI / 2)
   b(25, 4.87, 27, 18, 0.3, 26, dark, true)
-  // Reception, work benches and ceiling strips share the same space before and after the power cut.
+  // Work benches and ceiling strips share the same space before and after the power cut.
   b(25, 0.008, 27, 16, 0.014, 24, 0x32283e)
   b(22, 0.027, 26, 10, 0.015, 3.6, 0x523c33)
   for (const z of [24.3, 27.7]) b(22, 0.037, z, 10, 0.002, 0.058, 0xb38a5a)
-  b(28, 0.61, 26, 1.55, 1.22, 6, 0x22262b)
-  b(28, 1.24, 26, 1.7, 0.1, 6.16, 0x664630)
-  b(27.2, 0.78, 26, 0.06, 0.12, 6, coral)
-  b(27.88, 1.58, 26, 0.22, 0.59, 1, dark)
-  b(27.753, 1.6, 26, 0.025, 0.44, 0.85, 0xf4305e)
   for (const z of [16, 20, 22, 30, 32, 36, 38]) {
     b(25, 4.71, z, 15, 0.08, 0.2, 0x54465b)
     party.box(25, 4.63, z, 15, 0.06, 0.16, z % 8 ? 0xffce80 : 0x75dfef)
     party.box(32.9, 2.23, z, 0.09, 4.4, 0.23, z % 8 ? 0xffce80 : 0x75dfef)
   }
-  for (const z of [18, 20, 36]) {
-    const x = z === 36 ? 22 : 24
+  for (const { x, z } of workDesks) {
+    const desk = room.beginProp('bench', 'afi:desk:' + z)
+    room.pool(x, z, 4.7, 2.4)
+    party.beginProp('bench', desk, 'hide')
     b(x, 0.46, z, 3, 0.92, 1.36, 0x534053)
     for (const dx of [-0.9, 0.8]) {
       b(x + dx, 1.23, z, 0.73, 0.6, 0.16, dark)
       party.box(x + dx, 1.25, z + 0.09, 0.66, 0.43, 0.04, 0x42ebbf)
     }
+    room.endProp()
+    party.endProp()
   }
   for (let i = 0; i < 50; i++) {
     b(18 + ((i * 3.13) % 11), 0.038 + i * 0.0002, 16 + ((i * 7.57) % 22), 0.21, 0.005, 0.29, 0xb7a3a4)
   }
   const station = workstation(campus, office, front, room)
   const detail = detailInterior(campus, office, front, room, party)
+  // Place removable contact shadows just above the carpet at 0.016 m.
+  const shadows = new T.MeshBasicMaterial({
+    map: penumbra(),
+    vertexColors: true,
+    transparent: true,
+    depthWrite: false,
+  })
+  lobbyShade.emit(campus, shadows, 'Umbre • P').position.y = 0.006
+  roomShade.emit(office, shadows, 'Umbre • 01').position.y = 0.006
   const lit = party.emit(
     office,
     new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
@@ -186,13 +207,14 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
   front.emit(campus, joinery(), 'AFI Park lobby')
   house.emit(campus, mat, 'AFI Park 1')
   for (const mesh of [rack, barricade]) mesh.position.set(-300, 0, 200)
+  tagProp(rack, 'server')
   const terminal = new Batch()
   b = terminal.box.bind(terminal)
   const tower = sites.tower
   b(tower.x, 1, tower.z, 1.65, 2, 0.75, dark)
 
   for (const side of [-1, 1]) {
-    sign(
+    const label = sign(
       scene,
       tower.x,
       2.38,
@@ -204,17 +226,21 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
       '#ffecaf',
       side > 0 ? 0 : Math.PI
     )
+    tagProp(label, 'tvr')
     for (let i = 0; i < 9; i++) b(tower.x, 0.25 + i * 0.074, tower.z + 0.394 * side, 1.37, 0.039, 0.025, steel)
     b(tower.x, 1.37, tower.z + 0.39 * side, 1.37, 0.75, 0.06, 0x48f8c5)
     b(tower.x, 2.1, tower.z + 0.51 * side, 0.12, 0.27, 0.12, coral)
   }
-  terminal.emit(scene, mat, 'TVR')
+  tagProp(terminal.emit(scene, mat, 'TVR'), 'tvr')
   const terminals = kiosks.map(({ x, z }, i) => {
     const g = new Batch()
     g.box(x, 1.2, z, 1.34, 2.4, 0.76, dark)
     g.box(x, 2.52, z, 1.5, 0.24, 0.84, 0x50ffdf)
-    g.emit(scene, mat, 'Relay ' + i)
-    return sign(scene, x, 1.8, z + 0.4, 1.27, 0.65, pirate[i], '#881833', '#fff8dc', 0)
+    const id = 'relay:' + i
+    tagProp(g.emit(scene, mat, 'Relay ' + i), id)
+    const label = sign(scene, x, 1.8, z + 0.4, 1.27, 0.65, pirate[i], '#881833', '#fff8dc', 0)
+    tagProp(label, id)
+    return label
   })
   const people = contacts.map((_, i) =>
     i === 0
