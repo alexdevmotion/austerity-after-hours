@@ -29,6 +29,8 @@ The game runs locally in the browser. Simulation and regression checks used Node
 
 The times above are one repeatable route at a fixed launch delay. Changing when the chase starts also changes the position of civilian traffic.
 
+The [camera replay](playthrough.md#check-the-chase-camera) compared the previous and revised approach on 26,877 simulation ticks in 32 fresh pursuits. The view shortened below 36% of its normal distance on 5,080 ticks at fixed pitch and 19 with automatic lift. The largest automatic pitch change was 4.4 degrees in one tick. The sightline test ignores people and the player's own car. It checks physical colliders, so a clear ray does not guarantee that visual effects or the rendered roof never obscure the car.
+
 ## Browser checks
 
 - Clicking the world captured the pointer without punching. Moving the mouse changed both camera angles. Opening the map released the pointer and cleared held keys. Jumping lifted the hero off the pavement. Attacking while aiming spent Pulse charge.
@@ -39,7 +41,12 @@ The times above are one repeatable route at a fixed launch delay. Changing when 
 - The ARO also started from the portable file in a disconnected browser. The browser reported zero HTTP resources. Pointer lock, arrow acceleration, cockpit view, pause and exit worked.
 - The Garage was exercised at 1512 × 900, 1280 × 720, 1072 × 645, 1024 × 768, 844 × 390 and 430 × 932. The selected ARO remained visible while resizing. Gameplay still requires a keyboard.
 
+- On the public 16-car release (`8588626`), a fresh story captured the pointer and fired a Pulse from 12 to 11 cells. The map released the mouse, and reload showed Continue. Every vehicle rendered in the garage. A live ARO pursuit ended in detention after 11.65 s. Enter reset the five-star timer and speed, with the campaign save unchanged.
+- In an isolated browser the same release loaded the lift checkpoint exported by the full replay. Keyboard input moved Ilie through the lobby to floor 01 and restored power. The celebration played, the lift returned to street level, and the saved free-roam stage survived reload.
+
 ## Device and memory checks
+
+- The 16-car build (`8588626`) ran an ARO 244 five-star pursuit in muted headless Chrome on the M4 Max using ANGLE Metal, Balanced and a 1512 × 900 canvas at DPR 1. The exterior measured 60.00 FPS for 7.016 s and the cockpit measured 60.00 FPS for 5.016 s after a 405 ms transition. The median and p95 frame intervals were 16.7 ms in each view. ArrowUp reached 67 km/h in 2.5 s. Pressure stayed normal. The browser required focus emulation on retry, logged display-link errors and rejected pointer lock in this run. Retina was skipped. This measurement predates the follow camera adjustment.
 
 - On a MacBook Pro with an Apple M4 Max and 36 GiB memory, the first public fleet build (`0930964`) ran the Tico in muted Chrome 158 using ANGLE Metal. At 1512 × 900 and DPR 1, Balanced measured 59.8–60.0 FPS outside and 60.0 in the cockpit. Performance used a 1289 × 767 canvas and measured 60.0 FPS in each view. Median and 95th-percentile frame intervals were 16.7 and 16.8 ms after warmup. One 50 ms interval occurred during the first Balanced run. This headless test had a 60 Hz ceiling. Arrow Up reached 82 km/h, C changed the view, and clicking captured the pointer.
 - The wet-road build (`f480355`) measured 60.00 FPS driving and 60.00 FPS after switching cameras in the same Tico test at DPR 1. The p95 intervals were 16.7 and 16.8 ms, respectively. A Retina attempt stopped at a memory warning. Another Retina attempt in the campaign ended after a Chrome display-link error and target crash. Neither supplied valid frame times. These timings predate the 16-car expansion.

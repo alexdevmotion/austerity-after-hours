@@ -11,26 +11,18 @@ import { Hud } from './hud.ts'
 import { makeCar, makePerson } from './models.ts'
 import { holdDuration, Simulation } from './simulation.ts'
 import { createStreets } from './streets.ts'
-import { afi, angle, clamp, distance, forward, local, sites } from './world.ts'
+import { angle, clamp, distance, forward, local, sites } from './world.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
 import { impacts } from './render/impacts.ts'
 import { weather } from './render/weather.ts'
 import { Driver } from './render/driver.ts'
+import { CameraArm } from './render/camera-arm.ts'
 import { bindControls } from './controls.ts'
 import { roadSound } from './render/pavement.ts'
 import { broadcastLength, type Transmission } from './render/telecast.ts'
 
 const tick = 1 / 60
-// The canopy hangs above the public entrance. Only the camera boom needs
-// to stop here, since the path through the lobby is open below it.
-const soffit = afi(14.07, 20.82)
-const canopy = new T.Box3(
-  new T.Vector3(soffit.x - 0.16, 3.46, soffit.z - 0.16),
-  new T.Vector3(soffit.x + 2.55, 5.4, soffit.z + 10.52)
-)
-const boom = new T.Ray(),
-  edge = new T.Vector3()
 const introLength = 6 + broadcastLength
 const aerialEnd = 3.86 + broadcastLength
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -60,7 +52,7 @@ export class Game {
   last = 0
   nextSave = 0
   carry = 0
-  private clearance = 1
+  private arm = new CameraArm()
   sensitivity = Number(storage.getItem('sensitivity') || 1)
   release: () => void
   climate: ReturnType<typeof weather>
@@ -99,7 +91,7 @@ export class Game {
     this.establishing = raw || g.testDrive ? 0 : introLength
     g.lineEnd += this.establishing
     this.nextSave = 3
-    this.clearance = 1
+    this.arm.reset()
     return g
   }
   testDrive(style: number, mode: DriveMode | undefined, keepCampaign: boolean) {
@@ -123,7 +115,7 @@ export class Game {
     this.sim = this.campaign.sim
     this.establishing = this.campaign.opening
     this.nextSave = this.campaign.nextSave
-    this.clearance = 1
+    this.arm.reset()
     this.campaign = undefined
   }
   quality(q: number) {
@@ -175,7 +167,7 @@ export class Game {
     g.viewYaw = g.car.yaw
     g.pitch = 0.155
     g.orbit = 0
-    this.clearance = 1
+    this.arm.reset()
   }
   togglePhoto() {
     const g = this.sim
@@ -186,7 +178,7 @@ export class Game {
     }
     this.photo = !this.photo
     this.zoom = 1
-    this.clearance = 1
+    this.arm.reset()
     this.hudNode.hidden = this.photo
     if (!this.paused) this.audio.update(0, g.time, 0, false, false, 0, false, this.photo)
   }
@@ -241,44 +233,30 @@ export class Game {
     const anchor = (1 - drive) * (onFoot - 0.64 * g.hero.down) + drive * pivot - 0.07 * act.kick
     const back =
       (3.41 + drive * (2.96 + boost + (body.d - 4.42) * 0.88 + (body.heavy ? 1.79 : 0)) - 1.58 * aim) * this.zoom
-    const camTarget = local({ x: position.x, z: position.z, yaw }, shoulder, back * Math.cos(pitch))
-    const y = clamp(anchor + Math.sin(pitch) * back, 0.44, height ? 4.44 : 42)
-    const obstruction = g.space.trace(
-      { x: position.x, z: position.z, y: anchor },
-      { ...camTarget, y },
-      +s.upstairs,
-      (a) => a.person || ((s.driving || boarding !== null) && a === g.car),
-      0.17
+    const eye = this.arm.resolve(
+      g.space,
+      {
+        x: position.x,
+        z: position.z,
+        y: anchor,
+        floor: +s.upstairs,
+        yaw,
+        pitch,
+        shoulder,
+        back,
+        vehicle: s.driving || boarding ? g.car : null,
+        follow: s.driving && !boarding && !this.photo && (this.lookingBack || g.orbit <= 0),
+      },
+      dt
     )
-    // Retract on contact. Ease back out after passing a lamp, pillar or wall.
-    let limit = obstruction.actor ? Math.max(0.01, obstruction.t - 0.009) : 1
-    if (
-      !s.upstairs &&
-      Math.max(anchor, y) >= canopy.min.y &&
-      Math.abs(position.x - soffit.x) < back + 3 &&
-      Math.abs(position.z - soffit.z) < back + 11
-    ) {
-      boom.origin.set(position.x, anchor, position.z)
-      boom.direction.set(camTarget.x - position.x, y - anchor, camTarget.z - position.z)
-      const length = boom.direction.length()
-      boom.direction.normalize()
-      if (length > 0 && boom.intersectBox(canopy, edge)) {
-        limit = Math.min(limit, Math.max(0.01, edge.distanceTo(boom.origin) / length - 0.009))
-      }
-    }
-    const t = (this.clearance = Math.min(limit, 1 - (1 - this.clearance) * Math.exp(-dt * 8.6)))
-    cam.position.set(
-      position.x + (camTarget.x - position.x) * t,
-      height + anchor + (y - anchor) * t,
-      position.z + (camTarget.z - position.z) * t
-    )
+    cam.position.set(eye.x, height + eye.y, eye.z)
     const roll = g.shake * Math.sin(g.time * 51) * 0.14 - g.steer * boost * 0.029
-    cam.rotation.set(-pitch + g.shake * Math.cos(g.time * 37) * 0.13 + act.recoil * 0.016, yaw, roll, 'YXZ')
+    cam.rotation.set(-eye.pitch + g.shake * Math.cos(g.time * 37) * 0.13 + act.recoil * 0.016, yaw, roll, 'YXZ')
     cam.fov += (56 + boost * 13 + drive * 6 - aim * 15 - cam.fov) * (1 - Math.exp(-dt * 12.5))
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     act.camera = { x: cam.position.x, y: cam.position.y - height, z: cam.position.z }
-    this.hero.root.visible = back * t > 0.67
+    this.hero.root.visible = back * eye.clearance > 0.67
     if (this.establishing > 0) {
       const elapsed = introLength - this.establishing
       if (elapsed < aerialEnd) {

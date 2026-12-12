@@ -34,9 +34,13 @@ These captures include work in progress, studio model checks, staged damage test
 | Trabant in the plaza | [Approach](110-trabant.png) · [Contact](111-two-stars.png) · [Crowd reaction](112-panic.png) · [Sign clearance](113-afis.png) |
 | Retrying in the ARO | [Detained](114-detained.png) · [Record in Garage](115-record.png) · [Offline cockpit](116-aro-offline.png) |
 | Airwaves | [Canal 0](canal-zero.mp3) · [Period engines](period-fleet.mp3) · [Miliția](militia.mp3) |
+| Public build 8588626 | [Starting grid](117-lineup.png) · [Boxed in](118-surrounded.png) · [Detained](119-retinut.png) · [Retry](120-retry.png) · [Getting out](121-aro-exit.png) |
+| Follow camera | [Before](125-before.png) · [Same encounter from above](126-overhead.png) · [Oltcit](127-oltcit.png) · [Tico](128-tico.png) |
 
 <details>
 <summary>The return to Builders House includes story spoilers</summary>
+
+Starting at the campaign replay’s lift checkpoint on Vercel · [Lobby](122-lobby.png) · [First floor](123-reception.png) · [Restored lights](124-lights.png)
 
 [Interception](22-interception.png) · [Breach](23-breach.png) · [Lobby](25-lobby.png) · [Office](26-office.png) · [Liberation](27-broadcast.png) · [Signal](97-transmission.png) · [Credits](98-generic.png) · [Party](99-victory.png)
 

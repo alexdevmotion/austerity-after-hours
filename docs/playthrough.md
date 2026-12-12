@@ -20,6 +20,14 @@ node --experimental-transform-types scripts/city/pursuit.mjs /tmp/after-hours-so
 
 The controller samples the road and heading ten times a second and uses the arrow keys and handbrake. It takes the first right in a Tico, ARO and DAC. Each vehicle has to escape the search, then get caught on a second run with the handbrake held. A seventh run overshoots a turn and tests whether the officers can follow the Tico onto a forecourt. The test checks the five-car starting formation, alert changes, continuous patrol movement, detention pressure and both results. It fails on any story save from the Garage.
 
+## Check the chase camera
+
+```sh
+node --experimental-transform-types scripts/city/camera.mjs /tmp/after-hours-solids.json
+```
+
+Each of the 16 cars starts a fresh pursuit twice. After 1.5 seconds on the grid the driver accelerates for 30 or 110 ticks and applies the handbrake. Two cameras observe the same car for up to 15 seconds or until the pursuit ends. Both retract in front of obstacles. The automatic one can also rise over traffic and along a wall. The test counts ticks below 36% of normal camera distance, checks the sightline against the physical scene and records the largest change of pitch.
+
 ## Diagnose a changed route
 
 Capture a trace before changing the simulation. Repeat the command with a second filename after the change, refreshing the city export if its layout changed.
