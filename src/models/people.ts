@@ -431,8 +431,9 @@ function boardingRig(actor: T.Object3D) {
     const corner = v.heavy ? rise(0.122, 0.192) : rise(0.189, 0.253)
     const regrip = v.heavy ? rise(0.201, 0.329) : rise(0.253, 0.405)
     const reach = rise(0, 0.075) * (1 - rise(side > 0 ? 0.672 : 0.826, side > 0 ? 0.937 : 0.987))
-    const hingeX = v.heavy ? (style === 9 ? 1.17 : 1.115) : style === 7 ? 0.701 : 0.81
-    const hingeZ = v.seatZ - (v.heavy ? (style === 9 ? 0.65 : 0.605) : style === 7 ? 0.676 : 0.756)
+    const narrow = style === 7 || style === 11
+    const hingeX = v.heavy ? (style === 9 ? 1.17 : 1.115) : style >= 11 ? v.w / 2 - 0.048 : narrow ? 0.701 : 0.81
+    const hingeZ = v.seatZ - (v.heavy ? (style === 9 ? 0.65 : 0.605) : narrow ? 0.676 : 0.756)
     const x =
       side * T.MathUtils.lerp(v.heavy ? 0.023 : -0.016, -0.183, v.heavy ? rise(0.17, 0.238) : rise(0.235, 0.315))
     const z = v.doorWidth - 0.174 + 0.25 * corner - (v.doorWidth * 0.5 + 0.076) * regrip - 0.09 * rise(0.49, 0.69)

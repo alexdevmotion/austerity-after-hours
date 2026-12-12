@@ -157,9 +157,10 @@ if(glazed) {
   float metal = step(.46,coat)*(1.-step(.69,coat));
   float oxidation = smoothstep(.65,.79,wear.r*.65+fine.r*.35+road*.16+chalk*.24);
   float worn = clamp(oxidation*.77+chalk*.57,0.,1.)*(enamel+metal*.38);
+  worn *= age;
   float scars = smoothstep(.308,.706,wear.r*.53+fine.r*.36+chalk*.27)*smoothstep(.05,.889,dent)*.84;
-  float grime = clamp(mud*.84+dent*.1,0.,.8)*(.44+.56*step(.12,coat));
-  vec3 reflectedPaint = reflected*(enamel*(.084+.44*grazing)+metal*(.72+.45*grazing));
+  float grime = clamp(mud*(.49+.35*age)+dent*.1,0.,.8)*(.44+.56*step(.12,coat));
+  vec3 reflectedPaint = reflected*(enamel*(.084+(1.-age)*.064+.44*grazing)+metal*(.72+.45*grazing));
   outgoingLight = outgoingLight*(.68+dust*.47+wear.r*.12)+reflectedPaint*(1.-grime);
   outgoingLight = mix(outgoingLight,vec3(.055,.042,.026)+dust*.048,grime*.72);
   outgoingLight = mix(outgoingLight,mix(vec3(.043,.023,.013),vec3(.26,.083,.024),fine.r),worn);
@@ -207,7 +208,7 @@ if(finish< -1.5){
 let tile: T.DataTexture | undefined
 export const weathering = () => (tile ??= patina())
 export type Axles = { x: number; y: number; front: number; rear: number; rear2?: number }
-export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = false) {
+export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = false, age = 1) {
   const clear = density > 0
   const mat = new T.MeshLambertMaterial({
     vertexColors: true,
@@ -222,6 +223,7 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
     axle = { value: new T.Vector3(0, 0, van ? 1 : 0) }
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.oxide = { value: weathering() }
+    shader.uniforms.age = { value: age }
     shader.uniforms.cabin = cabin
     shader.uniforms.stopLight = brake
     shader.uniforms.density = { value: density }
@@ -246,7 +248,7 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
         )
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + mount)
     shader.fragmentShader =
-      'uniform sampler2D oxide; uniform vec3 axle; uniform float stopLight,density,ignition,cabin;\n' +
+      'uniform sampler2D oxide; uniform vec3 axle; uniform float stopLight,density,ignition,cabin,age;\n' +
       varyings +
       shader.fragmentShader.replace('#include <opaque_fragment>', treatment + '\n#include <opaque_fragment>')
   }

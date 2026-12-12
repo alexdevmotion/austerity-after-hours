@@ -36,7 +36,12 @@ const inside = (x: number, z: number, w: number, d: number, height = 4.8, floor 
   kind,
 })
 export const houseWalls: Box[] = [
-  ...facade.map((b) => inside(b.x, b.z, b.w, b.d, 42, -1, 'glass')),
+  // Shutter slats, notices and mullions stand proud of the west wall.
+  // Keep the corridor edge fixed and extend just the pavement side.
+  ...facade.map((b) => {
+    const trim = b.x === 16.5 ? 0.4 : 0
+    return inside(b.x - trim / 2, b.z, b.w + trim, b.d, 42, -1, 'glass')
+  }),
   ...[14.3, 20, 23.9, 28.1, 32, 36, 39.7].map((z) => inside(15.84, z, 0.52, 0.45)),
   ...[21.2, 30.8].map((z) => inside(14.47, z, 0.14, 0.14, 3.68)),
   inside(14.98, 17.26, 1.43, 4.52, 2.2),
@@ -56,7 +61,7 @@ export const houseWalls: Box[] = [
   ]),
   ...kiosks.map((p) => ({ ...p, w: 1.34, d: 0.76, height: 2.4, kind: 'metal' })),
   { ...sites.tower, w: 1.65, d: 0.75, height: 2, kind: 'metal' },
-  ...lamps.map(([x, z]) => ({ x, z, w: 0.22, d: 0.22, height: 6.5, kind: 'metal' })),
+  ...lamps.map(([x, z], lamp) => ({ lamp, x, z, w: 0.22, d: 0.22, height: 6.5, kind: 'metal' })),
 ]
 
 /** Solid but movable cargo. Keep the two central traffic lanes and mission

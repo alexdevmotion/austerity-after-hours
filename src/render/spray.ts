@@ -4,6 +4,7 @@ import type { Simulation } from '../simulation.ts'
 import { clamp, local } from '../world.ts'
 import { fitment } from './fitment.ts'
 import { puddle } from './pavement.ts'
+import { Trabant } from '../models/vehicles/profiles.ts'
 
 // Each instance remembers the contact point and the velocity at release. The wind
 // carries fine mist while larger drops fall back to the road under gravity.
@@ -19,7 +20,14 @@ const vertex = /*glsl*/ `
     tile=position.xy*2.;
     vec3 p=vec3(contact.x,.065,contact.y);
     vec2 shift;
-    if(salt>0.){
+    if(salt>2.){
+      p.y=.235;
+      p+=launch.xyz*(1.-exp(-3.2*age))*.3125;
+      p.xy+=vec2(.34,.81)*age*age;
+      float radius=(.14+age*1.65)*(.6+force*.45);
+      shift=position.xy*vec2(radius*1.45,radius);
+      opacity=(1.-smoothstep(.06,.68,age))*force*.26;
+    }else if(salt>0.){
       p+=launch.xyz*(1.-exp(-3.85*age))*.26;
       p.x+=.53*age*age;
       float radius=(.12+age*1.72)*(.78+force*.54);
@@ -54,7 +62,8 @@ const fragment = /*glsl*/ `
       vec2 coord=tile*.017+salt;
       float curl=texture2D(grain,coord).r*.68+texture2D(grain,coord*4.79).g*.32;
       fade*=smoothstep(.27,1.,curl+.23*edge);
-      light=mix(vec3(.18,.19,.21),vec3(.54,.56,.58),curl);
+      light=salt>2. ? mix(vec3(.11,.18,.27),vec3(.54,.69,.8),curl)
+                    : mix(vec3(.18,.19,.21),vec3(.54,.56,.58),curl);
     }
     gl_FragColor=vec4(light,opacity*fade);
     #include <colorspace_fragment>
@@ -98,12 +107,34 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
 
   function track(car: Actor, time: number, age: number, player: boolean, drift: boolean) {
     const speed = car.speed
-    if (speed < 3.2 || !car.active) return
-    const tires = car.kind === 'van' ? van : fitment[car.style]
-    const power = clamp((speed - 3.2) / 14, 0, 1)
+    if (!car.active) return
+    const exhaust = car.style === Trabant && car.hp > 0 && (player || !car.reserved)
+    if (speed < 3.2 && !exhaust) return
     const v = car.velocity
     const cosine = Math.cos(car.yaw),
       sine = Math.sin(car.yaw)
+    // The Trabant coughs out blue two-stroke smoke. Reuse the droplets'
+    // world-space history so it lingers when the driver turns or accelerates.
+    if (exhaust) {
+      const tip = local(car, -0.41, car.d / 2)
+      const load = player ? run!.motor.load : Math.min(speed / 7, 0.9)
+      const puff = (0.37 + load * 0.79) * (0.73 + 0.24 * Math.cos(time * 43) + 0.13 * random())
+      const jet = 1.6 + puff * 2.7
+      contacts.setXYZW(index, tip.x - v.x * age, tip.z - v.y * age, time, puff)
+      vectors.setXYZW(
+        index,
+        v.x * 0.46 + sine * jet,
+        0.48 + random() * 0.72,
+        v.y * 0.46 + cosine * jet,
+        2.1 + random()
+      )
+      index = (index + 1) % capacity
+      geo.instanceCount = Math.min(capacity, geo.instanceCount + 1)
+      last = time
+    }
+    if (speed < 3.2) return
+    const tires = car.kind === 'van' ? van : fitment[car.style]
+    const power = clamp((speed - 3.2) / 14, 0, 1)
     for (let k = 0; k < (player ? 4 : 2); k++) {
       const side = k % 2 ? 1 : -1
       const rear = k < 2

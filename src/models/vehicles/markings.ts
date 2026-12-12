@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { P } from '../forms.ts'
 import type { Surface } from './fabrication.ts'
 
+export const periodPlates = ['TM 50 AER', 'B 60 DDR', 'B 06 DOS', '1-B-1']
 const numbers = [
   'B 130 BLD',
   'B 82 WEB',
@@ -15,7 +16,34 @@ const numbers = [
   'B 376 ASA',
   'IF 58 BVA',
   'MAI 0719',
+  ...periodPlates,
+  '4-B-4712',
 ]
+// Pigment and backing for signs painted directly at the workshop. A vertical
+// bar separates lines on the municipal door shields and the inspection card.
+const transfers: Record<string, [string, string]> = {
+  MILIȚIA: ['#153d83', '#dedfd3'],
+  'BUCUREȘTI  •  06': ['#dadfd5', '#174585'],
+  'DACIA   500': ['#e6dfc9', '#272625'],
+  LĂSTUN: ['#e4d7b6', '#322625'],
+  'ÎMPINGE, TOVARĂȘE!': ['#f8eaca', '#932817'],
+  '500 cc': ['#211c16', '#d1c6a9'],
+  Trabant: ['#d9dfcf', '#364344'],
+  '601 S': ['#182a2c', '#b3ccbd'],
+  DDR: ['#131a1c', '#eee8d7'],
+  'ATENȚIE!  CARTON UD': ['#29231e', '#eabd54'],
+  'PRIMĂRIA|SECTORULUI 6': ['#153666', '#dce1db'],
+  'GHIȘEUL MOBIL': ['#f6edd6', '#143674'],
+  'REVENIȚI IERI': ['#f3d982', '#193c74'],
+  'PAUZĂ DE MASĂ': ['#e5dfc2', '#8a2721'],
+  LOGAN: ['#c1c8cc', '#293139'],
+  '06': ['#fbf2da', '#184386'],
+  Волга: ['#e9dfc9', '#151817'],
+  ГАЗ: ['#f4dfbb', '#8c251a'],
+  'MAI EGAL': ['#e7cb8d', '#79231c'],
+  PROTOCOL: ['#f5d399', '#83251c'],
+  'DOSARE CU ȘINĂ': ['#153666', '#dce1db'],
+}
 const decals = [
   'DACIA   1300',
   'MINISTERUL',
@@ -45,9 +73,10 @@ const decals = [
   'BUCUREȘTI  •  9677',
   'ATELIERE  •  SECTOR 6',
   'RO',
+  ...Object.keys(transfers),
 ]
 const columns = 4,
-  rows = 10,
+  rows = Math.ceil((numbers.length + decals.length) / columns),
   width = 512,
   height = 128
 const names = [...numbers, ...decals]
@@ -64,6 +93,8 @@ export function stencil() {
   const rand = () => (n = (n * 16807) % 2147483647) / 2147483647
   names.forEach((text, i) => {
     const plate = i < numbers.length
+    const official = text === '1-B-1' || text === '4-B-4712'
+    const inked = transfers[text]
     const index = i - numbers.length
     g.save()
     g.translate((i % columns) * width, Math.floor(i / columns) * height)
@@ -98,11 +129,28 @@ export function stencil() {
       '#e2dfc2',
       '#ffa831',
     ]
-    g.fillStyle = plate
-      ? '#edece1'
-      : (bg[index] ?? (index === 25 ? '#dca927' : index === 26 ? '#3e5164' : index === 27 ? '#f0e9ce' : '#222426'))
+    g.fillStyle =
+      inked?.[1] ??
+      (plate
+        ? text === '4-B-4712'
+          ? '#e1ac38'
+          : official
+            ? '#f0e2bf'
+            : '#edece1'
+        : (bg[index] ??
+          (index === 25 ? '#dca927' : index === 26 ? '#3e5164' : index === 27 ? '#f0e9ce' : '#222426')))
     g.fillRect(0, 0, width, height)
-    if (plate) {
+    if (official) {
+      g.strokeStyle = '#151c23'
+      g.lineWidth = 7
+      g.strokeRect(4, 4, width - 8, height - 8)
+      for (const x of [37, 475]) {
+        g.fillStyle = '#a39677'
+        g.beginPath()
+        g.arc(x, 64, 7, 0, Math.PI * 2)
+        g.fill()
+      }
+    } else if (plate) {
       g.strokeStyle = '#161b1c'
       g.lineWidth = 7
       g.strokeRect(4, 4, width - 8, height - 8)
@@ -122,13 +170,25 @@ export function stencil() {
           g.fill()
         }
     }
-    g.fillStyle = plate ? '#151916' : (ink[index] ?? ([25, 27].includes(index) ? '#14191d' : '#ebeadf'))
+    g.fillStyle =
+      inked?.[0] ?? (plate ? '#151916' : (ink[index] ?? ([25, 27].includes(index) ? '#14191d' : '#ebeadf')))
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.font = index === 2 || index === 11 ? '800 99px monospace' : '900 102px sans-serif'
     if (index >= 12 && index !== 25 && index !== 26)
       g.font = index === 19 ? 'italic 800 106px serif' : '800 95px sans-serif'
-    g.fillText(text, plate ? 283 : 256, 70, plate ? 416 : 475)
+    if (text === 'Волга' || text === 'Trabant') g.font = 'italic 800 117px serif'
+    if (text.includes('|')) {
+      const [line, sub] = text.split('|')
+      g.font = '900 72px sans-serif'
+      g.fillText(line, 256, 43, 488)
+      g.font = '800 44px sans-serif'
+      g.fillText(sub, 256, 98, 474)
+    } else {
+      if (inked && text.length > 6) g.font = '900 103px "Barlow Condensed", sans-serif'
+      if (text === 'MILIȚIA') g.font = 'italic 1000 122px sans-serif'
+      g.fillText(text, plate && !official ? 283 : 256, 70, plate ? 416 : 475)
+    }
     for (let i = 0; i < 1800; i++) {
       g.fillStyle = rand() < 0.4 ? 'rgba(246,236,215,.3)' : 'rgba(24,18,8,.35)'
       g.fillRect(rand() * width, rand() * height, rand() * 3, rand() * 3)

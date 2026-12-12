@@ -6,6 +6,10 @@ The facade atlas uses a 4096-unit layout. Performance, Balanced and Cinema paint
 
 When adding a street object, call `Batch.solid(x, z, width, depth, height, kind)` in the same local frame as the mesh. Dimensions are full metres and yaw is the Three.js Y rotation. Reserve solid boxes for substantial obstacles. Small glass shards, weeds and paper are decorative. Keep lamps, the AFI Park 1 interior and movable obstacles in `src/obstacles.ts` so they enter the physics world once.
 
+The game appends both queue buildings to `city.solids` before constructing the simulation. Their seven patrons enter and leave the nearby pedestrian pool as the player travels. Each patron is a solid, independently moving actor. The ticket interaction is a separate point in front of the counter.
+
+A hard vehicle impact releases an indexed lamp from the static contact set. Its recorded direction and time drive a fall, bounce and slide. The same index controls the light cone, pavement reflection and glow. The mast settles as decoration low enough to roll over. A new world restores the lamp.
+
 ## Check the routes
 
 Run `npm run dev` and start a game at the URL printed by Vite. In the browser's developer console, run the following command and save the clipboard as `/tmp/after-hours-solids.json`. The development build exposes `window.game` after the city loads.

@@ -66,7 +66,7 @@ export class Action {
     this.clear()
   }
   jump() {
-    if (!this.ready || this.airborne || this.punch || this.recovery > 0) return
+    if (!this.ready || this.sim.hero.fall || this.airborne || this.punch || this.recovery > 0) return
     this.airborne = true
     this.flight = 0
     this.heightSpeed = 5.82
@@ -255,6 +255,6 @@ export class Action {
     }
     if (h.hp > 0 && g.time > this.hitTime + 5) h.hp = Math.min(100, h.hp + 7.5 * dt)
     g.state.health = h.hp
-    this.vertical(dt)
+    if (!h.fall) this.vertical(dt)
   }
 }

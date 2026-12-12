@@ -10,6 +10,16 @@ The script starts a fresh game with the exported geometry, AFI Park 1 interior, 
 
 The run checks each story checkpoint in order. It enters and leaves the Dacia twice, escapes the pursuit, tunes all three frequencies, shelters behind TVR through the broadcast, returns under five stars, opens the gate on foot, restores power on the first floor and walks back outside. The normal detention and recovery mechanics remain active. The script prints stage, location, health, vehicle integrity, peak pursuer count and detentions. It then reloads each checkpoint in a fresh physics world, compares the full save and checks for overlaps and unexpected movement.
 
+## Five-star pursuit
+
+Use the same geometry for the pursuit controller.
+
+```sh
+node --experimental-transform-types scripts/city/pursuit.mjs /tmp/after-hours-solids.json --trace
+```
+
+The controller samples the road and heading ten times a second and uses the arrow keys and handbrake. It takes the first right in a Tico, ARO and DAC. Each vehicle has to escape the search, then get caught on a second run with the handbrake held. A seventh run overshoots a turn and tests whether the officers can follow the Tico onto a forecourt. The test checks the five-car starting formation, alert changes, continuous patrol movement, detention pressure and both results. It fails on any story save from the Garage.
+
 ## Diagnose a changed route
 
 Capture a trace before changing the simulation. Repeat the command with a second filename after the change, refreshing the city export if its layout changed.

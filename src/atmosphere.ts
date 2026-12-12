@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { lamps } from './obstacles.ts'
+import { streetLights } from './render/poles.ts'
 import { fitment } from './render/fitment.ts'
 import { grainPixels, grainSize } from './render/pavement.ts'
 import type { Rearview } from './render/rearview.ts'
 import { film } from './render/film.ts'
+import { telecast, type Transmission } from './render/telecast.ts'
 import { ground } from './render/ground.ts'
 import { type Simulation } from './simulation.ts'
 import { distance, sites } from './world.ts'
@@ -17,79 +18,6 @@ function noiseMap() {
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   tex.needsUpdate = true
   return tex
-}
-
-function streetLights(scene: T.Scene) {
-  const matrix = new T.Matrix4(),
-    dummy = new T.Object3D()
-  const geo = new T.BoxGeometry()
-  const batches: { m: T.InstancedMesh; source: Float32Array }[] = []
-  function batch(color: number, lit: boolean, w: number, h: number, d: number, y: number, offset: number) {
-    const m = new T.InstancedMesh(
-      geo,
-      lit ? new T.MeshBasicMaterial({ color }) : new T.MeshLambertMaterial({ color }),
-      lamps.length
-    )
-    lamps.forEach(([x, z, dx, dz], i) => {
-      dummy.position.set(x + dx * offset, y, z + dz * offset)
-      dummy.scale.set(dx ? w : d, h, dx ? d : w)
-      dummy.updateMatrix()
-      m.setMatrixAt(i, dummy.matrix)
-    })
-    scene.add(m)
-    batches.push({ m, source: new Float32Array(m.instanceMatrix.array) })
-  }
-  batch(0x302937, false, 0.106, 6.55, 0.106, 3.275, 0)
-  batch(0x282331, false, 0.23, 0.93, 0.23, 0.47, 0)
-  batch(0x302937, false, 2.4, 0.09, 0.11, 6.5, 1.17)
-  batch(0x211c28, false, 1.22, 0.19, 0.44, 6.44, 2.22)
-  batch(0xffedb5, true, 1.1, 0.07, 0.39, 6.32, 2.22)
-  const halos = new T.InstancedMesh(
-    new T.PlaneGeometry(5, 5),
-    new T.ShaderMaterial({
-      transparent: true,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      vertexShader: `varying vec2 v; varying float intensity;
-    void main(){v=uv-.5; vec4 p=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
-    intensity=1.-smoothstep(20.,134.,-p.z);
-    p.xy+=position.xy; p.z+=.28; gl_Position=projectionMatrix*p;}`,
-      fragmentShader: `varying vec2 v; varying float intensity;
-    void main(){float r=length(v);gl_FragColor=vec4(1.,.51,.19,intensity*(.67*exp(-r*13.)+.64*exp(-r*49.)));}`,
-    }),
-    lamps.length
-  )
-  lamps.forEach(([x, z, dx, dz], i) =>
-    halos.setMatrixAt(i, matrix.makeTranslation(x + dx * 2.22, 6.31, z + dz * 2.22))
-  )
-  scene.add(halos)
-  batches.push({ m: halos, source: new Float32Array(halos.instanceMatrix.array) })
-  // Compact the static matrices only when the camera travels to a new area.
-  // Lamp collision bodies stay in the simulation even beyond the fog.
-  let lx = Infinity,
-    lz = Infinity
-  return (cam: T.PerspectiveCamera) => {
-    const { x, z } = cam.position
-    if (Math.hypot(x - lx, z - lz) < 11) return
-    lx = x
-    lz = z
-    let count = 0
-    for (let i = 0; i < lamps.length; i++) {
-      const lamp = lamps[i]
-      if ((lamp[0] - x) ** 2 + (lamp[1] - z) ** 2 > 247 ** 2) continue
-      for (const { m, source } of batches) {
-        m.instanceMatrix.array.set(source.subarray(16 * i, 16 * i + 16), count * 16)
-      }
-      count++
-    }
-    for (const { m } of batches) {
-      m.count = count
-      m.frustumCulled = false
-      m.instanceMatrix.clearUpdateRanges()
-      m.instanceMatrix.addUpdateRange(0, count * 16)
-      m.instanceMatrix.needsUpdate = true
-    }
-  }
 }
 
 export type Fire = { x: number; z: number; size: number }
@@ -169,13 +97,13 @@ export function createView(canvas: HTMLCanvasElement) {
   const flash = new T.PointLight(0x55eaff, 0, 7)
   const patrol = new T.PointLight(0x4471ff, 0, 12, 1.72)
   scene.add(sky, hemi, sun, sun.target, flash, patrol, ...fireLights)
-  const updateLamps = streetLights(scene)
+  const { updateLamps, lampMask } = streetLights(scene)
   const sunset = new T.Color(0xd6ac87),
     twilight = new T.Color(0x715f63)
   const reflected = camera.clone(),
     mirror = new T.WebGLRenderTarget(640, 360)
   const matrix = new T.Matrix4()
-  const road = ground(grain, mirror.texture, matrix, dusk, fog.color)
+  const road = ground(grain, mirror.texture, matrix, dusk, fog.color, lampMask)
   scene.add(road.mesh)
   const u = road.uniforms
   function light(amount: number) {
@@ -212,9 +140,10 @@ export function createView(canvas: HTMLCanvasElement) {
   const fires: Fire[] = []
   const origin = new T.Vector3(),
     ahead = new T.Vector3()
-  function render(g: Simulation, sources: Fire[], lightning: number, rear?: Rearview) {
+  let tv: ReturnType<typeof telecast> | undefined
+  function render(g: Simulation, sources: Fire[], lightning: number, rear?: Rearview, broadcast?: Transmission) {
     const { car, driving, upstairs } = g.state
-    updateLamps(camera)
+    updateLamps(camera, g)
     const inside = upstairs || distance(g.player, sites.lift) < 9
     time.value = u.time.value = g.time
     storm.value = u.storm.value = inside ? 0 : lightning
@@ -263,13 +192,17 @@ export function createView(canvas: HTMLCanvasElement) {
     })
     flash.position.set(g.hero.x, 1.47 + g.hero.lift + (upstairs ? 5.1 : 0), g.hero.z)
     flash.intensity = 145 * g.action.flash
-    const van = g.traffic?.patrols.find((a) => a.motor && a.active && distance(g.player, a) < 24 && a.hp > 0)
+    let van
+    for (const a of g.traffic?.patrols ?? []) {
+      if (!a.motor || !a.active || !a.hp || (!g.onGrid && !g.traffic?.dispatch.units.includes(a))) continue
+      if (distance(g.player, a) < (van ? distance(g.player, van) : 24)) van = a
+    }
     if (van) {
-      const red = Math.floor(t * 8) % 2
-      patrol.position.set(van.x, 2.55, van.z)
+      const red = van.kind === 'van' && Math.floor(t * 8) % 2
+      patrol.position.set(van.x, van.height + 0.24, van.z)
       patrol.color.setHex(red ? 0xff1a0e : 0x295bff)
-      patrol.intensity = 34
-      u.patrol.value.set(van.x, van.z, 2.5, red)
+      patrol.intensity = van.kind === 'van' ? 34 : 12 + Math.max(0, Math.sin(t * 12)) ** 3 * 44
+      u.patrol.value.set(van.x, van.z, 2.5, +red)
     } else {
       patrol.intensity = 0
       u.patrol.value.z = 0
@@ -309,7 +242,16 @@ export function createView(canvas: HTMLCanvasElement) {
     }
     renderer.setRenderTarget(pipeline.screen)
     renderer.render(scene, camera)
-    pipeline.show(t, g.hero.hp, g.hero.reaction, inside, camera.near)
+    if (broadcast) {
+      tv ??= telecast(renderer, pipeline.screen.texture, grain)
+      tv.show(broadcast)
+    } else {
+      if (tv) {
+        tv.dispose()
+        tv = undefined
+      }
+      pipeline.show(t, g.hero.hp, g.hero.reaction, inside, camera.near)
+    }
     frame++
   }
   return { scene, camera, renderer, render, resize, light, grain, cloud }

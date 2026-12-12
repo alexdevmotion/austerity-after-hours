@@ -47,7 +47,7 @@ export class AirPatrol {
   }
 
   update(g: Simulation, dt: number) {
-    const p = g.player,
+    const p = g.searching && g.traffic ? g.traffic.dispatch.last : g.player,
       t = g.time
     if (g.state.stars < 4 || g.state.upstairs) {
       this.active = false

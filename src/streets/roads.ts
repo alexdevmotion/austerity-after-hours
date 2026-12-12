@@ -133,6 +133,15 @@ export function trafficSpeed(c: Driver, time: number, cruise: number, length = 4
   return c.turn && c.distance > -21 ? (c.turn < 0 ? 8 : 5) : cruise
 }
 
+export function directRoad(from: Point, target: Point, limit: number) {
+  const x = grid(from.x),
+    z = grid(from.z)
+  return (
+    (Math.abs(from.x - x) <= limit && Math.abs(target.x - x) <= limit) ||
+    (Math.abs(from.z - z) <= limit && Math.abs(target.z - z) <= limit)
+  )
+}
+
 // Pick a visible intersection before cutting across a block. Pursuers may use either
 // side of a road, but never take a diagonal shortcut through the buildings.
 export function pursuitTarget(from: Point, target: Point, limit: number): Point {
@@ -142,8 +151,11 @@ export function pursuitTarget(from: Point, target: Point, limit: number): Point 
     tz = grid(target.z)
   const vertical = Math.abs(from.x - x) <= limit
   const horizontal = Math.abs(from.z - z) <= limit
-  if ((vertical && Math.abs(target.x - x) <= limit) || (horizontal && Math.abs(target.z - z) <= limit))
-    return target
+  if (directRoad(from, target, limit)) return target
+  if (tx === x && tz === z) {
+    if (Math.abs(target.x - tx) < Math.abs(target.z - tz)) return { x: tx, z: target.z }
+    return { x: target.x, z: tz }
+  }
   if (vertical && horizontal) {
     const alongX = Math.abs(tx - x) > Math.abs(tz - z)
     return alongX ? { x: tx, z } : { x, z: tz }

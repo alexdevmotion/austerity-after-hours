@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { vehicles } from '../../fleet.ts'
 import { engineReading } from '../../audio/engines.ts'
-import type { Profile } from './profiles.ts'
+import { Lastun, Trabant, Logan, Volga, type Profile } from './profiles.ts'
+import { periodWheel, periodCluster, periodTrim } from './period-dashboard.ts'
 import { makeEnamel, weathering } from './enamel.ts'
 import { Coach, black, chrome, iron, tau, tube } from './fabrication.ts'
 import { dialAngle, dialScale, instruments } from './instruments.ts'
@@ -234,8 +235,13 @@ function wheel(p: Profile) {
       (u, v) => 0.94 + 0.06 * Math.sin((u + v) * 18)
     )
   }
-  const thick = p.vintage ? 0.0158 : 0.0178
-  rim(p.vintage ? 0x27221d : 0x28282a, 0, tau, thick, 72)
+  const thick =
+    p.style === Trabant || p.style === Volga ? 0.0118 : p.style === Lastun ? 0.0132 : p.vintage ? 0.0158 : 0.0178
+  rim(p.style === Trabant || p.style === Volga ? 0x191917 : p.vintage ? 0x27221d : 0x28282a, 0, tau, thick, 72)
+  if (p.style >= Lastun) {
+    periodWheel(f, p.style)
+    return f.finalize()
+  }
   if (custom) {
     rim(0x674264, 1.421, 1.719, 0.0167, 11)
     rim(0xe0ac45, 1.518, 1.623, 0.017, 6)
@@ -380,8 +386,37 @@ function fascia(p: Profile, group: T.Group) {
   const x = -seatX,
     y = 0.932 + seatY,
     z = seatZ - 0.542
-  const vinyl = p.vintage ? 0x39332c : p.club ? 0x414047 : p.pickup ? 0x4c4940 : p.modern ? 0x363b40 : 0x3c3933
-  const trim = p.vintage ? alloy : p.club ? 0xa66940 : iron
+  const period = p.style >= Lastun,
+    trabi = p.style === Trabant,
+    volga = p.style === Volga,
+    mini = p.style === Lastun,
+    logan = p.style === Logan
+  const vinyl = volga
+    ? 0x36302a
+    : trabi
+      ? 0x55625e
+      : mini
+        ? 0x514f4c
+        : p.vintage
+          ? 0x39332c
+          : p.club
+            ? 0x414047
+            : p.pickup
+              ? 0x4c4940
+              : p.modern
+                ? 0x363b40
+                : 0x3c3933
+  const trim = volga
+    ? 0xb5a991
+    : trabi
+      ? 0x798683
+      : logan
+        ? 0xa5aaa7
+        : p.vintage
+          ? alloy
+          : p.club
+            ? 0xa66940
+            : iron
   const reach = p.wide - 0.076
   const fire = p.frontGlass - 0.028
   const depth = z - fire
@@ -392,11 +427,14 @@ function fascia(p: Profile, group: T.Group) {
   f.bezel(0x282626, 0, shelf - 0.148, z - 0.006, reach * 2 - 0.034, 0.102, 0.017, 0.024, 0.03)
   f.bezel(vinyl, 0, shelf, fire + 0.016, reach * 2 + 0.01, 0.058, depth - 0.018, 0.02, 0.054)
   f.bezel(trim, 0, shelf - 0.031, z + 0.003, reach * 2, 0.006, 0.009, 0.002, p.vintage ? 0.49 : 0.08)
-  f.bezel(vinyl, x, y - 0.011, z - 0.127, 0.404, 0.18, 0.124, hood, 0.036)
-  f.bezel(trim, x, y - 0.006, z - 0.007, 0.376, 0.158, 0.008, hood * 0.77, p.vintage ? 0.48 : 0.12)
-  f.bezel(ink, x, y - 0.006, z, 0.369, 0.15, 0.003, hood * 0.74, 0.021)
-  f.bezel(vinyl, x, y + 0.069, z - 0.068, 0.364, 0.022, 0.097, 0.011, 0.051)
-  f.bezel(black, x, y + 0.061, z + 0.009, 0.345, 0.009, 0.018, 0.004, 0.018)
+  if (period) periodCluster(f, p.style, x, y, z, vinyl)
+  else {
+    f.bezel(vinyl, x, y - 0.011, z - 0.127, 0.404, 0.18, 0.124, hood, 0.036)
+    f.bezel(trim, x, y - 0.006, z - 0.007, 0.376, 0.158, 0.008, hood * 0.77, p.vintage ? 0.48 : 0.12)
+    f.bezel(ink, x, y - 0.006, z, 0.369, 0.15, 0.003, hood * 0.74, 0.021)
+    f.bezel(vinyl, x, y + 0.069, z - 0.068, 0.364, 0.022, 0.097, 0.011, 0.051)
+    f.bezel(black, x, y + 0.061, z + 0.009, 0.345, 0.009, 0.018, 0.004, 0.018)
+  }
   for (const s of [-1, 1]) {
     for (let i = 0; i < 3; i++)
       f.bezel(ink, s * 0.329, top + 0.006, fire + 0.059 + i * 0.013, 0.338, 0.004, 0.007, 0.002, 0.029)
@@ -429,8 +467,9 @@ function fascia(p: Profile, group: T.Group) {
     }
     f.rod(linen, [a, b + r * 0.38, z + 0.062], [a, b + r * 0.87, z + 0.062], 0.0013, 4, 0.03)
   }
-  const span = p.small ? 0.091 : 0.105
-  for (const s of [-1, 1]) vent(s * (reach - 0.086), shelf - 0.036, 0.112, 0.057)
+  const span = p.small || mini ? 0.091 : 0.105
+  if (period) periodTrim(f, print, p.style, reach, shelf, z)
+  if (!period || mini || trabi) for (const s of [-1, 1]) vent(s * (reach - 0.086), shelf - 0.036, 0.112, 0.057)
   if (p.club) {
     for (const s of [-1, 1]) {
       const a = x + s * 0.163
@@ -451,12 +490,22 @@ function fascia(p: Profile, group: T.Group) {
       }
     }
   }
-  f.bezel(vinyl, 0, shelf - 0.079, z - 0.007, span * 2 + 0.062, 0.242, 0.043, 0.019, 0.066)
-  if (!p.vintage) {
+  f.bezel(
+    logan ? 0x818584 : volga ? 0x6f3a24 : vinyl,
+    0,
+    shelf - 0.079,
+    z - 0.007,
+    span * 2 + 0.062,
+    0.242,
+    0.043,
+    0.019,
+    0.066
+  )
+  if (!p.vintage && !period) {
     for (const s of [-1, 1]) vent(s * (span / 2 + 0.009), shelf + 0.003, span - 0.014, 0.045)
   }
-  const badge = p.vintage ? shelf + 0.005 : shelf - 0.046
-  const badgeX = p.vintage ? 0 : 0.023
+  const badge = p.vintage || volga ? shelf + 0.005 : shelf - (logan ? 0.061 : 0.046)
+  const badgeX = p.vintage || period ? 0 : 0.023
   f.bezel(trim, badgeX, badge, z + 0.034, 0.17, 0.03, 0.006, 0.005, 0.4)
   print.decal('badge', badgeX, badge, z + 0.041, 0.165, 0.027)
   const tune = badge - 0.054
@@ -468,7 +517,7 @@ function fascia(p: Profile, group: T.Group) {
   print.decal('heater', 0, tune - 0.061, z + 0.037, 0.171, 0.031)
   for (let i = 0; i < 2; i++)
     f.box(black, i ? 0.037 : -0.024, tune - 0.055 - i * 0.013, z + 0.043, 0.016, 0.009, 0.015)
-  const hazardX = p.small ? -0.114 : -0.146
+  const hazardX = mini ? -0.106 : p.small ? -0.114 : -0.146
   f.bezel(black, hazardX, shelf - 0.02, z + 0.017, 0.036, 0.039, 0.037, 0.005, 0.063)
   print.decal('hazard', hazardX, shelf - 0.02, z + 0.055, 0.028, 0.029)
   f.bezel(ink, 0.329, shelf - 0.105, z, 0.34, 0.146, 0.014, 0.017, 0.018)
@@ -487,25 +536,31 @@ function fascia(p: Profile, group: T.Group) {
     for (let i = 0; i < 3; i++)
       f.bezel(i === 0 ? 0x883623 : iron, 0.1, top + 0.086 - 0.02 * i, z - 0.021, 0.019, 0.012, 0.007, 0.004, 0.053)
   }
-  const middle = p.vintage || p.small || p.pickup
+  const middle = p.vintage || p.small || p.pickup || volga
   function dial(key: 'speed' | 'tach' | 'fuel', a: number, b: number, r: number) {
     const depth = z + 0.012
-    if (p.club) f.bezel(0xa1663d, a, b, z + 0.004, r * 2 + 0.009, r * 2 + 0.009, 0.01, 0.004, 0.11)
+    if (mini) f.bezel(0x474744, a, b, z + 0.004, r * 2 + 0.008, r * 2 + 0.008, 0.01, 0.004, 0.094)
+    else if (p.club) f.bezel(0xa1663d, a, b, z + 0.004, r * 2 + 0.009, r * 2 + 0.009, 0.01, 0.004, 0.11)
     else {
       f.rod(black, [a, b, z + 0.002], [a, b, depth], r + 0.006, 30, 0.023)
       f.rod(trim, [a, b, depth], [a, b, depth + 0.003], r + 0.003, 30, p.vintage ? 0.49 : 0.17)
       f.rod(ink, [a, b, depth + 0.003], [a, b, depth + 0.004], r + 0.0009, 30, 0.038)
     }
-    print.decal(key, a, b, depth + 0.005, r * 2, r * 2, !p.club)
+    print.decal(key, a, b, depth + 0.005, r * 2, r * 2, !p.club && !mini)
     if (key === 'fuel') return
     const hand = needle(a, b, depth + 0.006, r, key === 'speed' ? 'Speedometer' : 'Tachometer')
     group.add(hand)
     return hand
   }
-  const speed = dial('speed', x + (middle ? 0 : 0.061), y, 0.055)!
-  const rev = dial('tach', x - (middle ? 0.109 : 0.061), y, middle ? 0.042 : 0.052)!
+  const speed = dial('speed', x + (middle || trabi ? 0 : 0.061), y, trabi ? 0.065 : mini ? 0.05 : 0.055)!
+  const rev = dial(
+    'tach',
+    x - (trabi ? -0.128 : middle ? 0.109 : 0.061),
+    y - (trabi ? 0.018 : 0),
+    trabi ? 0.038 : middle ? 0.042 : mini ? 0.05 : 0.052
+  )!
   if (middle) dial('fuel', x + 0.109, y, 0.042)
-  else if (!p.club) {
+  else if (!p.club && !trabi && !mini) {
     for (const s of [-1, 1]) {
       const a = x + s * 0.142
       f.bezel(ash, a, y, z + 0.006, 0.036, 0.091, 0.008, 0.008, 0.038)
@@ -549,12 +604,13 @@ function wipers(p: Profile, group: T.Group) {
   frame.rotation.x = Math.atan2(rake, height)
   group.add(frame)
   const reach = Math.min(p.roofHalf - 0.039, Math.hypot(height, rake) - 0.071)
-  const blades = (p.club ? [0] : [-reach, 0.007]).map((x) => ({
+  const single = p.club || p.style === Lastun
+  const blades = (single ? [0] : [-reach, 0.007]).map((x) => ({
     x,
     y: 0,
     from: [0.047, 0.042] as const,
     to: [reach, 0.061] as const,
-    arc: p.club ? 2.838 : 1.425,
+    arc: single ? 2.838 : 1.425,
   }))
   const wipe = blades.map((b) => {
     const f = new Coach()

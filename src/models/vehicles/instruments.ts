@@ -2,6 +2,9 @@ import * as T from 'three'
 import { clamp, tau } from './fabrication.ts'
 import type { Profile } from './profiles.ts'
 
+type Dash = Pick<Profile, 'style'> &
+  Partial<Pick<Profile, 'taxi' | 'modern' | 'small' | 'vintage' | 'club' | 'pickup'>>
+
 const lettering = [
   'DACIA   1300',
   'DACIA   1310   B',
@@ -12,6 +15,13 @@ const lettering = [
   'DACIA   1304',
   'DAEWOO   TICO',
   'DACIA   1300',
+  'DAC',
+  'ROMAN',
+  'LĂSTUN  500',
+  'TRABANT   601',
+  'DACIA   LOGAN',
+  'ВОЛГА   24',
+  'ARO   244',
 ]
 const illumination = [
   '#ffe9ae',
@@ -23,6 +33,13 @@ const illumination = [
   '#f5d496',
   '#bfe9e8',
   '#ffe6bc',
+  '#eeeecc',
+  '#deb978',
+  '#e6fb9b',
+  '#d5ecb8',
+  '#ffab54',
+  '#e9d8a4',
+  '#ffd792',
 ]
 const tile = {
   speed: [0, 0, 320, 320],
@@ -37,11 +54,22 @@ const tile = {
   heater: [450, 422, 496, 90],
 } as const
 
-export const dialScale = (p: Profile) => (p.taxi ? 220 : p.modern ? 180 : p.small ? 140 : 160)
+export const dialScale = (p: Dash) =>
+  p.style === 11 || p.style === 12
+    ? 120
+    : p.style === 13
+      ? 200
+      : p.taxi
+        ? 220
+        : p.modern
+          ? 180
+          : p.small
+            ? 140
+            : 160
 export const dialAngle = (fraction: number) => Math.PI * (1.22 - 1.44 * clamp(fraction))
 
 /** One atlas of printed parts per dashboard. Only the two sprung needles move. */
-function print(p: Profile) {
+function print(p: Dash) {
   if (typeof document === 'undefined') return null
   const sheet = document.createElement('canvas')
   sheet.width = 1024
@@ -88,7 +116,18 @@ function print(p: Profile) {
     pen.save()
     pen.translate(160 + id * 320, 160)
     const shade = pen.createRadialGradient(0, -90, 0, 0, -12, 158)
-    shade.addColorStop(0, p.vintage ? '#454137' : p.club ? '#493324' : '#303e44')
+    shade.addColorStop(
+      0,
+      p.style === 12
+        ? '#43473b'
+        : p.style === 14
+          ? '#41423e'
+          : p.vintage
+            ? '#454137'
+            : p.club
+              ? '#493324'
+              : '#303e44'
+    )
     shade.addColorStop(0.9, p.vintage ? '#191915' : '#15191c')
     shade.addColorStop(1, '#080a0b')
     pen.fillStyle = shade
@@ -131,7 +170,20 @@ function print(p: Profile) {
       text(id === 0 ? 'km/h' : 'x1000', 0, -34, 19)
       if (id === 0) {
         fill('#070805', -61, 34, 122, 33)
-        const digits = p.vintage ? '874261' : p.taxi ? '605184' : '148750'
+        const digits =
+          p.style === 11
+            ? '005001'
+            : p.style === 12
+              ? '060101'
+              : p.style === 13
+                ? '481960'
+                : p.style === 14
+                  ? '124824'
+                  : p.vintage
+                    ? '874261'
+                    : p.taxi
+                      ? '605184'
+                      : '148750'
         for (let i = 0; i < 6; i++) {
           const x = -50 + i * 20
           fill(i === 5 ? '#cebb94' : '#323331', x - 9, 36, 18, 29)
@@ -202,6 +254,20 @@ function print(p: Profile) {
   text('B', 739, 374, 37, '#e1d2b1')
   text('AFI  PARK  1', 891, 352, 35, '#322b22', 'monospace')
   text('ACCES   •   1989', 887, 393, 24, '#70513b', 'monospace')
+  const cards: Record<number, [string, string, string]> = {
+    11: ['ÎMPINGEȚI', 'DOAR LA DEAL', '#93301d'],
+    12: ['FĂRĂ PLOAIE', 'GARANȚIE DDR', '#30565c'],
+    13: ['RESPINS', 'LIPSEȘTE ȘINA', '#a42e25'],
+    14: ['PROTOCOL', 'FĂRĂ COADĂ', '#84201f'],
+  }
+  const card = cards[p.style]
+  if (card) {
+    const [title, subtitle, c] = card
+    fill('#e0d2ae', 710, 320, 314, 102)
+    fill(c, 717, 327, 300, 51)
+    text(title, 867, 355, 36, '#eee7cc', 'monospace')
+    text(subtitle, 867, 399, 26, '#48291b', 'monospace')
+  }
   fill('#a32117', 960, 0, 64, 64)
   line('#ffe1b5', 972, 50, 992, 13, 5)
   line('#ffe1b5', 992, 13, 1012, 50, 5)
@@ -215,7 +281,7 @@ function print(p: Profile) {
 }
 
 const paint = new Map<number, T.MeshBasicMaterial>()
-export function instruments(p: Profile) {
+export function instruments(p: Dash) {
   const vertices: number[] = [],
     uv: number[] = [],
     triangles: number[] = []

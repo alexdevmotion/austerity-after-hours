@@ -16,7 +16,21 @@ import {
   type Surface,
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
-import { Break, Club, Nova, Cielo, Liberta, Papuc, Tico, type Profile } from './profiles.ts'
+import { ivoryRoof, periodLivery, quarterTrim, replacement } from './period.ts'
+import {
+  Break,
+  Club,
+  Nova,
+  Cielo,
+  Liberta,
+  Papuc,
+  Tico,
+  Lastun,
+  Trabant,
+  Logan,
+  Volga,
+  type Profile,
+} from './profiles.ts'
 import { rimFor, wheel } from './runningGear.ts'
 
 export const sample = (n: number, point: (u: number) => P) => Array.from({ length: n + 1 }, (_, i) => point(i / n))
@@ -36,7 +50,7 @@ export function edge(p: Profile, s: number, z: number, top: number, v: number): 
 function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: number) {
   const { style, side, arch: r, sill, belt, color, hub, radius } = p,
     hi = f.detailed
-  const hard = style === Club || style === Nova || style === Tico
+  const hard = style === Club || style === Nova || style === Tico || style === Lastun || style === Trabant
   const sweep = (n: number, profile: (u: number) => [number, number]) => {
     f.grid(
       color,
@@ -54,7 +68,10 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
     const a = u * Math.PI
     return [
       z - r * Math.cos(a),
-      sill + (radius * 2 + 0.064 - sill) * Math.max(0, Math.sin(a)) ** (hard ? 0.68 : 1),
+      sill +
+        (radius * 2 + 0.064 - sill) *
+          Math.max(0, Math.sin(a)) **
+            (style === Trabant ? 0.39 : style === Lastun && z > 0 ? 0.29 : hard ? 0.68 : 1),
     ]
   }
   const n = hi ? 19 : 8
@@ -93,11 +110,38 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
         f.rod(chrome, [s * hub.x + x, 0.284, flap + 0.017], [s * hub.x + x, 0.284, flap + 0.026], 0.0055, 6, trim)
     }
   }
+  if (style === Logan || style === Volga) {
+    const lip: Surface = (u, v) => {
+      const [a, y] = arc(u)
+      const t = (a - z) / r
+      const z1 = a + t * 0.075 * v,
+        h = y + Math.max(0, Math.sin(u * Math.PI)) * 0.091 * v
+      return side(s, z1, h, 0.005 + 0.022 * Math.sin(v * Math.PI))
+    }
+    f.grid(color, hi ? 19 : 8, hi ? 4 : 2, lip, 0.217)
+    if (style === Volga)
+      tube(
+        f,
+        chrome,
+        sample(n, (u) => lip(u, 0.084)),
+        0.006,
+        trim,
+        5
+      )
+  }
   if (!hi) wheel(f, s, hub.x, radius, z, radius, false, true, rimFor(style))
 }
 
 // Ribbed plastic sills, rubbing strips and the taxi checker are cut at door seams.
-function trimStrip(p: Profile, f: Coach, s: number, z0: number, z1: number, door: boolean) {
+function trimStrip(
+  p: Profile,
+  f: Coach,
+  s: number,
+  z0: number,
+  z1: number,
+  door: boolean,
+  labels: Markings | null = null
+) {
   if (z1 - z0 < 0.01) return
   const { style, side, belt, sill } = p,
     hi = f.detailed
@@ -110,7 +154,8 @@ function trimStrip(p: Profile, f: Coach, s: number, z0: number, z1: number, door
       coat
     )
   }
-  if (style === Club) {
+  if (style >= Lastun) periodLivery(p, f, labels, s, z0, z1, door)
+  else if (style === Club) {
     band(sill + 0.007, 0.178, 0x444846, 0.075)
     for (let i = 0; i < 5; i++) band(sill + 0.022 + 0.031 * i, 0.012, 0x67665f, 0.2, 0.018)
   } else if (style === Break) {
@@ -143,7 +188,7 @@ function trimStrip(p: Profile, f: Coach, s: number, z0: number, z1: number, door
   const pos = z1 - (p.club ? 0.212 : 0.165),
     y = belt(pos) - 0.074,
     x = side(s, pos, y)[0]
-  if (style === Break) {
+  if (style === Break || style === Volga || style === Trabant) {
     f.rod(chrome, [x + s * 0.017, y, pos - 0.069], [x + s * 0.017, y, pos + 0.079], 0.0145, 6, trim)
     f.box(black, x + s * 0.002, y, pos, 0.022, 0.031, 0.17, 0.08)
   } else {
@@ -159,7 +204,20 @@ function trimStrip(p: Profile, f: Coach, s: number, z0: number, z1: number, door
 function liner(p: Profile, f: Coach, s: number, z0: number, z1: number) {
   const { sill, belt, half, wide } = p
   const inner = wide - 0.122
-  const tan = p.pickup ? 0x3d413c : p.club ? 0x5c4232 : p.taxi ? 0x4a4031 : 0x353639
+  const tan =
+    p.style === Volga
+      ? 0x682b21
+      : p.style === Trabant
+        ? 0x6d715f
+        : p.style === Lastun
+          ? 0x483e33
+          : p.pickup
+            ? 0x3d413c
+            : p.club
+              ? 0x5c4232
+              : p.taxi
+                ? 0x4a4031
+                : 0x353639
   for (const z of [z0, z1])
     f.grid(
       tan,
@@ -196,6 +254,20 @@ function liner(p: Profile, f: Coach, s: number, z0: number, z1: number) {
   )
   const center = (z0 + z1) * 0.5
   f.box(tan, s * (inner - 0.019), 0.548, center, 0.044, 0.232, 0.87 * (z1 - z0), 0.09)
+  if (p.style === Trabant || p.style === Volga) {
+    for (let i = 0; i < 8; i++) {
+      const dz = (z1 - z0) * (0.083 * i - 0.293)
+      f.rod(
+        0x28251f,
+        [s * (inner - 0.041), 0.452, center + dz],
+        [s * (inner - 0.041), 0.628, center + dz],
+        0.0035,
+        4,
+        0.074
+      )
+    }
+    f.box(chrome, s * (inner - 0.042), 0.697, center, 0.008, 0.008, 0.88 * (z1 - z0), 0.44)
+  }
   f.box(black, s * (inner - 0.051), 0.644, center, 0.078, 0.059, 0.322, 0.07)
   f.rod(chrome, [s * (inner - 0.036), 0.752, z1 - 0.281], [s * (inner - 0.037), 0.759, z1 - 0.158], 0.011, 7, trim)
   f.rod(iron, [s * (inner - 0.049), 0.563, z0 + 0.212], [s * (inner - 0.058), 0.639, z0 + 0.283], 0.012, 7, 0.35)
@@ -213,19 +285,31 @@ function pane(
   t1: number,
   quarter = false
 ) {
-  const { style, color, modern } = p
+  const { style, modern } = p
+  const color = style === Trabant ? ivoryRoof : style === Lastun && s < 0 && z0 < 0 ? replacement : p.color
   const hi = f.detailed
   const point: Surface = (u, v) => edge(p, s, mix(z0, z1, u), mix(t0, t1, u), v)
   wind.grid(glass, hi ? 7 : 3, hi ? 5 : 2, point, windowFinish, glassShade)
   const frame = [point(0, 0), point(0, 1), point(1, 1), point(1, 0), point(0, 0)]
+  const mould = (c: number, a: P, b: P, r: number, n: number, finish: number) => {
+    if (style <= Lastun) return f.rod(c, a, b, r, n, finish)
+    tube(
+      f,
+      c,
+      sample(hi ? 7 : 4, (u) => [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)]),
+      r,
+      finish,
+      n
+    )
+  }
   for (let i = 1; i < frame.length; i++) {
     const [a, b] = [frame[i - 1], frame[i]]
-    f.rod(black, a, b, i === 3 ? 0.021 : 0.015, hi ? 7 : 4, 0.13)
-    if (hi && (style === Break || style === Liberta))
-      f.rod(chrome, [a[0] + s * 0.012, a[1], a[2]], [b[0] + s * 0.012, b[1], b[2]], 0.0048, 4, trim)
+    mould(black, a, b, i === 3 ? 0.021 : 0.015, hi ? 7 : 4, 0.13)
+    if (hi && (style === Break || style === Liberta || style === Volga || style === Trabant))
+      mould(chrome, [a[0] + s * 0.012, a[1], a[2]], [b[0] + s * 0.012, b[1], b[2]], 0.0048, 4, trim)
   }
-  f.rod(color, point(0, 1), point(1, 1), 0.023, hi ? 7 : 4, 0.24)
-  f.rod(
+  mould(color, point(0, 1), point(1, 1), 0.023, hi ? 7 : 4, 0.24)
+  mould(
     modern && !p.pickup ? 0x222525 : color,
     point(1, 0),
     point(1, 1),
@@ -235,6 +319,12 @@ function pane(
   )
   if (!quarter && z0 > 0 && (style === Tico || style === Nova || style === Break))
     f.rod(black, point(0.773, 0), point(0.829, 1), 0.012, 5, 0.13)
+  if (!quarter && z0 < 0 && (style === Trabant || style === Volga)) {
+    const a = point(style === Trabant ? 0.107 : 0.092, 0),
+      b = point(0.018, 1)
+    mould(chrome, a, b, 0.012, 6, 0.49)
+    if (hi) f.rod(iron, point(0.079, 0.23), point(0.113, 0.256), 0.012, 6, 0.44)
+  }
   if (!quarter && z0 < 0 && p.pickup) f.rod(black, point(0.264, 0), point(0.084, 1), 0.012, 5, 0.15)
 }
 
@@ -264,20 +354,53 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
   for (const s of [-1, 1]) {
     const door = hi ? new Coach() : f,
       wind = hi ? new Coach() : windows
-    const labels = p.taxi ? (hi ? new Markings() : marks) : null
+    const labels = p.taxi || style === Logan ? (hi ? new Markings() : marks) : null
     if (hi) doors.push({ s, shell: door, glass: wind, labels })
-    const after = pickup || club ? doorEnd : rearEnd
+    const after = pickup || p.twoDoor ? doorEnd : rearEnd
     arch(p, f, s, hub.front, -end, doorStart)
     arch(p, f, s, hub.rear, after, end)
-    if (!pickup) trimStrip(p, f, s, after, hub.rear - r, false)
+    if (style === Volga || style === Trabant) {
+      for (const z of [hub.front, hub.rear]) {
+        const y = style === Volga ? 0.739 : 0.697
+        const stripe = style === Volga ? 0.017 : 0.011
+        // Carry the shoulder molding across the top of each arch.
+        f.grid(
+          style === Volga ? iron : 0x598a81,
+          hi ? 14 : 6,
+          2,
+          (u, v) =>
+            side(
+              s,
+              z + r * (2 * u - 1),
+              y - (style === Volga ? 0.011 : 0.018) + v * (style === Volga ? 0.014 : 0.035),
+              0.016
+            ),
+          0.214
+        )
+        f.grid(chrome, hi ? 14 : 6, 1, (u, v) => side(s, z + r * (2 * u - 1), y + stripe * v, 0.021), trim)
+      }
+    }
+    if (!pickup) trimStrip(p, f, s, after, hub.rear - r, false, marks)
     if (!pickup) trimStrip(p, f, s, hub.rear + r, end - (p.modern ? 0.273 : 0.118), false)
     trimStrip(p, f, s, -end + (p.modern ? 0.273 : 0.118), hub.front - r, false)
     trimStrip(p, f, s, hub.front + r, doorStart, false)
-    const bPillar = doorEnd + (club ? 0.046 : 0.022)
+    const bPillar = doorEnd + (style === Lastun ? -0.037 : style === Trabant ? -0.007 : club ? 0.046 : 0.022)
     const rearTop =
-      style === Break ? 0.691 : style === Cielo ? 0.527 : style === Liberta ? 0.529 : small ? 0.82 : back - 0.11
+      style === Logan
+        ? 0.474
+        : style === Volga
+          ? 0.621
+          : style === Break
+            ? 0.691
+            : style === Cielo
+              ? 0.527
+              : style === Liberta
+                ? 0.529
+                : small
+                  ? 0.82
+                  : back - 0.11
     for (const front of [true, false]) {
-      if (!front && (pickup || club)) continue
+      if (!front && (pickup || p.twoDoor)) continue
       const shell = front ? door : f,
         windowMesh = front ? wind : windows
       const z0 = front ? doorStart : doorEnd,
@@ -286,7 +409,14 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
         const z = mix(z0, z1, u)
         return side(s, z, mix(sill, belt(z), v))
       }
-      shell.grid(color, hi ? 11 : 4, hi ? 12 : 5, panel, paint, shade)
+      shell.grid(
+        style === Lastun && s < 0 && front ? replacement : color,
+        hi ? 11 : 4,
+        hi ? 12 : 5,
+        panel,
+        paint,
+        shade
+      )
       if (hi) liner(p, shell, s, z0, z1)
       for (const z of [z0, z1])
         tube(
@@ -297,11 +427,11 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
           0.044,
           4
         )
-      trimStrip(p, shell, s, z0, z1, true)
+      trimStrip(p, shell, s, z0, z1, true, front ? labels : marks)
       pane(p, shell, windowMesh, s, z0, z1, front ? header : bPillar, front ? bPillar : rearTop)
       if (front) {
         wingMirror(shell, p, s)
-        if (labels)
+        if (p.taxi && labels)
           labels.print('BUCUREȘTI  •  9677', (u, v) =>
             side(s, mix(z0 + 0.212, z1 - 0.226, s < 0 ? u : 1 - u), 0.546 + 0.049 * v, 0.01)
           )
@@ -309,7 +439,17 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
     }
     const aBottom = edge(p, s, p.frontGlass, header, 0),
       aTop = edge(p, s, p.frontGlass, header, 1)
-    f.rod(color, aBottom, aTop, 0.032, hi ? 8 : 5, 0.24)
+    const roofPaint = style === Trabant ? ivoryRoof : color
+    if (style > Lastun)
+      tube(
+        f,
+        roofPaint,
+        sample(hi ? 8 : 5, (v) => edge(p, s, p.frontGlass, header, v)),
+        0.032,
+        0.24,
+        hi ? 8 : 5
+      )
+    else f.rod(roofPaint, aBottom, aTop, 0.032, hi ? 8 : 5, 0.24)
     f.rod(
       black,
       [s * (wide - 0.122), sill, doorEnd + 0.012],
@@ -319,22 +459,55 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       0.1
     )
     const z0 = after,
-      t0 = club || pickup ? bPillar : rearTop
+      t0 = p.twoDoor || pickup ? bPillar : rearTop
     let finalBottom = z0,
       finalTop = t0
-    if (!pickup && style !== Nova) {
-      const field = style === Break ? 0.915 : club ? 0.762 : small ? 0.579 : style === Cielo ? 0.706 : 0.665
+    if (!pickup && style !== Nova && style !== Logan) {
+      const field =
+        style === Trabant
+          ? 0.827
+          : style === Lastun
+            ? 0.788
+            : style === Volga
+              ? 0.334
+              : style === Break
+                ? 0.915
+                : club
+                  ? 0.762
+                  : small
+                    ? 0.579
+                    : style === Cielo
+                      ? 0.706
+                      : 0.665
       finalBottom = mix(z0, glass, field)
       finalTop =
-        style === Cielo ? t0 + 0.04 : mix(t0, back, style === Break ? 0.868 : small ? 0.53 : club ? 0.733 : 0.519)
+        style === Trabant
+          ? mix(t0, back, 0.809)
+          : style === Lastun
+            ? mix(t0, back, 0.635)
+            : style === Volga
+              ? mix(t0, back, 0.401)
+              : style === Cielo
+                ? t0 + 0.04
+                : mix(t0, back, style === Break ? 0.868 : small ? 0.53 : club ? 0.733 : 0.519)
       pane(p, f, windows, s, z0, finalBottom, t0, finalTop, true)
     }
     const pillar: Surface = (u, v) => edge(p, s, mix(finalBottom, glass, u), mix(finalTop, back, u), v)
-    f.grid(pickup ? color : style === Cielo ? 0x2d3031 : color, hi ? 6 : 3, hi ? 5 : 2, pillar, 0.256)
+    f.grid(pickup ? color : style === Cielo ? 0x2d3031 : roofPaint, hi ? 6 : 3, hi ? 5 : 2, pillar, 0.256)
+    if (style >= Lastun) quarterTrim(p, f, s, pillar)
     if (pickup)
       for (let j = 0; j < 4; j++)
         f.rod(black, pillar(0.22, 0.31 + 0.077 * j), pillar(0.728, 0.31 + 0.077 * j), 0.008, 5)
-    f.rod(color, edge(p, s, glass, back, 0), edge(p, s, glass, back, 1), 0.032, hi ? 7 : 4, 0.21)
+    if (style > Lastun)
+      tube(
+        f,
+        roofPaint,
+        sample(hi ? 8 : 5, (v) => edge(p, s, glass, back, v)),
+        0.032,
+        0.21,
+        hi ? 7 : 4
+      )
+    else f.rod(roofPaint, edge(p, s, glass, back, 0), edge(p, s, glass, back, 1), 0.032, hi ? 7 : 4, 0.21)
     f.rod(
       color,
       [s * (wide - 0.047), sill, doorStart],
@@ -358,13 +531,13 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       (u, v) => side(s, mix(p.frontGlass, doorStart, u), belt(p.frontGlass) - 0.008 + 0.015 * v),
       0.246
     )
-    if (s === -1) {
-      const z = hub.rear + (small ? -0.059 : pickup ? 0.396 : 0.262)
+    if (s === -1 && style !== Trabant) {
+      const z = hub.rear + (style === Lastun ? -0.044 : small ? -0.059 : pickup ? 0.396 : 0.262)
       const y = pickup ? 0.773 : small ? 0.688 : 0.743
       f.rod(black, side(s, z, y, -0.008), side(s, z, y, 0.013), 0.067, hi ? 14 : 7, 0.12)
       f.rod(pickup ? 0x39362f : color, side(s, z, y, 0.013), side(s, z, y, 0.019), 0.059, hi ? 14 : 7, 0.24)
     }
-    if (!pickup && style !== Break) {
+    if (!pickup && style !== Break && style !== Trabant && style !== Lastun) {
       const z = hub.front + 0.181
       f.ball(0xdd7a16, s * (p.half(z, 0.719) + 0.006), 0.719, z, 0.012, 0.02, 0.044, hi ? 7 : 5, 2.4)
     }

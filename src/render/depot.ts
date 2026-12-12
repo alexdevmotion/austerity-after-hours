@@ -166,6 +166,7 @@ export class Depot {
   private mirror: T.WebGLRenderTarget
   private sun = new T.DirectionalLight(0xffdfb8, 3.7)
   private textures = new Set<T.Texture>()
+  private transfers = new WeakMap<T.Material, T.Material>()
   private dimensions = new T.Vector2()
   private floor: T.Mesh
   private pending = 0
@@ -262,12 +263,32 @@ export class Depot {
     for (const texture of this.textures) texture.dispose()
     this.renderer.renderLists.dispose()
   }
+  // Both renderers use the same painted canvases. Keep the depot's GPU handles
+  // separate so suspending it cannot invalidate a paused campaign's decals.
+  private prepareTransfers(root: T.Group) {
+    root.traverse((part) => {
+      if (!(part instanceof T.Mesh)) return
+      const source = part.material
+      if (!(source instanceof T.MeshLambertMaterial || source instanceof T.MeshBasicMaterial)) return
+      if (!(source.map instanceof T.CanvasTexture)) return
+      let transfer = this.transfers.get(source)
+      if (!transfer) {
+        const paint = source.clone()
+        paint.map = source.map.clone()
+        this.textures.add(paint.map)
+        this.transfers.set(source, paint)
+        transfer = paint
+      }
+      part.material = transfer
+    })
+  }
   select(style: number) {
     const prev = this.models.get(this.model)
     if (prev) this.scene.remove(prev.root)
     let selected = this.models.get(style)
     if (!selected) {
       selected = makeCar('dacia', style)
+      this.prepareTransfers(selected.root)
       this.models.set(style, selected)
     }
     this.scene.add(selected.root)

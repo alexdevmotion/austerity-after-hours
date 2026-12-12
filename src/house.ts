@@ -240,8 +240,8 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
       const a = cast[i]
       p.root.visible = a.active && (a.floor === 0 || upstairs)
       if (!p.root.visible) return
-      p.root.position.set(a.x, a.floor * 5.1, a.z)
-      p.root.rotation.y = a.yaw
+      p.root.position.set(a.x, a.floor * 5.1 + a.lift, a.z)
+      p.root.rotation.set(0, a.yaw, a.fall?.roll ?? 0, 'YXZ')
       p.animate(time + i * 0.21, a.speed, free && i >= 3, false, a.reaction, { down: a.down })
     })
     terminals.forEach((s, i) => s.material.color.set(hacked.includes(i) ? 0x22ed94 : 0xffffff))

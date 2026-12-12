@@ -98,6 +98,38 @@ test('Capture click never attacks, raw motion pans after release, and Escape dro
   assert.ok(game.paused && !game.keys.size && !g.action.firing)
 })
 
+test('Enter can retry the original chase for twelve seconds without replacing the story or the pointer', (t) => {
+  const { game, g, button, world, doc, down, saves } = session(t)
+  const calls = []
+  game.testDrive = (...args) => calls.push(args)
+  game.resume = (reset) => assert.equal(reset, false)
+  down('Enter')
+  button(0)
+  g.driveFromGarage(15, 'Pursuit')
+  down('ArrowUp')
+  g.step(game.keys, 1 / 60)
+  down('Enter')
+  assert.deepEqual(calls, [])
+  g.time += 14.62
+  g.chaseResult = { escaped: false, seconds: g.pursuitTime }
+  g.state.style = 3
+  down('Enter', true)
+  down('KeyM')
+  down('Enter')
+  assert.deepEqual(calls, [])
+  down('KeyM')
+  button(0)
+  down('ArrowLeft')
+  down('Enter')
+  assert.deepEqual(calls, [[15, 'Pursuit', false]])
+  assert.equal(game.keys.size, 0)
+  assert.equal(doc.pointerLockElement, world)
+  g.time += 12.01
+  down('Enter')
+  assert.equal(calls.length, 1)
+  assert.equal(saves.length, 0)
+})
+
 test('Map, photo, blur and lost visibility reset held input without accidentally resuming', (t) => {
   const { doc, win, game, g, button, up, down } = session(t)
   button(0)

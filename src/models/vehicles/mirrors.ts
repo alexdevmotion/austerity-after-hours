@@ -4,9 +4,14 @@ import { Coach, black, iron, chrome, parked, tau } from './fabrication.ts'
 import type { Profile } from './profiles.ts'
 import { DamageRig, type VehicleDamage } from './damage.ts'
 
+export type MirrorProfile = Pick<
+  Profile,
+  'vintage' | 'wide' | 'pickup' | 'belt' | 'doorStart' | 'modern' | 'side' | 'color' | 'size'
+>
+
 /** One mounting for the door shell, outer lip and reflected image. The
  * portrait mirror on the Papuc is carried on both ends of a tubular stalk. */
-function mounting(p: Profile, s: number) {
+function mounting(p: MirrorProfile, s: number) {
   const x = s * (p.vintage ? 0.912 : p.wide + (p.pickup ? 0.102 : 0.073))
   const y = p.vintage ? 0.953 : p.belt(p.doorStart) + (p.pickup ? 0.154 : 0.102)
   const z = p.vintage ? -0.753 : p.doorStart + (p.pickup ? 0.122 : 0.134)
@@ -27,7 +32,7 @@ function mounting(p: Profile, s: number) {
   return { x, y, z, depth, shape, project, width, height }
 }
 
-export function wingMirror(f: Coach, p: Profile, s: number) {
+export function wingMirror(f: Coach, p: MirrorProfile, s: number) {
   const { x, y, z, depth, shape, project } = mounting(p, s)
   const anchor = p.vintage
     ? ([s * 0.771, 0.848, -0.788] as P)
@@ -88,7 +93,7 @@ export function wingMirror(f: Coach, p: Profile, s: number) {
 
 /** The rear camera already covers both lanes. Sample its two outer fields
  * with a convex distortion, folded into one draw for both door mirrors. */
-export function wingGlass(p: Profile, body: T.Group, group: T.Group) {
+export function wingGlass(p: MirrorProfile, body: T.Group, group: T.Group, highCab = false) {
   const position: number[] = [],
     uv: number[] = [],
     indices: number[] = []
@@ -140,7 +145,7 @@ export function wingGlass(p: Profile, body: T.Group, group: T.Group) {
     source.value = body.userData.rearTexture ?? null
   }
   group.add(mirrors)
-  const rig = new DamageRig('dacia', p.vintage ? undefined : p.size)
+  const rig = new DamageRig(highCab ? 'van' : 'dacia', p.vintage ? undefined : p.size)
   rig.register(mirrors)
   return (damage: VehicleDamage) => rig.update(damage)
 }

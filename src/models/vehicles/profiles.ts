@@ -9,7 +9,11 @@ export const Break = 1,
   Cielo = 4,
   Liberta = 5,
   Papuc = 6,
-  Tico = 7
+  Tico = 7,
+  Lastun = 11,
+  Trabant = 12,
+  Logan = 13,
+  Volga = 14
 
 // The pillars, curvature, stamped waist line and wheel cuts share one datum.
 // Front/rear light locations also drive the bloom and the contact patches.
@@ -136,18 +140,83 @@ const bodies = [
     low: [0.492, 0.524],
     stop: [0.567, 0.588],
   },
+  // Civilian 1300 shares its press with the hero. The lorries have separate profiles.
+  undefined,
+  undefined,
+  undefined,
+  {
+    color: 0xca5f33,
+    axle: -0.988,
+    radius: 0.244,
+    header: -0.262,
+    back: 0.784,
+    eave: 1.324,
+    glass: 1.329,
+    lip: 0.629,
+    cowl: 0.804,
+    quarter: 0.859,
+    tail: 0.843,
+    low: [0.456, 0.535],
+    stop: [0.512, 0.606],
+  },
+  {
+    color: 0x9ac1b6,
+    axle: -1.072,
+    radius: 0.277,
+    header: -0.451,
+    back: 0.824,
+    eave: 1.385,
+    glass: 1.178,
+    lip: 0.725,
+    cowl: 0.827,
+    quarter: 0.835,
+    tail: 0.811,
+    low: [0.552, 0.714],
+    stop: [0.594, 0.645],
+  },
+  {
+    color: 0xd9dfd9,
+    axle: -1.357,
+    radius: 0.312,
+    header: -0.316,
+    back: 0.725,
+    eave: 1.471,
+    glass: 1.428,
+    lip: 0.748,
+    cowl: 0.894,
+    quarter: 0.995,
+    tail: 0.977,
+    low: [0.535, 0.645],
+    stop: [0.648, 0.706],
+  },
+  {
+    color: 0x171b1f,
+    axle: -1.462,
+    radius: 0.33,
+    header: -0.418,
+    back: 0.814,
+    eave: 1.452,
+    glass: 1.467,
+    lip: 0.777,
+    cowl: 0.882,
+    quarter: 0.897,
+    tail: 0.874,
+    low: [0.674, 0.643],
+    stop: [0.682, 0.658],
+  },
 ]
 
 export function profile(style: number) {
   const size = vehicles[style],
-    t = bodies[style] ?? bodies[0]
+    t = bodies[style] ?? bodies[0]!
   const { color, radius, axle, header, back, eave } = t
   const vintage = style === 0 || style === 8
   const pickup = style === Papuc,
     small = style === Tico,
     club = style === Club,
     taxi = style === Cielo
-  const modern = style === Nova || taxi || pickup
+  const modern = style === Nova || taxi || pickup || style === Logan
+  const twoDoor = club || style === Trabant || style === Lastun
   const end = vintage ? 2.063 : size.d * 0.5 - 0.122
   const wide = vintage ? 0.821 : size.w * 0.5 - 0.034
   const hub = {
@@ -157,28 +226,53 @@ export function profile(style: number) {
     rear: vintage ? 1.245 : axle + size.wheelbase,
   }
   const arch = radius + (pickup ? 0.061 : 0.049)
-  const sill = pickup ? 0.333 : small ? 0.226 : club ? 0.256 : 0.263
-  const doorStart = vintage ? -0.856 : size.seatZ - (small ? 0.676 : 0.756)
+  const sill = pickup ? 0.333 : small || style === Lastun ? 0.226 : club ? 0.256 : style === Logan ? 0.301 : 0.263
+  const doorStart = vintage ? -0.856 : size.seatZ - (small || style === Lastun ? 0.676 : 0.756)
   const doorEnd = vintage ? 0.092 : doorStart + size.doorWidth
   const hingeX = wide - 0.014
   const rearEnd = hub.rear - arch - 0.032
   const frontGlass = doorStart - 0.017
-  const roofHalf = wide - (modern ? 0.212 : club ? 0.16 : small ? 0.105 : 0.185)
-  const round = taxi
-    ? 0.174
-    : style === Nova
-      ? 0.124
-      : pickup
-        ? 0.11
-        : small
-          ? 0.074
-          : style === Break
-            ? 0.042
-            : 0.069
+  const roofHalf =
+    wide - (modern ? 0.212 : club ? 0.16 : small || style === Lastun ? 0.105 : style === Trabant ? 0.111 : 0.185)
+  const round =
+    style === Lastun
+      ? 0.037
+      : style === Trabant
+        ? 0.059
+        : style === Volga
+          ? 0.078
+          : style === Logan
+            ? 0.137
+            : taxi
+              ? 0.174
+              : style === Nova
+                ? 0.124
+                : pickup
+                  ? 0.11
+                  : small
+                    ? 0.074
+                    : style === Break
+                      ? 0.042
+                      : 0.069
   const belt = (z: number) => {
     if (z < frontGlass) {
       const blend = clamp((frontGlass - z) / (end + frontGlass))
-      return mix(t.cowl, t.lip, blend ** (modern ? 1.73 : club ? 1.45 : 2.24))
+      return mix(
+        t.cowl,
+        t.lip,
+        blend **
+          (style === Lastun
+            ? 1.13
+            : style === Volga
+              ? 2.72
+              : style === Trabant
+                ? 1.34
+                : modern
+                  ? 1.73
+                  : club
+                    ? 1.45
+                    : 2.24)
+      )
     }
     if (pickup) return mix(t.cowl, t.tail, smooth((z + 0.36) / 0.39))
     if (z < t.glass) return mix(t.cowl, t.quarter, (z - frontGlass) / (t.glass - frontGlass))
@@ -186,8 +280,21 @@ export function profile(style: number) {
   }
   const half = (z: number, y: number) => {
     const v = clamp((y - sill) / (belt(z) - sill))
+    if (style === Lastun) {
+      const rocker = 0.033 * (1 - smooth(v / 0.38))
+      const shoulder = 0.035 * smooth((v - 0.8) / 0.2)
+      const rib = 0.012 * Math.exp(-((v - 0.416) ** 2) / 0.0011)
+      return wide - rocker - shoulder + rib - 0.025 * smooth((Math.abs(z) - end + 0.17) / 0.17)
+    }
+    if (style === Trabant || style === Volga) {
+      const corner = smooth((Math.abs(z) - end + 0.31) / 0.31)
+      const taper = style === Trabant ? 0.047 : 0.079
+      const roll = 0.061 * (1 - smooth(v / 0.56)) + taper * smooth((v - 0.77) / 0.23)
+      const ridge = 0.013 * Math.exp(-((v - 0.755) ** 2) / 0.00093)
+      return wide - roll + ridge - 0.046 * corner
+    }
     const lower = (modern ? 0.102 : 0.056) * (1 - smooth(v / 0.44))
-    const waist = (modern ? 0.067 : club ? 0.031 : 0.044) * smooth((v - 0.67) / 0.33)
+    const waist = (style === Logan ? 0.047 : modern ? 0.067 : club ? 0.031 : 0.044) * smooth((v - 0.67) / 0.33)
     const crease = (club ? -0.008 : 0.011) * Math.exp(-((v - 0.66) ** 2) / 0.0019)
     const feather = (modern ? 0.082 : 0.048) * smooth((Math.abs(z) - end + 0.26) / 0.26)
     return wide - lower - waist - feather + crease
@@ -212,12 +319,24 @@ export function profile(style: number) {
       const x = position.getX(i),
         y = position.getY(i),
         z = position.getZ(i)
-      if (Math.abs(z) < end - 0.47 && y < eave - 0.19) continue
+      if (Math.abs(z) < end - 0.47 && y < eave - (style > Lastun ? 0.39 : 0.19)) continue
       const ends = smooth((header + 0.19 - z) / 0.2) + smooth((z - back + 0.2) / 0.22)
       const corner = Math.min(1, Math.abs(x) / roofHalf)
       const crown =
-        (modern ? 0.041 : 0.022) * ends * smooth((y - eave + 0.19) / 0.19) * (0.56 + 0.44 * corner * corner)
-      position.setXYZ(i, x, y - crown, contour(x, y, z))
+        (style === Trabant ? 0.007 : style === Logan ? 0.016 : modern ? 0.041 : 0.022) *
+        ends *
+        smooth((y - eave + 0.19) / 0.19) *
+        (0.56 + 0.44 * corner * corner)
+      // Round the upper shell as one pressing, including the glazing and
+      // gutters, so that the door frame still meets the roof when shut.
+      if ((style === Trabant || style === Logan || style === Volga) && y > eave - 0.39) {
+        const edge = Math.min(1, Math.abs((2 * z - header - back) / (back - header)))
+        const amount = style === Trabant ? 0.089 : style === Logan ? 0.063 : 0.043
+        const pinch = (edge ** 2 * 0.65 + edge ** 6 * 0.35) * smooth((y - eave + 0.39) / 0.415)
+        const drop = amount * pinch * (0.26 + 0.74 * corner ** 2)
+        const narrow = (style === Trabant ? 0.041 : 0.029) * corner ** 3 * pinch
+        position.setXYZ(i, x - Math.sign(x) * narrow, y - crown - drop, z)
+      } else position.setXYZ(i, x, y - crown, contour(x, y, z))
     }
     g.computeVertexNormals()
     g.computeBoundingSphere()
@@ -258,6 +377,7 @@ export function profile(style: number) {
     club,
     taxi,
     modern,
+    twoDoor,
   }
 }
 export type Profile = ReturnType<typeof profile>

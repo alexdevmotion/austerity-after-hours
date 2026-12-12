@@ -4,6 +4,13 @@ All credited sound recordings and instrument samples below were offered under CC
 https://creativecommons.org/publicdomain/zero/1.0/
 
 The game trims, filters, loops, repitches and combines excerpts.
+The Lăstun and Trabant pair original synthesized exhaust pulses with filtered
+recordings 170744 and 584878. The Logan, Volga and ARO reuse sources 401555,
+401556 and 680686. These are sound designs for the game.
+
+The station signature, patrol calls and dispatch tones are original synthesis.
+The ticket printer and stamp layer electronic noise with the frame drum and
+door latch from the sources below.
 
 Field recordings and foley from Freesound
 
@@ -82,7 +89,8 @@ Frame drum, darbuka, bass drum, snare, cymbal and brake drum.
 
 Romanian PA announcements
 
-Original fictional notices synthesized offline using Piper and the ro_RO-mihai medium
-voice. The model card identifies the speech dataset and base dataset as CC0.
+Original fictional addresses and twelve satirical notices synthesized offline
+using Piper and the ro_RO-mihai medium voice. The model card identifies the
+speech dataset and base dataset as CC0.
 https://huggingface.co/rhasspy/piper-voices/blob/main/ro/ro_RO/mihai/medium/MODEL_CARD
 The soundtrack contains rendered speech only. No voice model or synthesis code ships in the game.

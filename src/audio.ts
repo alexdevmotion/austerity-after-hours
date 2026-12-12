@@ -2,13 +2,31 @@ import type { CueKind } from './action.ts'
 import { Field, clamp, hz, variation, type Clip } from './audio/field.ts'
 import { Foley, type Surroundings } from './audio/foley.ts'
 import { Score, stations, type Mix } from './audio/score.ts'
+import notices from './audio/bulletins.json'
+import { Announcer, ident } from './audio/broadcast.ts'
 
-type Cue = 'start' | 'mission' | 'hit' | 'door' | 'enter' | 'exit' | 'fail' | 'win' | 'ping' | 'horn' | 'tune'
+type Cue =
+  | 'start'
+  | 'mission'
+  | 'hit'
+  | 'door'
+  | 'enter'
+  | 'exit'
+  | 'fail'
+  | 'win'
+  | 'ping'
+  | 'horn'
+  | 'tune'
+  | 'stamp'
+  | 'spotted'
+  | 'escaped'
 export type Action = CueKind
 const attenuation = (distance: number) => 1 / (1 + (distance / 12) ** 2)
 
 /** Audio is optional. Only allocate the context in response to a user gesture. */
 export class Sound {
+  /** Called with an original bulletin's exact script and display time, or ('', 0) on interruption. */
+  onNotice?: (text: string, seconds: number) => void
   private sound?: { f: Field; foley: Foley; score: Score }
   private channel = 0
   private muted = false
@@ -18,11 +36,12 @@ export class Sound {
   private lastForce = 0
   private lastGlass = -2
   private lastThunder = -10
+  private lastDispatch = -10
   private lastStage = ''
-  private speech?: GainNode
+  private speech?: { bus: GainNode; end: number; priority: boolean; notice: boolean }
   private warned = false
-  private nextPA = 0
-  private line = 0
+  private announcer = new Announcer()
+  private identEnd = 0
 
   start() {
     if (!window.AudioContext) return
@@ -42,7 +61,22 @@ export class Sound {
   mute(muted: boolean) {
     this.muted = muted
     const f = this.sound?.f
-    if (f) f.master.gain.setTargetAtTime(muted || this.paused ? 0 : 0.92, f.ctx.currentTime, 0.02)
+    if (!f) return
+    if ((muted || this.paused) && this.speech && !this.speech.priority) this.silence(f)
+    f.master.gain.setTargetAtTime(muted || this.paused ? 0 : 0.92, f.ctx.currentTime, 0.02)
+  }
+
+  /** A 1.5 s station signature. All voices work before the sample bank loads. */
+  ident() {
+    if (!this.sound || this.muted) return
+    const f = this.sound.f
+    const now = f.ctx.currentTime
+    if (now < this.identEnd) return
+    if (this.speech?.priority && this.speech.end > now) return
+    this.silence(f)
+    this.identEnd = now + 1.5
+    this.duck(f, now, 1.5, false)
+    ident(f, now + 0.006)
   }
 
   update(
@@ -73,22 +107,30 @@ export class Sound {
             ? 'avenue'
             : 'nocturne'
     foley.update(dt, time, speed, driving, sliding, stars, scene)
-    score.update(f.ctx.currentTime, mix, stars)
-    if (scene && !scene.intro && f.ready) this.broadcast(f, scene, driving, stars)
+    score.update(f.ctx.currentTime, mix, scene?.searching ? Math.max(0, stars - 2) : stars)
+    if (scene && !scene.intro && f.ready) this.broadcast(f, scene, driving, speed, stars)
+  }
+
+  private silence(f: Field) {
+    if (!this.speech) return
+    const now = f.ctx.currentTime
+    this.speech.bus.gain.setTargetAtTime(0, now, 0.023)
+    if (this.speech.notice) this.onNotice?.('', 0)
+    this.speech = undefined
+    this.duck(f, now, 0, false)
   }
 
   /** Priority addresses interrupt the much quieter rotation of public notices. */
-  private broadcast(f: Field, scene: Surroundings, driving: boolean, stars: number) {
+  private broadcast(f: Field, scene: Surroundings, driving: boolean, speed: number, stars: number) {
     const now = f.ctx.currentTime
+    if (now < this.identEnd) return
+    if (this.speech && this.speech.end <= now) this.speech = undefined
     const stage = scene.stage ?? ''
     const changed = stage !== this.lastStage
     this.lastStage = stage
     if (scene.liberated || scene.indoors || ['hold', 'lift', 'desk', 'free'].includes(stage)) {
-      if (this.speech) {
-        this.speech.gain.setTargetAtTime(0, now, 0.11)
-        this.speech = undefined
-        this.duck(f, now, 0, false)
-      }
+      this.announcer.discardReactions()
+      this.silence(f)
       return
     }
     const opening = changed && stage === 'brief'
@@ -96,27 +138,36 @@ export class Sound {
     if (stage !== 'evade') this.warned = false
     const pursuit = !this.warned && stage === 'evade' && driving && stars >= 3
     if (pursuit) this.warned = true
-    if (now < this.nextPA && !opening && !interrupted && !pursuit) return
     const priority = opening || interrupted || pursuit
+    if (priority) this.announcer.defer(now)
+    else if (scene.dialogue || changed) {
+      this.announcer.discardReactions()
+      if (!this.speech?.priority) this.silence(f)
+      return
+    } else if (this.speech) return
     const clip = opening
       ? 'pa0'
       : interrupted
         ? 'pa5'
-        : driving && stars >= 3
+        : pursuit
           ? 'pa4'
-          : (['pa1', 'pa2', 'pa3'] as const)[this.line++ % 3]
+          : this.announcer.select(now, scene, driving, speed, stars)
+    if (!clip) return
+    const notice = clip in notices
     const pan = opening ? -0.14 : Math.sin(now * 0.23) * 0.59
-    const level = priority ? 0.77 : driving ? 0.32 : 0.34
+    const level = priority ? 0.77 : notice ? 0.47 : driving ? 0.32 : 0.34
     const at = now + 0.04
-    f.burst(at, 1640, 0.28, 0.23 * level, pan)
-    f.note('sine', at, 835, 0.18, 0.082 * level, pan, 1, 0.011)
-    f.note('sine', at + 0.135, 618, 0.22, 0.082 * level, pan, 1, 0.014)
-    this.speech?.gain.setTargetAtTime(0, now, 0.034)
-    this.speech = f.bus(f.voice, 1)
-    const length = f.shot(clip, at + 0.22, level, pan, 1, this.speech)
-    f.burst(at + length, 2500, 0.26, level * 0.26, pan)
-    this.duck(f, now, length, priority)
-    this.nextPA = now + 42 + Math.random() * 28
+    this.silence(f)
+    const bus = f.bus(f.voice, 1)
+    f.burst(at, 1640, 0.28, 0.23 * level, pan, bus)
+    f.note('sine', at, 835, 0.18, 0.082 * level, pan, 1, 0.011, bus)
+    f.note('sine', at + 0.135, 618, 0.22, 0.082 * level, pan, 1, 0.014, bus)
+    const length = f.shot(clip, at + 0.22, level, pan, 1, bus)
+    f.burst(at + length, 2500, 0.26, level * 0.26, pan, bus)
+    const seconds = length + 0.3
+    this.speech = { bus, end: now + seconds, priority, notice }
+    this.duck(f, now, seconds, priority)
+    if (notice) this.onNotice?.(notices[clip as keyof typeof notices], seconds)
   }
 
   private duck(f: Field, now: number, duration: number, priority: boolean) {
@@ -255,14 +306,48 @@ export class Sound {
     }
     switch (event) {
       case 'start':
+        this.silence(f)
         this.lastStage = ''
         this.warned = false
-        this.nextPA = now + 29
+        this.announcer = new Announcer()
+        this.announcer.defer(now)
         motif([38, 45, 50, 53], 0.19, 2.15)
         break
       case 'ping':
         motif([81, 88], 0.064, 0.39)
         break
+      case 'spotted':
+        if (now - this.lastDispatch < 1.5) break
+        this.lastDispatch = now
+        f.burst(now, 2130, 0.19, 0.2, -0.16)
+        f.note('triangle', now + 0.022, 806, 0.09, 0.087, -0.14, 1.09, 0.004, f.space, true)
+        f.note('sine', now + 0.13, 1358, 0.125, 0.076, -0.12, 0.984, 0.009, f.space, true)
+        f.burst(now + 0.228, 1850, 0.13, 0.16, -0.14)
+        break
+      case 'escaped':
+        this.lastDispatch = now
+        f.burst(now, 1850, 0.18, 0.16, -0.12)
+        f.note('sine', now + 0.01, 880, 0.15, 0.061, -0.08, 0.994, 0.008, f.space, true)
+        f.note('sine', now + 0.16, 587.33, 0.25, 0.07, 0, 1, 0.008, f.space, true)
+        f.shot('pizz', now + 0.29, 0.34, -0.1, 0.75, f.space, 1.06)
+        f.note('triangle', now + 0.3, hz(62), 1.01, 0.076, 0.12, 1, 0.047)
+        f.note('sine', now + 0.42, hz(69), 1.16, 0.058, 0.19, 1, 0.052)
+        break
+      case 'stamp': {
+        // Paper feed, the stop on the platen, then the return spring.
+        const pan = variation(0.08) - 1
+        for (let i = 0; i < 7; i++) {
+          const at = now + i * 0.027 + (i > 3 ? 0.019 : 0)
+          f.burst(at, 2900, 0.032, 0.165, pan, f.space, 0.001)
+          f.note('triangle', at, i % 2 ? 760 : 870, 0.026, 0.052, pan, 0.86, 0.001)
+        }
+        f.burst(now + 0.12, 1320, 0.19, 0.17, pan, f.space, 0.078)
+        f.shot('frame', now + 0.26, 0.64, pan, 1.42, f.space, 0.18)
+        f.note('sine', now + 0.26, 204, 0.16, 0.31, pan, 0.34, 0.002)
+        f.burst(now + 0.262, 1610, 0.097, 0.45, pan, f.space, 0.001)
+        f.shot('unlatch', now + 0.322, 0.27, pan, 1.3, f.space, 0.13)
+        break
+      }
       case 'mission':
         motif([50, 57, 65, 69], 0.085)
         break
@@ -275,6 +360,7 @@ export class Sound {
         break
       case 'horn': {
         if (now < this.hornEnd) break
+        this.announcer.horn(now)
         const duration = foley.horn(style, now)
         if (!duration) {
           for (const pitch of [347, 435])

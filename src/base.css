@@ -378,6 +378,19 @@ h2,
   right: 4%;
   font-size: clamp(11px, 1.5vh, 16px);
 }
+#intro.onAir {
+  background: none;
+  border: 0;
+}
+#intro.onAir div,
+#hud.cutaway {
+  display: none;
+}
+#intro.onAir b {
+  bottom: 2.4vh;
+  background: #080d11b8;
+  padding: 0.48em 0.62em;
+}
 @media (max-aspect-ratio: 5/4) {
   #menu {
     background-position: 65% center;

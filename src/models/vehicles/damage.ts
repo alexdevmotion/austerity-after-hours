@@ -2,7 +2,7 @@ import * as T from 'three'
 import { clamp, smooth } from './fabrication.ts'
 
 export type VehicleDamage = { front: number; rear: number; left: number; right: number }
-export type BodySize = { w: number; d: number; height: number }
+export type BodySize = { w: number; d: number; height: number; windshield?: number }
 export type Kind = 'dacia' | 'traffic' | 'van' | 'tram'
 export const clean: Readonly<VehicleDamage> = { front: 0, rear: 0, left: 0, right: 0 }
 
@@ -58,7 +58,9 @@ export function displace(
         n * lip * bumper * smooth((fore - 0.33) / 0.53) * (0.106 + 0.089 * sz * x))
   out.z = z + soft * belt * (-sz * shove + 0.035 * s * fold)
   const window = van || bus ? 1.1 : 0.84
-  const pane = smooth((level - window) / 0.16) * smooth((Math.abs(z) - (bus ? 5.5 : van ? 1.3 : 0.36)) / 0.36)
+  const pane =
+    smooth((level - window) / 0.16) *
+    smooth((Math.abs(z) - (size?.windshield ?? (bus ? 5.5 : van ? 1.3 : 0.36))) / 0.36)
   const sideGlass = smooth((level - window) / 0.22) * smooth((ax - 0.52) / 0.25)
   const cap = bus || van ? 1 : 1 - smooth((y - 1.215) / 0.192)
   return cap * clamp(Math.max(load * 1.16, fore * pane, side * sideGlass, flank * side, n))

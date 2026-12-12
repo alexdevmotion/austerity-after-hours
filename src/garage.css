@@ -85,11 +85,13 @@
 }
 #inventory h2 {
   margin-top: 0.065em;
-  margin-bottom: 3.58vh;
+  margin-bottom: 2.45vh;
 }
 #lineup {
   width: 100%;
   overflow: auto;
+  margin-bottom: 1.32vh;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: #b3b0a7 transparent;
 }
@@ -97,10 +99,10 @@
   display: flex;
   width: 100%;
   align-items: center;
-  height: 5.16vh;
-  min-height: 30px;
+  height: 3.84vh;
+  min-height: 25px;
   padding-left: 0.65em;
-  font: 700 1.42em/1 var(--big);
+  font: 700 1.18em/1 var(--big);
   letter-spacing: 0.02em;
   color: #e4e6d9;
 }
@@ -157,6 +159,7 @@
 }
 #leaveDepot {
   font-size: 1.29em;
+  flex-shrink: 0;
   margin-top: auto;
 }
 #leaveDepot kbd {
@@ -200,6 +203,15 @@
 #spec h2 {
   font-size: 3.85em;
   margin: 0.093em 0 0.28em;
+}
+#logbook {
+  position: absolute;
+  top: calc(100% + 0.76em);
+  width: 35vw;
+  color: #ede3cecc;
+  font:
+    600 0.91em/1.24 Barlow,
+    sans-serif;
 }
 #specs {
   display: flex;
@@ -276,7 +288,7 @@
     --list: 24vw;
   }
   #lineup button {
-    font-size: max(15px, 1.73vw);
+    font-size: max(14px, 1.54vw);
   }
   #inventory h2 {
     font-size: 6.3vw;
@@ -286,6 +298,25 @@
   }
   #driveChoice {
     font-size: 1.32vw;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 4/3) {
+  #showroom {
+    --list: 25vw;
+    --margin: 3.8vw;
+  }
+  #inventory h2 {
+    font-size: 8.5vh;
+  }
+  #spec,
+  #driveChoice {
+    font-size: clamp(9px, 2.45vh, 12px);
+  }
+  #logbook {
+    display: none;
+  }
+  #lineup button {
+    font-size: 13px;
   }
 }
 @media (max-aspect-ratio: 1) {
@@ -315,7 +346,7 @@
     display: none;
   }
   #lineup button {
-    height: 3.58vh;
+    height: 2.84vh;
     font-size: clamp(12px, 2.77vw, 18px);
   }
   #lineup button span {
@@ -331,6 +362,9 @@
     flex-direction: column;
     gap: 1em;
     font-size: 1.3em;
+  }
+  #logbook {
+    display: none;
   }
   #specs span + span {
     padding-left: 0;

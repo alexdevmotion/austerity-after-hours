@@ -122,11 +122,22 @@ assert.equal(s.stars, 3)
 assert(!g.nearCar)
 g.recover() // T calls the Dacia to a vacant lane nearby.
 trace(`called Dacia to ${g.car.x.toFixed(2)}, ${g.car.z.toFixed(2)}`)
-g.vehicle()
-until(() => s.driving, 6)
+// A moving patrol can bump the parked car away from a reaching hand.
+// Retry F after the approach aborts just as a player would.
+for (let attempts = 0; attempts < 4 && !s.driving; attempts++) {
+  if (!g.nearCar) g.callCar()
+  g.vehicle()
+  until(() => !g.transfer, 6)
+  if (!s.driving) for (let j = 0; j < 20; j++) tick()
+}
+assert(s.driving, status() + '  ' + g.prompt())
 for (let i = 0; i < 9 * 60 && g.car.z > -251; i++) tick(drive)
 park()
-route([100, -300], [-200, -300])
+// Leave the boulevard and duck through the passage into a service yard.
+// Running in front of the cars in a straight line leaves us in plain sight.
+route([104, -305], [100, -311], [64, -311, 0.33], [64, -337, 0.36], [51, -339], [51, -350])
+until(() => !s.stars, 24)
+route([51, -339], [64, -337, 0.35], [64, -311, 0.36], [10, -311], [1, -311], [-200, -311])
 phase('tower')
 assert.equal(s.stars, 0)
 

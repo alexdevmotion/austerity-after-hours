@@ -1,5 +1,6 @@
 import { AABB, Body, Box as Rect, Circle, Transform, Vec2, World, testOverlap, type Fixture } from 'planck'
 import { doorSpace, vehicles } from './fleet.ts'
+import { type Fall, updateFall } from './streets/fall.ts'
 import { angle, clamp, forward, type Point, type Box, type Pose } from './world.ts'
 
 export const panels = () => ({ front: 0, rear: 0, left: 0, right: 0 })
@@ -40,12 +41,15 @@ export class Actor implements Pose {
   stunned = 0
   fallen = 0
   down = 0
+  fall?: Fall
+  drop = 0
   panic = 0
   punch = 0
   nextAttack = 0
   hp = 100
   damage = panels()
   material: string
+  lamp?: number
   x = 0
   z = 0
   yaw = 0
@@ -136,6 +140,8 @@ export class Actor implements Pose {
     }
     this.active = true
     this.reserved = false
+    this.fall = undefined
+    this.drop = 0
     this.place(p)
     this.stunned =
       this.panic =
@@ -217,8 +223,9 @@ export class Actor implements Pose {
     this.body.setLinearVelocity(vec(v.x + (vx - v.x) * a, v.y + (vz - v.y) * a))
   }
   walk(yaw: number, speed: number, dt: number, facing = yaw) {
-    if (this.stunned || this.down) {
-      this.seek(0, 0, 13, dt)
+    if (this.fall?.rolling) return
+    if (this.stunned || this.down || this.fall) {
+      this.seek(0, 0, this.fall ? (this.lift > 0 ? 8 : 21) : 13, dt)
       return
     }
     const v = forward(yaw, speed)
@@ -259,6 +266,13 @@ export class Physics {
     this.world.on('pre-solve', (contact) => {
       const a = who(contact.getFixtureA()),
         b = who(contact.getFixtureB())
+      // Only a fully prone impact victim can pass under a chassis. The
+      // initial hit and standing characters always take real contact.
+      const prone = a.motor ? b : b.motor ? a : null
+      if (prone?.fall && prone.down > 0.86 && prone.lift < 0.04) {
+        contact.setEnabled(false)
+        return
+      }
       // The lobby and first floor share plan coordinates. Vertical clearance
       // is evaluated on every substep so a jumper can land on low obstacles.
       if ((!onFloor(a, b.floor) && !onFloor(b, a.floor)) || a.lift >= b.top - 0.002 || b.lift >= a.top - 0.002) {
@@ -289,7 +303,8 @@ export class Physics {
         for (let i = 0; i < this.pending.length; i++) {
           const e = this.pending[i]
           const previous = e.a === mover ? e.b : e.b === mover ? e.a : null
-          if (previous?.kind !== 'wall' || previous.material !== fixed.material) continue
+          if (previous?.kind !== 'wall' || previous.material !== fixed.material || previous.lamp !== fixed.lamp)
+            continue
           const parallel = Math.abs(e.normal.x * normal.x + e.normal.z * normal.y)
           const gap = Math.abs((at.x - e.at.x) * normal.x + (at.z - e.at.z) * normal.y)
           if (parallel > 0.999 && gap < 0.075) {
@@ -301,7 +316,7 @@ export class Physics {
       this.pending.push(event)
     })
   }
-  wall(b: Box) {
+  wall(b: Box & { lamp?: number }) {
     const a = new Actor(
       this.world,
       'wall',
@@ -313,6 +328,7 @@ export class Physics {
       b.floor ?? 0
     )
     a.material = b.kind ?? 'concrete'
+    a.lamp = b.lamp
     return a
   }
   actor(kind: Motor | Role | Cargo, p: Pose = empty(), floor = 0, style = 0) {
@@ -334,6 +350,13 @@ export class Physics {
     for (const a of this.actors)
       if (a.active) {
         a.sync()
+        if (a.fall) updateFall(a, this, dt)
+        else if (a.person && a.kind !== 'hero' && a.lift > 0) {
+          const support = this.support(a, a.lift)
+          a.drop += 19 * dt
+          a.lift = Math.max(support, a.lift - a.drop * dt)
+          if (a.lift === support) a.drop = 0
+        }
         a.tick(dt)
       }
     const events = this.pending
@@ -357,6 +380,18 @@ export class Physics {
   }
   fitsPerson(p: Point, floor: number, ...ignore: Actor[]) {
     return this.fits(p, 0.74, 0.74, 0, true, floor, ...ignore)
+  }
+  above(p: Actor): Actor | null {
+    let vehicle: Actor | null = null
+    const r = p.w / 2
+    this.each(p.x - r, p.z - r, p.x + r, p.z + r, (a, f) => {
+      if (!a.motor || !onFloor(a, p.floor)) return true
+      if (!testOverlap(p.fixture.getShape(), 0, f.getShape(), 0, p.body.getTransform(), a.body.getTransform()))
+        return true
+      vehicle = a
+      return false
+    })
+    return vehicle
   }
   canSpawn(a: Actor, p: Pose, ...ignore: Actor[]) {
     return this.fits(p, a.w + 0.08, a.d + 0.08, p.yaw, a.round, a.floor, a, ...ignore)

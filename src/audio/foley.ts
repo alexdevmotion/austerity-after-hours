@@ -1,11 +1,13 @@
 import { vehicles } from '../fleet.ts'
 import { Cabin } from './cabin.ts'
+import { Dispatch } from './dispatch.ts'
 import { dacia, engineHz, engineReading, fleet, nextGear } from './engines.ts'
 import { Field, clamp, variation, type Loop } from './field.ts'
 
 type Place = { x: number; z: number }
 type Actor = Place & {
   speed: number
+  hp?: number
   style?: number
   reserved?: boolean
   kind?: string
@@ -18,6 +20,8 @@ export type Surroundings = {
   yaw: number
   fires?: readonly (Place & { size: number })[]
   traffic?: readonly Actor[]
+  patrols?: readonly Actor[]
+  searching?: boolean
   pedestrians?: readonly Actor[]
   aircraft?: Place & { y: number; occluded: boolean }
   vehicle?: number
@@ -28,6 +32,7 @@ export type Surroundings = {
   liberated?: boolean
   airborne?: boolean
   intro?: boolean
+  dialogue?: boolean
   stage?: string
 }
 
@@ -149,7 +154,7 @@ export class Foley {
   private rotor?: Loop
   private rotorFilter?: BiquadFilterNode
   private rotorDistance = 0
-  private sirenAt = 0
+  private dispatch: Dispatch
   private bellAt = 0
   private strides = new WeakMap<Actor, number>()
   private gustAt = -60
@@ -162,12 +167,14 @@ export class Foley {
   private shiftedAt = -1
   private brakeCharged = false
   private knockAt = 0
+  private sputterAt = 0
   private driven = false
   private stalled = false
   private ignition = -1
 
   constructor(private f: Field) {
     this.cabin = new Cabin(f)
+    this.dispatch = new Dispatch(f)
     this.wind = f.loop('wind', f.outside)
     this.gust = f.loop('wind', f.outside)
     this.rain = f.loop('rain', f.outside)
@@ -213,7 +220,7 @@ export class Foley {
     const running = driving && integrity > 0
     const profile = fleet[style] ?? dacia
     const truck = vehicles[style]?.heavy
-    const small = style === 7
+    const small = style === 7 || style === 11 || style === 12
     if (this.profile !== profile) {
       this.profile = profile
       this.gear = this.load = 0
@@ -222,6 +229,13 @@ export class Foley {
     }
     const accel = running && this.driven ? (v - this.speed) / Math.max(dt, 0.005) : 0
     this.load += (clamp(accel / 5.2) - this.load) * (1 - Math.exp(-dt * 8))
+    // The two-stroke sputters as the driver lifts off. A hard brake should
+    // give one short pair of pops, not a continuous sequence of backfires.
+    if (style === 12 && accel < -1.5 && this.load > 0.3 && v > 8 && now > this.sputterAt) {
+      f.shot('bang', now + 0.025, 0.094, -0.17, 1.54, this.cabin.engine, 0.092)
+      f.shot('bang', now + 0.143, 0.067, -0.14, 1.8, this.cabin.engine, 0.072)
+      this.sputterAt = now + 1.4
+    }
     this.speed = v
     const damage = clamp((73 - integrity) / 57)
     const last = this.gear
@@ -230,7 +244,8 @@ export class Foley {
     if (this.gear > last) {
       this.shiftedAt = now
       f.shot('unlatch', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
-      if (truck || style === 6) f.shot('bang', now + 0.12, truck ? 0.19 : 0.09, 0.14, 0.65, f.street, 0.27)
+      if (truck || style === 6 || style === 15)
+        f.shot('bang', now + 0.12, truck ? 0.19 : 0.09, 0.14, 0.65, f.street, 0.27)
     }
     if (!running) this.brakeCharged = false
     else if (truck && v > 5) this.brakeCharged = true
@@ -243,7 +258,8 @@ export class Foley {
     this.stalled = driving && !running
     this.driven = running
     const miss = Math.sin(now * 16) ** 8 * damage
-    const rpm = reading.hz + Math.sin(now * 10) * 0.32 - miss * 4
+    const hunt = style === 11 ? 0.86 * clamp(1 - v / 4) * Math.sin(now * 5.8) : 0
+    const rpm = reading.hz + Math.sin(now * 10) * 0.32 + hunt - miss * 4
     const clutch =
       profile === dacia ? 1 : 0.25 + 0.75 * clamp((now - this.shiftedAt) / (truck ? 0.38 : small ? 0.16 : 0.24))
     const throttle = running
@@ -290,28 +306,31 @@ export class Foley {
   }
 
   horn(style: number, at: number) {
-    if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.34, -0.08, style === 9 ? 0.87 : 1.03)
-    const pitch = [0.93, 0.87, 1.07, 0.97, 1, 0.96, 0.83, 1.24, 0.93][style] ?? 0.93
+    const pitch = fleet[style]?.horn ?? [0.93, 0.87, 1.07, 0.97, 1, 0.96, 0.83][style] ?? 0.93
+    if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.34, -0.08, pitch)
+    if (style === 14) {
+      this.f.shot('horn', at + 0.024, 0.22, 0.1, 0.92)
+      return this.f.shot('horn', at, 0.29, -0.12, pitch)
+    }
     return this.f.shot('horn', at, 0.34, -0.08, pitch)
   }
 
   ignite(style: number, at: number, repaired = false) {
     this.ignition = this.f.ctx.currentTime
-    if (vehicles[style]?.heavy) {
-      this.ignition += 0.59
-      this.f.shot('dieselStart', at, 0.62, 0.14, style === 9 ? 0.94 : 1.04)
-    } else if (style === 7) {
-      this.ignition += 0.35
-      this.f.shot('tripleStart', at, 0.81, 0.14, 1.12)
+    const starter = fleet[style]?.starter
+    if (starter) {
+      this.ignition += starter.delay
+      const gain = { dieselStart: 0.62, tripleStart: 0.81, start: repaired ? 0.47 : 0.57 }
+      this.f.shot(starter.clip, at, gain[starter.clip], 0.14, starter.rate)
     } else if (repaired) this.f.shot('start', at, 0.49, 0.15, 0.95)
     else this.f.shot('start', at, 0.58, 0.14, 0.94)
   }
 
   shutdown(style: number, at: number, stalled = false) {
     const truck = vehicles[style]?.heavy
-    const pitch = truck ? 0.72 : style === 7 ? 1.18 : 1
+    const pitch = fleet[style]?.stop ?? 1
     this.f.shot('stop', at, stalled ? 0.52 : 0.39, stalled ? 0.12 : 0.08, pitch * (stalled ? 0.76 : 0.95))
-    if (truck) this.f.shot('bang', at + 0.42, 0.16, -0.14, 0.6)
+    if (truck || style === 15) this.f.shot('bang', at + 0.42, 0.16, -0.14, 0.6)
   }
 
   update(
@@ -397,18 +416,12 @@ export class Foley {
 
     let nearest: Actor | undefined, second: Actor | undefined
     let d1 = 40,
-      d2 = 40,
-      police = 90,
-      policePan = 0
+      d2 = 40
     let tram: Actor | undefined,
       tramDist = 48
     for (const v of scene?.traffic ?? []) {
       if (v.active === false || v.reserved) continue
       const d = Math.hypot(v.x - x, v.z - z)
-      if (v.kind === 'van' && d < police) {
-        police = d
-        policePan = pan(v, d)
-      }
       if (v.kind === 'tram') {
         if (d < tramDist) {
           tram = v
@@ -447,16 +460,6 @@ export class Foley {
     const swap = (nearest && nearest === this.passing[1].car) || (second && second === this.passing[0].car)
     this.passing[swap ? 1 : 0].update(dt, nearest, d1, nearest ? pan(nearest, d1) : 0)
     this.passing[swap ? 0 : 1].update(dt, second, d2, second ? pan(second, d2) : 0)
-    if (stars >= 3 && now >= this.sirenAt) {
-      const length = stars >= 5 ? 0.32 : 0.54
-      const volume = (0.012 + 0.063 * clamp(1 - police / 65) ** 2) * damp
-      for (let i = 0; i < 4; i++) {
-        const at = now + i * length,
-          pitch = (i % 2 ? 704 : 527) * variation(0.004)
-        f.note('sine', at, pitch, length, volume, policePan, 1.011, 0.047, f.outside, true)
-        f.note('sine', at, pitch * 1.998, length * 0.92, volume * 0.31, policePan, 1, 0.025, f.outside, true)
-      }
-      this.sirenAt = now + length * 4 + variation(0.4) * 0.95
-    }
+    this.dispatch.update(dt, scene, stars, damp, pan)
   }
 }

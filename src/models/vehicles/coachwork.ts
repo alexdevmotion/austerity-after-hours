@@ -13,7 +13,8 @@ import {
   type Surface,
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
-import { Break, Nova, Liberta, type Profile } from './profiles.ts'
+import { hoodDetails, ivoryRoof, municipalCar, stateCar } from './period.ts'
+import { Break, Nova, Liberta, Lastun, Logan, Volga, Trabant, type Profile } from './profiles.ts'
 import { sample, sides, edge } from './bodyPanels.ts'
 import { commuter, interior } from './runningGear.ts'
 import { ends } from './fascias.ts'
@@ -26,7 +27,19 @@ function cabin(p: Profile, f: Coach) {
   const room = new Coach(f.detailed)
   if (f.detailed) interior(room, p.eave - dy, p.header - dz, p.back - dz, p.taxi, p.pickup, false)
   else commuter(room, p.style - 1)
-  f.include(room, (x, y, z) => [x * dx, y + dy, z + dz - (p.small ? Math.max(0, z - 0.36) * 0.24 : 0)])
+  f.include(room, (x, y, z) => [
+    x * dx,
+    y + dy,
+    z +
+      dz -
+      (p.style === Lastun
+        ? Math.max(0, z - 0.273) * 0.487
+        : p.style === Trabant
+          ? Math.max(0, z - 0.45) * 0.26
+          : p.small
+            ? Math.max(0, z - 0.36) * 0.24
+            : 0),
+  ])
   f.box(0x171719, 0, p.sill + 0.011, 0, p.wide * 1.41, 0.112, 2 * p.end - 0.195)
   if (p.pickup) {
     // Steel cab bulkhead and curved corners behind the two front seats.
@@ -168,31 +181,46 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
     half,
   } = p
   const hi = f.detailed
+  const roofPaint = style === Trabant ? ivoryRoof : color
   const roof: Surface = (u, v) => {
     const x = u * 2 - 1,
       z = v * 2 - 1
     const radius = 1 - x ** 4
+    if (style === Trabant) {
+      const curve = Math.sqrt(Math.max(0, 1 - x ** 4))
+      return [
+        x * roofHalf,
+        eave + 0.015 + (0.051 + 0.027 * (1 - z * z)) * curve,
+        mix(header, back, v) + 0.031 * z * curve,
+      ]
+    }
+    if (style === Lastun)
+      return [
+        x * roofHalf,
+        eave + 0.013 + 0.031 * radius + 0.009 * (1 - z * z),
+        mix(header, back, v) + 0.018 * z * radius,
+      ]
     return [
       x * roofHalf,
       eave + 0.019 + 0.041 * radius + 0.009 * (1 - z ** 4) + 0.007 * (1 - z * z) * radius,
       mix(header, back, v) + 0.031 * z * (1 - x * x),
     ]
   }
-  f.grid(color, hi ? 17 : 7, hi ? 13 : 5, roof, 0.33)
+  f.grid(roofPaint, hi ? 17 : 7, hi ? 13 : 5, roof, 0.33)
   for (const s of [-1, 1]) {
     const x = s * roofHalf
     const gutter = (u: number): P => [x, eave + 0.011, mix(header, back, u)]
-    tube(f, color, sample(hi ? 15 : 7, gutter), 0.023, 0.25, hi ? 8 : 5)
+    tube(f, roofPaint, sample(hi ? 15 : 7, gutter), 0.023, 0.25, hi ? 8 : 5)
     tube(
       f,
-      style === Break ? chrome : black,
+      style === Break || style === Trabant || style === Volga ? chrome : black,
       sample(hi ? 15 : 7, (u) => [x + s * 0.019, eave + 0.009, mix(header, back, u)]),
       0.006,
       0.36,
       5
     )
     f.grid(
-      color,
+      roofPaint,
       hi ? 15 : 7,
       1,
       (u, v) => [x - s * 0.006 * v, eave - 0.013 + 0.044 * v, mix(header, back, u)],
@@ -255,7 +283,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
     panes.grid(glass, hi ? 13 : 6, hi ? 7 : 4, section, windowFinish)
     // Close the rolled seam at the top and the rubber gland at the bottom.
     f.grid(
-      color,
+      roofPaint,
       hi ? 17 : 7,
       1,
       (u, v) => {
@@ -315,8 +343,8 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
           0.076,
           4
         )
-    if (nose || (!pickup && !p.taxi)) {
-      const blades = nose && !p.club ? 2 : 1
+    if (nose || (!pickup && !p.taxi && style < Lastun)) {
+      const blades = nose && !p.club && style !== Lastun ? 2 : 1
       for (let j = 0; j < blades; j++) {
         const start = blades === 1 ? 0.312 : 0.071 + j * 0.441
         const base = blades === 1 ? 0.51 : start + 0.049
@@ -346,6 +374,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
       return [x * half(z, base), base + (1 - x ** 4) * raised + crease, z]
     }
     f.grid(color, hi ? 20 : 9, hi ? 13 : 5, lid, 0.284)
+    if (style >= Lastun) hoodDetails(p, f, lid, nose)
     for (const line of [0.063, 0.937])
       tube(
         f,
@@ -396,6 +425,8 @@ export function coachwork(p: Profile, detailed: boolean) {
   const doors = sides(p, f, panes, marks)
   greenhouse(p, f, panes, marks)
   if (p.pickup) pickupBed(p, f, marks)
+  if (p.style === Logan) municipalCar(p, f, marks)
+  if (p.style === Volga) stateCar(p, f)
   ends(p, f, marks)
   return { f, panes, marks, doors }
 }

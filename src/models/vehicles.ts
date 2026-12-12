@@ -9,17 +9,19 @@ import { saloon } from './vehicles/saloon.ts'
 import { profile, type Profile } from './vehicles/profiles.ts'
 import { coachwork } from './vehicles/coachwork.ts'
 import { makeCabin } from './vehicles/cockpit.ts'
+import { patrolBeacon } from './vehicles/cruiser.ts'
 import { makeTruck } from './vehicles/trucks.ts'
-import { fleetCount as fleetSize } from '../fleet.ts'
+import { makeAro } from './vehicles/aro.ts'
+import { fleetCount as fleetSize, registration as roadRegistration } from '../fleet.ts'
 import { ministry, tramBody } from './vehicles/service.ts'
 
 const glazing = makeEnamel(0.44)
 const tint = makeEnamel(0.69)
 const patrolGlass = makeEnamel(0.58, true)
-function fabricate(kind: Kind, p: Profile) {
+function fabricate(kind: Kind, p: Profile, patrol: boolean) {
   const drivable = kind === 'dacia'
   if (kind === 'dacia' || kind === 'traffic') {
-    const { f, panes, marks, doors } = p.vintage ? saloon(drivable, p) : coachwork(p, drivable)
+    const { f, panes, marks, doors } = p.vintage ? saloon(drivable, p, patrol) : coachwork(p, drivable)
     return {
       steel: p.press(f.finalize()),
       glass: p.press(panes.finalize()),
@@ -87,23 +89,60 @@ function getGear(style: number) {
 /** Dacia 0 is the Builders car. Dacia n+1 is the articulated, player-ready
  * version of traffic n. Build only on demand and share immutable geometry. */
 export function makeCar(kind: Kind, seed = 0) {
+  const drivable = kind === 'dacia'
+  const index = Math.abs(Math.floor(seed))
+  const registration = kind === 'traffic' ? roadRegistration(index) : drivable && index <= fleetSize ? index : 0
+  if (registration === 9 || registration === 10) return makeTruck(registration, drivable)
+  if (registration === 15) return makeAro(drivable)
+  return roadVehicle(kind, registration, seed, false)
+}
+
+/** Bind the visible street fleet to the physics registrations, including
+ * the second copy of a model in the traffic pool. */
+export function makeStreetCars(slots: readonly { actor: { style: number } }[]) {
+  return slots.map(({ actor }) => makeCar('traffic', actor.style - 1))
+}
+
+/** The patrol car is built from the traffic 1300, with its own immutable
+ * buffers and an independently switchable rotating beacon. */
+export function makeCruiser() {
+  const car = roadVehicle('traffic', 8, 7, true)
+  const { beacon, update } = patrolBeacon(car.body)
+  return {
+    ...car,
+    beacon,
+    animate(...args: Parameters<typeof car.animate>) {
+      car.animate(...args)
+      update(args[0])
+    },
+  }
+}
+
+function roadVehicle(kind: Kind, registration: number, seed: number, patrol: boolean) {
   const drivable = kind === 'dacia',
     van = kind === 'van',
     tram = kind === 'tram'
-  const index = Math.abs(Math.floor(seed))
-  const registration = kind === 'traffic' ? 1 + (index % fleetSize) : drivable && index <= fleetSize ? index : 0
-  if (registration === 9 || registration === 10) return makeTruck(registration, drivable)
   if (!profiles.has(registration)) profiles.set(registration, profile(registration))
   const p = profiles.get(registration)!
-  const key = kind + registration
-  if (!cache.has(key)) cache.set(key, fabricate(kind, p))
+  const key = patrol ? 'militia' : kind + registration
+  if (!cache.has(key)) cache.set(key, fabricate(kind, p, patrol))
   const source = cache.get(key)!
   const root = new T.Group(),
     body = new T.Group(),
     rig = new DamageRig(kind, p.vintage ? undefined : p.size)
   root.name = kind
   root.add(body)
-  const finish = makeEnamel(0, van, van || tram ? undefined : p.hub)
+  // The protocol fleet lives under cover. The Lăstun lives on the kerb.
+  const age = patrol
+    ? 0.482
+    : registration === 14
+      ? 0.21
+      : registration === 13
+        ? 0.39
+        : registration === 12
+          ? 0.53
+          : 1
+  const finish = makeEnamel(0, van, van || tram ? undefined : p.hub, false, age)
   const glass: T.Mesh[] = []
   const assemble = (
     parent: T.Group,
@@ -233,7 +272,7 @@ export function makeCar(kind: Kind, seed = 0) {
       }
     }
     for (let i = 0; i < flash.length; i++)
-      flash[i].material.opacity = (Math.floor(time * 8) + i) % 2 ? 0.73 : 0.037
+      flash[i].material.opacity = !occupied ? 0 : (Math.floor(time * 8) + i) % 2 ? 0.73 : 0.037
   }
   let cabin: ReturnType<typeof makeCabin> | undefined
   function cockpit(active: boolean, speed: number, steer: number, time: number, load: number) {

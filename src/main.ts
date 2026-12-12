@@ -150,6 +150,7 @@ $('controls').onclick = () => {
     ['P', 'Photo mode'],
     ['Esc', 'Pause / back'],
     ['Scroll', 'Photo zoom'],
+    ['G on map', 'Track Dosar cu șină'],
   ]
   show('Controls', keys.map(([key, label]) => '<div><kbd>' + key + '</kbd>' + label + '</div>').join(''))
 }

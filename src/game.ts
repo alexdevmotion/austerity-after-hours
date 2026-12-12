@@ -1,8 +1,9 @@
-import { storage } from './storage.ts'
+import { recordEscape, storage } from './storage.ts'
 import * as T from 'three'
 import { createView } from './atmosphere.ts'
 import type { Sound } from './audio.ts'
 import { createCity } from './city.ts'
+import { createQueues } from './city/queues.ts'
 import { createHouse } from './house.ts'
 import { houseWalls } from './obstacles.ts'
 import { effects } from './effects.ts'
@@ -10,7 +11,7 @@ import { Hud } from './hud.ts'
 import { makeCar, makePerson } from './models.ts'
 import { holdDuration, Simulation } from './simulation.ts'
 import { createStreets } from './streets.ts'
-import { angle, clamp, distance, forward, local, sites } from './world.ts'
+import { afi, angle, clamp, distance, forward, local, sites } from './world.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
 import { impacts } from './render/impacts.ts'
@@ -18,13 +19,25 @@ import { weather } from './render/weather.ts'
 import { Driver } from './render/driver.ts'
 import { bindControls } from './controls.ts'
 import { roadSound } from './render/pavement.ts'
+import { broadcastLength, type Transmission } from './render/telecast.ts'
 
 const tick = 1 / 60
-const introLength = 6
+// The canopy hangs above the public entrance. Only the camera boom needs
+// to stop here, since the path through the lobby is open below it.
+const soffit = afi(14.07, 20.82)
+const canopy = new T.Box3(
+  new T.Vector3(soffit.x - 0.16, 3.46, soffit.z - 0.16),
+  new T.Vector3(soffit.x + 2.55, 5.4, soffit.z + 10.52)
+)
+const boom = new T.Ray(),
+  edge = new T.Vector3()
+const introLength = 6 + broadcastLength
+const aerialEnd = 3.86 + broadcastLength
 const smooth = (t: number) => t * t * (3 - 2 * t)
 export class Game {
   view = createView(document.querySelector<HTMLCanvasElement>('#world')!)
   readonly city
+  readonly queues
   readonly house
   readonly streets
   hud = new Hud()
@@ -61,12 +74,15 @@ export class Game {
     mode?: DriveMode
   ) {
     this.city = createCity(this.view.scene, quality)
+    this.queues = createQueues(this.view.scene)
+    this.city.solids.push(...this.queues.solids)
     this.house = createHouse(this.view.scene, this.view.cloud)
-    this.streets = createStreets(this.view.scene)
     this.quality(quality)
     this.climate = weather(this.view.scene, this.view.grain, this.city.fires, this.audio)
     this.view.scene.add(this.hero.root, this.dacia.root)
     this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode)
+    this.streets = createStreets(this.view.scene, this.sim.traffic!)
+    this.audio.onNotice = (text, seconds) => this.hud.bulletin(text, seconds, this.sim)
     this.release = bindControls(this)
     requestAnimationFrame(this.frame)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
@@ -131,6 +147,21 @@ export class Game {
     document.getElementById('intro')!.hidden = true
     this.hudNode.hidden = false
   }
+  skipCredits() {
+    const g = this.sim
+    if (g.winEnd - g.time <= 5.2 - broadcastLength) return
+    g.winEnd = g.time + 5.2 - broadcastLength
+    g.lineEnd = g.winEnd + 5
+    this.hudNode.classList.remove('cutaway')
+  }
+  get transmission(): Transmission | undefined {
+    if (this.photo || this.hud.map) return
+    if (this.establishing > 6) return { seconds: introLength - this.establishing, ending: false }
+    const g = this.sim
+    const seconds = g.time - (g.winEnd - 5.2)
+    if (g.state.stage === 'free' && g.state.upstairs && seconds >= 0 && seconds < broadcastLength)
+      return { seconds, ending: true }
+  }
   get lookingBack() {
     return this.sim.state.driving && !this.sim.transfer && !this.photo && this.keys.has('KeyB')
   }
@@ -172,6 +203,9 @@ export class Game {
     this.menu()
   }
   drawHud() {
+    const result = this.sim.chaseResult
+    if (result?.escaped && result.record === undefined)
+      result.record = recordEscape(this.sim.startStyle, result.seconds)
     this.hud.update(this.sim, this.view.camera, this.sim.pursuers, this.audio.station())
   }
   camera(dt: number) {
@@ -217,7 +251,21 @@ export class Game {
       0.17
     )
     // Retract on contact. Ease back out after passing a lamp, pillar or wall.
-    const limit = obstruction.actor ? Math.max(0.01, obstruction.t - 0.009) : 1
+    let limit = obstruction.actor ? Math.max(0.01, obstruction.t - 0.009) : 1
+    if (
+      !s.upstairs &&
+      Math.max(anchor, y) >= canopy.min.y &&
+      Math.abs(position.x - soffit.x) < back + 3 &&
+      Math.abs(position.z - soffit.z) < back + 11
+    ) {
+      boom.origin.set(position.x, anchor, position.z)
+      boom.direction.set(camTarget.x - position.x, y - anchor, camTarget.z - position.z)
+      const length = boom.direction.length()
+      boom.direction.normalize()
+      if (length > 0 && boom.intersectBox(canopy, edge)) {
+        limit = Math.min(limit, Math.max(0.01, edge.distanceTo(boom.origin) / length - 0.009))
+      }
+    }
     const t = (this.clearance = Math.min(limit, 1 - (1 - this.clearance) * Math.exp(-dt * 8.6)))
     cam.position.set(
       position.x + (camTarget.x - position.x) * t,
@@ -233,12 +281,12 @@ export class Game {
     this.hero.root.visible = back * t > 0.67
     if (this.establishing > 0) {
       const elapsed = introLength - this.establishing
-      if (elapsed < 3.86) {
-        const f = elapsed / 3.86
+      if (elapsed < aerialEnd) {
+        const f = elapsed / aerialEnd
         cam.position.set(-343 + 34 * f, 44 - 21 * f, 192 + 10.5 * f)
         cam.lookAt(-273, 18 - f * 6, 232 - 6 * f)
       } else {
-        const f = smooth((elapsed - 3.86) / (introLength - 3.86))
+        const f = smooth((elapsed - aerialEnd) / (introLength - aerialEnd))
         const look = cam.position.clone().addScaledVector(cam.getWorldDirection(new T.Vector3()), 13)
         cam.position.lerp(new T.Vector3(-295.9, 3.76, 235.7), 1 - f)
         cam.lookAt(look.lerp(new T.Vector3(-289, 1.39, 223), 1 - f))
@@ -261,7 +309,7 @@ export class Game {
           ? { ...local(s.car, -v.seatX, v.seatZ), yaw: s.car.yaw, y: v.seatY }
           : { ...s.hero, y: 0.009 }
     this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : 0) + p.y + g.hero.lift, p.z)
-    this.hero.root.rotation.y = p.yaw
+    this.hero.root.rotation.set(0, p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
     this.hero.animate(
       g.time,
       g.hero.active ? g.hero.speed : 0,
@@ -347,6 +395,8 @@ export class Game {
         cabin: this.inCabin,
         fires: this.city.fires,
         traffic: g.traffic?.engines,
+        patrols: g.traffic?.dispatch.units,
+        searching: g.searching,
         pedestrians: g.space.actors,
         integrity: s.integrity,
         indoors: s.upstairs || distance(g.player, sites.lift) < 9,
@@ -354,6 +404,7 @@ export class Game {
         stage: s.stage,
         airborne: g.action.airborne,
         intro: this.establishing > 0,
+        dialogue: g.lineEnd > g.time || g.tuning >= 0 || (g.receipt?.until ?? 0) > g.time,
         aircraft: g.air.active ? g.air : undefined,
       }
     )
@@ -367,10 +418,14 @@ export class Game {
     const dusk = live || g.driveMode !== 'Sunset' ? 1 : s.stage === 'hold' ? s.signal / holdDuration : 0
     this.view.light(dusk)
     this.city.update(g.time, s.stage === 'free', live, dusk, this.view.camera)
+    this.queues.update(g)
     this.fx(g)
     this.impacts(g, this.view.camera)
-    if (!this.photo && this.establishing <= 0) this.drawHud()
-    this.view.render(g, this.city.fires, this.climate(g), this.inCabin ? this.driver.rear : undefined)
+    const broadcast = this.transmission
+    if (this.establishing > 0) document.getElementById('intro')!.classList.toggle('onAir', !!broadcast)
+    this.hudNode.classList.toggle('cutaway', !!broadcast?.ending)
+    if (!this.photo && this.establishing <= 0 && !broadcast) this.drawHud()
+    this.view.render(g, this.city.fires, this.climate(g), this.inCabin ? this.driver.rear : undefined, broadcast)
   }
   frame = (now: number) => {
     requestAnimationFrame(this.frame)
@@ -378,6 +433,7 @@ export class Game {
     this.last = now
     if (this.paused || this.hud.map) return
     const g = this.sim
+    const first = this.establishing === introLength
     if (this.establishing > 0) {
       this.hudNode.hidden = true
       document.getElementById('intro')!.hidden = false
@@ -405,6 +461,7 @@ export class Game {
       }
     }
     this.draw(dt)
+    if (first) this.audio.ident()
     g.events.length = 0
   }
 }

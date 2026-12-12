@@ -29,3 +29,18 @@ export const storage = {
     }
   },
 }
+
+// Garage records belong to the vehicle at the start line. An escape on
+// foot or a change of car must not move the time to another registration.
+const pursuitKey = (style: number) => 'after-hours:pursuit:v1:' + style
+export function bestEscape(style: number) {
+  const saved = Number(storage.getItem(pursuitKey(style)))
+  return Number.isFinite(saved) && saved > 0 ? saved : 0
+}
+export function recordEscape(style: number, seconds: number) {
+  const time = Math.round(seconds * 100) / 100
+  const best = bestEscape(style)
+  if (!Number.isFinite(time) || time <= 0 || (best && time >= best)) return false
+  storage.setItem(pursuitKey(style), String(time))
+  return true
+}

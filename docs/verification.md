@@ -4,18 +4,30 @@ The game runs locally in the browser. Simulation and regression checks used Node
 
 ## Campaign and city
 
-- The [input-driven replay](playthrough.md) took 17,623 fixed steps, or 293.72 simulated seconds. It entered and left the Dacia twice, reached the five-star return with seven active pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. No detentions, 40.9% car integrity remaining. This is one scripted route through live traffic.
+- The [input-driven replay](playthrough.md) took 18,824 fixed steps, or 313.73 simulated seconds. It entered and left the Dacia twice, reached the five-star return with nine active pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. No detentions, 25.7% car integrity remaining. This is one scripted route through live traffic.
 - Reloading the 13 campaign snapshots retained story order, health, vehicle state, alert level, signal and floor. The two free-roam snapshots cover the celebration and the return downstairs.
-- The [city survey](city.md#check-the-routes) checked 3,671 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives and six radio kiosks.
-- A 900-second AFI simulation averaged 14.5 moving vehicles out of 20. A 420-second tram corridor simulation averaged 14.6. In these seeded runs traffic stopped at 623 and 283 red lights respectively, with no red entries and two prop contacts in each run. They exclude player interference and pursuit driving.
+- The [city survey](city.md#check-the-routes) checked 3,681 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives and six radio kiosks.
+- A 900-second AFI simulation averaged 14.7 moving vehicles out of 20. A 420-second tram corridor simulation averaged 14.2. In these seeded runs traffic stopped at 612 and 278 red lights respectively, with no red entries, no traffic-to-traffic impacts and one and two prop contacts respectively. They exclude player interference and pursuit driving.
 - The automated suite covers the campaign, recovery, contacts and damage, doors, active drivers, jumping, Pulse, keyboard and pointer bindings, radio relays, the circuit, vehicle rigs and 12 skinned characters. Run `npm test` from the repository root.
 
 ## Driving checks
 
-- The entry sweep used a ring of approach points in five-degree increments, with a second pass blocking the driver door. All 1,532 plans with a clear path reached the seat. The truck walk around the bumper exposed a timeout, now based on progress toward the next waypoint.
-- The driver handover check completed both approach sides across the ten civilian vehicles, then reloaded and got out. All eleven vehicles opened the AFI gate in separate collision tests.
-- A second run tested immediate starts and 1.5- and 8-second delays for all eleven vehicles in Pursuit. The three vans began behind the player. No run lost over half a point of integrity in the first four seconds of accelerating straight ahead. Traffic farther along the road still requires steering.
+- The entry sweep used a ring of approach points in five-degree increments, with a second pass blocking the driver door. All 2,252 plans with a clear path reached the seat. The truck walk around the bumper exposed a timeout, now based on progress toward the next waypoint.
+- The driver handover check completed both approach sides across the fifteen civilian vehicles, then reloaded and got out. All sixteen vehicles opened the AFI gate in separate collision tests.
+- All 20 ambient car meshes matched their assigned registration. Both rendered bumper ends were within 4 cm of their collision bounds, including the repeated registrations at the end of the pool.
+- The [pursuit replay](playthrough.md#five-star-pursuit) checked five motor units behind the player and continuous travel after the launch. All three escapes included a search. The Tico reached an off-road forecourt after overshooting the turn and was detained in 18.47 seconds.
+- A separate 48-run sweep took all 16 vehicles straight ahead with immediate, 1.5-second and 8-second launches. Each started with all five police vehicles behind it. With an immediate launch, the first patrol car caught the DAC at 1.95 seconds and the ROMAN at 2.07 seconds. A straight line through the next intersections can end in a civilian collision.
+- The two-star approach test reproduces a patrol coming up behind a stopped car as the player takes the wheel. The patrol brakes before contact and still builds detention pressure. Separate physical tests cover external impacts during door movement.
+- A normally spawned Dacia Nova knocked Ilie down outside AFI in a browser replay. The camera followed the fall, the car passed, health fell from 100 to about 62, and sprinting worked again after recovery. In a separate replay, a Trabant hit a walker, took front damage, scattered the crowd and triggered a two-star response.
 - A garage drive preserved the exact campaign save across pause, page hide, return and reload. The two pursuit endings are tested independently.
+
+| Five-star start | Escaped after a right turn | Detained after braking |
+| --- | ---: | ---: |
+| Daewoo Tico | 25.83 s | 13.68 s |
+| ARO 244 | 21.53 s | 15.45 s |
+| DAC 26.280 | 25.73 s | 10.65 s |
+
+The times above are one repeatable route at a fixed launch delay. Changing when the chase starts also changes the position of civilian traffic.
 
 ## Browser checks
 
@@ -23,15 +35,28 @@ The game runs locally in the browser. Simulation and regression checks used Node
 - The [standalone file](../play/Austerity.html) loaded from disk with no HTTP resource requests. The checks covered New game, Continue, the map, photo mode, pause, Garage, the ROMAN night drive, arrow controls and the cab camera. Continue, pointer lock and the map were also checked with the browser reporting offline. The standalone build exposes no development game object.
 - The [sound demos](progress/blackout/) are in-engine stereo captures. Character dialogue is subtitled. Ministry loudspeaker lines use synthesized Romanian speech.
 - In a running campaign paused at 64 km/h during the opening escape, a ROMAN drive followed by a Papuc drive returned to the same physics world. The simulation clock, state, checkpoint bytes and camera choice matched the values captured before opening the Garage.
+- In a manual-frame browser replay the ARO 244 escaped in 21.53 s. Enter gave the player another intact ARO with a zeroed clock, five stars and a clear road ahead. A subsequent detention left the best time in the Garage and the campaign save unchanged.
+- The ARO also started from the portable file in a disconnected browser. The browser reported zero HTTP resources. Pointer lock, arrow acceleration, cockpit view, pause and exit worked.
+- The Garage was exercised at 1512 × 900, 1280 × 720, 1072 × 645, 1024 × 768, 844 × 390 and 430 × 932. The selected ARO remained visible while resizing. Gameplay still requires a keyboard.
 
 ## Device and memory checks
 
 - On a MacBook Pro with an Apple M4 Max and 36 GiB memory, the first public fleet build (`0930964`) ran the Tico in muted Chrome 158 using ANGLE Metal. At 1512 × 900 and DPR 1, Balanced measured 59.8–60.0 FPS outside and 60.0 in the cockpit. Performance used a 1289 × 767 canvas and measured 60.0 FPS in each view. Median and 95th-percentile frame intervals were 16.7 and 16.8 ms after warmup. One 50 ms interval occurred during the first Balanced run. This headless test had a 60 Hz ceiling. Arrow Up reached 82 km/h, C changed the view, and clicking captured the pointer.
+- The wet-road build (`f480355`) measured 60.00 FPS driving and 60.00 FPS after switching cameras in the same Tico test at DPR 1. The p95 intervals were 16.7 and 16.8 ms, respectively. A Retina attempt stopped at a memory warning. Another Retina attempt in the campaign ended after a Chrome display-link error and target crash. Neither supplied valid frame times. These timings predate the 16-car expansion.
 - On an 8 GB M2 Mac mini the first release started a Tico drive on Metal. Memory pressure rose during warmup, so timing stopped. No M2 frame rate was measured.
-- A local allocation comparison followed the same path from the title into a Balanced Tico drive at 1512 × 900. With garbage collection requested, reported JavaScript heap dropped from 167.39 to 124.79 MiB. Estimated live buffer, texture and renderbuffer storage across the two WebGL contexts dropped from 441.49 to 355.36 MiB. The estimate tracks WebGL calls, approximates mip chains and excludes browser framebuffers, driver overhead and untracked allocations. These measurements do not establish total process memory or the impact on the Mac mini.
+- A local allocation comparison followed the same path from the title into a Balanced Tico drive at 1512 × 900. The 16-car build releases the garage's copy of the plate and lettering sheet before driving. The cabin, chase view and showroom retain full-resolution lettering.
+
+| Local Chrome with SwiftShader | JS heap after GC | Estimated live WebGL allocations |
+| --- | ---: | ---: |
+| First fleet | 167.39 MiB | 441.49 MiB |
+| Wet roads | 124.79 MiB | 355.36 MiB |
+| 16 vehicles, before releasing the lettering sheet | 143.39 MiB | 385.48 MiB |
+| 16 vehicles, after | 143.37 MiB | 362.82 MiB |
+
+The estimate tracks buffer, texture and renderbuffer calls across both WebGL contexts, approximates mip chains and excludes browser framebuffers, driver overhead and untracked allocations. These measurements do not establish total process memory or the impact on the Mac mini.
 
 ## Limits
 
-The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation and loose debris are visual approximations. The playable interior covers the lobby and first-floor workspace. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
+The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation, loose debris and knockdown poses are approximations. Broken poles and ambient damage reset when a fresh game world loads. Active quests, current car damage and approved forms persist in campaign saves. The playable interior covers the lobby and first-floor workspace. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
 
 [Rebuild captures and audio](progress/blackout/) · [Earlier prototype](progress/)

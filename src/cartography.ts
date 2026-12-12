@@ -1,5 +1,6 @@
 import { halfChannel, riverZ } from './city/riverPath.ts'
 import { kiosks, race, sites, type Box, type Point } from './world.ts'
+import { windows } from './paperwork.ts'
 
 type MapData = {
   player: Point
@@ -13,6 +14,8 @@ type MapData = {
   hacked: number[]
   raceIndex: number
   waypoint: Point | null
+  file: number
+  search?: Point
 }
 
 type Pen = CanvasRenderingContext2D
@@ -155,7 +158,7 @@ function caption(c: Pen, x: number, z: number, text: string, size: number, color
   c.restore()
 }
 
-type Icon = 'kiosk' | 'done' | 'race' | 'car' | 'tower' | 'A' | 'N' | 'B'
+type Icon = 'kiosk' | 'done' | 'race' | 'car' | 'tower' | 'A' | 'N' | 'B' | 'G'
 function badge(c: Pen, icon: Icon, x: number, y: number, size: number, color: string) {
   c.save()
   c.translate(x, y)
@@ -327,7 +330,23 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     mark(point, data.hacked.includes(i) ? 'done' : 'kiosk', data.hacked.includes(i) ? '#4a766e' : cyan)
   )
   mark(race[0], 'race', peach)
+  if (data.file < 3 && data.raceIndex < 0) {
+    const window = windows[data.file === 1 ? 1 : 0]
+    const { x, y } = project(window)
+    if ((full || Math.hypot(x - half, y - half) < half - 23) && selected !== window) {
+      const pt = place(x, y, cyan)
+      badge(c, 'G', pt.x, pt.y, unit * (full ? 24 : 18), cyan)
+    }
+  }
 
+  if (data.search) {
+    const { x, y } = project(data.search)
+    c.save()
+    disk(c, x, y, scale * 22, '#ff70462d')
+    c.setLineDash([9 * unit, 7 * unit])
+    stroke(c, 3 * unit, peach)
+    c.restore()
+  }
   for (const pursuer of data.pursuers) {
     const { x, y } = project(pursuer)
     disk(c, x, y, unit * 13, ink)

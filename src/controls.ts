@@ -61,6 +61,7 @@ export function bindControls(game: Game) {
   node.addEventListener('mousedown', (e) => {
     if (game.paused || game.hud.map) return
     if (game.establishing > 0) game.endIntro()
+    if (game.sim.winEnd > game.sim.time) game.skipCredits()
     if (!locked() && !game.sim.dragMode && typeof node.requestPointerLock === 'function') {
       // Some embedded browsers neither capture nor raise an error. Keep the first drag usable,
       // switch to drag controls if silent and allow a fresh attempt after pause or the map.
@@ -106,9 +107,18 @@ export function bindControls(game: Game) {
   node.addEventListener('wheel', (e) => {
     if (game.photo) game.zoom = clamp(game.zoom + e.deltaY * 0.004, 0.44, 5)
   })
+  function trackFile() {
+    const g = game.sim
+    if (!game.hud.map || g.raceIndex >= 0 || g.state.file === 3 || g.state.upstairs) return
+    g.trackFile = !g.trackFile
+    g.waypoint = null
+    game.drawHud()
+  }
+  document.querySelector('#filePin')!.addEventListener('click', trackFile)
   map.onclick = (e) => {
     const r = map.getBoundingClientRect()
     if (game.sim.raceIndex >= 0) return
+    game.sim.trackFile = false
     game.sim.waypoint = street(
       pos(
         clamp(((e.clientX - r.left) / r.width) * 900 - 450, -400, 400),
@@ -120,6 +130,7 @@ export function bindControls(game: Game) {
   }
   map.oncontextmenu = (e) => {
     e.preventDefault()
+    game.sim.trackFile = false
     game.sim.waypoint = null
     game.drawHud()
   }
@@ -141,6 +152,7 @@ export function bindControls(game: Game) {
       k = controlCode(e)
     if (k.startsWith('Arrow') || k === 'Space') e.preventDefault()
     if (e.repeat) return
+    if (g.winEnd > g.time) game.skipCredits()
     if (game.establishing > 0) {
       game.endIntro()
       if (k.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(k))
@@ -158,13 +170,23 @@ export function bindControls(game: Game) {
       game.audio.update(0, g.time, 0, false, false, 0, false, game.hud.map)
       return
     }
-    if (game.hud.map) return
+    if (game.hud.map) {
+      if (k === 'KeyG') trackFile()
+      return
+    }
     if ((k === 'KeyP' || (k === 'Escape' && game.photo)) && g.tuning < 0) {
       clear()
       game.togglePhoto()
       return
     }
     if (game.photo) return
+    if ((k === 'Enter' || k === 'NumpadEnter') && g.canRetry) {
+      e.preventDefault()
+      clear()
+      game.testDrive(g.startStyle, 'Pursuit', false)
+      game.resume(false)
+      return
+    }
     if (k === 'Escape') {
       game.pause()
       return

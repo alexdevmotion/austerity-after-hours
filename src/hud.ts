@@ -7,6 +7,7 @@ import { holdDuration, type Simulation } from './simulation.ts'
 import { cellSize, rechargeTime } from './action.ts'
 import { vehicleFor } from './fleet.ts'
 import type { Damage } from './physics.ts'
+import { fileSteps } from './paperwork.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const canvas = (id: string) => $(id) as HTMLCanvasElement
@@ -28,6 +29,12 @@ const damageColor = (loss: number) => (loss >= 0.58 ? 'var(--red)' : loss > 0.08
 
 export class Hud {
   map = false
+  private announcement?: { run: Simulation; until: number }
+  private ticket?: Simulation['receipt']
+  bulletin(text: string, seconds: number, g: Simulation) {
+    this.announcement = text ? { run: g, until: g.time + seconds } : undefined
+    put('newsLine', text)
+  }
   private lastHelp = ''
   private wanted = -1
   constructor() {
@@ -60,14 +67,23 @@ export class Hud {
         <div id="help"></div>
       </div>
       <div id="crosshair"><i></i></div><div id="wound"></div>
+      <div id="verdict" hidden><div id="caseFile" class="caps"></div><strong id="outcome" lang="ro"></strong><small id="caseTime" class="caps"></small></div>
       <div id="marker"><span></span><i></i></div><div id="toast"></div>
       <div id="prompt"><kbd></kbd> <span></span></div>
       <div id="repair"><span class="caps" id="work"></span><div class="gauge" id="tools"><b></b></div></div>
       <div id="dialogue"><span class="caps" id="speaker"></span><span id="line"></span></div>
+      <div id="news" hidden lang="ro"><div>CANAL <b>0</b></div><span id="newsLine"></span></div>
+      <aside id="receipt" lang="ro" hidden>
+        <div id="issuer"></div><strong id="ticket"></strong>
+        <b id="form"></b><p id="fineprint"></p><span id="stamp"></span>
+        <div class="barcode"></div>
+        <div lang="en" id="fileStep"></div>
+      </aside>
       <div id="victory"><small>Builders House</small>Casa e a noastră!</div>
       <div id="tuner"><h2>Hijack state TV</h2><div class="caps" id="bandLabel"></div><div id="band"><i></i><b></b></div>Press <kbd>E</kbd> in the green zone to lock the signal</div>
       <div id="map"><aside><div class="caps">Sector network &nbsp; / &nbsp; 01–06</div><h2>București</h2><div id="mapTask"></div><hr>
         <p><strong>◆ &nbsp; Story</strong><br>B &nbsp; Builders House · AFI Park 1<br>A &nbsp; Alex Need-Aid<br>N &nbsp; Nicușor LAN<br>⚑ &nbsp; Midnight circuit<br><em id="relays"></em></p><p id="record"></p><hr>
+        <div id="sideStory"><strong>Dosar cu șină</strong><span id="fileProgress"></span><button id="filePin"></button></div>
         <p id="mapHelp">Click a street to set GPS.<br>Right-click to clear it.</p><kbd>M</kbd> Back to city</aside><canvas width="1440" height="1440" id="cityMap"></canvas></div>`
   }
   update(g: Simulation, camera: T.PerspectiveCamera, pursuers: Point[], station: string) {
@@ -79,17 +95,19 @@ export class Hud {
     const path = goal ? (distance(p, goal) < 32 ? [p, goal] : route(p, goal, g.viewYaw)) : []
     const pursuit = g.driveMode === 'Pursuit',
       result = g.chaseResult
-    const displayResult = result && g.pursuitTime < result.seconds + 9
-    const driveHint = !s.driving
-      ? 'F to get in. Esc to change vehicles.'
-      : 'C to change view. Esc to change vehicles.'
+    const displayResult = result && g.canRetry
+    const driveHint = displayResult
+      ? 'Enter to retry. Esc to change vehicles.'
+      : !s.driving
+        ? 'F to get in. Esc to change vehicles.'
+        : 'C to change view. Esc to change vehicles.'
     const b = g.testDrive
       ? {
           title: vehicleFor(g.car).name,
           hint: g.onGrid
             ? 'Accelerate to start. Hold B to check behind you.'
             : pursuit && !result
-              ? 'Break contact or stay above 51 km/h to lose stars.'
+              ? 'Break sight or pull away from the patrols to lose stars.'
               : driveHint,
         }
       : beats[stage]
@@ -114,12 +132,17 @@ export class Hud {
       solids: g.blocks,
       hacked: s.hacked,
       raceIndex: g.raceIndex,
-      waypoint: g.waypoint,
+      waypoint: g.pin,
+      file: s.file,
+      search: g.searching ? g.traffic?.dispatch.last : undefined,
     }
     show('map', this.map)
     if (this.map) {
       put('mapTask', b.title + '  /  ' + b.hint)
       put('relays', 'Radio relays   ' + s.hacked.length + ' / 6')
+      put('fileProgress', fileSteps[s.file])
+      show('filePin', s.file < 3 && !s.upstairs && !racing)
+      put('filePin', g.trackFile ? 'G   /   Return to story GPS' : 'G   /   Track on GPS')
       put(
         'record',
         s.best ? 'Circuit record   ' + s.best.toFixed(2) + ' s' : 'Drive to the flag to start the circuit.'
@@ -156,6 +179,11 @@ export class Hud {
         holdDuration +
         ' s   ·   ' +
         (g.distance > 55 ? 'Return to the tower!' : 'Stay within 55 m of the tower.')
+    if (g.trackFile && !s.upstairs) {
+      put('act', 'Side job   /   ' + s.file + ' of 3')
+      put('objective', 'Dosar cu șină')
+      hint = fileSteps[s.file]
+    }
     put('hint', racing ? 'Drive through the next gate. Exit the car to cancel.' : hint)
     put('district', s.upstairs ? 'Builders House' : district(p))
     put(
@@ -171,7 +199,23 @@ export class Hud {
       this.wanted = s.stars
       $('stars').innerHTML = '<b>' + '★'.repeat(s.stars) + '</b>' + '★'.repeat(5 - s.stars)
     }
-    put('heat', g.pressure > 0.05 ? 'Detention imminent' : 'Ministry alert')
+    const urgent = g.pressure > 0.05
+    const mandatory = stage === 'gate' || stage === 'hold'
+    put(
+      'heat',
+      urgent
+        ? 'Being detained'
+        : g.onGrid
+          ? 'Pursuit ready'
+          : !mandatory && g.searching
+            ? 'Searching area'
+            : !mandatory && g.outpacing
+              ? 'Losing them'
+              : s.stars < 3
+                ? 'Miliția'
+                : 'Ministry pursuit'
+    )
+    $('crisis').classList.toggle('searching', !urgent && !mandatory && (g.searching || g.outpacing))
     fill('alert', g.pressure || 1 - g.escape / 5)
     fill('health', g.hero.hp / 100)
     $('health').classList.toggle('critical', g.hero.hp <= 33)
@@ -205,13 +249,57 @@ export class Hud {
     put('speaker', speaker)
     put('line', line || '')
     show('dialogue', g.lineEnd > g.time && g.winEnd <= g.time && g.tuning < 0)
+    const news = this.announcement
+    show(
+      'news',
+      !!news &&
+        news.run === g &&
+        news.until > g.time &&
+        !aiming &&
+        g.lineEnd <= g.time &&
+        g.tuning < 0 &&
+        !g.repair
+    )
+    const receipt = g.receipt
+    const reading =
+      !!receipt && g.time < receipt.until && !s.driving && !aiming && !g.transfer && !g.hero.fall && g.window >= 0
+    show('receipt', reading)
+    if (reading) $('receipt').classList.toggle('alert', s.stars > 0)
+    if (reading && this.ticket !== receipt) {
+      this.ticket = receipt
+      const { office, id, name, copy, stamp } = receipt.paper
+      put('issuer', office)
+      put('ticket', id)
+      put('form', name)
+      put('fineprint', copy)
+      put('stamp', stamp)
+      $('stamp').classList.toggle('approved', stamp === 'APROBAT' || stamp === 'CONFORM')
+      $('receipt')
+        .getAnimations({ subtree: true })
+        .forEach((a) => (a.currentTime = 0))
+    }
+    if (reading)
+      put(
+        'fileStep',
+        g.trackFile
+          ? 'Follow the blue route on your map.'
+          : fileSteps[s.file] + (s.file === 3 ? '' : '  [M] Map  /  [G] GPS')
+      )
     const [key, verb] = g.prompt().split('|')
-    show('prompt', !!key && !g.repair && (!aiming || key === 'E'))
+    show('prompt', !reading && !!key && !g.repair && (!aiming || key === 'E'))
     if (key) {
       $('prompt').firstElementChild!.textContent = key
       $('prompt').lastElementChild!.textContent = verb
     }
-    show('toast', g.time < g.toastEnd && !g.repair)
+    const verdict = displayResult && g.pursuitTime < result.seconds + 4.1 && !aiming
+    show('verdict', !!verdict)
+    if (verdict) {
+      $('verdict').classList.toggle('caught', !result.escaped)
+      put('caseFile', result.escaped ? 'Escaped   /   Miliția' : 'Detained   /   Miliția')
+      put('outcome', result.escaped ? 'Dosar clasat' : 'Reținut')
+      put('caseTime', (result.record ? 'Personal best   /   ' : '') + result.seconds.toFixed(2) + ' s')
+    }
+    show('toast', g.time < g.toastEnd && !g.repair && !verdict)
     put('toast', g.toast)
     show('victory', g.time < g.winEnd)
     $('hud').classList.toggle('celebrate', g.time < g.winEnd)
@@ -266,7 +354,7 @@ export class Hud {
     m.style.top = (v.z > 1 ? 55 : clamp(50 - v.y * 50, 24, 70)) + '%'
     m.classList.toggle('left', x === 4)
     m.classList.toggle('right', x === 96)
-    m.style.color = g.waypoint ? 'var(--cyan)' : 'var(--gold)'
+    m.style.color = g.pin ? 'var(--cyan)' : 'var(--gold)'
     m.firstElementChild!.textContent = Math.round(d) + ' m'
   }
 }

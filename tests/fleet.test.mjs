@@ -5,6 +5,23 @@ import { doorPoint, Transfer, Powertrain } from '../src/motor.ts'
 import { Physics } from '../src/physics.ts'
 import { Simulation } from '../src/simulation.ts'
 import { distance, local } from '../src/world.ts'
+import { bestEscape, recordEscape, storage } from '../src/storage.ts'
+
+test('Garage escapes keep a separate best by starting vehicle at the displayed precision', () => {
+  assert.equal(recordEscape(7, NaN), false)
+  assert.equal(recordEscape(7, -1), false)
+  assert.equal(recordEscape(7, 0), false)
+  assert.equal(recordEscape(7, 25.832), true)
+  assert.equal(bestEscape(7), 25.83)
+  assert.equal(recordEscape(7, 25.828), false)
+  assert.equal(recordEscape(7, 25.434), true)
+  assert.equal(recordEscape(7, 26.01), false)
+  assert.equal(recordEscape(15, 21.5333333), true)
+  assert.equal(bestEscape(15), 21.53)
+  assert.equal(bestEscape(7), 25.43)
+  assert.equal(bestEscape(0), 0)
+  assert.equal(storage.getItem('after-hours:story:v1'), null)
+})
 
 const key = new Set(['ArrowUp'])
 function drive(style) {
@@ -21,13 +38,13 @@ function drive(style) {
   return { actor, pilot, step }
 }
 
-test('All ten street registrations are independently physical and the Builders car remains unique', () => {
-  assert.equal(vehicles.length, 11)
+test('All fifteen street registrations are independently physical and the Builders car remains unique', () => {
+  assert.equal(vehicles.length, 16)
   assert.deepEqual(
-    Array.from({ length: 10 }, (_, i) => registration(i)),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    Array.from({ length: 15 }, (_, i) => registration(i)),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
   )
-  assert.equal(registration(10), 1)
+  assert.equal(registration(15), 1)
   assert.deepEqual(
     vehicles
       .slice(1)
@@ -44,6 +61,11 @@ test('All ten street registrations are independently physical and the Builders c
       'Oltcit Club',
       'DAC 26.280',
       'ROMAN 8.135 F',
+      'Dacia 500 Lăstun',
+      'Trabant 601',
+      'Dacia Logan',
+      'GAZ-24 Volga',
+      'ARO 244',
     ].sort()
   )
   for (const [style, spec] of vehicles.entries()) {
@@ -226,7 +248,9 @@ test('Night and pursuit starts share the selected chassis and cannot write a sto
     assert.equal(g.state.stars, 5)
     assert.equal(g.pursuitTime, 0)
     assert.equal(g.state.integrity, 100)
-    assert.equal(g.traffic.patrols.filter((a) => a.active && a.motor && a.z > g.car.z).length, 3)
+    const convoy = g.traffic.patrols.filter((a) => a.active && a.motor && a.z > g.car.z)
+    assert.equal(convoy.filter((a) => a.kind === 'van').length, 3)
+    assert.equal(convoy.filter((a) => a.kind === 'car' && a.style === 8).length, 2)
     g.step(key, 1 / 60)
     assert.ok(!g.onGrid)
     assert.ok(g.air.active)

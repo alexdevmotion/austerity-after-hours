@@ -1,11 +1,13 @@
 import { doorSpace, registration, vehicleFor } from '../fleet.ts'
 import { Transfer, doorPoint } from '../motor.ts'
+import { Dispatch } from './dispatch.ts'
 import { type Physics, type Actor } from '../physics.ts'
 import { angle, clamp, distance, forward, local, pos, sites, type Pose, type Point } from '../world.ts'
 import {
   advanceRoad,
   approachSpeed,
   compatibleLanes,
+  directRoad,
   dist2,
   grid,
   lightPhase,
@@ -20,7 +22,10 @@ import {
 
 export const CARS = 20,
   WALKERS = 32,
-  PATROLS = 7
+  OFFICERS = 4,
+  VANS = 3,
+  CRUISERS = 2,
+  PATROLS = OFFICERS + VANS + CRUISERS
 const lanePose = (): Driver => ({
   x: 0,
   z: 0,
@@ -51,6 +56,8 @@ export class Traffic {
   walkers
   trams
   patrols
+  readonly dispatch: Dispatch
+  regroup = 0
   engines
   pursuers: Actor[] = []
   leaving: { person: Actor; car: Actor; previous: Actor; exit: Transfer } | null = null
@@ -81,11 +88,24 @@ export class Traffic {
       side: 1,
     }))
     this.trams = [-1, 1].map((dir) => ({ actor: space.actor('tram'), dir, stop: dir * 99, wait: 0 }))
-    this.patrols = Array.from({ length: PATROLS }, (_, i) => space.actor(i < 4 ? 'inspector' : 'van'))
-    this.engines = [...this.cars.map((c) => c.actor), ...this.patrols.slice(4), ...this.trams.map((t) => t.actor)]
+    this.dispatch = new Dispatch(space)
+    this.patrols = Array.from({ length: PATROLS }, (_, i) =>
+      i < OFFICERS
+        ? space.actor('inspector')
+        : i < OFFICERS + VANS
+          ? space.actor('van')
+          : space.actor('car', undefined, 0, 8)
+    )
+    this.engines = [
+      ...this.cars.map((c) => c.actor),
+      ...this.patrols.slice(OFFICERS),
+      ...this.trams.map((t) => t.actor),
+    ]
     this.reset()
   }
   reset(clearParking = false) {
+    this.dispatch.reset()
+    this.regroup = 0
     this.seed = 0x794c9121
     this.pursuers.length = 0
     for (const a of [...this.engines, ...this.walkers.map((w) => w.actor), ...this.patrols]) {
@@ -421,14 +441,18 @@ export class Traffic {
   }
   // The garage chase begins in formation, with an open road ahead of the driver.
   lineup(car: Actor) {
-    const offsets = [-4.1, 0, 3.8]
+    // Both patrol Dacias lead the larger vans. Reserve every slot before
+    // local traffic spawns, leaving the first junction to the driver.
+    const offsets = [-4.1, 0, 3.8, -2.6, 2.4]
+    const distances = [36, 44, 39, 20, 24]
     this.patrols
       .filter((a) => a.motor)
       .forEach((a, i) => {
-        for (let d = 31 + i * 9; d < 110; d += 8) {
+        for (let d = distances[i]; d < 110; d += 8) {
           const pose = { ...local(car, offsets[i], d), yaw: car.yaw }
           if (!this.space.canSpawn(a, pose)) continue
           a.reset(pose)
+          this.dispatch.units.push(a)
           break
         }
       })
@@ -451,7 +475,15 @@ export class Traffic {
     }
     a.active = false
   }
-  chase(a: Actor, player: Actor, stars: number, dt: number, time: number, strike: (a: Actor) => void) {
+  chase(
+    a: Actor,
+    player: Actor,
+    stars: number,
+    dt: number,
+    time: number,
+    strike: (a: Actor) => void,
+    slot: number
+  ) {
     if (!a.hp || a.stunned || a.down) {
       a.punch = 0
       a.seek(0, 0, 9, dt)
@@ -459,9 +491,20 @@ export class Traffic {
     }
     const margin = a.motor ? 6.25 : 11.6
     const d = distance(a, player)
-    const target = pursuitTarget(a, player, margin)
-    const heading = Math.atan2(a.x - target.x, a.z - target.z)
-    const gap = distance(a, target)
+    if (player.person && (player.fall || player.down || player.fallen) && d < 11) {
+      a.punch = 0
+      if (a.motor) {
+        const nose = forward(a.yaw, 1)
+        const direction = (a.x - player.x) * nose.x + (a.z - player.z) * nose.z > 0 ? 1 : -1
+        const v = d < 5.2 ? 2.85 * direction : 0
+        a.body.setAngularVelocity(0)
+        a.seek(nose.x * v, nose.z * v, 20, dt)
+      } else {
+        const away = Math.atan2(player.x - a.x, player.z - a.z)
+        a.walk(away, d < 3.1 ? 2.45 : 0, dt, away + Math.PI)
+      }
+      return 0
+    }
     const clear =
       d < 9 &&
       !this.space.trace(
@@ -470,18 +513,37 @@ export class Traffic {
         0,
         (o) => o === a || o === player || o.person
       ).actor
-    let speed = a.motor ? 14 + stars * 1.74 : 3.5 + stars * 0.31
-    if (target === player)
+    const fix = this.dispatch.target(a, player, slot)
+    // Officers can leave the grid to cross a forecourt. A lane-centre
+    // target alone can strand a patrol at the same corner indefinitely.
+    const approach =
+      !directRoad(a, fix, margin) &&
+      distance(a, fix) < (a.motor ? 25 : 40) &&
+      !this.space.trace(
+        { x: a.x, z: a.z, y: 0.63 },
+        { x: fix.x, z: fix.z, y: 0.63 },
+        0,
+        (o) => o === a || o === fix || o.person,
+        a.w * 0.43
+      ).actor
+    const target = clear ? player : approach ? fix : pursuitTarget(a, fix, margin)
+    const heading = Math.atan2(a.x - target.x, a.z - target.z)
+    const gap = distance(a, target)
+    let speed = a.motor ? (a.kind === 'car' ? 16.9 : 14) + stars * 1.74 : 3.5 + stars * 0.31
+    if (target === player || target === fix)
       speed = Math.min(
         speed,
-        Math.max(0, gap - (a.motor ? (player.motor ? 2 : 4.7) : player.motor ? 2.5 : 0.92)) * 3.4
+        Math.max(0, gap - (a.motor ? (player.motor ? 2 : 4.3) : player.motor ? 2.5 : 0.92)) * 3.4
       )
+    const holdBack = player.motor && stars < 4 && player.speed < 3.6
+    const stopAt = holdBack ? (a.d + player.d) * 0.5 + 1.12 : 5.8
     if (a.motor) {
-      const diff = angle(heading - a.yaw)
-      if (Math.abs(diff) > 0.73) speed = Math.min(speed, 5.3)
-      a.body.setAngularVelocity(clamp(-diff * 2.85, -1.91, 1.91) * clamp((a.speed + 0.45) / 3, 0, 1))
-      const aim = forward(a.yaw, speed)
-      a.seek(aim.x, aim.z, 10.5, dt)
+      // On foot the inspectors move in while the cars cover the kerb.
+      // Braking must start on the approach, before the final corner.
+      // A low-alert patrol boxes in a stopped car, even when the target
+      // changes from a person to a seated driver part-way through braking.
+      if ((!player.motor || holdBack) && d < 31) speed = Math.min(speed, Math.sqrt(Math.max(0, d - stopAt) * 15))
+      this.dispatch.steer(a, target, slot, target === player, speed, dt)
     } else {
       if (!player.motor && clear && d < 1.53 && time > a.nextAttack && !a.punch) {
         a.punch = 0.001
@@ -510,7 +572,7 @@ export class Traffic {
       }
       a.walk(course, speed, dt, heading)
     }
-    const reach = a.motor ? 7.4 : player.motor ? 3.8 : 3.4
+    const reach = a.motor ? (holdBack ? stopAt + 3.1 : 7.4) : player.motor ? 3.8 : 3.4
     if (!clear || (a.motor && !player.motor)) return 0
     return (
       clamp((reach - d) / (a.motor ? 3.5 : 2.5), 0, 1) * clamp(1 - player.speed / (player.motor ? 9 : 5), 0, 1)
@@ -558,24 +620,39 @@ export class Traffic {
       if (p.actor.active) this.walk(p, player, dt, time, free)
     })
     this.pursuers.length = 0
-    if (waiting) return 0
+    if (waiting || time < this.regroup) return 0
     let pressure = 0
+    const team = this.dispatch.units
+    team.length = 0
     this.patrols.forEach((a, i) => {
-      const wanted = !player.floor && (a.motor ? i - 4 < stars - 2 : stars > 1 && i < stars)
+      const wanted =
+        !player.floor &&
+        stars > 0 &&
+        (a.kind === 'car'
+          ? i === OFFICERS + VANS
+            ? stars >= 2 || player.motor
+            : stars >= 4
+          : a.kind === 'van'
+            ? i - OFFICERS < stars - 2
+            : i < stars && (stars > 1 || !player.motor))
       if (!wanted) {
-        if (a.active && (dist2(a, player) > 40 ** 2 || player.floor)) a.active = false
+        if (a.active && (dist2(a, player) > (a.motor ? 157 : 100) ** 2 || player.floor)) a.active = false
         if (a.active) {
           const retreat = Math.atan2(player.x - a.x, player.z - a.z)
           if (a.person) a.walk(retreat, 2.1, dt)
-          else a.seek(0, 0, 5, dt)
+          else this.dispatch.dismiss(a, dt)
         }
         return
       }
-      if (!a.active || dist2(a, player) > (a.motor ? 155 : 93) ** 2) this.deploy(a, i, player)
+      // Unlike ambient traffic, active patrols never recycle into the road
+      // ahead. Units left behind must drive to the last reported position.
+      if (!a.active) this.deploy(a, i, this.dispatch.searching ? this.dispatch.last : player)
       if (!a.active) return
-      pressure = Math.max(pressure, this.chase(a, player, stars, dt, time, strike))
+      team.push(a)
       if (a.hp > 0 && !a.fallen && !a.stunned) this.pursuers.push(a)
     })
+    this.dispatch.update(player, stars, dt, time)
+    team.forEach((a, i) => (pressure = Math.max(pressure, this.chase(a, player, stars, dt, time, strike, i))))
     return pressure
   }
 }

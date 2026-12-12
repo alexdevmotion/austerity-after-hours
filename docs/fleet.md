@@ -4,9 +4,9 @@ Open **Garage** from the title or pause menu. Pick a body, drag to rotate, use t
 
 - **Sunset** gives you the opening light over Cotroceni.
 - **Night** switches on the late-game sky and lighting without advancing the campaign.
-- **Pursuit** starts under the helicopter with three vans behind you. Hold **B** to see them. The clock stays at zero until you accelerate, reverse or start getting out. On escape or detention, your time appears in the corner and you can keep driving.
+- **Pursuit** starts under the helicopter with two Miliția Dacias and three vans behind you. Hold **B** to see them. The clock stays at zero until you accelerate, reverse or start getting out. On escape or detention, your time appears on screen. Keep driving or press **Enter** within 12 seconds to line up again in the original vehicle. The Garage keeps your fastest escape for each start vehicle. It stores hundredths of a second on this device, independently of campaign progress.
 
-![Five-star start](progress/blackout/52-grid.png)
+![Five-star start](progress/blackout/104-patrol.png)
 
 ## In-game specifications
 
@@ -19,18 +19,23 @@ Open **Garage** from the title or pause menu. Pick a body, drag to rotate, use t
 | 05 | Dacia Nova | 980 kg | 140 km/h | Quick five-door liftback |
 | 06 | Dacia Papuc | 1,220 kg | 119 km/h | Open work bed and a longer wheelbase |
 | 07 | Oltcit Club | 860 kg | 122 km/h | Three doors with a wide swing and a tight turning circle |
-| 08 | Daewoo Tico | 680 kg | 108 km/h | The smallest footprint and a high-pitched engine |
+| 08 | Daewoo Tico | 680 kg | 108 km/h | Narrow body and a high-pitched engine |
 | 09 | Daewoo Cielo | 1,085 kg | 144 km/h | Yellow taxi with the quickest launch |
 | 10 | DAC 26.280 | 14,600 kg | 85 km/h | Three-axle tipper with a high step and dual rear wheels |
 | 11 | ROMAN 8.135 F | 7,650 kg | 95 km/h | Canvas-covered freight body and the widest turns |
+| 12 | Dacia 500 Lăstun | 550 kg | 96 km/h | Lightest and shortest car in the garage |
+| 13 | Trabant 601 | 675 kg | 105 km/h | Raised wings, DDR sticker and blue two-stroke exhaust |
+| 14 | Dacia Logan | 1,075 kg | 147 km/h | The council’s mobile public counter, with blue stripes |
+| 15 | GAZ-24 Volga | 1,530 kg | 136 km/h | Official saloon with a flag on the wing |
+| 16 | ARO 244 | 1,785 kg | 114 km/h | Forestry 4×4 with roof cargo and a rear spare |
 
-The numbers are tuned for this fictional city. All eleven vehicles have separate dimensions, seating positions, braking and steering parameters in [fleet.ts](../src/fleet.ts). The two 1300s share an engine family. The vehicles are built from original geometry. Sources of visual reference include the [Dacia Roșie archive](https://daciarosie.ro/arhiva/), a [period Oltcit illustration](https://www.copcea.ro/files/tehnium/revista/8302.pdf#page=15) and [Brașov trucks](https://www.gruzovikpress.ru/article/2508-istoriya-avtomobilnoy-promyshlennosti-rumynii-brashovskie-kamiony-ch-2/).
+The numbers are tuned for this fictional city. All sixteen vehicles have separate dimensions, seating positions, braking and steering parameters in [fleet.ts](../src/fleet.ts). The two 1300s share an engine family. The vehicles are built from original geometry. Sources of visual reference include the [Dacia Roșie archive](https://daciarosie.ro/arhiva/), a [period Oltcit illustration](https://www.copcea.ro/files/tehnium/revista/8302.pdf#page=15) and [Brașov trucks](https://www.gruzovikpress.ru/article/2508-istoriya-avtomobilnoy-promyshlennosti-rumynii-brashovskie-kamiony-ch-2/).
 
 ## Behind the wheel
 
 Press **C** to sit inside. Engine revs drive the tachometer and engine sound. The speedometer reads road speed. Rain collects on the glass between wiper strokes. The mirrors share a small live rear view. Auxiliary dials, switches and radio faces are decorative. Use **R** to change the music.
 
-Vehicle contacts transfer momentum and can spin or push a lighter car. The front, rear and both sides retain dents and cracks separately. Front damage cuts power, rear damage reduces grip and uneven side damage can pull the steering. Hold **T** while stationary to repair. If a truck is boxed in on both sides, tap **T** to recover it on a nearby street.
+Vehicle contacts transfer momentum and can spin or push a lighter car. The front, rear and both sides retain dents and cracks separately. Front damage cuts power, rear damage reduces grip and uneven side damage can pull the steering. Hold **T** while stationary to repair. If a truck is boxed in on both sides, tap **T** to recover it on a nearby street. Complete Dosar cu șină to reduce the repair hold from 2.5 seconds to 1.25.
 
 In the campaign, the first getaway needs the Builders Dacia. After clearing the cordon, approach a stopped traffic car. Press **F** once to approach and board. Tap it again during the approach to cancel. A driver already inside needs a clear door on the opposite side. The campaign remembers the current vehicle and the original Dacia. Other parked cars are local street actors and can leave the simulation when you travel far away.
 
@@ -38,3 +43,8 @@ In the campaign, the first getaway needs the Builders Dacia. After clearing the 
 | --- | --- |
 | ![Tipper in the garage](progress/blackout/32-dac.png) | ![Freight truck in the garage](progress/blackout/58-night-drive.png) |
 | ![DAC instruments](progress/blackout/44-dac-at-afi.png) | ![ROMAN instruments](progress/blackout/59-roman.png) |
+
+
+| ARO 244 in the depot | Behind the wheel |
+| --- | --- |
+| ![Ocolul silvic](progress/blackout/88-aro-garage.png) | ![ARO driver view](progress/blackout/86-aro-wheel.png) |

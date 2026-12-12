@@ -3,6 +3,7 @@ import { controlCode } from './controls.ts'
 import { Depot } from './render/depot.ts'
 import { drives, vehicles, type DriveMode } from './fleet.ts'
 import { clamp } from './world.ts'
+import { bestEscape } from './storage.ts'
 
 const body = [
   'Builders House • Escape car',
@@ -16,8 +17,32 @@ const body = [
   'Four-door saloon',
   'Three-axle tipper',
   'Freight lorry',
+  'Mașina poporului',
+  'Two-stroke saloon',
+  'Primăria • Ghișeul mobil',
+  'Serviciul de protocol',
+  'Ocolul silvic • 4×4',
 ]
-const order = [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10]
+// Registration order is stable across saves. The inspection list has its own display order.
+const notes = [
+  'Cheia e la Mara. A doua e o șurubelniță.',
+  'Șapte locuri. Nouă cu neamuri.',
+  'Are piese de Citroën. Lipsesc amândouă.',
+  'Primul proprietar așteaptă încă garanția.',
+  'Nu merg în direcția aia, șefu’.',
+  'Libertate de mișcare. În limita benzinei.',
+  'Marfă cât încape. Factură cât doriți.',
+  'Locul de parcare se ia acasă.',
+  'Se vinde cu locul la coadă la benzină.',
+  'Mută munții. Avizele vin după.',
+  'Pâine pentru toți. Până la ora șase.',
+  'Pe talon scrie gri. La umbră e gri.',
+  'Livrare în 12 ani. Plata în avans.',
+  'Vine până la tine să te trimită la ghișeu.',
+  'Toți suntem egali. Unii avem șofer.',
+  'La plecare era pădure. La întoarcere era drum.',
+]
+const order = [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10, 11, 12, 13, 14, 15]
 const digits = (n: number) => String(n).padStart(2, '0')
 const $ = (id: string) => document.getElementById(id)!
 export class Garage {
@@ -52,13 +77,14 @@ export class Garage {
         <div id="bodywork" class="depot-line"></div>
         <h2 id="badge"></h2>
         <div id="specs"><span>Top speed <b id="maximum"></b></span><span>Weight <b id="weight"></b></span><span>Length <b id="length"></b></span></div>
+        <p id="logbook" lang="ro"></p>
       </section>
       <div id="driveChoice">
         <div id="conditions" role="group" aria-label="Test drive. Press Tab to choose your start.">
           ${drives.map((label, i) => '<button aria-pressed="' + (i === 0) + '">' + label + '</button>').join('')}
         </div>
         <button id="driveNow">Test drive <b>↵</b></button>
-        <p>Story progress stays untouched.</p></div>`
+        <p id="driveNote">Story progress stays untouched.</p></div>`
     const canvas = $('turntable') as HTMLCanvasElement
     this.stage = new Depot(canvas)
     this.choices = Array.from(root.querySelectorAll('#lineup button'))
@@ -69,6 +95,7 @@ export class Garage {
           this.mode = i
           this.modes.forEach((option, n) => option.setAttribute('aria-pressed', String(n === i)))
           $('driveNow').innerHTML = (drives[i] === 'Pursuit' ? '5-star chase' : 'Test drive') + ' <b>↵</b>'
+          this.driveNote()
           $('driveNow').focus({ preventScroll: true })
         })
     )
@@ -78,6 +105,9 @@ export class Garage {
     $('openDoors').onclick = () => this.openDoor()
     $('inspectDamage').onclick = () => this.damage()
     window.addEventListener('keydown', (e) => this.keyboard(e))
+    window.addEventListener('resize', () => {
+      if (!this.root.hidden) this.choices[this.index].scrollIntoView({ block: 'nearest' })
+    })
     canvas.onpointerdown = (e) => {
       if (e.button !== 0 || this.drag) return
       this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
@@ -118,6 +148,12 @@ export class Garage {
     this.hide()
     this.start(this.stage.model, drives[this.mode])
   }
+  private driveNote() {
+    const time = drives[this.mode] === 'Pursuit' ? bestEscape(order[this.index]) : 0
+    $('driveNote').textContent = time
+      ? 'Best escape   /   ' + time.toFixed(2) + ' s'
+      : 'Story progress stays untouched.'
+  }
   private openDoor() {
     this.stage.door = !this.stage.door
     $('openDoors').setAttribute('aria-pressed', String(this.stage.door))
@@ -133,6 +169,7 @@ export class Garage {
     const style = order[this.index],
       model = vehicles[style]
     this.stage.select(style)
+    this.driveNote()
     this.choices.forEach((b, i) => {
       b.setAttribute('aria-pressed', String(this.index === i))
       b.tabIndex = this.index === i ? 0 : -1
@@ -142,6 +179,7 @@ export class Garage {
     $('openDoors').setAttribute('aria-pressed', 'false')
     $('inspectDamage').setAttribute('aria-pressed', 'false')
     $('bodywork').textContent = body[style]
+    $('logbook').textContent = notes[style]
     $('badge').textContent = model.name
     $('maximum').textContent = Math.round(model.top * 3.6) + ' km/h'
     $('weight').textContent = model.mass.toLocaleString('en-GB') + ' kg'

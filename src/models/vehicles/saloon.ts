@@ -25,6 +25,7 @@ import {
   type Surface,
 } from './fabrication.ts'
 import { roofRack } from './expedition.ts'
+import { policeKit, policePanel, stationWhite, militiaBlue } from './cruiser.ts'
 import { commuter, interior, wheel } from './runningGear.ts'
 import { Markings } from './markings.ts'
 
@@ -49,11 +50,11 @@ const doorStart = -0.856,
   rearEnd = 0.84
 
 /** A raised waist, dished boot lid and a curved rear quarter around the wheel arch. */
-export function saloon(detailed: boolean, profile: Profile) {
+export function saloon(detailed: boolean, profile: Profile, patrol = false) {
   // The rescue 1300 and its civilian sibling use the same pressed body.
   const registration = profile.style
   const custom = registration === 0
-  const color = custom ? yellow : 0x7bb5ab
+  const color = patrol ? stationWhite : custom ? yellow : 0x7bb5ab
   const height = 1.381,
     roofFront = -0.438,
     roofBack = 0.655
@@ -64,6 +65,18 @@ export function saloon(detailed: boolean, profile: Profile) {
   const bodySide = (s: number, z: number, y: number, offset = 0): P => [s * (half(z, y) + offset), y, z]
   const doors: Array<{ s: number; shell: Coach; glass: Coach; labels: Markings | null }> = []
   const sideShade = (_u: number, v: number) => 0.52 + 0.46 * smooth(v / 0.52) + 0.088 * smooth((v - 0.59) / 0.16)
+  const outer = (
+    f: Coach,
+    c: number,
+    n: number,
+    rows: number,
+    map: Surface,
+    coat: number,
+    shade: (u: number, v: number) => number
+  ) => {
+    if (patrol) policePanel(f, n, rows, map, shade)
+    else f.grid(c, n, rows, map, coat, shade)
+  }
   const glassShade = (_u: number, v: number) => 0.45 + 0.53 * Math.sin(Math.PI * v)
   f.box(0x171719, 0, 0.292, 0, 1.18, 0.117, 3.45)
   if (detailed) interior(f, height, roofFront, roofBack, false)
@@ -80,9 +93,10 @@ export function saloon(detailed: boolean, profile: Profile) {
         coat = front ? frontPaint : rearPaint
       const start = front ? -end : rearEnd,
         stop = front ? doorStart : end
-      const arches = detailed ? 22 : 8
+      const arches = detailed ? 22 : patrol ? 14 : 8
       const sweep = (n: number, curve: (u: number) => [number, number]) => {
-        f.grid(
+        outer(
+          f,
           coat,
           n,
           detailed ? 10 : 4,
@@ -103,7 +117,7 @@ export function saloon(detailed: boolean, profile: Profile) {
       const arch = sample(arches, (u) =>
         bodySide(s, axle - 0.363 * Math.cos(Math.PI * u), 0.295 + 0.373 * Math.sin(Math.PI * u), 0.005)
       )
-      tube(f, coat, arch, detailed ? 0.015 : 0.012, 0.22, detailed ? 7 : 4)
+      tube(f, patrol ? militiaBlue : coat, arch, detailed ? 0.015 : 0.012, 0.22, detailed ? 7 : 4)
       f.grid(
         0x151514,
         arches,
@@ -127,7 +141,7 @@ export function saloon(detailed: boolean, profile: Profile) {
             5,
             trim
           )
-      } else wheel(f, s, 0.733, 0.31, axle, 0.309, false, true)
+      } else wheel(f, s, 0.733, 0.31, axle, 0.309, false, true, 'classic', patrol ? 20 : 12)
     }
     const sideWindow = (z0: number, z1: number, t0: number, t1: number, u: number, v: number): P => {
       const z = mix(z0, z1, u)
@@ -149,7 +163,7 @@ export function saloon(detailed: boolean, profile: Profile) {
           y = mix(0.313, belt(z), v)
         return bodySide(s, z, y)
       }
-      shell.grid(color, detailed ? 12 : 3, detailed ? 12 : 5, doorPanel, paint, sideShade)
+      outer(shell, color, detailed ? 12 : patrol ? 6 : 3, detailed ? 12 : 5, doorPanel, paint, sideShade)
       shell.grid(black, detailed ? 12 : 3, 1, (u, v) => [s * (0.68 + v * 0.097), 0.311, mix(z0, z1, u)])
       if (detailed) {
         for (const z of [z0, z1]) {
@@ -247,6 +261,29 @@ export function saloon(detailed: boolean, profile: Profile) {
         4
       )
     }
+    if (patrol) {
+      marks.print(
+        'MILIȚIA',
+        (u, v) => bodySide(s, mix(-0.812, -0.272, s < 0 ? u : 1 - u), 0.674 + 0.129 * v, 0.012),
+        9,
+        4
+      )
+      marks.print(
+        'BUCUREȘTI  •  06',
+        (u, v) => bodySide(s, mix(0.219, 0.728, s < 0 ? u : 1 - u), 0.487 + 0.073 * v, 0.014),
+        8,
+        2
+      )
+      const y = 0.75,
+        z = -1.071
+      for (const [color, r, out] of [
+        [0xd5a64f, 0.051, 0.011],
+        [militiaBlue, 0.044, 0.014],
+        [0xa93d2d, 0.029, 0.017],
+      ]) {
+        f.rod(color, bodySide(s, z, y, out - 0.005), bodySide(s, z, y, out), r, 10, 0.281)
+      }
+    }
     if (wrap) {
       // A replacement rear quarter and a hand-lettered rescue door.
       door.grid(
@@ -269,13 +306,13 @@ export function saloon(detailed: boolean, profile: Profile) {
     f.grid(0x282728, 12, 2, (u, v) => [s * 0.703, 0.251 + 0.069 * v, mix(doorStart, rearEnd, u)], 0.027)
     tube(
       f,
-      color,
+      patrol ? militiaBlue : color,
       sample(detailed ? 14 : 4, (u) => [s * 0.78, 0.29, mix(doorStart, rearEnd, u)]),
       0.022,
       0.12
     )
     wingMirror(door, profile, s)
-    if (detailed) {
+    if (detailed || patrol) {
       f.rod(0x383128, [s * 0.715, 0.352, 0.105], [s * 0.585, height, 0.122], 0.023, 7)
       f.rod(color, [s * 0.753, 0.859, doorStart - 0.008], [s * 0.591, height, roofFront], 0.027, 8, 0.27)
     }
@@ -370,7 +407,7 @@ export function saloon(detailed: boolean, profile: Profile) {
         5
       )
     }
-    if (detailed) {
+    if (detailed || patrol) {
       if (!nose) {
         for (let j = 1; j <= 7; j++)
           tube(
@@ -451,11 +488,12 @@ export function saloon(detailed: boolean, profile: Profile) {
     f.rod(iron, [0.61, 0.905, 1.453], [0.664, 1.935, 1.729], 0.004, 6, trim, 0.002)
     f.ball(black, 0.664, 1.935, 1.729, 0.009, 0.009, 0.009)
   }
-  face(f, marks, registration, color)
+  if (patrol) policeKit(f, marks)
+  face(f, marks, registration, patrol ? militiaBlue : color, patrol ? '4-B-4712' : registration)
   return { f, panes, marks, doors }
 }
 
-function face(f: Coach, marks: Markings, registration: number, color: number) {
+function face(f: Coach, marks: Markings, registration: number, color: number, plate: number | string) {
   const detailed = f.detailed,
     custom = registration === 0
   for (const s of [-1, 1]) {
@@ -495,7 +533,7 @@ function face(f: Coach, marks: Markings, registration: number, color: number) {
       tube(f, chrome, strip(0.736, 0.014), 0.009, trim)
       tube(f, black, strip(0.72, 0.012), 0.006, 0.27, 4)
       f.grid(0x242320, 8, 4, (u, v) => [(u - 0.5) * 0.599, 0.586 + (v - 0.5) * 0.165, 2.085], 0.078)
-      marks.print(registration, (u, v) => [(u - 0.5) * 0.53, 0.586 + (v - 0.5) * 0.121, 2.103], 8, 4)
+      marks.print(plate, (u, v) => [(u - 0.5) * 0.53, 0.586 + (v - 0.5) * 0.121, 2.103], 8, 4)
       f.rod(iron, [0, 0.764, 2.056], [0, 0.764, 2.083], 0.021, 12, trim)
       marks.flat('DACIA   1300', [-0.441, 0.768, 2.069], 0.319, 0.046)
       if (custom) {
@@ -582,7 +620,7 @@ function face(f: Coach, marks: Markings, registration: number, color: number) {
     }
     if (front) {
       f.grid(black, 8, 4, (u, v) => [(u - 0.5) * 0.562, 0.394 + (v - 0.5) * 0.146, -2.185], 0.044)
-      marks.print(registration, (u, v) => [(0.5 - u) * 0.524, 0.396 + (v - 0.5) * 0.116, -2.203], 8, 4)
+      marks.print(plate, (u, v) => [(0.5 - u) * 0.524, 0.396 + (v - 0.5) * 0.116, -2.203], 8, 4)
       if (custom)
         for (const side of [-1, 1]) {
           f.bezel(black, side * 0.613, 0.337, -2.111, 0.171, 0.101, -0.063, 0.018, 0.13, 2)

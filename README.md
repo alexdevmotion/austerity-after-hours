@@ -1,6 +1,6 @@
 # Austerity — After Hours
 
-[**Play in your browser**](https://austerity-after-hours.vercel.app) · [Download the standalone game](https://github.com/alexdevmotion/austerity-after-hours/raw/refs/heads/main/play/Austerity.html) · [Screenshots and audio](docs/progress/blackout/) · [34-second gameplay reel with ending spoilers](docs/progress/blackout/After-Hours.mp4) · [Play checks](docs/verification.md)
+[**Play in your browser**](https://austerity-after-hours.vercel.app) · [Download the standalone game](https://github.com/alexdevmotion/austerity-after-hours/raw/refs/heads/main/play/Austerity.html) · [Canal 0 gameplay reel with ending spoilers](docs/progress/blackout/Canal-Zero.mp4) · [Screenshots and audio](docs/progress/blackout/) · [Play checks](docs/verification.md)
 
 ![Ilie on the boulevard in front of AFI Park 1](docs/progress/blackout/57-cotroceni.png)
 
@@ -8,11 +8,11 @@
 
 The Ministry of National De-Acceleration has sealed Builders House on the first floor of AFI Park 1, next to AFI Cotroceni. As Ilie Bolojan-Agatinei, you have a battered Dacia 1300, one surviving community server and a narrow window before President George Georgescu's national address.
 
-Choose **New game**. Skip the flyover with a key or click. Click the street to capture the mouse, walk over to Mara and press **E**. Story checkpoints save automatically. To try the fleet first, choose **Garage**. Every vehicle is available immediately, including the DAC tipper and ROMAN freight truck.
+Choose **New game**. Watch Canal 0 cut from the Ministry’s decree to the occupied tower, or skip with a key or click. Click the street to capture the mouse, walk over to Mara and press **E**. Story checkpoints save automatically. To try the fleet first, choose **Garage**. Every vehicle is available immediately, including the ARO 244, DAC tipper and ROMAN freight truck.
 
 | Borrow a taxi | Lose the Ministry |
 | --- | --- |
-| ![Taking the Cielo](docs/progress/blackout/29-taxi.png) | ![Five-star pursuit in the Tico](docs/progress/blackout/53-five-stars.png) |
+| ![Taking the Cielo](docs/progress/blackout/29-taxi.png) | ![Five-star pursuit in the ARO](docs/progress/blackout/105-respond.png) |
 
 ### The campaign
 
@@ -22,6 +22,17 @@ Choose **New game**. Skip the flyover with a key or click. Click the street to c
 4. **Exit Through the Gift Shop.** Return under five-star pursuit. Ram the barrier at 25 km/h or dismantle it on foot. Walk into AFI Park 1, take the lift to floor 01 and restore power at reception.
 
 After liberation you can revisit the party, return to the streets, pirate six state radio kiosks or race the midnight circuit for a personal best. Free roaming is available throughout the story. The city is a compressed, fictional interpretation of Bucharest, with nine road crossings along the Dâmbovița, working trams, public squares and a Ministry broadcast network. The political cast is fictional. Dialogue appears in Romanian with English objectives.
+
+### On the street
+
+- **Watch the crossings.** Drivers try to brake. A late crossing can put Ilie on the ground, cost health and interrupt an attack or an attempt to get in a car. Hit someone while driving and the crowd scatters. The Miliția responds.
+- **Streetlights break.** A hard hit can tear a pole from its base, darken that patch of pavement and dent the bumper. A glancing scrape may leave the pole standing. The fallen mast stays down for that session.
+- **Lose the patrol.** Pull away on a boulevard or cut around a block. Blue stars indicate a search or a widening gap. During a search the ring marks the last sighting. If the police spot you again, listen for a radio chirp. A patrol can box you in at low speed. On foot, officers have to catch you. The TVR broadcast and the return to AFI keep the alert active until you finish those objectives.
+- **Dosar cu șină.** Open **M** and press **G**. Take a number at Ghișeul Unic, visit APROZAR in Piața Victoriei and bring the file back. Your certificate of existence cuts vehicle repair time in half. Story checkpoints retain the paperwork.
+
+| Canal 0 | Government services |
+| --- | --- |
+| ![Emergency bulletin](docs/progress/blackout/95-bulletin.png) | ![Ticket A 090](docs/progress/blackout/73-ghiseu.png) |
 
 ## Controls
 
@@ -38,7 +49,7 @@ After liberation you can revisit the party, return to the streets, pirate six st
 | R · H | Recharge the Pulse on foot or change the radio while driving · Honk |
 | C · Hold B | Switch between the driver's seat and chase camera · Look behind |
 | T | Call or recover a vehicle. Hold for 2.5 seconds beside it or while stationary to repair damage. |
-| M | Open the map. Click a road to set GPS, right-click to clear it. |
+| M | Open the map. Click a road to set GPS, right-click to clear it. Press **G** on the map to follow the side job. |
 | P | Freeze for a photo. Orbit with the mouse and scroll to zoom. Press again to restore your original view. |
 | Esc | Back or pause. Releases the pointer. |
 
@@ -48,7 +59,7 @@ After the opening getaway, approach a stopped traffic car and press **F**. Give 
 
 ### The garage
 
-Pick one of [11 vehicles](docs/fleet.md). Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Esc** to change cars or **End test drive** to return to your saved story.
+Pick one of [16 vehicles](docs/fleet.md). Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
 
 | Dacia Liberta in the rain | ROMAN 8.135 F on a five-star run |
 | --- | --- |
@@ -78,5 +89,7 @@ The game uses TypeScript, Three.js, Planck, WebGL 2 and Web Audio. The simulatio
 ## Credits and references
 
 A new implementation based on Alex Constantin's [Grand Theft Austerity](https://github.com/alexdevmotion/grand-theft-austerity) and [Open World](https://github.com/alexdevmotion/grand-theft-austerity-open-world) story. Adrian Ciubotaru co-developed the original jam game. Independent political parody. No affiliation with the organizations and locations referenced.
+
+The television wall and satirical cuts draw on [Recorder Talks, Ce ne enervează #46](https://www.youtube.com/watch?v=9rkZQB15JQQ) and [#43](https://www.youtube.com/watch?v=zJFbYezkC-Y). Canal 0 uses original graphics, a live game camera, a new musical signature and original jokes. No episode footage, cast likenesses or recordings are included.
 
 The AFI district is stylized from [office building references](https://www.iopartners.com/en/property/afi-park-1) and [the complex and mall entrance](https://danya-cebus.com/project/afi-park-romania/). The [title illustration](docs/blackout.png) was created with the built-in image generator using [this prompt](docs/blackout-art.md). The playable street and fleet are real-time 3D scenes. See the [software and texture notices](public/NOTICES.txt), [character credits](public/people/NOTICE.txt) and [audio credits](public/audio/NOTICES.txt).

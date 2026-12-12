@@ -12,7 +12,7 @@ const fragmentShader = /*glsl*/ `
 #include <shadowmask_pars_fragment>
 varying vec3 world;
 varying vec4 proj;
-uniform sampler2D grain, mirror, asphalt, paving, asphaltBump, pavingBump;
+uniform sampler2D grain, mirror, asphalt, paving, asphaltBump, pavingBump, lampMask;
 uniform float wet,dusk,time,storm;
 uniform vec3 car,fogTint;
 uniform vec2 lights;
@@ -82,7 +82,14 @@ void main(){
   base+=vec3(.72,.39,.19)*glint*(.16+puddle)*occlusion*(1.-.94*dusk);
   float along=mod(s,33.33333)-16.66666;
   float lampDist=length(vec2((r-6.4)*1.3,along));
-  base+=vec3(1.,.367,.079)*.15*exp(-lampDist*.49)*(.42+fine);
+  // Same order as obstacles.ts: boulevard, 33 m segment, side, axis.
+  bool vertical=axis.x<axis.y;
+  vec2 street=vertical?p:p.yx;
+  float boulevard=floor(street.x*.01+.5);
+  float side=step(100.*boulevard,street.x);
+  float lamp=(floor(street.y*.03)+12.)*4.+side*2.+(vertical?0.:1.);
+  float activeLamp=texture2D(lampMask,(vec2(lamp,4.+boulevard)+.5)/vec2(96.,9.)).r;
+  base+=vec3(1.,.367,.079)*.15*exp(-lampDist*.49)*(.42+fine)*activeLamp;
   vec2 beam=mat2(cos(car.z),sin(car.z),-sin(car.z),cos(car.z))*(p-car.xy);
   float ahead=-beam.y-lights.y;
   base+=vec3(1.,.77,.44)*lamps*smoothstep(-.6,.56,ahead)*exp(-max(0.,ahead)*.137)*exp(-square((abs(beam.x)-lights.x)/(.71+abs(ahead)*.24)))*(.47+fine)*1.24;
@@ -101,7 +108,8 @@ export function ground(
   mirror: T.Texture,
   reflection: T.Matrix4,
   dusk: { value: number },
-  fogTint: T.Color
+  fogTint: T.Color,
+  lampMask: T.Texture
 ) {
   const loader = new T.TextureLoader()
   const map = (url: string) => {
@@ -120,6 +128,7 @@ export function ground(
     wet: { value: 1 },
     car: { value: new T.Vector3() },
     lamps: { value: 0 },
+    lampMask: { value: lampMask },
     time: { value: 0 },
     lights: { value: new T.Vector2() },
     fogTint: { value: fogTint },

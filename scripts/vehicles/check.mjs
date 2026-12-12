@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Box3, Vector3, PerspectiveCamera } from 'three'
-import { makeCar } from '../../src/models/vehicles.ts'
+import { makeCar, makeStreetCars } from '../../src/models/vehicles.ts'
+import { Physics } from '../../src/physics.ts'
+import { Traffic } from '../../src/streets/traffic.ts'
 import { displace } from '../../src/models/vehicles/damage.ts'
 import { cabinEye, rearGlass } from '../../src/models/vehicles/cockpit.ts'
 import { sweep } from '../../src/models/vehicles/rain.ts'
@@ -12,6 +14,20 @@ import { doorSpace, vehicles } from '../../src/fleet.ts'
 const zero = { front: 0, left: 0, rear: 0, right: 0 }
 const hit = (car, damage, door = 0) => car.animate(1, 0, 0, false, { ...zero, ...damage }, false, door)
 const sheet = (car, name = car.root.name) => car.root.getObjectByName(name + ' / steel')
+
+test('Every ambient mesh matches its physics body before and after the traffic pool wraps', () => {
+  const slots = new Traffic(new Physics()).cars
+  const cars = makeStreetCars(slots)
+  assert.equal(cars.length, slots.length)
+  for (const [i, { actor }] of slots.entries()) {
+    const model = cars[i],
+      expected = makeCar('traffic', actor.style - 1)
+    assert.equal(sheet(model).geometry, sheet(expected).geometry, 'Slot ' + i + ' ' + vehicles[actor.style].name)
+    const b = new Box3().setFromObject(sheet(model), true)
+    const offset = Math.max(Math.abs(actor.d / 2 + b.min.z), Math.abs(actor.d / 2 - b.max.z))
+    assert.ok(offset < 0.04, vehicles[actor.style].name + ' bumper offset ' + offset)
+  }
+})
 
 for (const kind of ['dacia', 'traffic', 'van', 'tram']) {
   test(kind + ' dents the struck half, isolates its buffers and restores the original geometry', () => {

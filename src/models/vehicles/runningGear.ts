@@ -1,19 +1,28 @@
 import { Coach, black, rubber, chrome, iron, trim, tau, tube } from './fabrication.ts'
 import type { P } from '../forms.ts'
 
-export type Rim = 'classic' | 'work' | 'disc' | 'sport' | 'petal' | 'compact'
+export type Rim =
+  'classic' | 'work' | 'disc' | 'sport' | 'petal' | 'compact' | 'duroplast' | 'state' | 'service' | 'mini'
 export const rimFor = (style: number): Rim =>
-  style === 1 || style === 6
-    ? 'work'
-    : style === 2
-      ? 'disc'
-      : style === 3
-        ? 'petal'
-        : style === 4
-          ? 'sport'
-          : style === 7
-            ? 'compact'
-            : 'classic'
+  style === 11
+    ? 'mini'
+    : style === 12
+      ? 'duroplast'
+      : style === 13
+        ? 'service'
+        : style === 14
+          ? 'state'
+          : style === 1 || style === 6
+            ? 'work'
+            : style === 2
+              ? 'disc'
+              : style === 3
+                ? 'petal'
+                : style === 4
+                  ? 'sport'
+                  : style === 7
+                    ? 'compact'
+                    : 'classic'
 
 export function wheel(
   f: Coach,
@@ -24,33 +33,42 @@ export function wheel(
   r: number,
   detail = false,
   motorized = false,
-  rim: Rim = 'classic'
+  rim: Rim = 'classic',
+  radialSegments = 12
 ) {
   const size = r / 0.31
   const crown =
-    rim === 'work'
-      ? 0x777467
-      : rim === 'disc'
-        ? 0xc7c8b7
-        : rim === 'sport'
-          ? 0xb0a899
-          : rim === 'compact'
-            ? 0xe1e0cf
-            : 0xaaa79d
+    rim === 'mini'
+      ? 0xb3ada0
+      : rim === 'service'
+        ? 0xa6acaf
+        : rim === 'work'
+          ? 0x777467
+          : rim === 'disc'
+            ? 0xc7c8b7
+            : rim === 'sport'
+              ? 0xb0a899
+              : rim === 'compact'
+                ? 0xe1e0cf
+                : 0xaaa79d
   const vents =
-    rim === 'petal'
-      ? 3
-      : rim === 'sport'
-        ? 5
-        : rim === 'compact'
-          ? 8
-          : rim === 'work'
-            ? 10
-            : rim === 'disc'
-              ? 4
-              : 12
+    rim === 'mini'
+      ? 6
+      : rim === 'service'
+        ? 8
+        : rim === 'petal'
+          ? 3
+          : rim === 'sport'
+            ? 5
+            : rim === 'compact'
+              ? 8
+              : rim === 'work'
+                ? 10
+                : rim === 'disc'
+                  ? 4
+                  : 12
   // Negative finishes flag batched traffic wheels for axle motion in the shader.
-  const whirl = (c: number, profile: number[][], finish = 0, segs = detail ? 28 : 12) => {
+  const whirl = (c: number, profile: number[][], finish = 0, segs = detail ? 28 : radialSegments) => {
     f.grid(
       c,
       segs,
@@ -62,6 +80,94 @@ export function wheel(
       motorized ? -2 - finish : finish
     )
   }
+  function hubcap() {
+    if (rim !== 'duroplast' && rim !== 'state') return false
+    const official = rim === 'state'
+    const size = official ? 0.129 : 0.117
+    // Chalk-white sidewall and the large domed, pressed-steel centre.
+    if (official)
+      whirl(
+        0xdacdb1,
+        [
+          [0.101, 0.269],
+          [0.103, 0.241],
+          [0.1, 0.221],
+        ],
+        0.092
+      )
+    whirl(
+      official ? 0x686967 : 0xc9d2c7,
+      [
+        [0.091, 0.195],
+        [0.098, 0.193],
+        [0.103, 0.179],
+        [0.089, 0.168],
+        [0.087, 0.101],
+        [0.084, 0],
+      ],
+      0.266
+    )
+    whirl(
+      iron,
+      [
+        [0.09, size + 0.018],
+        [0.095, size + 0.007],
+        [0.095, 0],
+      ],
+      0.136
+    )
+    whirl(
+      chrome,
+      [
+        [0.093, size + 0.006],
+        [0.112, size],
+        [0.124, size * 0.841],
+        [0.133, size * 0.617],
+        [0.136, 0],
+      ],
+      trim
+    )
+    if (official) {
+      whirl(
+        black,
+        [
+          [0.131, 0.089],
+          [0.135, 0.083],
+          [0.129, 0.077],
+        ],
+        0.21
+      )
+      whirl(
+        0x686967,
+        [
+          [0.137, 0.045],
+          [0.142, 0.042],
+          [0.143, 0],
+        ],
+        0.42
+      )
+      whirl(
+        0x822421,
+        [
+          [0.143, 0.029],
+          [0.145, 0.025],
+          [0.145, 0],
+        ],
+        0.187
+      )
+    } else if (detail) {
+      whirl(
+        iron,
+        [
+          [0.13, 0.061],
+          [0.136, 0.056],
+          [0.133, 0.054],
+        ],
+        0.264
+      )
+    }
+    return true
+  }
   if (!detail) {
     whirl(rubber, [
       [-0.085, 0],
@@ -71,6 +177,7 @@ export function wheel(
       [0.09, 0.278],
       [0.091, 0.192],
     ])
+    if (hubcap()) return
     whirl(
       rim === 'classic' ? chrome : crown,
       [
@@ -149,6 +256,7 @@ export function wheel(
       [0.1, rad],
       [0.097, rad + 0.002],
     ])
+  if (hubcap()) return
   if (rim !== 'classic') {
     // Dish, steel bucket, bolt circle and pressed vents. Blanked winter rims
     // and the cast taxi spokes read differently even with the wheels turning.
@@ -189,11 +297,22 @@ export function wheel(
     const petal = rim === 'petal',
       sport = rim === 'sport',
       work = rim === 'work'
-    const spoke = petal || sport
+    const spoke = petal || sport || rim === 'service'
     for (let i = 0; i < vents; i++) {
       const a = (i * tau) / vents
-      const angle = petal ? 0.62 : sport ? 0.389 : rim === 'disc' ? 0.296 : 0.185
-      const width = spoke ? 0.041 : rim === 'disc' ? 0.012 : 0.018
+      const angle =
+        rim === 'service'
+          ? 0.278
+          : rim === 'mini'
+            ? 0.225
+            : petal
+              ? 0.62
+              : sport
+                ? 0.389
+                : rim === 'disc'
+                  ? 0.296
+                  : 0.185
+      const width = rim === 'mini' ? 0.011 : spoke ? 0.041 : rim === 'disc' ? 0.012 : 0.018
       f.grid(
         0x232528,
         spoke ? 15 : 9,
@@ -211,14 +330,14 @@ export function wheel(
           crown,
           [s * 0.104, 0.067 * Math.cos(n), 0.067 * Math.sin(n)],
           [s * 0.101, 0.165 * Math.cos(n), 0.165 * Math.sin(n)],
-          0.0265,
+          rim === 'service' ? 0.017 : 0.0265,
           7,
           0.54,
-          0.017
+          rim === 'service' ? 0.011 : 0.017
         )
       }
     }
-    const cap = work ? 0.061 : rim === 'disc' ? 0.052 : 0.047
+    const cap = rim === 'mini' ? 0.032 : work ? 0.061 : rim === 'disc' ? 0.052 : 0.047
     whirl(
       work ? 0x47473f : 0x89887f,
       [
@@ -230,7 +349,7 @@ export function wheel(
       0.35
     )
     whirl(
-      work ? 0x282926 : crown,
+      work || rim === 'mini' ? 0x282926 : crown,
       [
         [0.118, cap],
         [work ? 0.139 : 0.123, cap * 0.74],
@@ -238,7 +357,7 @@ export function wheel(
       ],
       0.51
     )
-    const bolts = rim === 'disc' ? 3 : work ? 5 : 4
+    const bolts = rim === 'disc' || rim === 'mini' ? 3 : work ? 5 : 4
     for (let i = 0; i < bolts; i++) {
       const n = (i * tau) / bolts + 0.22,
         y = 0.077 * Math.sin(n),

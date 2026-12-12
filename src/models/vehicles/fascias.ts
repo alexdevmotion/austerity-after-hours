@@ -17,7 +17,8 @@ import {
   type Surface,
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
-import { Break, Nova, Cielo, Liberta, Papuc, Tico, type Profile } from './profiles.ts'
+import { periodFascia } from './period-fascias.ts'
+import { Break, Nova, Cielo, Liberta, Papuc, Tico, Lastun, Volga, type Profile } from './profiles.ts'
 
 const grey = 0x323336,
   lens = 0xf5ebca,
@@ -498,6 +499,10 @@ export function ends(p: Profile, f: Coach, marks: Markings) {
       0.252,
       (_u, v) => 0.57 + 0.43 * smooth(v / 0.72)
     )
+    if (style >= Lastun && style <= Volga) {
+      periodFascia(p, f, marks, s)
+      continue
+    }
     apron(p, f, s)
     if (front) headlights(p, f, marks)
     else rearLights(p, f, marks)

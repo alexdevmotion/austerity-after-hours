@@ -34,24 +34,45 @@ def source(name, url):
     return path
 
 
-def pa():
+# The six original takes stay at their old offsets. The dispatcher selects
+# additional bulletins by name, so editing one never invalidates the others.
+addresses = {
+    'pa0': 'Constructorii independenți destabilizează națiunea. De-azi, statul construiește singur.',
+    'pa1': 'Cetățeni, stingeți luminile. Sectorul șase intră în carantină.',
+    'pa2': 'Atenție, tovarăși! Orice inițiativă se declară la ghișeul numărul doi.',
+    'pa3': 'Circulația se suspendă în cartierul Cotroceni. Autorizațiile vechi nu mai sunt valabile.',
+    'pa4': 'Dacia galbenă! Pe dreapta! Predați serverul!',
+    'pa5': 'Emisia a fost întreruptă. Rămâneți în locuințe!',
+}
+bulletins = {
+    'queue': 'Coada de la biroul doi a fost desființată. Acum e la biroul unu.',
+    'water': 'În sectorul șase s-a dat apă caldă. Din păcate, erați la serviciu.',
+    'train': 'La linia trei sosește trenul de Constanța. Cel de ieri.',
+    'market': 'La piața din Obor comerțul e liber. Aveți nevoie doar de aprobare.',
+    'protest': 'Pentru proteste în Piața Victoriei vă trebuie semnătura celor vizați.',
+    'parking': 'În București s-a eliberat un loc de parcare. Anulăm anunțul.',
+    'collision': 'Ați lovit un bun public. Acum e al dumneavoastră. Urmează factura.',
+    'speeding': 'Ați depășit viteza legală în București. Vă rugăm să ne spuneți pe unde.',
+    'petition': 'Semnalul sonor a fost înregistrat ca petiție. Răspundem în treizeci de zile.',
+    'runner': 'Cetățeanul care aleargă e rugat să precizeze ce se dă și unde.',
+    'municipal': 'Mașina primăriei se poate folosi și în interes de serviciu.',
+    'lost': 'Proprietarul Lăstunului e rugat să ridice mașina de la obiecte pierdute.',
+}
+
+
+def pa(lines):
     from piper_tts import PiperVoice, SynthesisConfig
     url = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/ro/ro_RO/mihai/medium/'
     name = 'ro_RO-mihai-medium.onnx'
     source(name + '.json', url + name + '.json')
     model = PiperVoice.load(source(name, url + name))
-    for i, text in enumerate([
-        'Constructorii independenți destabilizează națiunea. De-azi, statul construiește singur.',
-        'Cetățeni, stingeți luminile. Sectorul șase intră în carantină.',
-        'Atenție, tovarăși! Orice inițiativă se declară la ghișeul numărul doi.',
-        'Circulația se suspendă în cartierul Cotroceni. Autorizațiile vechi nu mai sunt valabile.',
-        'Dacia galbenă! Pe dreapta! Predați serverul!',
-        'Emisia a fost întreruptă. Rămâneți în locuințe!',
-    ]):
-        with wave.open(str(cache / f'pa{i}.wav'), 'wb') as wav:
+    for key, text in lines.items():
+        with wave.open(str(cache / f'{key}.wav'), 'wb') as wav:
             model.synthesize_wav(text, wav, SynthesisConfig(
-                length_scale=1.04, noise_scale=.53 if i == 4 else .42,
-                noise_w_scale=.26 if i == 4 else .29, sentence_silence=.15))
+                length_scale=1.04 if key in addresses else .99,
+                noise_scale=.53 if key == 'pa4' else .42,
+                noise_w_scale=.26 if key == 'pa4' else .29,
+                sentence_silence=.15 if key in addresses else .27))
 
 
 def load(path):
@@ -142,16 +163,21 @@ take('rain', '522129_2282212-lq', 13.68, 24.36, 118, 1.29)
 take('wind', '518459_1654547-lq', 9.4, 25.8, 67, 2.16)
 take('fire', '363092_6612464-lq', 7.8, 17.45, 98, 1.27)
 
-if not all((cache / f'pa{i}.wav').exists() for i in range(6)):
-    pa()
-for i in range(6):
-    x = load(cache / f'pa{i}.wav')
+def loudspeaker(key):
+    x = load(cache / f'{key}.wav')
     # A saturated horn speaker and two discrete reflections off apartment blocks.
     x = np.tanh(filt(filt(x, 162), 6500, 'lowpass') * 2.95)
     x += .24 * filt(x, [1210, 1670], 'bandpass')
     x = np.pad(x, (0, round(rate * .38)))
     x += .13 * np.roll(x, round(rate * .091)) + .06 * np.roll(x, round(rate * .167))
-    add(f'pa{i}', x, 167)
+    add(key, x, 167)
+
+
+missing = {key: text for key, text in (addresses | bulletins).items() if not (cache / f'{key}.wav').exists()}
+if missing:
+    pa(missing)
+for key in addresses:
+    loudspeaker(key)
 
 instruments = json.loads((Path(__file__).parent / 'instruments.json').read_text())
 for name, seconds, hp in [
@@ -178,7 +204,55 @@ take('dieselStart', '435656_2347916-hq', 1.12, 3.06, 39, fade=.38, body=1.9)
 take('airBrake', '801435_17244242-hq', .97, 2.295, 182, fade=.22)
 take('airHorn', '174819_2994289-hq', 3.13, 3.78, 83, fade=.12)
 
+for key in bulletins:
+    loudspeaker(key)
+
+
+def twin(key, hz, two_stroke=False):
+    """Lay an uneven pair of exhaust pulses over a filtered recording of intake noise."""
+    rng = np.random.default_rng(hz)
+    overlap = .21
+    cycles = 2 * round(.83 * hz)
+    t = np.arange(round(rate * (cycles / hz + overlap))) / rate
+    # A slow idle hunts much more than an engine running against a load.
+    idle = hz <= 30
+    phase = hz * t + (.043 if idle else .013) * np.sin(t * 19) + .008 * np.sin(t * 44)
+    n = np.floor(phase).astype(int)
+    p = phase - n
+    s = p / hz
+    accent = 1 - (.11 if two_stroke else .23) * (n % 2)
+    accent *= rng.uniform(.72 if idle else .9, 1, n.max() + 1)[n]
+    if idle and two_stroke:
+        accent[(n % 13 == 4) | (n % 17 == 9)] *= .24
+    envelope = accent * (1 - np.exp(-3600 * s)) * (1 - p ** 3)
+    # A quicker pressure drop and higher exhaust resonance give the Trabant
+    # its short metallic bark. The four-stroke has a second, softer valve tick.
+    thump = np.sin(2 * np.pi * ((135 if two_stroke else 85) * s + .32 * (1 - np.exp(-660 * s))))
+    ring = np.sin(2 * np.pi * (490 if two_stroke else 330) * s)
+    rasp = filt(rng.normal(size=len(t)), [510, 3250 if two_stroke else 2200], 'bandpass')
+    exhaust = envelope * (thump * np.exp(-93 * s) + (.5 * ring + rasp) * np.exp(-264 * s))
+    if not two_stroke:
+        exhaust += .24 * np.roll(exhaust, round(rate * .0049))
+    intake = load(cache / ('584878.mp3' if two_stroke else '170744.mp3'))
+    start = round(rate * (32 if two_stroke else 11))
+    intake = filt(intake[start:start + len(t)], [175, 2950], 'bandpass')
+    intake *= .6 + .4 * np.cos(2 * np.pi * (p - .12))
+    body = exhaust / np.std(exhaust) + (.66 if two_stroke else .84) * intake / np.std(intake)
+    add(key, np.tanh(body * .53), 52, loop=overlap)
+
+
+for name, hz in [('lastunIdle', 17), ('lastunPull', 36), ('lastunRun', 64),
+                 ('trabantIdle', 30), ('trabantPull', 59), ('trabantRun', 96)]:
+    twin(name, hz, name.startswith('trabant'))
+
+# Same microphone sources as the original fleet. A smooth midrange ignition
+# note, a long low resonance and an open diesel clatter, respectively.
+take('loganIntake', '401555_5820033-hq', .39, 2.45, 70, .29, 67.04, presence=2.3, lp=1710)
+take('volgaLow', '401556_5820033-hq', .3, 1.99, 34, .27, 49.28, presence=.62, body=1.84, lp=2600)
+take('aroPull', '680686_14164674-hq', 34.21, 36.35, 44, .23, 24.96, presence=1.78, body=.7)
+
 out = repo / 'src' / 'audio'
+(out / 'bulletins.json').write_text(json.dumps(bulletins, ensure_ascii=False, indent=2) + '\n')
 (out / 'field.json').write_text(json.dumps(index, indent=2) + '\n')
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1',
                 '-i', '-', '-codec:a', 'libmp3lame', '-b:a', '112k', str(out / 'field.mp3')],

@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { makeCar, makePerson } from './models.ts'
+import { makeCruiser, makeStreetCars } from './models/vehicles.ts'
 import { cargo as cargoSpecs, type Actor, type Cargo } from './physics.ts'
-import { CARS, PATROLS, WALKERS, type Traffic } from './streets/traffic.ts'
+import { OFFICERS, VANS, CRUISERS, WALKERS, type Traffic } from './streets/traffic.ts'
 import { distance, type Point } from './world.ts'
 import { Batch, surface, type Vec } from './city/batch.ts'
 import { makeWeatheredMaterial } from './city/surfaces.ts'
@@ -144,13 +145,14 @@ function cargoMesh(kind: Cargo, scene: T.Scene) {
 }
 
 /** Rendering stays outside the fixed physics step, including skeletal animation. */
-export function createStreets(scene: T.Scene) {
-  const cars = Array.from({ length: CARS }, (_, i) => makeCar('traffic', i + 10))
+export function createStreets(scene: T.Scene, initial: Traffic) {
+  const cars = makeStreetCars(initial.cars)
   const walkers = Array.from({ length: WALKERS }, (_, i) => makePerson('citizen', i + 10))
   const trams = [makeCar('tram'), makeCar('tram', 1)]
-  const officers = Array.from({ length: 4 }, (_, i) => makePerson('inspector', i))
-  const vans = Array.from({ length: PATROLS - 4 }, (_, i) => makeCar('van', i + 4))
-  for (const m of [...cars, ...walkers, ...trams, ...officers, ...vans]) scene.add(m.root)
+  const officers = Array.from({ length: OFFICERS }, (_, i) => makePerson('inspector', i))
+  const vans = Array.from({ length: VANS }, (_, i) => makeCar('van', i + OFFICERS))
+  const patrol = Array.from({ length: CRUISERS }, () => makeCruiser())
+  for (const m of [...cars, ...walkers, ...trams, ...officers, ...vans, ...patrol]) scene.add(m.root)
   const groups = {
     drum: cargoMesh('drum', scene),
     cone: cargoMesh('cone', scene),
@@ -161,8 +163,8 @@ export function createStreets(scene: T.Scene) {
   function place(model: { root: T.Object3D }, a: Actor, p: Point, range: number) {
     const show = (model.root.visible = a.active && distance(a, p) < range)
     if (show) {
-      model.root.position.set(a.x, 0, a.z)
-      model.root.rotation.y = a.yaw
+      model.root.position.set(a.x, a.lift, a.z)
+      model.root.rotation.set(0, a.yaw, a.fall?.roll ?? 0, 'YXZ')
     }
     return show
   }
@@ -215,10 +217,23 @@ export function createStreets(scene: T.Scene) {
       if (place(trams[i], a, player, 214)) trams[i].animate(time, a.speed, 0, a.speed < 8, a.damage, true)
     })
     traffic.patrols.forEach((a, i) => {
-      if (a.motor) {
-        const m = vans[i - 4]
-        if (place(m, a, player, 155))
+      if (a.kind === 'car') {
+        const m = patrol[i - OFFICERS - VANS]
+        if (place(m, a, player, 155)) {
+          m.beacon(a.hp > 0 && traffic.dispatch.units.includes(a))
           m.animate(time, a.longitudinal, a.body.getAngularVelocity(), a.speed < 3, a.damage, true)
+        }
+      } else if (a.motor) {
+        const m = vans[i - OFFICERS]
+        if (place(m, a, player, 155))
+          m.animate(
+            time,
+            a.longitudinal,
+            a.body.getAngularVelocity(),
+            a.speed < 3,
+            a.damage,
+            a.hp > 0 && traffic.dispatch.units.includes(a)
+          )
       } else if (place(officers[i], a, player, 97))
         officers[i].animate(time + i, a.speed, false, false, a.reaction, { down: a.down, punch: a.punch })
     })
