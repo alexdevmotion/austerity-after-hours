@@ -73,6 +73,34 @@ function session(t, support = 'capture') {
   return { world, doc, win, game, g, saves, sounds, button, up, move, down, release, step }
 }
 
+test('F exits on the requested side with arrows or WASD, falling back when that door is blocked', (t) => {
+  const { g, down, release, step } = session(t)
+  for (const [key, side] of [
+    ['ArrowRight', 1],
+    ['KeyD', 1],
+    ['ArrowLeft', -1],
+    ['KeyA', -1],
+  ]) {
+    g.driveFromGarage(7)
+    down(key)
+    down('KeyF')
+    release('KeyF')
+    release(key)
+    assert.equal(g.transfer?.side, side)
+    step(74)
+    assert.ok(!g.state.driving && (g.hero.x - g.car.x) * side > 1)
+    down('KeyF')
+    release('KeyF')
+    assert.equal(g.transfer?.side, side)
+    step(80)
+    assert.ok(g.state.driving)
+  }
+  g.space.wall({ x: g.car.x + 1.3, z: g.car.z, w: 0.3, d: 0.4 })
+  down('ArrowRight')
+  down('KeyF')
+  assert.equal(g.transfer?.side, -1)
+})
+
 test('Capture click never attacks, raw motion pans after release, and Escape drops all held keys', (t) => {
   const { world, doc, game, g, button, up, move, down, step } = session(t)
   const before = g.viewYaw,

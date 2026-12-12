@@ -5,6 +5,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js'
 import { Forms, contact, glow } from './forms.ts'
 import { Transfer } from '../motor.ts'
 import { vehicleFor, doorSpace } from '../fleet.ts'
+import type { Takeover } from '../takeover.ts'
 
 type Role = 'ilie' | 'alex' | 'nicu' | 'builder' | 'citizen' | 'inspector'
 export type PersonAction = {
@@ -26,6 +27,8 @@ export type PersonAction = {
   doorPhase?: number
   doorAngle?: number
   vehicle?: number
+  takeover?: Takeover | null
+  driver?: T.Object3D
 }
 const files = import.meta.glob<string>('./people/*.glb', { eager: true, import: 'default', query: '?url' })
 const cast = new Map<string, Pick<GLTF, 'scene' | 'animations'>>()
@@ -501,7 +504,105 @@ function limbRig(actor: T.Object3D) {
       solve(limbs[i].leg, rise(0, 0.055) * (1 - rise(0.682, 0.801)), true)
     }
   }
-  return { restore, apply, wade }
+  // Place feet in chassis space so the supporting boot stays put as the
+  // hips rotate. X is measured out from the left sill, Z from the seat.
+  function plant(pull: Takeover, i: number, x: number, y: number, z: number, weight: number) {
+    const car = pull.car,
+      v = vehicleFor(car)
+    const c = Math.cos(car.yaw),
+      s = Math.sin(car.yaw)
+    x = -v.w / 2 - x
+    z += v.seatZ
+    point.set(car.x + c * x + s * z, y, car.z - s * x + c * z)
+    actor.worldToLocal(point)
+    const sign = i === 0 ? 1 : -1
+    pole.set(sign * 0.27, 0.3, 1)
+    foot.setFromEuler(ankle.set(-1.147, sign * 0.08, Math.PI, 'YXZ'))
+    solve(limbs[i].leg, weight, true)
+  }
+  function dismount(pull: Takeover) {
+    capture()
+    const t = pull.phase,
+      v = vehicleFor(pull.car)
+    const rise = (a: number, b: number) => smooth(t, a, b)
+    const duck = rise(0.04, 0.32) * (1 - rise(0.48, 0.74))
+    const stumble = rise(0.53, 0.73) * (1 - rise(0.73, 1))
+    const loose = rise(0.13, 0.37) * (1 - rise(0.79, 1))
+    actor.rotation.y = Math.PI
+    actor.position.y -= 0.09 * duck + 0.21 * stumble
+    spine.rotateX(0.48 * duck + 0.45 * stumble)
+    spine.rotateZ(-0.15 * stumble)
+    chest.rotateX(0.28 * duck + 0.29 * stumble)
+    chest.rotateY(0.35 * duck - 0.43 * stumble)
+    head.rotateX(0.32 * duck - 0.23 * stumble)
+    head.rotateY(0.49 * rise(0, 0.17) * (1 - rise(0.25, 0.55)))
+    for (let i = 0; i < 2; i++) {
+      const sign = i === 0 ? 1 : -1
+      // Hands leave the wheel, then open out for balance on landing.
+      point.set(
+        sign * (0.25 + 0.21 * stumble),
+        0.8 + (0.32 + 0.12 * sign) * stumble,
+        0.38 + 0.1 * sign * duck + 0.19 * stumble
+      )
+      pole.set(sign * 0.78, -0.74, -0.6)
+      solve(limbs[i].arm, loose, false)
+      const turn = rise(0.16 + 0.16 * i, 0.46 + 0.12 * i)
+      const drop = rise(0.4 + 0.1 * i, 0.615 + 0.15 * i)
+      const step = rise(0.69 + i * 0.1, 0.89 + i * 0.1)
+      const board = v.heavy ? (pull.car.style === 9 ? 0.54 : 0.45) : 0.3
+      const y = (v.seatY + 0.49) * (1 - turn) + (board + 0.1) * turn * (1 - drop) + 0.1 * drop
+      const x = -0.41 + 0.52 * turn + (0.47 + sign * 0.15) * drop + 0.08 * step
+      const z = -0.58 + (0.43 + 0.15 * sign) * turn + (0.53 + 0.12 * sign) * drop + 0.49 * step
+      plant(pull, i, x, y + 0.144 * Math.sin(Math.PI * step), z, rise(0.09, 0.29) * (1 - rise(0.82, 1)))
+    }
+  }
+  // Blend out of (and back into) the normal latch pose. Solving against
+  // the driver's animated jacket accommodates every civilian's proportions.
+  function grasp(pull: Takeover, driver: T.Object3D) {
+    const t = pull.phase,
+      v = vehicleFor(pull.car)
+    const rise = (a: number, b: number) => smooth(t, a, b)
+    const weight = rise(0, 0.145) * (1 - rise(0.77, 1))
+    const reach = 1 - rise(0.35, 0.6)
+    const bend = v.heavy ? 0.52 * reach : (0.85 - 0.76 * Math.max(0, v.seatY)) * reach
+    actor.rotation.y += (Math.PI - actor.rotation.y) * weight
+    actor.position.y += ((v.heavy ? -0.046 : -0.205) + 0.05 * (1 - reach) - actor.position.y) * weight
+    function turn(joint: T.Object3D, x: number, y: number, z: number) {
+      rotation.setFromEuler(ankle.set(x, y, z, 'YXZ')).premultiply(source.get(joint)!)
+      joint.quaternion.slerp(rotation, weight)
+    }
+    turn(spine, 0.61 * bend, 0.06, 0.04)
+    turn(chest, 0.47 * bend, 0.11, 0.065)
+    turn(head, -0.3 * bend, -0.12, -0.084)
+    for (let i = 0; i < 2; i++) {
+      const sign = i === 0 ? 1 : -1
+      const hold = rise(0, 0.18 - 0.045 * i) * (1 - rise(0.58 + 0.078 * i, 0.82 + 0.078 * i))
+      driver.getObjectByName('LeftArm')!.getWorldPosition(point)
+      driver.getObjectByName('RightArm')!.getWorldPosition(offset)
+      point.lerp(offset, i === 0 ? 0.51 : 0)
+      actor.worldToLocal(point)
+      point.z -= 0.085
+      point.y -= i === 0 ? 0.027 : 0.069
+      // Blend the palm path, keeping the elbow bent as the hand moves
+      // between the door trim and the jacket.
+      const palm = limbs[i].arm[2].localToWorld(offset.set(0, 0.078, 0))
+      point.lerp(actor.worldToLocal(palm), 1 - hold)
+      pole.set(sign * 0.79, -0.81, -0.49)
+      solve(limbs[i].arm, Math.min(1, hold * 2.5), false)
+      for (const { joint, target } of grip[i]) joint.quaternion.slerp(target, hold)
+      const step = rise(0.17 + 0.13 * i, 0.43 + 0.12 * i)
+      const back = rise(0.7 + 0.1 * i, 0.86 + 0.12 * i)
+      const offsetX = v.heavy ? -0.07 : 0.41 + 0.11 * sign
+      const pavement = 0.98 + 0.152 * sign
+      const x = T.MathUtils.lerp(offsetX, pavement, step - back)
+      const tread = v.heavy ? (pull.car.style === 9 ? 0.545 : 0.46) + 0.274 * i : 0
+      const y =
+        0.104 + (v.heavy ? 0.055 : 0.106) * Math.sin((step + back) * Math.PI) ** 2 + tread * (1 - step + back)
+      const z = 0.11 - sign * 0.152 - (v.heavy ? 0.43 * (1 - step + back) : 0)
+      plant(pull, i, x, y, z, weight)
+    }
+  }
+  return { restore, apply, wade, dismount, grasp }
 }
 
 const extras = ['worker', 'ana', 'commuter', 'ema', 'anton', 'vera', 'doru']
@@ -681,6 +782,10 @@ export function makePerson(role: Role, seed = 0) {
     if (phase !== undefined && phase > 0 && phase < 1 && !fall) {
       rig ??= limbRig(actor)
       rig.apply(phase, side, action.vehicle ?? 0, action.doorAngle, action.passenger)
+      if (action.takeover?.phase && action.driver) rig.grasp(action.takeover, action.driver)
+    } else if (action.takeover?.phase && !hero) {
+      rig ??= limbRig(actor)
+      rig.dismount(action.takeover)
     } else if (!carry && !point && (action.immersion ?? 0) > 0.4 && amount > 0) {
       rig ??= limbRig(actor)
       rig.wade(amount * smooth(action.immersion!, 0.4, 0.98), cycle, t, move)
@@ -691,7 +796,13 @@ export function makePerson(role: Role, seed = 0) {
       const face = near.morphTargetInfluences
       face[0] = Math.max(smooth(down, 0.32, 0.58), 1 - smooth(Math.abs((t % 4.17) - 2.8), 0.008, 0.105))
       face[1] = talk * Math.abs(Math.sin(t * 9.5)) * 0.26
-      face[2] = Math.max(strike, flinch, point * 0.45, air * 0.66)
+      face[2] = Math.max(
+        strike,
+        flinch,
+        point * 0.45,
+        air * 0.66,
+        0.74 * Math.sin((action.takeover?.phase ?? 0) * Math.PI)
+      )
       const focus = (1 - move) * (1 - point) * (1 - fall)
       face[3] = focus * (0.41 * Math.tanh(5 * Math.sin(t * 0.81)) + 0.16 * Math.sin(1.7 * t))
       face[4] = focus * (0.16 * Math.sin(t * 1.52) - 0.19)

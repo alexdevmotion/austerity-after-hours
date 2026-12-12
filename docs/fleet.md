@@ -49,7 +49,14 @@ Press **C** to sit inside. Engine revs drive the tachometer and engine sound. Th
 
 Vehicle contacts transfer momentum and can spin or push a lighter car. The front, rear and both sides retain dents and cracks separately. Front damage cuts power, rear damage reduces grip and uneven side damage can pull the steering. Hold **T** while stationary to repair. If a truck is boxed in on both sides, tap **T** to recover it on a nearby street. Complete Dosar cu șină to reduce the repair hold from 2.5 seconds to 1.25.
 
-In the campaign, the first getaway needs the Builders Dacia. After clearing the cordon, approach a stopped traffic car. Press **F** once to approach and board. Tap it again during the approach to cancel. A driver already inside needs a clear door on the opposite side. The campaign remembers the current vehicle and the original Dacia. Other parked cars are local street actors and can leave the simulation when you travel far away.
+The first getaway needs the Builders Dacia. After clearing the cordon, you can take a car stopped in traffic.
+
+- **Empty car** — Press **F** to walk to the nearest clear door. Ilie can slide across from the passenger seat.
+- **Occupied car** — Press **F** from either side. Ilie walks to the left, opens the driver's door, pulls the driver out and climbs in. Leave room for both people beside the door. Opening it brings at least two stars.
+- **Cancel** — Tap **F** again while walking to keep your current car and let traffic move on.
+- **Get out** — Stop and press **F**. Hold **←** or **→** with **F** to pick a side. If that door is blocked, Ilie tries the other one. Taxi passengers keep the right seat.
+
+The campaign remembers the current vehicle and the original Dacia. Other parked cars can leave the simulation when you travel far away. [See the sequence at the AFI lights](progress/doors/).
 
 | DAC tipper | ROMAN freight truck |
 | --- | --- |

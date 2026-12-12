@@ -10,6 +10,14 @@ The script starts a fresh game with the exported geometry, AFI Park 1 interior, 
 
 The run checks each story checkpoint in order. It enters and leaves the Dacia twice, escapes the pursuit, tunes all three frequencies, shelters behind TVR through the broadcast, returns under five stars, opens the gate on foot, restores power on the first floor and walks back outside. The normal detention and recovery mechanics remain active. The script prints stage, location, health, vehicle integrity, peak pursuer count and detentions. It then reloads each checkpoint in a fresh physics world, compares the full save and checks for overlaps and unexpected movement.
 
+## Take a car at the AFI lights
+
+```sh
+node --experimental-transform-types scripts/city/takeover.mjs /tmp/after-hours-solids.json
+```
+
+The replay leaves the Builders 1300 at the Garage start, sprints to the intersection and takes a Tico stopped at the red light. It runs once from each side. The driver must clear the left door and flee before Ilie can drive away. The replay checks the door and contact sounds in order, two stars and an active pursuit.
+
 ## Five-star pursuit
 
 Use the same geometry for the pursuit controller.

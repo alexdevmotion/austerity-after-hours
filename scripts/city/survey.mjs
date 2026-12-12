@@ -101,7 +101,7 @@ for (const style of garageOrder) {
     assert(g.space.fitsPerson(doorPoint(car, 1), 0, neighbour), tag + ' no exit')
     if (i === stops.length - 1) continue
     neighbour.reset({ ...s.stand, yaw: point.yaw })
-    assert(Transfer.plan(g.space, neighbour, car, true, true), tag + ' no route from kerb')
+    assert(Transfer.plan(g.space, neighbour, car, true, 'passenger'), tag + ' no route from kerb')
   }
   neighbour.active = false
 }

@@ -16,6 +16,7 @@ export type CueKind =
   | 'repair'
   | 'hurt'
   | 'doorOpen'
+  | 'scuffle'
   | 'doorShut'
 export type CueEvent =
   | { type: 'action'; kind: CueKind; at: Point }

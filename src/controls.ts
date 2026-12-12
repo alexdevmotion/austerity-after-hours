@@ -273,7 +273,7 @@ export function bindControls(game: Game) {
       return
     }
     if (g.tuning >= 0) return
-    if (k === 'KeyF') g.vehicle()
+    if (k === 'KeyF') g.vehicle(game.keys)
     if (k === 'KeyC') game.changeView()
     if (k === 'KeyT') g.callCar()
     if (k === 'KeyR') {

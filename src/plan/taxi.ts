@@ -104,7 +104,7 @@ export class Cab {
         this.fail('Wait for your passenger to get up')
         return false
       }
-      const t = Transfer.plan(g.space, a, c, entering, true)
+      const t = Transfer.plan(g.space, a, c, entering, 'passenger')
       // The previous fare has just stepped onto the sill. Keep the queue
       // moving on a single horn until they have cleared the door and path.
       if (!t && entering && g.time < this.queueUntil) return false
@@ -139,7 +139,7 @@ export class Cab {
       }
       return false
     }
-    if (!doorClear(g.space, a, c, 1, c, true)) {
+    if (!doorClear(g.space, a, c, 1, { occupied: true })) {
       this.fail('Passenger door obstructed')
       return false
     }

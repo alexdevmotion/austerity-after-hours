@@ -1,5 +1,16 @@
 # Build and play checks
 
+## At the AFI lights
+
+- The [two-sided replay](playthrough.md#take-a-car-at-the-afi-lights) starts in the Builders 1300, walks to a red light and takes a Daewoo Tico. Both approaches ended at 48 km/h with two stars and three pursuers. The [15-second clip](progress/doors/) shows the passenger-side approach.
+- The door tests cover 44 empty-car approaches across 22 vehicles. They block the closer door, follow the route to the other side, then block both doors. A separate set checks the left-side pull from both sides of all 21 occupied models, including rotated trucks.
+- The interruption cases cover cancelling on foot, losing the approach to a moving obstacle and side impacts before and after the driver's feet reach the pavement. The campaign replay still finished in 18,591 steps and restored all 13 checkpoints.
+- At the AFI lights, a Volga behind the Tico pushed the camera close enough to hide Ilie for 26 simulation steps. The camera now checks the gap before turning. The same approach stayed clear in WebGL. The automated test puts a Volga and a DAC behind the Tico in turn.
+- The standalone game opened from disk with HTTP and HTTPS blocked. With the browser reporting offline, **→ + F** exited the Builders 1300 on the right, **F** re-entered and **↑** accelerated to 35 km/h. The browser reported zero HTTP resources and no WebGL errors.
+- The release passed 217 tests, 12 character rig checks, TypeScript, the production build and the standalone build.
+
+## Marginea orașului
+
 The Marginea orașului checks used Node 24 and geometry exported by a local Chromium WebGL 2 build on Linux. The local browser used software rendering. Times below measure simulation progress. The [gameplay reel](progress/fringe/Marginea-Orasului.mp4) uses scripted cameras and fixed steps, so its frame rate is independent of real-time performance.
 
 ## Outskirts and breakage

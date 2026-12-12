@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { makeCar, makePerson } from './models.ts'
+import { behindWheel } from './motor.ts'
 import { makeCruiser, makeStreetCars } from './models/vehicles.ts'
 import { cargo as cargoSpecs, type Actor, type Cargo } from './physics.ts'
 import { OFFICERS, VANS, CRUISERS, WALKERS, type Traffic } from './streets/traffic.ts'
@@ -181,6 +182,7 @@ function diversionPanel(body: T.Group) {
 export function createStreets(scene: T.Scene, initial: Traffic) {
   const cars = makeStreetCars(initial.cars)
   const walkers = Array.from({ length: WALKERS }, (_, i) => makePerson('citizen', i + 10))
+  const drivers = new Map<number, ReturnType<typeof makePerson>>()
   const trams = [makeCar('tram'), makeCar('tram', 1)]
   const officers = Array.from({ length: OFFICERS }, (_, i) => makePerson('inspector', i))
   const vans = Array.from({ length: VANS }, (_, i) => makeCar('van', i + OFFICERS))
@@ -205,7 +207,7 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
     }
     return show
   }
-  return (time: number, player: Point, traffic: Traffic, cargo: Actor[]) => {
+  return (time: number, player: Point, traffic: Traffic, cargo: Actor[], close: Actor | null) => {
     for (const batch of Object.values(groups)) batch.count = 0
     for (const a of cargo) {
       if (!a.active || distance(a, player) > 95) continue
@@ -223,35 +225,43 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
       mesh.setMatrixAt(mesh.count++, dummy.matrix)
     }
     for (const batch of Object.values(groups)) batch.instanceMatrix.needsUpdate = true
-    traffic.cars.forEach(({ actor: a, steer, braking }, i) => {
-      if (a.reserved) {
-        cars[i].root.visible = false
-        return
-      }
-      if (place(cars[i], a, player, 153)) cars[i].animate(time, a.longitudinal, steer, braking, a.damage, true)
-    })
-    traffic.walkers.forEach(({ actor: a, dancing, phase }, i) => {
-      if (traffic.leaving?.person === a) {
-        const { car, exit } = traffic.leaving
-        const person = walkers[i],
-          p = exit.pose(car)
-        person.root.visible = true
-        person.root.position.set(p.x, p.y - exit.seat * car.sink - (1 - exit.seat) * a.sink, p.z)
-        person.root.rotation.y = p.yaw
-        person.animate(time + phase, 0, false, false, 0, {
-          seat: exit.seat,
-          side: exit.side,
-          vehicle: car.style,
-          doorPhase: exit.t,
-          doorAngle: exit.opening * 1.152,
-        })
-        return
-      }
-      if (place(walkers[i], a, player, 95))
-        walkers[i].animate(time + phase, a.speed, dancing, false, a.reaction, {
+    let driver: T.Group | undefined
+    function walk(
+      person: ReturnType<typeof makePerson>,
+      { actor: a, dancing, phase }: Traffic['walkers'][number]
+    ) {
+      if (place(person, a, player, 95))
+        person.animate(time + phase, a.speed, dancing, false, a.reaction, {
           down: a.down,
           immersion: a.immersion,
         })
+    }
+    traffic.walkers.forEach((p, i) => walk(walkers[i], p))
+    for (const person of drivers.values()) person.root.visible = false
+    traffic.cars.forEach(({ actor: car, steer, braking }, i) => {
+      if (car.reserved || car === close) cars[i].root.visible = false
+      else if (place(cars[i], car, player, 153))
+        cars[i].animate(time, car.longitudinal, steer, braking, car.damage, true)
+      const onFoot = traffic.drivers.get(car)
+      if (car !== close && !onFoot?.actor.active) return
+      let person = drivers.get(i)
+      if (!person) {
+        person = makePerson('citizen', car.style + WALKERS)
+        drivers.set(i, person)
+        scene.add(person.root)
+      }
+      if (car === close) {
+        const p = traffic.takeover?.driver() ?? behindWheel(car)
+        driver = person.root
+        person.root.visible = true
+        person.root.position.set(p.x, p.y - p.seat * car.sink, p.z)
+        person.root.rotation.set(0, p.yaw, 0, 'YXZ')
+        person.animate(time + car.style * 0.78, 0, false, false, p.reaction, {
+          seat: p.seat,
+          vehicle: car.style,
+          takeover: traffic.takeover,
+        })
+      } else if (onFoot) walk(person, onFoot)
     })
     traffic.trams.forEach(({ actor: a }, i) => {
       if (place(trams[i], a, player, 214)) trams[i].animate(time, a.speed, 0, a.speed < 8, a.damage, true)
@@ -282,5 +292,6 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
           immersion: a.immersion,
         })
     })
+    return driver
   }
 }

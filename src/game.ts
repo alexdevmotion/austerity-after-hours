@@ -15,7 +15,8 @@ import { Hud } from './hud.ts'
 import { makeCar, makePerson } from './models.ts'
 import { holdDuration, Simulation } from './simulation.ts'
 import { createStreets } from './streets.ts'
-import { angle, clamp, distance, forward, local, sites } from './world.ts'
+import { angle, clamp, distance, forward, sites } from './world.ts'
+import { behindWheel } from './motor.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
 import { impacts } from './render/impacts.ts'
@@ -252,26 +253,46 @@ export class Game {
     this.driver.hide()
     cam.near = 0.065
     const boarding = g.transfer && !g.transfer.approaching ? g.transfer : null
-    const position = boarding ? boarding.pose(g.car) : g.player
-    const body = vehicleFor(g.car)
+    const car = g.doorCar
+    const position = boarding ? boarding.pose(car) : g.player
+    const body = vehicleFor(car)
+    const pull = boarding && g.traffic?.takeover
+    const focus = pull ? smooth(Math.sin(Math.PI * pull.phase)) : 0
     const boost = s.driving ? Math.min(1, Math.abs(g.speed) / 36) : 0
     const yaw = this.lookingBack ? g.car.yaw + Math.PI : g.viewYaw,
       pitch = this.lookingBack ? 0.14 : g.pitch
     const drive = boarding ? smooth(boarding.seat) : s.driving ? 1 : 0
     if (boarding) {
-      position.x += (s.car.x - position.x) * drive
-      position.z += (s.car.z - position.z) * drive
+      position.x += (car.x - position.x) * drive
+      position.z += (car.z - position.z) * drive
+      if (pull && focus) {
+        const a = pull.hero(boarding),
+          b = pull.driver()
+        position.x += ((a.x + b.x) * 0.5 - position.x) * focus
+        position.z += ((a.z + b.z) * 0.5 - position.z) * focus
+      }
     }
     const aim = this.photo ? 0 : act.aim
     const height = s.upstairs ? 5.1 : 0
-    const shoulder = this.photo ? 0 : (1 - drive) * (0.43 + 0.2 * aim)
+    const crossing = g.transfer?.detour && g.transfer.approaching && g.orbit <= 0
+    const shoulder = this.photo
+      ? 0
+      : (1 - drive) * (0.43 + 0.2 * aim - 0.34 * focus) * (crossing ? Math.cos(pitch) : 1)
     // At road speed keep the sight line above the roof. A photograph
     // orbits the body itself so a close view can still include the wheels.
     const pivot = this.photo ? body.height * 0.49 : body.heavy ? body.height + 0.65 : 2.02
     const onFoot = this.photo ? 1 + g.hero.lift : 1.51 + g.hero.lift - Math.min(1, g.hero.lift) * 0.38
-    const anchor = (1 - drive) * (onFoot - 0.64 * g.hero.down) + drive * pivot - 0.07 * act.kick
+    const anchor =
+      (1 - drive) * (onFoot - 0.64 * g.hero.down) +
+      drive * pivot -
+      0.07 * act.kick +
+      (body.heavy ? 0.14 : -0.43) * focus
     const back =
-      (3.41 + drive * (2.96 + boost + (body.d - 4.42) * 0.88 + (body.heavy ? 1.79 : 0)) - 1.58 * aim) * this.zoom
+      (3.41 +
+        drive * (2.96 + boost + (body.d - 4.42) * 0.88 + (body.heavy ? 1.79 : 0)) -
+        1.58 * aim -
+        (body.heavy ? 0.15 : 0.65) * focus) *
+      this.zoom
     const eye = this.arm.resolve(
       g.space,
       {
@@ -283,7 +304,7 @@ export class Game {
         pitch,
         shoulder,
         back,
-        vehicle: s.driving || boarding ? g.car : null,
+        vehicle: s.driving || boarding ? car : null,
         follow: s.driving && !boarding && !this.photo && (this.lookingBack || g.orbit <= 0),
       },
       dt
@@ -349,14 +370,22 @@ export class Game {
       a = g.action
     const seated = s.driving && !t
     const seat = seated ? 1 : (t?.seat ?? 0)
-    const v = vehicleFor(g.car)
+    // Animate the other character first so the grip can follow the actual
+    // shoulder bones, including different builds and the taller truck cab.
+    const pull = g.traffic?.takeover
+    const nearby = g.availableCar
+    const close = pull?.car ?? (nearby && nearby !== g.dacia && !nearby.reserved ? nearby : null)
+    const driver = g.traffic ? this.streets(g.time, g.player, g.traffic, g.cargo, close) : undefined
+    const car = g.doorCar
     const p =
       t && !t.approaching
-        ? t.pose(g.car)
+        ? pull
+          ? pull.hero(t)
+          : t.pose(car)
         : seated
-          ? { ...local(s.car, -v.seatX, v.seatZ), yaw: s.car.yaw, y: v.seatY }
+          ? behindWheel(car)
           : { ...s.hero, y: 0.009 }
-    const sink = (1 - seat) * g.hero.sink + seat * g.car.sink
+    const sink = (1 - seat) * g.hero.sink + seat * car.sink
     this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : 0) + p.y + g.hero.lift - sink, p.z)
     this.hero.root.rotation.set(0, p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
     this.hero.animate(
@@ -374,7 +403,9 @@ export class Game {
         down: g.hero.down,
         seat,
         side: t?.side ?? -1,
-        vehicle: s.style,
+        vehicle: car.style,
+        takeover: pull,
+        driver,
         doorPhase: t && !t.approaching ? t.t : undefined,
         doorAngle: t ? t.opening * 1.152 : 0,
         pitch: g.pitch,
@@ -385,12 +416,12 @@ export class Game {
     const drawCar = (model: ReturnType<typeof makeCar>, car: Actor) => {
       const selected = car === g.car
       if (selected) this.ride = model
-      const occupied = selected && (s.driving || !!g.traffic?.leaving)
+      const occupied = (selected && s.driving) || car === close
       model.root.visible = distance(car, g.player) < 165 && !s.upstairs
       if (!model.root.visible) return
       model.root.position.set(car.x, -car.sink, car.z)
       model.root.rotation.y = car.yaw
-      const door = selected ? (g.traffic?.leaving?.exit ?? t ?? g.plan.cab.transfer) : null
+      const door = car === g.doorCar ? (t ?? g.plan.cab.transfer) : null
       model.animate(
         g.time,
         car.longitudinal,
@@ -405,7 +436,7 @@ export class Game {
     drawCar(this.dacia, g.dacia)
     for (const model of this.saloons.values()) model.root.visible = false
     g.traffic?.cars.forEach(({ actor: car }, index) => {
-      if (!car.reserved || !car.active) return
+      if ((!car.reserved && car !== close) || !car.active) return
       let model = this.saloons.get(index)
       if (!model) {
         model = makeCar('dacia', car.style)
@@ -415,7 +446,6 @@ export class Game {
       drawCar(model, car)
     })
     this.house(g.time, s.stage, s.hacked, g.cast, s.upstairs)
-    if (g.traffic) this.streets(g.time, g.player, g.traffic, g.cargo)
   }
   playAudio(dt: number) {
     const g = this.sim,

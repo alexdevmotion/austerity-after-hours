@@ -18,7 +18,7 @@ In a story session, press **M** and pick one of the five numbered sites. Follow 
 | 04 · Ultima tură | The night bus has disappeared. Its fuel has been reassigned. | Start at Gara de Nord. Stop in each yellow bay and honk with **H**. Keep the passenger side clear. Three neighbours need a lift. Time and damage affect the fare. |
 | 05 · Depășirea planului | The minister's son gets a rolling start and twelve free metres. | Start by the river. Drive east through five gates. Finish for the file, beat 57 seconds for **Erou al volanului**, then race a recording of your best run. |
 
-Every annex adds a Romanian scrap of the file under **M → L**. Completing all five opens **M → 0**. Request a car while on foot, after the opening escape and outside a chase. A vehicle you borrowed earlier keeps its dents. Press **F** to get in when the driver door is clear.
+Every annex adds a Romanian scrap of the file under **M → L**. Completing all five opens **M → 0**. Request a car while on foot, after the opening escape and outside a chase. A vehicle you borrowed earlier keeps its dents. Press **F** to enter through the nearest clear door.
 
 ## Casete
 

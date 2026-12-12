@@ -74,16 +74,19 @@ export class Powertrain {
 type ChassisPose = Pose & { style?: number }
 export const doorPoint = (car: ChassisPose, side: number) =>
   local(car, side * doorSpace(car).stand, vehicleFor(car).doorZ)
+export function behindWheel(car: ChassisPose) {
+  const v = vehicleFor(car)
+  return { ...local(car, -v.seatX, v.seatZ), yaw: car.yaw, y: v.seatY, seat: 1, reaction: 0 }
+}
 export function doorClear(
   space: Physics,
   hero: Actor,
   car: Actor,
   side: number,
-  pose: Pose = car,
-  occupied = false
+  { pose = car, occupied = false, pair = false }: { pose?: Pose; occupied?: boolean; pair?: boolean } = {}
 ) {
   // Reserve the entire swing of the door as well as standing room by the sill.
-  const b = doorSpace(car),
+  const b = doorSpace(car, pair),
     clearance = occupied ? 0.11 : 0
   return space.fits(local(pose, side * b.x, b.z), b.w - clearance, b.d - clearance, pose.yaw, false, 0, hero, car)
 }
@@ -136,22 +139,33 @@ const smooth = (a: number, b: number, x: number) => {
  * motion through the open doorway is relative to the moving chassis. */
 export class Transfer {
   elapsed = 0
+  readonly detour: boolean
   private closest = Infinity
   private sinceProgress = 0
   constructor(
     readonly entering: boolean,
     readonly side: number,
-    readonly path: Point[]
-  ) {}
-  static plan(space: Physics, hero: Actor, car: Actor, entering: boolean, passenger = false) {
+    readonly path: Point[],
+    readonly target?: Actor
+  ) {
+    this.detour = path.length > 1
+  }
+  static plan(
+    space: Physics,
+    hero: Actor,
+    car: Actor,
+    entering: boolean,
+    policy: 'nearest' | 'passenger' | 'driver' | 'takeover' | 'rightFirst' = 'nearest'
+  ) {
     let transfer: Transfer | undefined,
       shortest = Infinity
-    for (const side of passenger ? [1] : [-1, 1]) {
-      if (!doorClear(space, hero, car, side)) continue
-      if (!entering) return new Transfer(false, side, [])
+    const sides = { nearest: [-1, 1], passenger: [1], driver: [-1], takeover: [-1], rightFirst: [1, -1] }
+    for (const side of sides[policy]) {
+      if (!doorClear(space, hero, car, side, { pair: policy === 'takeover' })) continue
+      if (!entering) return new Transfer(false, side, [], car)
       const { path, score } = pathToDoor(space, hero, car, side)
       if (path && score < shortest) {
-        transfer = new Transfer(true, side, path)
+        transfer = new Transfer(true, side, path, car)
         shortest = score
       }
     }
@@ -162,6 +176,26 @@ export class Transfer {
   }
   get stalled() {
     return this.sinceProgress > 1.65
+  }
+  /** Orbit the front or rear bumper on the way round. At truck scale the
+   * point between the doors is several metres ahead of the chassis centre. */
+  approachYaw(hero: Actor, car: Actor) {
+    const doors = local(car, 0, vehicleFor(car).doorZ)
+    const radial = Math.atan2(hero.x - doors.x, hero.z - doors.z)
+    if (this.path.length !== 1) return radial
+    const settle = 1 - smooth(0, 1.9, distance(hero, this.path[0]))
+    return radial + angle(car.yaw + this.side * 0.81 - radial) * settle
+  }
+  /** Look across the gap before turning the corner. Waiting for the camera
+   * to hit the next bonnet can push it right through Ilie's shoulders. */
+  approachPitch(space: Physics, car: Actor) {
+    const corner = this.path.at(-2)
+    if (!corner) return 0.22
+    const z = (corner.x - car.x) * Math.sin(car.yaw) + (corner.z - car.z) * Math.cos(car.yaw)
+    const start = { ...local(car, 0, z), y: 1.28 }
+    const end = { ...local(car, 0, z + Math.sign(z) * 3.44), y: start.y }
+    const hit = space.trace(start, end, car.floor, (a) => a.person || a === car, 0.24)
+    return hit.actor ? clamp(Math.atan2(hit.actor.top + 0.23 - start.y, distance(hit, start)), 0.22, 1.46) : 0.22
   }
   approach(hero: Actor, dt: number) {
     const p = this.path[0],

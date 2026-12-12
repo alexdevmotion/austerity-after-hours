@@ -1,5 +1,5 @@
-import { doorSpace, fleetCount, registration, vehicleFor } from '../fleet.ts'
-import { Transfer, doorPoint } from '../motor.ts'
+import { fleetCount, registration, vehicleFor } from '../fleet.ts'
+import { Takeover } from '../takeover.ts'
 import { Dispatch } from './dispatch.ts'
 import { type Physics, type Actor } from '../physics.ts'
 import { angle, clamp, distance, forward, local, pos, sites, type Pose, type Point } from '../world.ts'
@@ -50,19 +50,34 @@ const openingCars = [
   [-38, 0, 1, 2],
   [48, 0, 3, 5.6],
 ]
+const pedestrian = (space: Physics, seed: number) => ({
+  actor: space.actor('walker'),
+  block: pos(0, 0),
+  corner: 0,
+  step: 1,
+  inset: 10,
+  pace: 1,
+  wait: 0,
+  crossing: false,
+  dancing: false,
+  phase: seed * 0.78,
+  avoid: 0,
+  side: 1,
+})
 
 /** Waypoints feed steering controllers. Only the physics solver changes an
  * actor's position on the street, including during a swerve or pile-up. */
 export class Traffic {
   cars
   walkers
+  readonly drivers = new Map<Actor, ReturnType<typeof pedestrian>>()
   trams
   patrols
   readonly dispatch: Dispatch
   regroup = 0
   engines
   pursuers: Actor[] = []
-  leaving: { person: Actor; car: Actor; previous: Actor; exit: Transfer } | null = null
+  takeover: Takeover | null = null
   private seed = 0x794c9121
   private random = () => (this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0) / 4294967296
   constructor(readonly space: Physics) {
@@ -75,20 +90,7 @@ export class Traffic {
       delay: 0,
       blocked: 0,
     }))
-    this.walkers = Array.from({ length: WALKERS }, (_, i) => ({
-      actor: space.actor('walker'),
-      block: pos(0, 0),
-      corner: 0,
-      step: 1,
-      inset: 10,
-      pace: 1,
-      wait: 0,
-      crossing: false,
-      dancing: false,
-      phase: i * 0.78,
-      avoid: 0,
-      side: 1,
-    }))
+    this.walkers = Array.from({ length: WALKERS }, (_, i) => pedestrian(space, i))
     this.trams = [-1, 1].map((dir) => ({ actor: space.actor('tram'), dir, stop: dir * 99, wait: 0 }))
     this.patrols = Array.from({ length: PATROLS }, (_, i) =>
       i < OFFICERS
@@ -106,6 +108,8 @@ export class Traffic {
     this.reset()
   }
   reset(clearParking = false) {
+    this.cancelTakeover()
+    for (const driver of this.drivers.values()) driver.actor.active = false
     this.dispatch.reset()
     this.regroup = 0
     this.seed = 0x794c9121
@@ -115,8 +119,6 @@ export class Traffic {
       a.reserved = false
       a.active = false
     }
-    if (this.leaving) this.leaving.car.protectDoor(0)
-    this.leaving = null
     for (const t of this.trams) {
       t.stop = t.dir * 99
       t.wait = 0
@@ -124,33 +126,42 @@ export class Traffic {
       if (this.space.canSpawn(t.actor, pose)) t.actor.reset(pose)
     }
   }
-  /** Replace the seated silhouette with an offscreen member of the pedestrian
-   * pool. The driver and the player use opposite doors, in sequence. */
-  yieldCar(car: Actor, hero: Actor, side: number, previous: Actor) {
-    const b = doorSpace(car),
-      sweep = local(car, side * b.x, b.z)
-    if (!this.space.fits(sweep, b.w, b.d, car.yaw, false, 0, car)) return false
-    const offscreen = this.walkers.reduce((a, b) =>
-      !a.actor.active || (b.actor.active && dist2(a.actor, hero) > dist2(b.actor, hero)) ? a : b
-    )
-    if (offscreen.actor.active && dist2(offscreen.actor, hero) < 30 ** 2) return false
-    offscreen.actor.active = false
-    offscreen.wait = offscreen.avoid = 0
-    offscreen.crossing = offscreen.dancing = false
+  /** One driver per traffic slot. Create their pedestrian body on first use
+   * so even a crowded street never needs to give up a bystander. */
+  reserveDriver(car: Actor) {
+    let driver = this.drivers.get(car)
+    if (!driver) {
+      driver = pedestrian(this.space, car.style)
+      driver.actor.active = false
+      this.drivers.set(car, driver)
+    }
+    driver.wait = driver.avoid = 0
+    driver.crossing = driver.dancing = false
     const scale = (value: number) => clamp(Math.floor(value / 100) * 100 + 50, -350, 350)
-    offscreen.block = pos(scale(car.x), scale(car.z))
+    driver.block = pos(scale(car.x), scale(car.z))
     car.reserved = true
-    car.protectDoor(side)
-    this.leaving = { person: offscreen.actor, car, previous, exit: new Transfer(false, side, []) }
-    return true
+    this.takeover = new Takeover(car, driver.actor)
   }
-  finishExit(safeFooting: (p: Point) => Point) {
-    const { person, car, exit } = this.leaving!
+  cancelTakeover() {
+    if (!this.takeover) return
+    const { car } = this.takeover
     car.protectDoor(0)
-    const p = safeFooting(doorPoint(car, exit.side))
-    person.reset({ ...p, yaw: car.yaw - exit.side * 1.35 })
+    car.reserved = false
+    this.takeover = null
+  }
+  releaseDriver() {
+    const { person, car } = this.takeover!
+    const p = this.takeover!.driver()
+    // Narrow the protected space to just the open door before the driver
+    // takes their first free step. The car stays reserved for the player.
+    car.protectDoor(-1)
+    person.reset(p)
+    person.reaction = p.reaction
+    person.stunned = 0.1
+    const v = forward(p.yaw, 1)
+    person.shove(v.x, v.z, 2.45)
     person.panic = 4.8
-    this.leaving = null
+    this.takeover = null
   }
 
   spawnCar(c: (typeof this.cars)[number], player: Pose, index: number, initial: boolean, time: number) {
@@ -624,9 +635,15 @@ export class Traffic {
     }
     this.cars.forEach((c, i) => {
       if (c.actor.reserved) {
-        if (c.actor === selected || c.actor === this.leaving?.previous) return
-        if (dist2(c.actor, player) <= 158 ** 2) {
+        if (c.actor === selected) return
+        if (
+          c.actor === this.takeover?.car ||
+          dist2(c.actor, player) <= 158 ** 2 ||
+          this.drivers.get(c.actor)?.actor.active
+        ) {
           c.actor.seek(0, 0, 16, dt)
+          if (c.actor === this.takeover?.car)
+            c.actor.body.setAngularVelocity(c.actor.body.getAngularVelocity() * Math.exp(-14 * dt))
           return
         }
         c.actor.reserved = false
@@ -635,10 +652,14 @@ export class Traffic {
       if (c.actor.active) this.drive(c, dt, time)
     })
     this.walkers.forEach((p, i) => {
-      if (this.leaving?.person === p.actor) return
       if (!p.actor.active || dist2(p.actor, player) > 116 ** 2) this.spawnWalker(p, player, i, !p.actor.active)
       if (p.actor.active) this.walk(p, player, dt, time, free)
     })
+    for (const p of this.drivers.values()) {
+      if (!p.actor.active) continue
+      if (dist2(p.actor, player) > 116 ** 2) p.actor.active = false
+      else this.walk(p, player, dt, time, free)
+    }
     this.pursuers.length = 0
     if (waiting || time < this.regroup) return 0
     let pressure = 0

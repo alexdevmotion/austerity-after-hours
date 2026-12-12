@@ -227,6 +227,10 @@ export class Simulation {
   get nearCar() {
     return !this.state.upstairs && distance(this.state.car, this.player) < 4.35
   }
+  /** A cancelled approach must leave the player's saved car untouched. */
+  get doorCar() {
+    return this.transfer?.target ?? this.car
+  }
   get carName() {
     return this.car === this.dacia ? 'Dacia' : vehicleFor(this.car).name
   }
@@ -523,7 +527,7 @@ export class Simulation {
   prompt(): string {
     const s = this.state
     if (this.plan.panel) return ''
-    if (this.transfer?.approaching && !this.traffic?.leaving) return 'F|Cancel entry'
+    if (this.transfer?.approaching) return 'F|Cancel entry'
     if (this.tuning >= 0 || this.transfer || this.hero.down || this.hero.fall || this.action.airborne) return ''
     const available = this.availableCar
     if (!s.integrity && (s.driving || available === this.car)) return 'T|Hold to repair ' + this.carName
@@ -633,11 +637,11 @@ export class Simulation {
     s.damage = car.damage
     s.integrity = car.hp
   }
-  vehicle() {
+  vehicle(keys = noInput) {
     const s = this.state
     if (this.plan.panel || this.plan.cab.busy) return
-    if (this.transfer?.approaching && !this.traffic?.leaving) {
-      this.transfer = null
+    if (this.transfer?.approaching) {
+      this.cancelApproach()
       return
     }
     if (
@@ -658,21 +662,19 @@ export class Simulation {
       this.notice('Slow down to use the door')
       return
     }
-    const transfer = Transfer.plan(this.space, this.hero, car, !s.driving)
+    const occupied = car !== this.dacia && !car.reserved
+    const right = s.driving && pressed(keys, 'KeyD', 'ArrowRight') && !pressed(keys, 'KeyA', 'ArrowLeft')
+    const policy = occupied ? 'takeover' : this.plan.cab.seated >= 0 ? 'driver' : right ? 'rightFirst' : 'nearest'
+    const transfer = Transfer.plan(this.space, this.hero, car, !s.driving, policy)
     if (!transfer) {
-      this.notice('Doors obstructed  /  T to recover your vehicle')
+      this.notice(
+        occupied || policy === 'driver'
+          ? 'Driver’s side blocked'
+          : 'Doors obstructed  /  T to recover your vehicle'
+      )
       return
     }
-    if (car !== this.dacia && !car.reserved) {
-      if (!this.traffic?.yieldCar(car, this.hero, -transfer.side, this.car)) {
-        this.notice('Driver needs room to get out')
-        return
-      }
-      this.heat(Math.max(2, s.stars))
-      this.sound('doorOpen', car)
-      this.panic(car, 8)
-    }
-    this.selectCar(car)
+    if (occupied) this.traffic!.reserveDriver(car)
     this.transfer = transfer
     this.orbit = 0
     this.action.ground()
@@ -681,90 +683,104 @@ export class Simulation {
       this.sound('doorOpen')
     }
   }
+  private cancelApproach() {
+    this.traffic?.cancelTakeover()
+    this.transfer = null
+  }
   // Check again after each solver step. A moving car or someone arriving
   // halfway through the door motion must never eject a driver into traffic.
   checkDoor() {
     const t = this.transfer
     if (!t) return
-    if (this.traffic?.leaving) {
-      const { car, previous, exit } = this.traffic.leaving
-      if (
-        !this.hero.down &&
-        !this.hero.stunned &&
-        car.speed <= 1.8 &&
-        doorClear(this.space, this.hero, car, exit.side, car, true)
-      )
-        return
-      this.traffic.leaving = null
-      car.protectDoor(0)
-      car.reserved = false
-      this.selectCar(previous)
-      this.transfer = null
-      this.notice('Driver blocked  /  Try another car')
-      this.sound('doorShut', car)
+    const car = this.doorCar
+    const pull = this.traffic?.takeover
+    const stopped = car.speed <= 1.8 && !this.hero.down && !this.hero.stunned && !this.hero.fall
+    if (t.approaching) {
+      if (!stopped || t.stalled) {
+        this.cancelApproach()
+        this.notice('Approach the door again')
+      }
       return
     }
-    if (t.approaching) return
-    if (this.car.speed <= 1.8 && doorClear(this.space, this.hero, this.car, t.side, this.car, true)) return
-    this.car.protectDoor(0)
+    if (stopped && doorClear(this.space, this.hero, car, t.side, { occupied: true, pair: !!pull })) return
+    // A late impact can close the door after the driver has both feet on
+    // the pavement. Don't put them back at the wheel on that last step.
+    if (pull?.grounded && this.space.fitsPerson(pull.driver(), 0, car)) {
+      this.traffic!.releaseDriver()
+      this.selectCar(car)
+    } else if (pull) this.traffic!.cancelTakeover()
+    car.protectDoor(0)
     this.transfer = null
     if (t.entering) {
-      const standing = this.safeFooting(doorPoint(this.car, t.side))
-      this.hero.place({ ...standing, yaw: this.car.yaw })
+      const standing = this.safeFooting(doorPoint(car, t.side))
+      this.hero.place({ ...standing, yaw: car.yaw })
       this.hero.active = true
       copyPose(this.state.hero, this.hero)
     }
     this.notice(t.entering ? 'Door blocked' : 'Exit blocked')
-    this.sound('doorShut')
+    this.sound('doorShut', car)
   }
   crossing(dt: number) {
-    const t = this.transfer!,
-      s = this.state
-    if (this.traffic?.leaving) {
-      const { exit } = this.traffic.leaving
-      exit.elapsed = clamp(exit.elapsed + dt / (vehicleFor(this.car).heavy ? 1.36 : 0.95), 0, 1)
-      this.hero.walk(this.viewYaw, 0, dt, Math.atan2(this.hero.x - this.car.x, this.hero.z - this.car.z))
-      if (exit.elapsed >= 1) {
-        this.traffic.finishExit((p) => this.safeFooting(p))
-        this.sound('doorShut', this.car)
-      }
-      return
-    }
+    this.checkDoor()
+    if (!this.transfer) return
+    const t = this.transfer,
+      s = this.state,
+      car = this.doorCar,
+      pull = this.traffic?.takeover
     if (t.approaching) {
-      if (this.car.speed > 1.8 || this.hero.down || this.hero.stunned || t.stalled) {
-        this.transfer = null
-        this.notice('Approach the door again')
-        return
+      if (t.detour && this.orbit <= 0) {
+        const ease = 1 - Math.exp(-dt * 6)
+        const pan = angle(t.approachYaw(this.hero, car) - this.viewYaw) * ease
+        this.viewYaw += clamp(pan, -4.8 * dt, 4.8 * dt)
+        const tilt = (t.approachPitch(this.space, car) - this.pitch) * ease
+        this.pitch += clamp(tilt, -1.85 * dt, 2.65 * dt)
       }
       t.approach(this.hero, dt)
       if (!t.approaching) {
         if (
-          !doorClear(this.space, this.hero, this.car, t.side) ||
-          distance(this.hero, doorPoint(this.car, t.side)) > 0.38
+          !doorClear(this.space, this.hero, car, t.side, { pair: !!pull }) ||
+          distance(this.hero, doorPoint(car, t.side)) > 0.38
         ) {
-          this.transfer = null
+          this.cancelApproach()
           this.notice('Door blocked')
           return
         }
-        this.sound('doorOpen')
+        this.sound('doorOpen', car)
         this.hero.active = false
-        this.car.protectDoor(t.side)
+        car.protectDoor(t.side, !!pull)
+        if (pull) {
+          this.heat(Math.max(2, s.stars))
+          this.panic(car, 8)
+        }
       }
       return
     }
-    this.checkDoor()
-    if (!this.transfer) return
-    t.elapsed += dt / (vehicleFor(this.car).heavy ? 1.64 : 1.16)
+    const heavy = vehicleFor(car).heavy
+    t.elapsed += dt / (heavy ? 1.64 : 1.16)
+    if (pull && t.elapsed >= 0.31) {
+      t.elapsed = 0.31
+      const before = pull.phase
+      pull.phase = Math.min(1, before + dt / (heavy ? 1.58 : 1.23))
+      if (before < 0.18 && pull.phase >= 0.18) this.sound('scuffle', car)
+      if (before < 0.71 && pull.phase >= 0.71) this.sound('land', pull.driver())
+      if (pull.phase === 1) {
+        this.traffic!.releaseDriver()
+        this.selectCar(car)
+      }
+    }
     if (this.orbit <= 0) {
-      const look = this.car.yaw + t.side * (t.entering ? 1 - t.seat : Math.sin(Math.PI * t.t)) * 0.98
+      // Frame both faces in profile as the driver clears the door.
+      const pivot = pull ? 0.59 + 0.39 * clamp((pull.phase - 0.48) / 0.38, 0, 1) : 0.98
+      const look = car.yaw + t.side * (t.entering ? 1 - t.seat : Math.sin(Math.PI * t.t)) * pivot
       this.viewYaw += angle(look - this.viewYaw) * (1 - Math.exp(-dt * 8))
       this.pitch += (0.16 - this.pitch) * dt * 6
     }
     if (t.elapsed < 1) return
-    this.car.protectDoor(0)
+    car.protectDoor(0)
     this.transfer = null
     this.sound('doorShut')
     if (t.entering) {
+      this.selectCar(car)
       s.driving = true
       this.hero.active = false
       if (this.orbit <= 0) this.pitch = 0.15
@@ -812,7 +828,7 @@ export class Simulation {
     choices.sort((a, b) => distance(a, origin) - distance(b, origin))
     for (const p of choices) {
       if (!this.space.canSpawn(car, p)) continue
-      if (![-1, 1].some((sign) => doorClear(this.space, this.hero, car, sign, p))) continue
+      if (![-1, 1].some((sign) => doorClear(this.space, this.hero, car, sign, { pose: p }))) continue
       return p
     }
     return null
@@ -1097,7 +1113,8 @@ export class Simulation {
     if (!s.driving) {
       const look = +keys.has('ArrowLeft') - +keys.has('ArrowRight')
       if (look) this.viewYaw += look * dt * 2.35
-      this.pitch = clamp(this.pitch + (+keys.has('ArrowDown') - +keys.has('ArrowUp')) * dt * 1.5, -0.89, 0.94)
+      const tilt = +keys.has('ArrowDown') - +keys.has('ArrowUp')
+      if (tilt || !this.transfer?.detour) this.pitch = clamp(this.pitch + tilt * dt * 1.5, -0.89, 0.94)
     }
     if (
       keys.has('KeyT') &&

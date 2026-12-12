@@ -335,6 +335,13 @@ export class Sound {
       case 'doorOpen':
         hit('unlatch', 0.68)
         break
+      case 'scuffle':
+        // A coat catches on the seat, then a shoe scrapes the sill.
+        f.burst(at, 1280, 0.31, 0.25 * level, pan, f.space, 0.09)
+        hit('frame', 0.32, 0.97, 0.045)
+        f.burst(at + 0.14, 530, 0.44, 0.36 * level, pan, f.space, 0.12)
+        hit('step3', 0.44, 0.81, 0.32)
+        break
       case 'doorShut':
         hit('slam', 0.85)
         break

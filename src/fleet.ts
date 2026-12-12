@@ -179,18 +179,21 @@ export type DriveMode = (typeof drives)[number]
 export const registration = (slot: number) => 1 + (slot % fleetCount)
 export const vehicleFor = (a: { style?: number }) => vehicles[a.style ?? 0] ?? vehicles[0]
 
-export function doorSpace(a: { style?: number }) {
+export function doorSpace(a: { style?: number }, pair = false) {
   const v = vehicleFor(a)
-  const w = 1.02 + v.doorWidth - 0.95
+  // Two people need an extra step out from the sill and an escape behind
+  // the door. The front edge of the swing stays put in both cases.
+  const w = pair ? (v.heavy ? 1.66 : 1.52) : 1.02 + v.doorWidth - 0.95
   const d = 1.68 + Math.max(0, v.doorWidth - 0.95)
+  const rear = pair ? 0.92 : 0
   const hinge = v.heavy
     ? v.seatZ - (a.style === 9 ? 0.65 : 0.605)
     : v.seatZ - (a.style === 7 || a.style === 11 ? 0.676 : 0.756)
   return {
     x: v.w / 2 + w * 0.5 - 0.02,
-    z: hinge + d * 0.405,
+    z: hinge + d * 0.405 + rear / 2,
     w,
-    d,
+    d: d + rear,
     stand: v.w / 2 + 0.51 + (v.heavy ? 0.18 : 0),
   }
 }

@@ -160,6 +160,30 @@ test('Different power, wheelbase and brake response can be felt from identical i
   )
 })
 
+test('Empty cars use the closer door and route around a blocked sill on either side of the fleet', () => {
+  for (const [style, v] of vehicles.entries()) {
+    for (const side of [-1, 1]) {
+      const space = new Physics()
+      const pose = { x: 14, z: 3, yaw: 0.63 * side }
+      const car = space.actor('dacia', pose, 0, style)
+      const hero = space.actor('hero', { ...local(car, side * (v.w / 2 + 1.25), v.doorZ), yaw: 0 })
+      const block = (sign) => space.wall({ ...local(car, sign * (v.w / 2 + 0.24), v.doorZ), w: 0.22, d: 0.22 })
+      assert.equal(Transfer.plan(space, hero, car, true)?.side, side, v.name)
+      block(side)
+      const route = Transfer.plan(space, hero, car, true)
+      assert.equal(route?.side, -side, v.name)
+      assert.ok(route.detour)
+      for (let i = 0; i < 260 && route.approaching; i++) {
+        route.approach(hero, 1 / 60)
+        space.step(1 / 60)
+      }
+      assert.ok(distance(hero, doorPoint(car, -side)) < 0.16, v.name)
+      block(-side)
+      assert.equal(Transfer.plan(space, hero, car, true), undefined)
+    }
+  }
+})
+
 test('Physical boarding and dismounts meet both sills and the driver seat in every vehicle, including tall cabs', () => {
   for (const [style, v] of vehicles.entries()) {
     const pose = { x: 4, z: -7, yaw: 0.71, style }

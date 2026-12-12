@@ -130,9 +130,9 @@ export class Actor implements Pose {
   // Reserve the combined swept volume of the door and the leaning occupant.
   // This light fixture belongs to the chassis, so pedestrians go around them
   // and a side impact can still push the whole car during the animation.
-  protectDoor(side: number) {
+  protectDoor(side: number, pair = false) {
     if (this.opening) this.body.destroyFixture(this.opening)
-    const b = doorSpace(this)
+    const b = doorSpace(this, pair)
     this.opening = side
       ? this.body.createFixture(new Rect((b.w - 0.02) / 2, b.d / 2, vec(side * b.x, b.z), 0), {
           friction: 0.15,

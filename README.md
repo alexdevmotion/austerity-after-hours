@@ -68,7 +68,8 @@ After liberation you can revisit the party, return to the streets, pirate six st
 | Arrow keys | Steer, accelerate, brake and reverse. On foot they turn and tilt the camera. |
 | Space | Jump on foot or apply the handbrake in a vehicle |
 | E | Interact, tune a frequency, pirate a relay or start a race |
-| F | Approach and enter a stopped vehicle, cancel the approach or get out. Leave room for a door to swing. |
+| F | Use the nearest clear door of an empty car or pull a stopped driver out on the left. Tap again during the approach to cancel. |
+| F while stopped | Get out. Hold ← or → with F to pick a side. |
 | Right mouse · Q | Hold to aim the fictional Pulse or toggle it on and off |
 | Left mouse or J · V | Punch, or fire while aiming · Punch while equipped |
 | R · H | Recharge the Pulse on foot or change the radio while driving · Honk |
@@ -80,7 +81,9 @@ After liberation you can revisit the party, return to the streets, pirate six st
 | P | Freeze for a photo. Orbit with the mouse and scroll to zoom. Press again to restore your original view. |
 | Esc | Back or pause. Releases the pointer. |
 
-After the opening getaway, approach a stopped traffic car and press **F**. Give the other driver space to get out. Taking a car attracts Ministry attention. Damage changes the way the car accelerates, steers and grips the road.
+After the opening getaway, press **F** beside a stopped car. If someone’s at the wheel, Ilie walks around to the left, pulls the driver out and gets in through the same door. He needs room for two people there. Opening that door draws at least two stars. [Watch the Tico at the AFI lights](docs/progress/doors/AFI-Tico.mp4).
+
+Damage changes the way the car accelerates, steers and grips the road.
 
 ![Rain and the rearview mirror in the Builders Dacia](docs/progress/blackout/47-driving.png)
 

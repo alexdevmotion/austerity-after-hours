@@ -139,12 +139,18 @@ export class Hud {
     const displayResult = result && g.canRetry
     const driveHint = displayResult
       ? 'Enter to retry. Esc to change vehicles.'
-      : !s.driving
-        ? 'F to get in. Esc to change vehicles.'
-        : 'C to change view. Esc to change vehicles.'
+      : g.transfer
+        ? g.transfer.approaching
+          ? 'Approaching the door'
+          : g.transfer.entering
+            ? 'Taking the wheel'
+            : 'Getting out'
+        : !s.driving
+          ? 'F to get in. Esc to change vehicles.'
+          : 'C to change view. Esc to change vehicles.'
     const b = g.testDrive
       ? {
-          title: vehicleFor(g.car).name,
+          title: vehicleFor(g.doorCar).name,
           hint: g.onGrid
             ? 'Accelerate to start. Hold B to check behind you.'
             : pursuit && !result
@@ -389,7 +395,8 @@ export class Hud {
     else if (g.plan.tracking && !s.upstairs && !g.action.aiming) help = '<kbd>X</kbd> Clear GPS'
     else if (s.driving) {
       if (s.integrity < 94 && g.car.speed < 1.6) help = '<kbd>T</kbd> Hold to repair'
-      else if (Math.abs(g.speed) < 1.8 && !g.onTask) help = '<kbd>↑ ← ↓ →</kbd> Drive &nbsp; <kbd>F</kbd> Exit'
+      else if (Math.abs(g.speed) < 1.8 && !g.onTask)
+        help = '<kbd>↑ ↓</kbd> Drive &nbsp; <kbd>F</kbd> Exit &nbsp; <kbd>← →</kbd> + <kbd>F</kbd> Choose side'
       else if (g.testDrive && g.time < 12) help = '<kbd>Space</kbd> Handbrake'
     } else if (g.action.aiming) {
       help = '<kbd>' + (locked ? 'LMB' : 'J') + '</kbd> Shoot &nbsp; <kbd>R</kbd> Recharge'

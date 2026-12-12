@@ -281,6 +281,17 @@ test('Taxi fares stand on real bodies, cannot enter through a blocked door and b
   assert.equal(p.cab.seated, 0)
   assert.equal(p.ride.index, 1)
   assert.equal(g.car.opening, null)
+  // Even an explicit request to slide across the cabin may not pass
+  // through a seated passenger.
+  const wall = g.space.wall({ ...doorPoint(g.car, -1), w: 0.52, d: 0.52 })
+  g.vehicle(new Set(['ArrowRight']))
+  assert.equal(g.transfer, null)
+  assert.equal(p.cab.seated, 0)
+  wall.active = false
+  g.vehicle(new Set(['ArrowRight']))
+  assert.equal(g.transfer.side, -1)
+  step(75)
+  assert.ok(!g.state.driving && !p.ride)
   p.cancel('Cancelled')
   assert(!p.cab.busy)
   assert(p.cab.fares.every((a) => !a.active))
