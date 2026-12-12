@@ -63,3 +63,23 @@ The central road to the north ends at the Palace stairs. Walk both flights and t
 | The map with a trail pinned | Following the route in the standalone file |
 | --- | --- |
 | ![The map with a trail pinned](21-trail-gps.png) | ![Following the route in the standalone file](22-aro.png) |
+
+## Live drive
+
+These are screenshots of the first public outskirts release using ordinary browser controls. From **Street Jobs** choose **5** for the Porsche. The rally car faces east. Continue past the first turn to reach the railway.
+
+| ARO 244 at AFI | The patrol catches up to the stalled Porsche |
+| --- | --- |
+| ![ARO cockpit in the rain](23-cockpit.png) | ![A tree down in the street and an officer at the car](24-stop.png) |
+
+| Looking back at the train from Triaj | The same car after the tow |
+| --- | --- |
+| ![Reeds and a moving train](25-triaj.png) | ![The Porsche back on the bank](26-recovery.png) |
+
+## Backing into Lunca de Sud
+
+In the standalone game, choose **Garage → ARO 244 → Sunset**. Hold **B** to look back and **↓** to reverse straight out of the city. When the rear wheels enter the water, switch to **↑** to make it out under your own power.
+
+| The prompt accounts for the direction of the car | Back on the track without a tow |
+| --- | --- |
+| ![ARO reversing into reeds](27-bank.png) | ![ARO leaving the bank under its own power](28-shore.png) |

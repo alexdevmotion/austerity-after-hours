@@ -17,7 +17,13 @@ The Marginea orașului checks used Node 24 and geometry exported by a local Chro
 - Reloading all 13 campaign snapshots retained story order, health, vehicle state, alert level, signal and floor. The two free-roam snapshots cover the celebration and the return downstairs.
 - The [city survey](city.md#check-the-routes) checked 4,640 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives, six radio kiosks, five jobs, eight tapes and the projection booth. It also checked all 110 vehicle and quick-start pairings and 88 combinations of vehicle and taxi stop.
 - Over 180 simulated seconds beside AFI, an average of 15.8 of 21 cars were moving. A second 180-second run on the tram corridor averaged 15.4. The drivers stopped 126 and 123 times respectively. Both runs had zero red-light entries or collisions with traffic, pedestrians or fixed obstacles. The tram run recorded one contact with a loose prop.
-- `npm test` passed 204 tests and 12 skinned character checks, including controls, active drivers, police, props, archive recovery, the projector, the Palace stairs and the projection volume.
+- `npm test` passed 205 tests and 12 skinned character checks, including controls, active drivers, police, props, archive recovery, the projector, the Palace stairs and the projection volume.
+
+## Live checks on the first outskirts build
+
+- On the public build at `baf1d7b`, a fresh campaign captured the mouse, released it with the map open, accepted and cleared a trail pin, and resumed after a Garage drive. A Porsche leaving the rally start reached 207 km/h, broke roadside scenery, stalled against a shop and attracted patrols on foot. After repair it reached Triaj and backed into the water. The tow returned the car to the bank with the campaign checkpoint intact. The [live screenshots](progress/fringe/#live-drive) show this session.
+- Backing in exposed an incorrect steering hint. The subsequent fix samples the bank ahead and behind the car before suggesting a direction. The tests drive out of the shallows in both gears and check the prompt on a sideways slide. In the [offline retest](progress/fringe/#backing-into-lunca-de-sud) an ARO reversed from AFI into the southern reservoir. The prompt said to drive forward. Following it got the car back on the track without a tow, with no HTTP requests or WebGL errors.
+- A separate headless Chrome 158 run on an M4 Max used hardware ANGLE Metal at 1512 × 900, DPR 1 and Balanced. The ARO pursuit ran at 60 FPS over 7.016 s outside and 3.017 s in the cockpit, with 16.7 ms p95 animation frame intervals in both views. The exterior run accelerated to 67 km/h in 2.496 s. The cockpit sample was nearly stationary and excluded the first 414 ms of the transition. These short samples do not establish Retina or sustained performance.
 
 ## Planul cincinal
 

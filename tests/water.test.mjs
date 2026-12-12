@@ -99,11 +99,36 @@ test('A quick reverse can drive out of the shallows before a tow starts', () => 
     for (const e of g.space.water.events) {
       assert.equal(e.type, 'enter')
       assert.equal(entry, -1)
+      assert.match(g.toast, /Reverse to shore/)
       entry = i
     }
   }
   assert.ok(entry > 0 && max > 0.3 && g.wading === 0 && g.car.z > z)
   assert.ok(g.state.driving && g.speed < 0 && g.state.integrity === 100)
+})
+
+test('A reversing driver can follow the water prompt forward, while a sideways slide calls for a turn', () => {
+  const x = 50,
+    z = riverZ(x) + 19.95
+  const g = play(),
+    forward = new Set(['ArrowUp'])
+  drive(g, { x, z, yaw: Math.PI }, -10)
+  let entry = -1
+  for (let i = 0; i < 180; i++) {
+    g.step(entry >= 0 && i - entry > 8 ? forward : idle, dt)
+    for (const ev of g.space.water.events) {
+      assert.equal(ev.type, 'enter')
+      assert.match(g.toast, /Drive forward to shore/)
+      entry = i
+    }
+  }
+  assert.ok(entry > 0 && g.speed > 0 && g.hero.active === false && !g.wading && g.car.z > z)
+  const slide = play()
+  drive(slide, { x, z: riverZ(x) + halfChannel + 0.035, yaw: Math.PI / 2 }, 0)
+  slide.car.body.setLinearVelocity({ x: 0, y: -11 })
+  slide.step(idle, dt)
+  assert.equal(slide.space.water.events[0]?.type, 'enter')
+  assert.match(slide.toast, /Turn toward shore/)
 })
 
 test('The river is fordable on foot. Open water returns the walker to the local shore, with their progress.', () => {

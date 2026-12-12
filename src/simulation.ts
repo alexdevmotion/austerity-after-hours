@@ -1171,7 +1171,12 @@ export class Simulation {
           })
         if (driver) {
           this.shake = Math.max(this.shake, Math.min(0.2, speed * 0.005))
-          this.notice('Deep water   /   Reverse to shore', 2.4)
+          // A car can back in or slide sideways. Sample the bank along its axis.
+          const nose = forward(a.yaw, 1)
+          const slope = waterDepth(a.x + nose.x, a.z + nose.z) - waterDepth(a.x - nose.x, a.z - nose.z)
+          const escape =
+            slope > 0.6 ? 'Reverse to shore' : slope < -0.6 ? 'Drive forward to shore' : 'Turn toward shore'
+          this.notice('Deep water   /   ' + escape, 2.4)
         } else if (a === this.hero && waterDepth(at.x, at.z) > 0 && Math.max(Math.abs(at.x), Math.abs(at.z)) > 411)
           this.notice('Floodplain   /   Turn inland', 2.6)
       } else if (driver || a === this.hero) {
