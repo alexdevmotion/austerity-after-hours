@@ -1,0 +1,280 @@
+#hud {
+  pointer-events: none;
+  --edge: 3.3vmin;
+  font-size: clamp(13px, 1.9vh, 23px);
+  text-shadow:
+    0 2px 6px #0e0920,
+    0 1px 2px #100920;
+}
+#hud:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #10091b55, transparent 24%, transparent 78%, #10091b66);
+}
+#hud .caps {
+  text-transform: uppercase;
+  font:
+    800 0.78em Barlow,
+    sans-serif;
+  letter-spacing: 0.13em;
+}
+#mission,
+#crisis,
+#nav,
+#dash,
+#prompt,
+#dialogue,
+#toast,
+#marker,
+#victory,
+#tuner {
+  position: absolute;
+}
+#mission {
+  left: var(--edge);
+  top: var(--edge);
+  padding: 0.5em 2em 0.62em 1em;
+  border-left: 0.23em solid var(--gold);
+  background: linear-gradient(90deg, #130e23d9, #130e2388 70%, transparent);
+}
+#act,
+#speaker {
+  color: var(--gold);
+}
+#mission h2 {
+  font-size: 2em;
+  margin: 0.1em 0 0.22em;
+  letter-spacing: 0;
+}
+#mission p {
+  font-size: 0.96em;
+}
+#crisis {
+  right: var(--edge);
+  top: var(--edge);
+  text-align: right;
+}
+#stars {
+  font-size: 1.75em;
+  letter-spacing: 0.08em;
+  line-height: 1.12;
+  color: #fff4d577;
+  -webkit-text-stroke: 0.04em #170c21;
+}
+#stars b {
+  color: var(--red);
+}
+#nav {
+  left: var(--edge);
+  bottom: var(--edge);
+  text-align: center;
+}
+#radar {
+  display: block;
+  width: clamp(130px, 21.5vmin, 255px);
+  aspect-ratio: 1;
+  border: 3px solid #fff9e6d9;
+  border-radius: 50%;
+  box-shadow: 0 3px 20px #100921aa;
+  margin: 0.5em auto;
+}
+#district {
+  font: 400 1.65em/0.98 var(--brush);
+  transform: rotate(-4deg);
+  margin-bottom: 0.24em;
+}
+#dash {
+  text-align: right;
+  right: var(--edge);
+  bottom: var(--edge);
+}
+#speed {
+  font: 900 4.65em/0.9 var(--big);
+  letter-spacing: -0.03em;
+  transform: skewX(-9deg);
+}
+#speed small {
+  font: 700 0.23em var(--big);
+  letter-spacing: 0.045em;
+  padding-left: 0.3em;
+}
+#carHealth,
+#alert {
+  background: #1b112cc9;
+  height: 0.32em;
+  margin: 0.46em 0;
+  overflow: hidden;
+  transform: skewX(-12deg);
+}
+#carHealth b,
+#alert b {
+  display: block;
+  height: 100%;
+  background: var(--cyan);
+  transform-origin: left;
+}
+#alert b {
+  background: var(--red);
+}
+#help {
+  line-height: 2;
+  text-align: right;
+}
+#help kbd {
+  margin-left: 0.5em;
+}
+#dialogue,
+#prompt,
+#toast,
+#victory,
+#tuner {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+#dialogue {
+  bottom: 3.2vh;
+  max-width: 53vw;
+  font-size: 1.07em;
+  background: #110d20d9;
+  padding: 0.66em 1.1em;
+  font-weight: 600;
+  line-height: 1.3;
+}
+#speaker {
+  display: block;
+  margin: 0 0 0.25em;
+}
+#prompt,
+#toast {
+  font-weight: 800;
+  line-height: 1.4;
+  padding: 0.53em 1em;
+  background: var(--ink);
+  border-bottom: 3px solid var(--gold);
+  bottom: 24%;
+  width: max-content;
+}
+#toast {
+  top: 18%;
+  bottom: auto;
+  border-color: var(--cyan);
+}
+#marker {
+  transform: translate(-50%, -100%);
+  color: var(--gold);
+  text-align: center;
+  filter: drop-shadow(0 1px 3px #140b20);
+  font-weight: 800;
+}
+#marker i {
+  display: block;
+  width: 1em;
+  height: 1em;
+  margin: 0.34em auto;
+  transform: rotate(45deg);
+  border: 0.22em solid currentColor;
+  background: #1a1025b3;
+}
+#victory {
+  top: 19%;
+  transform: translateX(-50%) rotate(-5deg);
+  width: 100%;
+  font: 400 7vw/1 var(--brush);
+  color: var(--gold);
+  text-shadow:
+    0 0.06em #98144a,
+    0 0 0.35em #180c24;
+}
+#victory small {
+  display: block;
+  color: white;
+  text-transform: uppercase;
+  font: 900 0.5em var(--big);
+  letter-spacing: 0.03em;
+}
+#map {
+  position: absolute;
+  inset: 0;
+  background: #100b1ded;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4vw;
+  pointer-events: auto;
+}
+#map canvas {
+  width: min(87vh, 61vw);
+  height: min(87vh, 61vw);
+  cursor: crosshair;
+  outline: 1px solid #ffffff25;
+}
+#map aside {
+  width: 26vw;
+  line-height: 1.55;
+}
+#map h2 {
+  font-size: 5.7vw;
+  margin-bottom: 0.1em;
+}
+#map p {
+  margin: 1.2em 0;
+}
+#map strong {
+  color: var(--gold);
+}
+#map em {
+  color: var(--cyan);
+  font-style: normal;
+}
+#map hr {
+  border: 0;
+  border-bottom: 1px solid #fff4;
+}
+#tuner {
+  top: 35%;
+  width: min(560px, 68vw);
+  padding: 2em;
+  background: #130d24f7;
+  border-top: 4px solid var(--red);
+}
+#tuner h2 {
+  font-size: 2.55em;
+  margin-bottom: 0.3em;
+}
+#band {
+  position: relative;
+  background: repeating-linear-gradient(90deg, #ffffff22 0 2px, transparent 2px 2.5%);
+  height: 3em;
+  margin: 1.2em 0;
+  border-bottom: 2px solid #fff3;
+}
+#band i,
+#band b {
+  position: absolute;
+  height: 100%;
+  transform: translateX(-50%);
+}
+#band i {
+  background: #58ffcd66;
+  border: 2px solid var(--cyan);
+  width: 17%;
+}
+#band b {
+  background: var(--gold);
+  width: 4px;
+}
+
+#hud.celebrate :is(#mission, #nav, #crisis, #dash, #prompt, #toast) {
+  display: none;
+}
+#victory:not([hidden]) {
+  animation: victory 0.48s cubic-bezier(0.16, 0.88, 0.18, 1.28) both;
+}
+@keyframes victory {
+  from {
+    transform: translateX(-50%) rotate(-12deg) scale(1.48);
+    opacity: 0;
+  }
+}

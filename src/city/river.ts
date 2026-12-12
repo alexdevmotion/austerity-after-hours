@@ -1,0 +1,246 @@
+import * as T from 'three'
+import { grass, random, shop } from './atlas'
+import { Batch, type Vec } from './batch'
+import { bench, tree } from './street'
+import { channelWidth, halfChannel, riverZ } from './riverPath'
+import type { Box } from '../world'
+
+const cream = 0xffc997,
+  violet = 0x423448,
+  brass = 0xb37854
+const blue = 0x46d1ff,
+  rose = 0xff498a
+
+function deck(g: Batch, x: number, z: number, direction: number, end: boolean) {
+  const central = Math.round(x / 100) % 2 === 0
+  const accent = central ? rose : blue
+  const stone = 0xd4a08b
+  g.frame(x, z, (direction * Math.PI) / 2)
+  g.box(0, 0.22, 0, 35, 0.43, 0.76, stone)
+  g.box(0, 1.15, 0, 35, 0.14, 0.24, violet)
+  for (let k = -8; k <= 8; k++) {
+    g.box(k * 2, 0.75, 0, 0.13, 0.85, 0.13, violet)
+    g.box(k * 2, 1.28, 0, 0.2, 0.18, 0.2, cream)
+  }
+  g.box(0, 0.45, 0.38, 35, 0.065, 0.065, accent)
+  for (const sign of [-1, 1]) {
+    const u = sign * 17
+    g.box(u, 0.89, 0, 1.07, 1.78, 0.89, stone)
+    g.box(u, 1.83, 0, 1.22, 0.21, 1.06, cream)
+    g.box(u, 2.8, 0, 0.25, 2, 0.25, brass)
+    g.box(u, 4.07, 0, 0.58, 0.86, 0.58, 0xffe6a3)
+    g.box(u, 4.55, 0, 0.76, 0.13, 0.76, violet)
+  }
+  if (end) return
+  const color = central ? 0x8e3542 : 0x33617b
+  const height = central ? 11 : 6
+  const peak = (u: number) => 0.72 + height * (1 - (u / 16) ** 2)
+  for (let k = -8; k < 8; k++) {
+    const u = k * 2,
+      a = peak(u),
+      b = peak(u + 2)
+    for (const offset of [-0.26, 0.26]) {
+      g.strut([u, a, offset], [u + 2, b, offset], 0.23, color)
+      g.strut([u, a + 0.2, offset], [u + 2, b + 0.2, offset], 0.047, accent)
+    }
+    if (k > -8) {
+      g.strut([u, 1.22, 0], [u, a, 0], 0.052, violet)
+      g.box(u, a, 0, 0.16, 0.3, 0.81, cream, true)
+    }
+  }
+}
+
+function light(g: Batch, x: number, z: number) {
+  g.frame(x, z)
+  g.box(0, 0.44, 0, 0.42, 0.88, 0.42, violet)
+  g.box(0, 2.13, 0, 0.14, 4.25, 0.14, violet)
+  g.box(0, 3.63, 0, 1.63, 0.12, 0.13, brass)
+  for (const k of [-1, 0, 1]) {
+    const y = k === 0 ? 4.59 : 4
+    g.box(k * 0.68, y, 0, 0.42, 0.68, 0.42, 0xffe7a9, true)
+    g.box(k * 0.68, y + 0.37, 0, 0.56, 0.11, 0.57, violet)
+  }
+  g.pool(0, 0, 7, 7, 0xa05132)
+}
+
+function coffee(g: Batch, solids: Box[], x: number, z: number, side: number, i: number) {
+  g.frame(x, z, side > 0 ? Math.PI : 0)
+  solids.push({ x, z, w: 6.8, d: 3.6 })
+  g.box(0, 1.57, 0, 6.8, 3.14, 3.6, violet)
+  g.panel(0, 1.55, 1.81, 6.7, 3.1, shop(i))
+  g.box(0, 3.23, 0.6, 7.3, 0.27, 5.2, 0x9c3e51, true)
+  g.box(0, 3.21, 3.22, 7.25, 0.12, 0.08, 0xff815b)
+  for (const x of [-3.23, 3.23]) g.box(x, 1.55, 2.92, 0.09, 3.1, 0.09, brass)
+  g.pool(0, 2.8, 11, 6, 0x854433)
+}
+
+const basins = [-250, -50, 50, 250]
+export function waterfront(g: Batch, solids: Box[], cx: number) {
+  const rng = random(12659 + cx)
+  const left = cx - channelWidth / 2
+  const slices = 12,
+    length = channelWidth / slices
+  for (const side of [-1, 1]) {
+    const bridge = cx + side * 50
+    deck(g, cx + (side * channelWidth) / 2, riverZ(bridge), -side, Math.abs(bridge) === 400)
+  }
+  for (let k = 0; k < slices; k++) {
+    const x = left + k * length,
+      z = riverZ(x),
+      end = riverZ(x + length)
+    solids.push({ x: x + length / 2, z: (z + end) / 2, w: length, d: 2 * halfChannel + 0.4 + Math.abs(z - end) })
+    for (const side of [-1, 1]) {
+      const start = z + side * halfChannel,
+        stop = end + side * halfChannel
+      g.frame()
+      g.strut([x, 0.21, start], [x + length, 0.21, stop], 0.21, 0xb78783)
+      g.strut([x, 0.91, start], [x + length, 0.91, stop], 0.058, brass)
+      g.strut([x, 0.54, start], [x + length, 0.54, stop], 0.036, violet)
+      g.box(x, 0.55, start, 0.3, 1.12, 0.3, violet)
+      g.box(x, 1.18, start, 0.39, 0.18, 0.39, k % 2 ? cream : blue)
+      for (let j = 1; j <= 4; j++)
+        g.box(x + j * 1.25, 0.63, start + ((stop - start) * j) / 5, 0.047, 0.56, 0.047, violet)
+      const inner = side * 5.8,
+        outer = side * 9.75
+      if (k !== 5 && k !== 6) {
+        g.quad(
+          [x, 0.012, start + inner],
+          [x + length, 0.012, stop + inner],
+          [x + length, 0.012, stop + outer],
+          [x, 0.012, start + outer],
+          0xffffdd,
+          grass
+        )
+        g.strut([x, 0.09, start + inner], [x + length, 0.09, stop + inner], 0.08, 0xcba688)
+      }
+      if (k % 3 === 1) light(g, x, start + side * 0.94)
+      if (k % 2 === 0 && k !== 6) {
+        tree(g, rng, x + 1.4, start + side * 7.49)
+        bench(g, x + 1.4, start + side * 5.12, side > 0 ? Math.PI : 0)
+      }
+    }
+  }
+  if (cx === 50 || cx === 250 || cx === -150) {
+    const x = cx - 50
+    g.frame(x, riverZ(x))
+    for (const z of [-6, 0, 6]) {
+      const y = 0.72 + 11 * (1 - (z / 16) ** 2)
+      g.box(0, y, z, 25.25, 0.31, 0.46, 0x80364b, true)
+      g.box(0, y - 0.18, z, 24.9, 0.044, 0.08, 0xffc36e, true)
+      for (const d of [-1, 1]) g.strut([12.5 * d, y - 2.7, z], [8.8 * d, y, z], 0.12, 0x80364b)
+    }
+  }
+  const side = Math.sin(cx * 0.025) < 0 ? 1 : -1
+  coffee(g, solids, cx, riverZ(cx) + side * (halfChannel + 8.2), side, basins.includes(cx) ? 8 : 11)
+}
+
+const waterShader = /* glsl */ `
+uniform float clock;
+varying vec3 world;
+varying vec2 bank;
+float hash(vec2 p){return fract(sin(dot(mod(p,512.),vec2(119.1,73.7)))*14971.37);}
+float noise(vec2 p) {
+  vec2 i=floor(p),f=fract(p);
+  f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+void main() {
+  vec2 p=world.xz;
+  float t=clock;
+  vec3 ray=normalize(world-cameraPosition);
+  float rough=noise(vec2(p.x*1.6-t,p.y*7.+t*.55))-.5;
+  float wave=noise(vec2(p.x*.51+t*.47,p.y*3.-t*.27))-.5;
+  float ripple=rough*.55+wave;
+  float v=clamp(1.+ray.y,0.,1.);
+  vec3 col=mix(vec3(.008,.04,.074),vec3(.024,.135,.205),v+ripple*.5);
+  float glint=clamp(dot(ray,normalize(vec3(-.055,-.186,-1.)))+.058*ripple,0.,1.);
+  col+=vec3(1.,.34,.16)*pow(glint,57.)*.65;
+  col+=vec3(.94,.4,.21)*pow(glint,145.)*.81;
+  float edge=1.-abs(bank.y);
+  float lamps=abs(mod(bank.x+3.125+ripple*(2.+edge*7.),18.75)-9.375);
+  col+=vec3(1.,.47,.15)*exp(-lamps*1.25-edge*3.)*(ripple+.58);
+  float fountain=min(abs(abs(p.x)-50.),abs(abs(p.x)-250.));
+  float d=length(vec2(fountain,bank.y*17.));
+  col+=vec3(.115,.23,.47)*(1.+sin(d*3.-5.*t+ripple*4.))*(1.-smoothstep(3.,11.,d));
+  col*=.55+.45*smoothstep(0.,.17,edge);
+  col=mix(col,vec3(.84,.226,.277),smoothstep(65.,308.,length(world-cameraPosition)));
+  gl_FragColor=vec4(col,.68);
+  #include <colorspace_fragment>
+}
+`
+
+// A translucent, moving highlight layer preserves the boulevard's planar reflections.
+export function riverScene(scene: T.Scene) {
+  const clock = { value: 0 }
+  const water = new Batch()
+  for (let cx = -350; cx < 400; cx += 100) {
+    for (let i = 0; i < 12; i++) {
+      const a = cx - channelWidth / 2 + (i * channelWidth) / 12,
+        b = a + channelWidth / 12
+      const pt = (x: number, side: number): Vec => [x, 0.06, riverZ(x) + halfChannel * side]
+      water.quad(pt(a, -1), pt(b, -1), pt(b, 1), pt(a, 1), 0xffffff, [0, 0, 4096, 4096])
+    }
+  }
+  const surface = water.emit(
+    scene,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: T.DoubleSide,
+      forceSinglePass: true,
+      uniforms: { clock },
+      vertexShader: `varying vec3 world; varying vec2 bank;
+    void main() {
+      world=position;
+      bank=vec2(mod(position.x+400.,100.)-12.5,uv.y*2.-1.);
+      gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+    }`,
+      fragmentShader: waterShader,
+    }),
+    'Dâmbovița'
+  )
+  surface.renderOrder = -1
+  const points: number[] = [],
+    params: number[] = []
+  const rng = random(1990)
+  for (const x of basins)
+    for (let jet = 0; jet < 22; jet++) {
+      const theta = (jet * Math.PI) / 9
+      for (let n = 0; n < 82; n++) {
+        points.push(x, 0, riverZ(x))
+        params.push(theta, jet < 18 ? 1 : 0, (n + rng()) / 82, rng() - 0.5)
+      }
+    }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+  geo.setAttribute('jet', new T.Float32BufferAttribute(params, 4))
+  const jets = new T.Points(
+    geo,
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      uniforms: { clock },
+      vertexShader: `attribute vec4 jet; uniform float clock; varying vec3 tint; varying float opacity;
+    void main(){
+      float t=fract(jet.z+clock*(.48+jet.y*.18));
+      float a=jet.x+jet.w*t*.18;
+      float h=(1.-jet.y)*5.+4.2+1.6*sin(clock*1.9+a*3.+position.x*.1);
+      float r=mix(.18+jet.w*t,1.3+6.*t,jet.y);
+      vec3 p=position+vec3(r*cos(a),.12+4.*h*t*(1.-t)+jet.w*t*.56,r*sin(a));
+      tint=mix(vec3(.18,.69,1.),vec3(1.,.18,.48),.5+.5*sin(a*2.+clock+position.x));
+      vec4 view=viewMatrix*vec4(p,1.);
+      gl_Position=projectionMatrix*view;
+      gl_PointSize=clamp((156.+178.*t)/max(.4,-view.z),1.,16.);
+      opacity=(1.-smoothstep(55.,185.,-view.z))*.42;
+    }`,
+      fragmentShader: `varying vec3 tint; varying float opacity;
+      void main(){float r=distance(gl_PointCoord,vec2(.5));gl_FragColor=vec4(tint,opacity*(1.-smoothstep(.0,.5,r)));}`,
+    })
+  )
+  jets.name = 'Fântânile'
+  scene.add(jets)
+  return (time: number) => {
+    clock.value = time
+  }
+}

@@ -1,0 +1,297 @@
+@import '@fontsource/barlow-condensed/latin-900.css';
+@import '@fontsource/barlow-condensed/latin-ext-900.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-ext-700.css';
+@import '@fontsource/permanent-marker/latin-400.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-ext-600.css';
+@import '@fontsource/barlow/latin-800.css';
+@import '@fontsource/barlow/latin-ext-800.css';
+:root {
+  --gold: #ffda4b;
+  --red: #ff385e;
+  --cyan: #5bfbd5;
+  --ink: #120e21;
+  --cream: #fff6e2;
+  --big: 'Barlow Condensed', sans-serif;
+  --brush: 'Permanent Marker', cursive;
+  font:
+    600 16px Barlow,
+    sans-serif;
+  color: var(--cream);
+  background: #100d1c;
+}
+* {
+  box-sizing: border-box;
+  user-select: none;
+}
+[hidden] {
+  display: none !important;
+}
+body,
+h1,
+h2,
+p {
+  margin: 0;
+}
+body {
+  overflow: hidden;
+}
+#world,
+#grade,
+#menu,
+#hud {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#grade {
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, transparent 54%, #16011e48 100%);
+  box-shadow: inset 0 0 3vw #19083033;
+}
+#menu {
+  background:
+    linear-gradient(90deg, #09081a99 0%, #09081a33 34%, transparent 55%),
+    linear-gradient(transparent 77%, #10091c99),
+    url(/after-hours.png) 61% 50% / cover no-repeat;
+  --pad: 6vw;
+}
+#menu.paused {
+  background: linear-gradient(90deg, #0d091def, #0d091dab 42%, #0d091d52);
+  backdrop-filter: blur(8px);
+}
+.menu-body {
+  position: absolute;
+  left: var(--pad);
+  top: 49%;
+  transform: translateY(-50%);
+}
+h1 {
+  font: 900 min(10.65vw, 18vh) / 0.8 var(--big);
+  letter-spacing: -0.043em;
+  text-transform: uppercase;
+  transform: rotate(-5deg) skewX(-9deg);
+  width: max-content;
+  margin: 0 0 10vh -0.02em;
+  color: var(--cream);
+  text-shadow:
+    0 0.024em 0 #251225,
+    0 0.05em 0 #141124;
+}
+h1 em {
+  display: block;
+  color: var(--red);
+  font: 400 0.48em/.98 var(--brush);
+  text-transform: none;
+  text-align: right;
+  letter-spacing: -0.065em;
+  transform: rotate(-3deg) translate(0.1em, -0.08em);
+  text-shadow:
+    0.04em 0.04em 0 #1c1027,
+    0.06em 0.06em 0 #1c1027;
+}
+h1 em:after {
+  content: '';
+  position: absolute;
+  bottom: -0.17em;
+  right: 0.05em;
+  width: 92%;
+  height: 0.18em;
+  background: currentColor;
+  clip-path: polygon(0 63%, 26% 25%, 74% 0, 100% 25%, 93% 33%, 100% 55%, 43% 46%, 5% 100%, 9% 74%);
+}
+nav,
+#panel section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.15vh;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  text-transform: uppercase;
+  font: 700 clamp(20px, 3.55vh, 42px) / 1 var(--big);
+  letter-spacing: 0.015em;
+  text-align: left;
+  outline-offset: 4px;
+  padding: 0.26em 0.7em;
+  position: relative;
+  isolation: isolate;
+}
+button.primary,
+button:hover,
+button:focus-visible {
+  color: var(--ink);
+  outline: none;
+}
+button:is(.primary, :hover, :focus-visible):before {
+  content: '';
+  position: absolute;
+  inset: 0 -0.18em;
+  background: var(--gold);
+  z-index: -1;
+  transform: skew(-10deg);
+  clip-path: polygon(0 4%, 100% 0, 99% 94%, 0 100%);
+}
+button.primary {
+  font-weight: 900;
+  padding: 0.36em 0.74em;
+  font-size: clamp(24px, 4.55vh, 56px);
+  margin-bottom: 0.8vh;
+}
+button.primary:after {
+  content: '➜';
+  font: 800 0.69em/1 sans-serif;
+  margin-left: 2.6em;
+  vertical-align: 13%;
+}
+button:disabled {
+  cursor: wait;
+}
+#chapter {
+  position: absolute;
+  bottom: 5vh;
+  right: 4vw;
+  text-align: right;
+  font: 900 clamp(20px, 3.8vh, 44px) / 0.91 var(--big);
+  text-transform: uppercase;
+  transform: skewX(-9deg);
+  text-shadow: 0 2px 6px #080718;
+}
+#chapter span {
+  color: var(--red);
+}
+.location,
+footer {
+  position: absolute;
+  left: var(--pad);
+  display: flex;
+  align-items: center;
+  text-transform: uppercase;
+  font-size: clamp(11px, 1.55vh, 20px);
+  font-weight: 800;
+}
+.location {
+  top: 5.5vh;
+  letter-spacing: 0.19em;
+}
+.location i {
+  width: 1.2em;
+  height: 1.2em;
+  clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 59%, 81% 96%, 50% 73%, 19% 96%, 31% 59%, 0 36%, 38% 36%);
+  background: var(--red);
+  margin-right: 0.72em;
+}
+footer {
+  bottom: 5vh;
+  gap: 1.6em;
+  letter-spacing: 0.1em;
+  color: #e5dfef;
+}
+kbd {
+  display: inline-block;
+  text-align: center;
+  min-width: 1.75em;
+  border-radius: 4px;
+  padding: 0.16em 0.35em;
+  font:
+    800 0.94em Barlow,
+    sans-serif;
+  color: #16122b;
+  background: var(--cream);
+  margin: 0 0.2em;
+  text-transform: uppercase;
+}
+#panel {
+  background: #100b20ef;
+  border-left: 4px solid var(--red);
+  padding: 3vh 3vw;
+  width: min(520px, 86vw);
+  max-height: 73vh;
+  overflow: auto;
+}
+h2 {
+  font: 900 clamp(34px, 6.6vh, 80px) / 1 var(--big);
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  margin-bottom: 3vh;
+}
+#panel section {
+  margin-bottom: 3vh;
+  font-size: clamp(14px, 2.1vh, 22px);
+}
+#panel button {
+  font-size: clamp(18px, 3.1vh, 31px);
+}
+#panel p {
+  line-height: 1.36;
+}
+#panel section div {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+}
+@media (max-aspect-ratio: 5/4) {
+  #menu {
+    background-position: 66% center;
+  }
+  .menu-body {
+    top: 55%;
+  }
+  h1 {
+    font-size: 14vw;
+  }
+  #chapter {
+    display: none;
+  }
+}
+#intro {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 46%, #0b0615bc 89%);
+  border-block: 7vh solid #0b0813;
+  pointer-events: none;
+}
+#intro div {
+  position: absolute;
+  bottom: 8%;
+  left: 5%;
+  font: 400 7vw/1 var(--brush);
+  transform: rotate(-3deg);
+  text-shadow: 0 6px 12px #160625;
+}
+#intro small,
+#intro b {
+  display: block;
+  color: var(--gold);
+  text-transform: uppercase;
+  font:
+    800 clamp(12px, 1.3vw, 24px) / 1 Barlow,
+    sans-serif;
+  letter-spacing: 0.14em;
+}
+#intro p {
+  font:
+    600 clamp(14px, 1.45vw, 32px) / 1.35 Barlow,
+    sans-serif;
+  transform: rotate(3deg);
+  margin: 1em 0;
+}
+#intro b {
+  color: #ebe7ed;
+  position: absolute;
+  bottom: -4.6vh;
+  right: 4%;
+  font-size: clamp(11px, 1.5vh, 16px);
+}
+nav:has(button:not(.primary):is(:hover, :focus-visible)) .primary {
+  color: inherit;
+}
+nav:has(button:not(.primary):is(:hover, :focus-visible)) .primary:before {
+  display: none;
+}
