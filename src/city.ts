@@ -1,5 +1,8 @@
 import * as T from 'three'
-import { paintAtlas, random, screenMap, penumbra } from './city/atlas'
+import { paintAtlas, random, screenMap, penumbra, facade, blank } from './city/atlas'
+import { occupation, type Fire } from './city/occupation'
+import { printAtlas } from './city/posters'
+import { gusts, makeWeatheredMaterial } from './city/surfaces'
 import { Batch, pigment } from './city/batch'
 import { campus, glazing } from './city/cotroceni'
 import { block } from './city/blocks'
@@ -8,15 +11,37 @@ import { riverScene, waterfront } from './city/river'
 import { trafficLights, tree, trolley, verge } from './city/street'
 import type { Box } from './world'
 
+// The fog conceals all window detail at the far end of a boulevard. Keep
+// silhouettes there with one roof and four textured quads per building.
+function silhouette(scene: T.Scene, material: T.Material, boxes: Box[]) {
+  const g = new Batch()
+  for (const { x, z, w, d, height } of boxes) {
+    if (!height || height < 8 || Math.min(w, d) < 12) continue
+    for (let i = 0; i < 4; i++) {
+      const wide = i % 2 ? d : w
+      const tile = facade((Math.abs(Math.floor(x + z)) + i) % 10)
+      g.frame(x, z, (i * Math.PI) / 2)
+      g.panel(0, height / 2, (i % 2 ? w : d) / 2, wide, height, tile, 0x897e70)
+    }
+    const a = w / 2,
+      b = d / 2
+    g.frame(x, z)
+    g.quad([-a, height, b], [a, height, b], [a, height, -b], [-a, height, -b], 0x383938, blank)
+  }
+  if (!g.count) return null
+  const mesh = g.emit(scene, material, 'Distant street')
+  mesh.visible = false
+  return mesh
+}
+
 export function createCity(scene: T.Scene) {
   const solids: Box[] = []
-  const material = new T.MeshBasicMaterial({
-    map: paintAtlas(),
-    vertexColors: true,
-    side: T.DoubleSide,
-    alphaTest: 0.39,
-    alphaToCoverage: true,
-  })
+  const fires: Fire[] = []
+  const clutter = makeWeatheredMaterial(printAtlas())
+  const districts: { x: number; z: number; main: T.Mesh; distant: T.Mesh | null; debris: T.Mesh }[] = []
+  const heading = new T.Vector3()
+  const material = makeWeatheredMaterial(paintAtlas())
+  const horizon = new T.MeshBasicMaterial({ map: material.map, vertexColors: true, side: T.DoubleSide })
   const windows = glazing()
   const contacts = new Batch()
   const screens = new Batch()
@@ -24,7 +49,8 @@ export function createCity(scene: T.Scene) {
   const rng = random(19891222)
   for (let x = -350; x <= 350; x += 100)
     for (let z = -350; z <= 350; z += 100) {
-      const g = new Batch(contacts)
+      const first = solids.length
+      const g = new Batch(contacts, solids)
       if ((x === -250 && z === -50) || (x === 150 && z === -150)) {
         plaza(g, solids, x, z, x < 0)
         for (const u of [-1, 1])
@@ -42,7 +68,19 @@ export function createCity(scene: T.Scene) {
       } else block(g, screens, solids, rng, x, z)
       if (x === -150 && z === -150) mast(g, solids)
       if (z !== 350) verge(g, rng, x, z)
-      g.emit(scene, material, 'Block ' + x + ' / ' + z)
+      const distant =
+        z === 350 || (x === -250 && (z === 150 || z === 250)) || (x === -150 && z === -150)
+          ? null
+          : silhouette(scene, horizon, solids.slice(first))
+      const debris = new Batch(contacts, solids)
+      occupation(debris, solids, fires, x, z)
+      districts.push({
+        x,
+        z,
+        distant,
+        debris: debris.emit(scene, clutter, 'Occupation ' + x + ' / ' + z),
+        main: g.emit(scene, material, 'Block ' + x + ' / ' + z),
+      })
     }
   contacts.emit(
     scene,
@@ -54,13 +92,15 @@ export function createCity(scene: T.Scene) {
     }),
     'Contact shadows'
   )
-  const landmarks = new Batch()
-  palace(landmarks)
-  outskirts(landmarks)
+  const skyline = new Batch()
+  palace(skyline)
+  outskirts(skyline)
+  skyline.emit(scene, horizon, 'Skyline')
+  const landmarks = new Batch(undefined, solids)
   trolley(landmarks)
   const lamps = new Batch()
   const signals = trafficLights(landmarks, lamps)
-  landmarks.emit(scene, material, 'Skyline & transport')
+  landmarks.emit(scene, material, 'Transport')
   const solidColor = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   const lights = lamps.emit(scene, solidColor, 'Semafoare').geometry.getAttribute('color')
   const screen = screenMap()
@@ -70,10 +110,28 @@ export function createCity(scene: T.Scene) {
   const day = new T.Color(0xffffff),
     evening = new T.Color(0xa6a6e2)
   let state = 0
-  function update(time: number, liberated: boolean, broadcast: boolean, dusk = 0) {
+  function update(time: number, liberated: boolean, broadcast: boolean, dusk = 0, camera?: T.Camera) {
     material.color.copy(day).lerp(evening, dusk)
     windows.color.copy(material.color)
-    river(time)
+    clutter.color.copy(material.color)
+    horizon.color.copy(material.color)
+    if (camera) {
+      camera.getWorldDirection(heading)
+      const far = scene.fog instanceof T.Fog ? scene.fog.far : 260
+      for (const { x, z, main, distant, debris } of districts) {
+        const dx = x - camera.position.x,
+          dz = z - camera.position.z
+        const rangeSq = dx * dx + dz * dz
+        const depth = dx * heading.x + dz * heading.z
+        // Use view depth for the skyline so a wide-aspect view keeps side streets.
+        const detailed = !distant || depth < far + 18
+        main.visible = detailed
+        if (distant) distant.visible = !detailed
+        debris.visible = rangeSq < 208 * 208
+      }
+    }
+    gusts.value = time
+    river(time, liberated)
     const mode = liberated ? 2 : broadcast ? 1 : 0
     if (state !== mode) {
       state = mode
@@ -94,5 +152,5 @@ export function createCity(scene: T.Scene) {
     if (dirty) lights.needsUpdate = true
   }
   update(0, false, false)
-  return { solids, update }
+  return { solids, fires, update }
 }

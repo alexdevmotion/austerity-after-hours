@@ -17,29 +17,69 @@ export const dist2 = (a: Point, b: Point) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2
 const dx = [0, 1, 0, -1]
 const dz = [-1, 0, 1, 0]
 const next = (c: Driver) => (c.dir + c.turn + 4) % 4
+const connected = (c: Driver, dir: number) =>
+  Math.abs(c.junction.x + dx[dir] * 100) <= 400 && Math.abs(c.junction.z + dz[dir] * 100) <= 400
+
 function decide(c: Driver, random: () => number) {
-  const valid = (dir: number) =>
-    Math.abs(c.junction.x + dx[dir] * 100) <= 400 && Math.abs(c.junction.z + dz[dir] * 100) <= 400
   const side = c.lane === 2 ? -1 : 1
   const preferred = (c.dir + side + 4) % 4
-  if (valid(c.dir)) {
-    c.turn = valid(preferred) && random() < 0.34 ? side : 0
+  if (connected(c, c.dir)) {
+    c.turn = connected(c, preferred) && random() < 0.34 ? side : 0
   } else {
-    c.turn = valid(preferred) ? side : -side
+    c.turn = connected(c, preferred) ? side : -side
   }
   // The central tracks on Bd. Unirii are reserved for the tram.
-  if (c.junction.z === 100 && (next(c) % 2 || c.dir % 2)) c.lane = 5.6
+  if (c.junction.z === 100 && c.dir % 2) c.lane = 5.6
 }
 
-export function startRoad(c: Driver, x: number, z: number, dir: number, lane: number, random: () => number) {
+export function mergeLane(c: Driver, lane: number) {
+  // Cutting back across the old lane risks hitting the next car in line.
+  // At the city boundary the turn is compulsory.
+  if (connected(c, c.dir)) c.turn = 0
+  c.avoid += c.lane - lane
+  c.lane = lane
+}
+
+// For cars on the same road, opposite right turns diverge. Parallel lanes
+// can also move together if neither turns across the other's path.
+export function compatibleLanes(a: Driver, b: Driver) {
+  if (!a.turn && !b.turn) return true
+  if (a.dir !== b.dir) return a.turn >= 0 && b.turn >= 0
+  if (a.lane === b.lane) return false
+  return a.lane < b.lane ? a.turn <= 0 && b.turn >= 0 : a.turn >= 0 && b.turn <= 0
+}
+
+export function startRoad(
+  c: Driver,
+  x: number,
+  z: number,
+  dir: number,
+  lane: number,
+  random: () => number,
+  length = 4.4
+) {
   c.dir = dir
   c.lane = lane
   c.avoid = 0
   c.junction.x = dx[dir] ? clamp(Math.floor(x / 100) * 100, -400, 300) + (dir === 1 ? 100 : 0) : grid(x)
   c.junction.z = dz[dir] ? clamp(Math.floor(z / 100) * 100, -400, 300) + (dir === 2 ? 100 : 0) : grid(z)
-  c.distance = clamp((x - c.junction.x) * dx[dir] + (z - c.junction.z) * dz[dir], -87, -13)
+  c.distance = clamp((x - c.junction.x) * dx[dir] + (z - c.junction.z) * dz[dir], -87, -stopDistance(length))
   decide(c, random)
   position(c)
+}
+
+// Turn into the lane beside the tram line directly. Changing the approach
+// lane a block early would cut through other traffic exiting that junction.
+const exitLane = (c: Driver) => (c.junction.z === 100 && next(c) % 2 ? 5.6 : c.lane)
+
+export function turnExit(c: Driver) {
+  const dir = next(c)
+  const lane = exitLane(c)
+  return {
+    x: c.junction.x + dx[dir] * 13 - dz[dir] * lane,
+    z: c.junction.z + dz[dir] * 13 + dx[dir] * lane,
+    horizontal: dir % 2 === 1,
+  }
 }
 
 function position(c: Driver) {
@@ -53,71 +93,44 @@ function position(c: Driver) {
   }
   // Join offset lanes with a tangent-continuous quadratic across the junction.
   const t = (c.distance + 10) / 20
-  const r = 10 - l * c.turn
+  const r = 10 - exitLane(c) * c.turn,
+    side = 10 - l * c.turn
   const a = -10 + r * t * (2 - t),
-    b = l + r * t * t * c.turn
+    b = l + side * t * t * c.turn
   c.x = c.junction.x + dx[i] * a - dz[i] * b
   c.z = c.junction.z + dz[i] * a + dx[i] * b
-  c.yaw = (-i * Math.PI) / 2 - c.turn * Math.atan2(t, 1 - t)
+  c.yaw = (-i * Math.PI) / 2 - c.turn * Math.atan2(t * side, (1 - t) * r)
 }
 
 export function advanceRoad(c: Driver, meters: number, random: () => number) {
   if (c.distance >= -10 && c.turn) {
     const t = (c.distance + 10) / 20
-    meters *= 10 / ((10 - c.lane * c.turn) * Math.hypot(t, 1 - t))
+    meters *= 10 / Math.hypot((10 - c.lane * c.turn) * t, (10 - exitLane(c) * c.turn) * (1 - t))
   }
   c.distance += meters
   if (c.distance >= 10) {
+    c.lane = exitLane(c)
     c.dir = next(c)
     c.junction.x += dx[c.dir] * 100
     c.junction.z += dz[c.dir] * 100
     c.distance -= 100
-    const old = c.lane
     decide(c, random)
-    c.avoid += old - c.lane
   }
   position(c)
 }
 
 export const lightPhase = (time: number, x: number, z: number) => (time + (x + z) * 0.03 + 100) % 20
 
-export function trafficSpeed(c: Driver, time: number, cruise: number) {
+// Hold the nose of a lorry behind the same crossing as a compact car.
+export const stopDistance = (length: number) => 13 + Math.max(0, length * 0.5 - 2.2)
+export const approachSpeed = (c: Driver, length: number) =>
+  Math.sqrt(11 * Math.max(0, -c.distance - stopDistance(length)))
+
+export function trafficSpeed(c: Driver, time: number, cruise: number, length = 4.4) {
   const phase = lightPhase(time, c.junction.x, c.junction.z)
   const red = c.dir % 2 ? phase < 10 || phase >= 19 : phase >= 9
-  if (red && c.distance < -12) return Math.min(cruise, Math.sqrt(11 * Math.max(0, -c.distance - 13)))
+  if (red && c.distance < 1 - stopDistance(length)) return Math.min(cruise, approachSpeed(c, length))
   return c.turn && c.distance > -21 ? (c.turn < 0 ? 8 : 5) : cruise
-}
-
-// Separating axes for the two chassis. A long tram must not act like a 14m-wide disk.
-export function collisionOffset(car: Pose, obstacle: Pose, width: number, length: number) {
-  const x = car.x - obstacle.x,
-    z = car.z - obstacle.z
-  if (x * x + z * z > (length / 2 + 4) ** 2) return null
-  const s = Math.abs(Math.sin(car.yaw - obstacle.yaw)),
-    c = Math.abs(Math.cos(car.yaw - obstacle.yaw))
-  const a = Math.sin(car.yaw),
-    b = Math.cos(car.yaw)
-  const u = Math.sin(obstacle.yaw),
-    v = Math.cos(obstacle.yaw)
-  const axes = [
-    [b, -a, 0.86 + (width * c + length * s) / 2],
-    [a, b, 2.19 + (length * c + width * s) / 2],
-    [v, -u, width / 2 + 0.86 * c + 2.19 * s],
-    [u, v, length / 2 + 2.19 * c + 0.86 * s],
-  ]
-  let smallest = Infinity,
-    push = { x: 0, z: 0 }
-  for (const [nx, nz, extent] of axes) {
-    const sign = x * nx + z * nz
-    const depth = extent - Math.abs(sign)
-    if (depth <= 0) return null
-    if (depth < smallest) {
-      smallest = depth
-      const amount = (sign >= 0 ? 1 : -1) * (depth + 0.015)
-      push = { x: amount * nx, z: amount * nz }
-    }
-  }
-  return push
 }
 
 // Pick a visible intersection before cutting across a block. Pursuers may use either

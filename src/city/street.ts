@@ -1,29 +1,105 @@
-import { Batch } from './batch'
-import { banner, blank, foliage, metro, notice } from './atlas'
+import { Batch, surface, type Vec } from './batch'
+import { banner, bark, blank, foliage, grate, metro, notice, random } from './atlas'
 import { distance, kiosks, sites } from '../world'
 
-const iron = 0x332a40
+const iron = 0x353b3a
 const protectedAreas = [...kiosks, ...Object.values(sites)]
-const shade = [0x9b8395, 0xbc9b95, 0xffc882]
+// A branch has two crossed, tapered strips. The thin outer forks are painted
+// on an inclined cutout rooted in the branch tip, never above the trunk.
+function fork(g: Batch, a: Vec, b: Vec, r: number, end: number, tint: number) {
+  const offset = (p: Vec, x: number, z: number): Vec => [p[0] + x, p[1], p[2] + z]
+  g.quad(offset(a, -r, 0), offset(a, r, 0), offset(b, end, 0), offset(b, -end, 0), tint, bark)
+  g.quad(offset(a, 0, -r), offset(a, 0, r), offset(b, 0, end), offset(b, 0, -end), tint, bark)
+}
 export function tree(g: Batch, rng: () => number, x: number, z: number) {
+  // Six district samples per tree keep adjoining streets and colliders fixed.
+  // Extra variation comes from a local seed so changing branch counts is safe.
   const size = 4.7 + rng() * 4
-  const leaf = foliage(Math.floor(rng() * 3))
+  const species = Math.floor(rng() * 3)
   const angle = rng() * 3.14
+  const spread = rng(),
+    bend = rng() - 0.5,
+    split = rng()
+  const rnd = random((x * 347 + z * 193) | 0)
+  const bare = rnd() < 0.36
   const h = 2.9 + size * 0.29
   g.frame(x, z)
-  g.pool(0.38, 1.08, size * 0.77, size * 0.94)
+  g.pool(0.38, 1.08, size * (bare ? 0.46 : 0.74), size * (bare ? 0.63 : 0.9))
   g.pool(0, 0, 2.67, 2.67)
-  g.box(0, 0.07, 0, 1.18, 0.16, 1.18, 0x4b3546)
-  g.box(0, h / 2, 0, 0.28, h, 0.28, 0x452a39)
-  for (let j = 0; j < 3; j++) {
-    g.frame(x, z, angle + (j * Math.PI) / 3)
-    g.panel(0, 2.26 + size * 0.51 + rng() * 0.65, 0.04, size, size, leaf, shade[(j + 1) % 3])
+  g.solid(0, 0, 0.32, 0.32, h, 'tree')
+  g.quad([-0.62, 0.021, 0.62], [0.62, 0.021, 0.62], [0.62, 0.021, -0.62], [-0.62, 0.021, -0.62], 0xc6b39a, grate)
+  const crotch: Vec = [bend * 0.33, 2.08 + split * 0.83, rnd() * 0.28 - 0.14]
+  const tip: Vec = [bend * 0.83, h - 0.64, rnd() * 0.54 - 0.27]
+  const ring = (center: Vec, r: number): Vec[] =>
+    Array.from({ length: 6 }, (_, j) => {
+      const a = angle + (j * Math.PI) / 3
+      return [center[0] + Math.cos(a) * r, center[1], center[2] + Math.sin(a) * r]
+    })
+  const foot = ring([0, 0.021, 0], 0.25)
+  const trunk = ring([bend * 0.09, 0.54, 0.02], 0.169)
+  const splitRing = ring(crotch, 0.126)
+  const barkTint = [0xbbaea2, 0xf4eee2, 0xdebea5][species]
+  for (let i = 0; i < 6; i++) {
+    const j = (i + 1) % 6
+    const light = 0.76 + rnd() * 0.31
+    g.quad(foot[j], foot[i], trunk[i], trunk[j], barkTint, bark, light)
+    g.quad(trunk[j], trunk[i], splitRing[i], splitRing[j], barkTint, bark, light)
+    if (i % 2 === 0) {
+      const root: Vec = [foot[i][0] * 1.56, 0.024, foot[i][2] * 1.56]
+      g.quad(foot[i], foot[j], root, root, barkTint, bark)
+    }
+  }
+  fork(g, crotch, tip, 0.126, 0.069, barkTint)
+  const n = 4 + Math.floor(split * 3)
+  for (let j = 0; j <= n; j++) {
+    const a = angle + j * 2.39 + rnd() * 0.32
+    const u = Math.cos(a),
+      v = Math.sin(a)
+    const high = j === n
+    const section = high ? 1 : ((0.13 + rnd() * 0.66) * j) / n
+    const origin: Vec = [
+      crotch[0] + (tip[0] - crotch[0]) * section,
+      crotch[1] + (tip[1] - crotch[1]) * section,
+      crotch[2] + (tip[2] - crotch[2]) * section,
+    ]
+    const reach = high ? 0.18 : size * (0.082 + 0.102 * rnd())
+    const splay = (rnd() - 0.5) * 0.51
+    const joint: Vec = [
+      origin[0] + u * reach * 0.55 - v * splay,
+      origin[1] + 0.22 + rnd() * 0.57,
+      origin[2] + v * reach * 0.52 + u * splay,
+    ]
+    const end: Vec = [origin[0] + u * reach, joint[1] + 0.28 + rnd() * 0.58, origin[2] + v * reach]
+    fork(g, origin, joint, high ? 0.068 : 0.084, 0.055, barkTint)
+    fork(g, joint, end, 0.06, 0.034, barkTint)
+    if (!high && rnd() < 0.135) continue // snapped limb
+    const twig = bare || (!high && rnd() < 0.16) ? 2 : species === 2 ? 0 : species
+    const tint = species === 2 ? 0xe4c49b : 0xf9eed5
+    const height = size * (high ? 0.38 : 0.34 + 0.2 * rnd())
+    const width = height * (0.43 + 0.19 * spread)
+    const lean = high ? 0.3 : height * (0.2 + 0.49 * rnd())
+    const flip = rnd() < 0.5 ? -1 : 1
+    const sway = (rnd() - 0.5) * 0.37
+    const edge = (side: number, top: number): Vec => [
+      end[0] + u * lean * top - (v + sway) * width * side * flip,
+      end[1] - 0.068 + height * top,
+      end[2] + v * lean * top + (u - sway) * width * side * flip,
+    ]
+    g.quad(edge(-1, 0), edge(1, 0), edge(1, 1), edge(-1, 1), tint, foliage(twig), 0.66 + 0.42 * rnd())
+    // This smaller spray branches at the joint and reads from the side.
+    const leaf = (side: number, top: number): Vec => [
+      joint[0] + u * (reach * 0.38 + lean * 0.67) * top + (u + v * 0.49) * side * width * 0.74,
+      joint[1] - 0.061 + height * top * 0.84,
+      joint[2] + v * (reach * 0.38 + lean * 0.67) * top + (v - u * 0.49) * side * width * 0.74,
+    ]
+    g.quad(leaf(-1, 0), leaf(1, 0), leaf(1, 1), leaf(-1, 1), tint, foliage(twig), 0.61 + 0.28 * rnd())
   }
 }
 
 export function bench(g: Batch, x: number, z: number, angle: number) {
   g.frame(x, z, angle)
   g.pool(0, 0, 3.6, 1.74)
+  g.solid(0, 0, 2.14, 0.6, 1.04, 'wood')
   for (const sign of [-1, 1]) {
     g.box(0.82 * sign, 0.25, 0, 0.09, 0.5, 0.47, iron)
     g.box(0.82 * sign, 0.69, -0.24, 0.08, 0.68, 0.07, iron)
@@ -35,6 +111,9 @@ export function bench(g: Batch, x: number, z: number, angle: number) {
 function stop(g: Batch, x: number, z: number, angle: number) {
   g.frame(x, z, angle)
   g.pool(0, 0, 6.8, 3.75)
+  g.solid(0, 0, 3.8, 0.46, 0.54, 'wood')
+  g.solid(0, -0.56, 4.12, 0.14, 2.8, 'glass')
+  g.panel(0, 1.28, -0.58, 4, 2.52, blank, 0x354548)
   g.box(0, 2.8, 0, 4.5, 0.21, 1.55, iron, true)
   g.box(0, 2.64, 0, 4.46, 0.06, 1.52, 0xffdeb3, true)
   for (const side of [-1, 1]) g.box(side * 2, 1.4, -0.57, 0.12, 2.8, 0.14, iron)
@@ -65,6 +144,7 @@ export function verge(g: Batch, rng: () => number, x: number, z: number) {
       else if (rng() < 0.52) {
         g.frame(u, v)
         g.pool(0, 0, 1.71, 1.71)
+        g.solid(0, 0, 0.68, 0.62, 1.18, 'metal')
         g.box(0, 0.56, 0, 0.64, 1.12, 0.58, 0x354051)
         g.box(0, 1.14, 0, 0.68, 0.09, 0.62, 0x69556e)
         g.box(0, 0.87, 0, 0.65, 0.06, 0.6, 0xd38167)
@@ -104,8 +184,10 @@ export function trolley(g: Batch) {
       if ((j * 2 - k) % 5 === 0) {
         g.strut([-8, 6.4, 0], [8, 6.4, 0], 0.033, iron)
         g.strut([-8, 5.18, 0], [8, 5.18, 0], 0.033, iron)
+        g.surface = surface.fabric
         g.panel(0, 5.79, 0, 9.6, 1.27, banner)
         g.panel(0, 5.79, -0.025, -9.6, 1.27, banner)
+        g.surface = surface.render
       }
     }
 }
@@ -119,6 +201,7 @@ export function trafficLights(g: Batch, lamps: Batch) {
         const yaw = (side * Math.PI) / 2
         g.frame(x, z, yaw)
         lamps.frame(x, z, yaw)
+        g.solid(8.42, 8.56, 0.16, 0.16, 5.52, 'metal')
         g.box(8.42, 2.76, 8.56, 0.13, 5.52, 0.13, iron)
         g.box(6.82, 5.45, 8.56, 3.31, 0.12, 0.13, iron)
         g.box(5.5, 4.79, 8.56, 0.53, 1.43, 0.45, 0x191724, true)

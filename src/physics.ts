@@ -1,0 +1,452 @@
+import { AABB, Body, Box as Rect, Circle, Transform, Vec2, World, testOverlap, type Fixture } from 'planck'
+import { doorSpace, vehicles } from './fleet.ts'
+import { angle, clamp, forward, type Point, type Box, type Pose } from './world.ts'
+
+export const panels = () => ({ front: 0, rear: 0, left: 0, right: 0 })
+export type Damage = ReturnType<typeof panels>
+export const chassis = {
+  dacia: [1.76, 4.42, 1.46, 995],
+  car: [1.78, 4.46, 1.5, 1160],
+  van: [2.12, 5.04, 2.43, 2100],
+  tram: [2.56, 13.64, 3.2, 17000],
+} as const
+export type Motor = keyof typeof chassis
+export type Role = 'hero' | 'walker' | 'friend' | 'inspector'
+export type Cargo = 'drum' | 'cone' | 'crate' | 'fence'
+export const cargo = {
+  drum: [0.61, 0.61, 0.91, 48],
+  cone: [0.38, 0.38, 0.71, 5],
+  crate: [0.85, 0.72, 0.76, 32],
+  fence: [2.05, 0.42, 1.03, 64],
+} as const
+const shapeOf = (w: number, d: number, round: boolean) => (round ? new Circle(w / 2) : new Rect(w / 2, d / 2))
+const plane = (p: Point) => new Vec2(p.x, p.z)
+const vec = (x: number, z: number) => new Vec2(x, z)
+const empty = () => ({ x: 0, z: 0, yaw: 0 })
+
+/** Maps Three's horizontal (X,Z) plane onto Planck's (X,Y). Rotation signs are opposite. */
+export class Actor implements Pose {
+  body: Body
+  fixture: Fixture
+  private opening: Fixture | null = null
+  reserved = false
+  motor: boolean
+  person: boolean
+  prop: boolean
+  round: boolean
+  tumble: { age: number; duration: number; spin: number; tilt: number; turns: number } | null = null
+  lift = 0
+  reaction = 0
+  stunned = 0
+  fallen = 0
+  down = 0
+  panic = 0
+  punch = 0
+  nextAttack = 0
+  hp = 100
+  damage = panels()
+  material: string
+  x = 0
+  z = 0
+  yaw = 0
+  constructor(
+    world: World,
+    readonly kind: Role | Motor | Cargo | 'wall',
+    readonly w: number,
+    public d: number,
+    public height: number,
+    mass: number,
+    p: Pose,
+    public floor = 0,
+    readonly style = 0
+  ) {
+    this.motor = kind in chassis
+    this.prop = kind in cargo
+    this.person = !this.motor && !this.prop && kind !== 'wall'
+    this.round = this.person || kind === 'drum' || kind === 'cone'
+    this.material = this.person ? 'person' : kind
+    this.x = p.x
+    this.z = p.z
+    this.yaw = p.yaw
+    this.body = world.createBody({
+      type: mass ? 'dynamic' : 'static',
+      position: plane(p),
+      angle: -p.yaw,
+      fixedRotation: this.person || kind === 'tram',
+      bullet: this.motor || kind === 'hero',
+      angularDamping: this.prop ? 3.2 : 1.45,
+      linearDamping: this.prop ? 2.5 : 0,
+      userData: this,
+    })
+    this.fixture = this.body.createFixture(shapeOf(w, d, this.round), {
+      density: mass / (this.round ? (Math.PI * w * w) / 4 : w * d),
+      friction: this.person ? 0.015 : this.prop ? 0.44 : 0.28,
+      restitution: this.motor ? 0.18 : this.prop ? 0.24 : 0,
+    })
+  }
+  get active() {
+    return this.body.isActive()
+  }
+  set active(on: boolean) {
+    if (on !== this.active) this.body.setActive(on)
+  }
+  get top() {
+    return this.lift + this.height * (1 - this.down * 0.77)
+  }
+  get velocity() {
+    return this.body.getLinearVelocity()
+  }
+  get speed() {
+    return this.velocity.length()
+  }
+  get longitudinal() {
+    const d = forward(this.yaw, 1),
+      v = this.velocity
+    return d.x * v.x + d.z * v.y
+  }
+  place(p: Point & { yaw?: number }, floor = this.floor) {
+    this.floor = floor
+    this.x = p.x
+    this.z = p.z
+    this.yaw = p.yaw ?? this.yaw
+    this.body.setTransform(plane(p), -this.yaw)
+    this.body.setLinearVelocity(Vec2.zero())
+    this.body.setAngularVelocity(0)
+    this.body.setAwake(true)
+  }
+  // Reserve the combined swept volume of the door and the leaning occupant.
+  // This light fixture belongs to the chassis, so pedestrians go around them
+  // and a side impact can still push the whole car during the animation.
+  protectDoor(side: number) {
+    if (this.opening) this.body.destroyFixture(this.opening)
+    const b = doorSpace(this)
+    this.opening = side
+      ? this.body.createFixture(new Rect((b.w - 0.02) / 2, b.d / 2, vec(side * b.x, b.z), 0), {
+          friction: 0.15,
+          restitution: 0.12,
+          density: 0,
+        })
+      : null
+  }
+  reset(p: Pose = empty()) {
+    if (this.opening) this.protectDoor(0)
+    if (this.tumble) {
+      this.tumble = null
+      this.propShape(true)
+    }
+    this.active = true
+    this.reserved = false
+    this.place(p)
+    this.stunned =
+      this.panic =
+      this.fallen =
+      this.reaction =
+      this.down =
+      this.punch =
+      this.nextAttack =
+      this.lift =
+        0
+    this.hp = 100
+    this.damage = panels()
+  }
+  sync() {
+    const p = this.body.getPosition()
+    this.x = p.x
+    this.z = p.y
+    if (!this.person) this.yaw = angle(-this.body.getAngle())
+  }
+  tick(dt: number) {
+    if (this.tumble) this.roll(dt)
+    this.reaction = Math.max(0, this.reaction - 3.1 * dt)
+    this.panic = Math.max(0, this.panic - dt)
+    this.stunned = Math.max(0, this.stunned - dt)
+    this.fallen = Math.max(0, this.fallen - dt)
+    this.down = clamp(this.down + (this.fallen > 0 ? 3.9 : -1.85) * dt, 0, 1)
+    if (this.hp <= 0 && this.person && !this.fallen && !this.down) this.hp = 100
+  }
+  private propShape(upright: boolean) {
+    const [, d, h, mass] = cargo[this.kind as Cargo]
+    this.body.destroyFixture(this.fixture)
+    this.round = upright
+    this.d = upright ? d : h
+    this.height = upright ? h : this.w
+    const area = upright ? Math.PI * this.w * this.w * 0.25 : this.w * this.d
+    this.fixture = this.body.createFixture(shapeOf(this.w, this.d, upright), {
+      density: mass / area,
+      friction: upright ? 0.44 : 0.37,
+      restitution: 0.24,
+    })
+  }
+  topple(speed: number) {
+    if (this.tumble || !(this.kind === 'drum' || this.kind === 'cone')) return
+    const drum = this.kind === 'drum'
+    if (speed < (drum ? 4.5 : 2.1)) return
+    const v = this.velocity
+    this.yaw = Math.atan2(v.x, v.y) + (drum ? Math.PI * 0.5 : 0)
+    this.body.setAngle(-this.yaw)
+    this.tumble = {
+      age: 0,
+      duration: clamp(0.24 + speed * (drum ? 0.013 : 0.024), 0.34, 0.83),
+      spin: 0,
+      tilt: 0,
+      turns: drum || speed < 9 ? 0 : speed > 22 ? 2 : 1,
+    }
+  }
+  private roll(dt: number) {
+    const a = this.tumble!,
+      h = cargo[this.kind as Cargo][2]
+    if (a.age < a.duration) {
+      a.age = Math.min(a.duration, a.age + dt)
+      const t = a.age / a.duration
+      a.tilt = (Math.PI * 0.5 + a.turns * Math.PI * 2) * t
+      this.lift = 4.905 * a.age * (a.duration - a.age)
+      this.height = Math.abs(Math.cos(a.tilt)) * h + Math.abs(Math.sin(a.tilt)) * this.w
+      // The centre falls onto its long side. Exchange the footprint after
+      // the contact solver releases the world, preserving mass and velocity.
+      if (a.age === a.duration) this.propShape(false)
+    }
+    if (this.kind === 'drum') {
+      const across = this.velocity.x * Math.cos(this.yaw) - this.velocity.y * Math.sin(this.yaw)
+      a.spin -= (across * dt * 2) / this.w
+    }
+  }
+  // Limit motor force, preserving impulses such as getting shoved or sideswiped.
+  seek(vx: number, vz: number, accel: number, dt: number) {
+    const v = this.velocity
+    const a = clamp((accel * dt) / (Math.hypot(vx - v.x, vz - v.y) || 1), 0, 1)
+    this.body.setLinearVelocity(vec(v.x + (vx - v.x) * a, v.y + (vz - v.y) * a))
+  }
+  walk(yaw: number, speed: number, dt: number, facing = yaw) {
+    if (this.stunned || this.down) {
+      this.seek(0, 0, 13, dt)
+      return
+    }
+    const v = forward(yaw, speed)
+    this.seek(v.x, v.z, this.lift > 0 ? 12 : speed ? 40 : 52, dt)
+    this.yaw += angle(facing - this.yaw) * (1 - Math.exp(-dt * 17))
+    this.yaw = angle(this.yaw)
+  }
+  shove(dx: number, dz: number, force: number) {
+    const k = (force * this.body.getMass()) / (Math.hypot(dx, dz) || 1)
+    this.body.applyLinearImpulse(vec(dx * k, dz * k), this.body.getWorldCenter(), true)
+  }
+  dent(point: Point, amount: number) {
+    const p = this.body.getLocalPoint(plane(point))
+    const panel =
+      Math.abs(p.x / this.w) > Math.abs(p.y / this.d) ? (p.x < 0 ? 'left' : 'right') : p.y < 0 ? 'front' : 'rear'
+    this.damage[panel] = clamp(this.damage[panel] + amount, 0, 1)
+    this.hp = clamp(this.hp - amount * 53, 0, 100)
+    return panel
+  }
+}
+export type Impact = { a: Actor; b: Actor; at: Point; speed: number; normal: Point }
+export type Trace = { actor: Actor | null; x: number; z: number; y: number; t: number }
+const who = (f: Fixture) => f.getBody().getUserData() as Actor
+const onFloor = (actor: Actor, floor: number) => actor.floor === floor || actor.floor === -1
+
+export class Physics {
+  world = new World({ gravity: Vec2.zero(), allowSleep: true, continuousPhysics: true })
+  actors: Actor[] = []
+  private pending: Impact[] = []
+  private time = 0
+  private lastContact = new WeakMap<Body, WeakMap<Body, number>>()
+  constructor(solids: Box[] = []) {
+    for (const b of solids) this.wall(b)
+    for (const k of [-1, 1]) {
+      this.wall({ x: k * 412, z: 0, w: 2, d: 828, kind: 'edge', floor: -1 })
+      this.wall({ z: k * 412, x: 0, w: 828, d: 2, kind: 'edge', floor: -1 })
+    }
+    this.world.on('pre-solve', (contact) => {
+      const a = who(contact.getFixtureA()),
+        b = who(contact.getFixtureB())
+      // The lobby and first floor share plan coordinates. Vertical clearance
+      // is evaluated on every substep so a jumper can land on low obstacles.
+      if ((!onFloor(a, b.floor) && !onFloor(b, a.floor)) || a.lift >= b.top - 0.002 || b.lift >= a.top - 0.002) {
+        contact.setEnabled(false)
+        return
+      }
+      const m = contact.getWorldManifold(null)
+      if (!m || !m.pointCount) return
+      const prior = this.lastContact.get(a.body)?.get(b.body)
+      if (prior !== undefined && this.time - prior < 0.24) return
+      const point = m.points[0],
+        normal = m.normal
+      const v1 = a.body.getLinearVelocityFromWorldPoint(point),
+        v2 = b.body.getLinearVelocityFromWorldPoint(point)
+      const closing = (v1.x - v2.x) * normal.x + (v1.y - v2.y) * normal.y
+      if (closing < (a.person && b.person ? 1.7 : 0.9)) return
+      const pair = this.lastContact.get(a.body) ?? new WeakMap<Body, number>()
+      pair.set(b.body, this.time)
+      this.lastContact.set(a.body, pair)
+      const other = m.pointCount === 2 ? m.points[1] : point
+      const at = { x: (point.x + other.x) / 2, z: (point.y + other.y) / 2 }
+      const event = { a, b, speed: closing, at, normal: { x: normal.x, z: normal.y } }
+      // A facade is often assembled from several coplanar sections. Let the
+      // solver handle all its contacts, but count a simultaneous strike once.
+      if (a.kind === 'wall' || b.kind === 'wall') {
+        const mover = a.kind === 'wall' ? b : a
+        const fixed = mover === a ? b : a
+        for (let i = 0; i < this.pending.length; i++) {
+          const e = this.pending[i]
+          const previous = e.a === mover ? e.b : e.b === mover ? e.a : null
+          if (previous?.kind !== 'wall' || previous.material !== fixed.material) continue
+          const parallel = Math.abs(e.normal.x * normal.x + e.normal.z * normal.y)
+          const gap = Math.abs((at.x - e.at.x) * normal.x + (at.z - e.at.z) * normal.y)
+          if (parallel > 0.999 && gap < 0.075) {
+            if (closing > e.speed) this.pending[i] = event
+            return
+          }
+        }
+      }
+      this.pending.push(event)
+    })
+  }
+  wall(b: Box) {
+    const a = new Actor(
+      this.world,
+      'wall',
+      b.w,
+      b.d,
+      b.height ?? 60,
+      0,
+      { x: b.x, z: b.z, yaw: b.yaw ?? 0 },
+      b.floor ?? 0
+    )
+    a.material = b.kind ?? 'concrete'
+    return a
+  }
+  actor(kind: Motor | Role | Cargo, p: Pose = empty(), floor = 0, style = 0) {
+    const v = kind === 'dacia' || (kind === 'car' && style !== 0) ? vehicles[style] : null
+    const [w, d, h, kg] = v
+      ? [v.w, v.d, v.height, v.mass]
+      : kind in chassis
+        ? chassis[kind as Motor]
+        : kind in cargo
+          ? cargo[kind as Cargo]
+          : [0.72, 0.72, 1.81, kind === 'hero' ? 91 : kind === 'inspector' ? 89 : 75]
+    const a = new Actor(this.world, kind, w, d, h, kg, p, floor, style)
+    this.actors.push(a)
+    return a
+  }
+  step(dt: number) {
+    this.time += dt
+    this.world.step(dt, 10, 5)
+    for (const a of this.actors)
+      if (a.active) {
+        a.sync()
+        a.tick(dt)
+      }
+    const events = this.pending
+    this.pending = []
+    return events
+  }
+  each(x1: number, z1: number, x2: number, z2: number, fn: (a: Actor, f: Fixture) => boolean) {
+    this.world.queryAABB(new AABB(vec(x1, z1), vec(x2, z2)), (fixture) => fn(who(fixture), fixture))
+  }
+  fits(p: Point, w: number, d: number, yaw: number, round: boolean, floor: number, ...ignore: Actor[]) {
+    const r = Math.hypot(w, d) * 0.5 + 0.03
+    const shape = shapeOf(w, d, round)
+    const transform = new Transform(plane(p), -yaw)
+    let free = true
+    this.each(p.x - r, p.z - r, p.x + r, p.z + r, (a, f) => {
+      if (ignore.includes(a) || !onFloor(a, floor)) return true
+      free = !testOverlap(shape, 0, f.getShape(), 0, transform, a.body.getTransform())
+      return free
+    })
+    return free
+  }
+  fitsPerson(p: Point, floor: number, ...ignore: Actor[]) {
+    return this.fits(p, 0.74, 0.74, 0, true, floor, ...ignore)
+  }
+  canSpawn(a: Actor, p: Pose, ...ignore: Actor[]) {
+    return this.fits(p, a.w + 0.08, a.d + 0.08, p.yaw, a.round, a.floor, a, ...ignore)
+  }
+  support(hero: Actor, previousHeight: number) {
+    let h = 0
+    const r = hero.w * 0.5
+    this.each(hero.x - r, hero.z - r, hero.x + r, hero.z + r, (a) => {
+      if (!onFloor(a, hero.floor) || a === hero || a.person || a.top > previousHeight + 0.002 || a.top <= h)
+        return true
+      if (
+        testOverlap(
+          hero.fixture.getShape(),
+          0,
+          a.fixture.getShape(),
+          0,
+          hero.body.getTransform(),
+          a.body.getTransform()
+        )
+      )
+        h = a.top
+      return true
+    })
+    return h
+  }
+  /** Intersect a 3D segment with the occupied volume, including tops of cover.
+   * The broad phase is the same dynamic tree used by the contact solver. */
+  trace(
+    start: Point & { y: number },
+    end: Point & { y: number },
+    floor: number,
+    ignore: (a: Actor) => boolean,
+    pad = 0
+  ): Trace {
+    const dx = end.x - start.x,
+      dz = end.z - start.z,
+      dy = end.y - start.y
+    const hit: Trace = { actor: null, x: end.x, y: end.y, z: end.z, t: 1 }
+    const margin = pad + 0.01
+    this.each(
+      Math.min(start.x, end.x) - margin,
+      Math.min(start.z, end.z) - margin,
+      Math.max(start.x, end.x) + margin,
+      Math.max(start.z, end.z) + margin,
+      (a) => {
+        if (ignore(a) || !onFloor(a, floor)) return true
+        let min = 0,
+          max = hit.t
+        function slab(at: number, v: number, low: number, high: number) {
+          if (Math.abs(v) < 1e-8) return at >= low && at <= high
+          const enter = (low - at) / v,
+            exit = (high - at) / v
+          min = Math.max(min, Math.min(enter, exit))
+          max = Math.min(max, Math.max(enter, exit))
+          return min <= max
+        }
+        if (!slab(start.y, dy, a.lift - pad, a.top + pad)) return true
+        const rx = start.x - a.x,
+          rz = start.z - a.z
+        if (a.round) {
+          const c = rx * rx + rz * rz - (a.w / 2 + pad) ** 2,
+            b = rx * dx + rz * dz,
+            length = dx * dx + dz * dz
+          const disc = b * b - length * c
+          if (disc < 0 || (length < 1e-10 && c > 0)) return true
+          if (length >= 1e-10) {
+            const q = Math.sqrt(disc)
+            min = Math.max(min, (-b - q) / length)
+            max = Math.min(max, (-b + q) / length)
+            if (min > max) return true
+          }
+        } else {
+          const c = Math.cos(a.yaw),
+            s = Math.sin(a.yaw)
+          if (
+            !slab(rx * c - rz * s, dx * c - dz * s, -a.w / 2 - pad, a.w / 2 + pad) ||
+            !slab(rx * s + rz * c, dx * s + dz * c, -a.d / 2 - pad, a.d / 2 + pad)
+          )
+            return true
+        }
+        if (min < hit.t) {
+          hit.actor = a
+          hit.t = min
+          hit.x = start.x + dx * min
+          hit.z = start.z + dz * min
+          hit.y = start.y + dy * min
+        }
+        return true
+      }
+    )
+    return hit
+  }
+}

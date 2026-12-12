@@ -1,0 +1,88 @@
+Austerity — After Hours • audio sources
+
+All credited sound recordings and instrument samples below were offered under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The game trims, filters, loops, repitches and combines excerpts.
+
+Field recordings and foley from Freesound
+
+Clank Car Crash Collision by qubodup
+https://freesound.org/people/qubodup/sounds/151624/
+Starting car from inside by evsecrets
+https://freesound.org/people/evsecrets/sounds/170744/
+air horn close and loud.WAV by goose278
+https://freesound.org/people/goose278/sounds/174819/
+PUNCH-BOXING-02.wav by newagesoup
+https://freesound.org/people/newagesoup/sounds/348243/
+Fire Crackle and Flames 002 by TheWoodlandNomad
+https://freesound.org/people/TheWoodlandNomad/sounds/363092/
+SFX_Car_Engine_Outside_RPMHigh.wav by GiocoSound
+https://freesound.org/people/GiocoSound/sounds/401551/
+SFX_Car_Engine_Outside_Idle.wav by GiocoSound
+https://freesound.org/people/GiocoSound/sounds/401552/
+SFX_Car_Engine_Outside_RPMMed.wav by GiocoSound
+https://freesound.org/people/GiocoSound/sounds/401555/
+SFX_Car_Engine_Outside_RPMLow.wav by GiocoSound
+https://freesound.org/people/GiocoSound/sounds/401556/
+SFX_Car_Engine_Outside_Stop.wav by GiocoSound
+https://freesound.org/people/GiocoSound/sounds/401557/
+SFX_Car_Engine_Outside_Start.wav by GiocoSound
+https://freesound.org/people/GiocoSound/sounds/401558/
+Crash.wav by CogFireStudios
+https://freesound.org/people/CogFireStudios/sounds/420356/
+FORD LTL 9000_engine start and idle.wav by YellowJacketStudios
+https://freesound.org/people/YellowJacketStudios/sounds/435656/
+11-3 Tram bell by 16HPanskaWillheimova_Sara
+https://freesound.org/people/16HPanskaWillheimova_Sara/sounds/497561/
+Wind in city.ogg by lartti
+https://freesound.org/people/lartti/sounds/518459/
+Storm Rain Field-recording City Mastered 200614_0004_01.wav by szegvari
+https://freesound.org/people/szegvari/sounds/522129/
+Footsteps Leather Concrete by Kinoton
+https://freesound.org/people/Kinoton/sounds/546827/
+Footsteps_Mountain_Boots_Mud_Mono.wav by Nox_Sound
+https://freesound.org/people/Nox_Sound/sounds/548384/
+Vehicle_Car_Peugeot_Bipper_Door_Open_Close_Mono.wav by Nox_Sound
+https://freesound.org/people/Nox_Sound/sounds/558146/
+Starting car engine by rodrigocswm
+https://freesound.org/people/rodrigocswm/sounds/584878/
+Car Crash (with Glass) by magnuswaker
+https://freesound.org/people/magnuswaker/sounds/592388/
+Truck Revving Idling Engine Sound by wesleywestmusic
+https://freesound.org/people/wesleywestmusic/sounds/680686/
+METLImpt_Metal Resonant Scrape Impact_SDFY_Metal Resonant.wav by SoundDesignForYou
+https://freesound.org/people/SoundDesignForYou/sounds/697758/
+Chrysler LHS tire squeal 03 (04-25-2009).wav by audible-edge
+https://freesound.org/people/audible-edge/sounds/71738/
+230713 Thunder, close crack crash big, mixpre6 AT875r EM272s, Stratford ON 2am by TRP
+https://freesound.org/people/TRP/sounds/717907/
+Door Metal Slam 01 by jemaillard
+https://freesound.org/people/jemaillard/sounds/724095/
+Glass_Shards_Crunching_10 by BlondPanda
+https://freesound.org/people/BlondPanda/sounds/778603/
+air brake sound effect by okpato123
+https://freesound.org/people/okpato123/sounds/801435/
+Car Horn Skoda Fabia by innov8_Music
+https://freesound.org/people/innov8_Music/sounds/871628/
+Car Headlight Smashing Inside Garage by tonu.muzic
+https://freesound.org/people/tonu.muzic/sounds/877216/
+
+
+Acoustic instruments by Versilian Studios LLC
+
+VSCO 2 Community Edition
+https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
+Cellos, double bass, solo violin, harp, clarinet and upright piano.
+
+Versilian Community Sample Library
+https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
+Frame drum, darbuka, bass drum, snare, cymbal and brake drum.
+
+
+Romanian PA announcements
+
+Original fictional notices synthesized offline using Piper and the ro_RO-mihai medium
+voice. The model card identifies the speech dataset and base dataset as CC0.
+https://huggingface.co/rhasspy/piper-voices/blob/main/ro/ro_RO/mihai/medium/MODEL_CARD
+The soundtrack contains rendered speech only. No voice model or synthesis code ships in the game.

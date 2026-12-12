@@ -1,0 +1,169 @@
+import './garage.css'
+import { controlCode } from './controls.ts'
+import { Depot } from './render/depot.ts'
+import { drives, vehicles, type DriveMode } from './fleet.ts'
+import { clamp } from './world.ts'
+
+const body = [
+  'Builders House • Escape car',
+  'Family estate',
+  'Three-door hatchback',
+  'Five-door liftback',
+  'București taxi',
+  'Five-door hatchback',
+  'Work pickup',
+  'City hatchback',
+  'Four-door saloon',
+  'Three-axle tipper',
+  'Freight lorry',
+]
+const order = [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10]
+const digits = (n: number) => String(n).padStart(2, '0')
+const $ = (id: string) => document.getElementById(id)!
+export class Garage {
+  private stage: Depot
+  private choices: HTMLButtonElement[]
+  private modes: HTMLButtonElement[]
+  private mode = 0
+  private index = 0
+  private drag?: { x: number; y: number; id: number }
+  constructor(
+    private root: HTMLElement,
+    private back: () => void,
+    private start: (style: number, mode: DriveMode) => void
+  ) {
+    root.innerHTML = `
+      <canvas id="turntable" aria-label="Vehicle inspection. Drag to rotate and scroll to zoom."></canvas>
+      <div id="bay"></div>
+      <section id="inventory">
+        <div class="depot-line"><i></i>Cotroceni &nbsp; / &nbsp; Depot 06</div>
+        <h2>Garage</h2>
+        <div id="lineup" role="group" aria-label="Choose a vehicle">
+        ${order.map((style, i) => '<button><span>' + digits(i + 1) + '</span>' + (style === 0 ? 'Builders 1300' : vehicles[style].name) + '</button>').join('')}
+        </div>
+        <button id="leaveDepot"><kbd>Esc</kbd> Back</button>
+      </section>
+      <div id="inspection">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v5"/></svg>Drag to rotate</span>
+        <button id="openDoors"><kbd>D</kbd> Door</button>
+        <button id="inspectDamage"><kbd>X</kbd> Damage</button>
+      </div>
+      <section id="spec" aria-live="polite">
+        <div id="bodywork" class="depot-line"></div>
+        <h2 id="badge"></h2>
+        <div id="specs"><span>Top speed <b id="maximum"></b></span><span>Weight <b id="weight"></b></span><span>Length <b id="length"></b></span></div>
+      </section>
+      <div id="driveChoice">
+        <div id="conditions" role="group" aria-label="Test drive. Press Tab to choose your start.">
+          ${drives.map((label, i) => '<button aria-pressed="' + (i === 0) + '">' + label + '</button>').join('')}
+        </div>
+        <button id="driveNow">Test drive <b>↵</b></button>
+        <p>Story progress stays untouched.</p></div>`
+    const canvas = $('turntable') as HTMLCanvasElement
+    this.stage = new Depot(canvas)
+    this.choices = Array.from(root.querySelectorAll('#lineup button'))
+    this.modes = Array.from(root.querySelectorAll('#conditions button'))
+    this.modes.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          this.mode = i
+          this.modes.forEach((option, n) => option.setAttribute('aria-pressed', String(n === i)))
+          $('driveNow').innerHTML = (drives[i] === 'Pursuit' ? '5-star chase' : 'Test drive') + ' <b>↵</b>'
+          $('driveNow').focus({ preventScroll: true })
+        })
+    )
+    this.choices.forEach((b, i) => (b.onclick = () => this.select(i)))
+    $('leaveDepot').onclick = () => this.close()
+    $('driveNow').onclick = () => this.drive()
+    $('openDoors').onclick = () => this.openDoor()
+    $('inspectDamage').onclick = () => this.damage()
+    window.addEventListener('keydown', (e) => this.keyboard(e))
+    canvas.onpointerdown = (e) => {
+      if (e.button !== 0 || this.drag) return
+      this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
+      canvas.setPointerCapture(e.pointerId)
+    }
+    canvas.onpointermove = (e) => {
+      if (this.drag?.id !== e.pointerId) return
+      this.stage.angle += (e.clientX - this.drag.x) * 0.008
+      this.stage.elevation = clamp(this.stage.elevation + (e.clientY - this.drag.y) * 0.004, 0.012, 0.59)
+      this.stage.request()
+      this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId }
+    }
+    canvas.onlostpointercapture = () => {
+      this.drag = undefined
+    }
+    canvas.onwheel = (e) => {
+      e.preventDefault()
+      this.stage.zoom = clamp(this.stage.zoom + e.deltaY * 0.00084, 0.57, 1.31)
+      this.stage.request()
+    }
+  }
+  open(style?: number) {
+    this.root.hidden = false
+    this.stage.active = true
+    this.stage.resize()
+    this.select(style === undefined ? this.index : Math.max(0, order.indexOf(style)))
+  }
+  private close() {
+    this.hide()
+    this.back()
+  }
+  private hide() {
+    this.root.hidden = true
+    this.stage.active = false
+    this.drag = undefined
+  }
+  private drive() {
+    this.hide()
+    this.start(this.stage.model, drives[this.mode])
+  }
+  private openDoor() {
+    this.stage.door = !this.stage.door
+    $('openDoors').setAttribute('aria-pressed', String(this.stage.door))
+    this.stage.request()
+  }
+  private damage() {
+    this.stage.dent = !this.stage.dent
+    $('inspectDamage').setAttribute('aria-pressed', String(this.stage.dent))
+    this.stage.request()
+  }
+  private select(index: number) {
+    this.index = (index + order.length) % order.length
+    const style = order[this.index],
+      model = vehicles[style]
+    this.stage.select(style)
+    this.choices.forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(this.index === i))
+      b.tabIndex = this.index === i ? 0 : -1
+    })
+    this.choices[this.index].focus({ preventScroll: true })
+    this.choices[this.index].scrollIntoView({ block: 'nearest' })
+    $('openDoors').setAttribute('aria-pressed', 'false')
+    $('inspectDamage').setAttribute('aria-pressed', 'false')
+    $('bodywork').textContent = body[style]
+    $('badge').textContent = model.name
+    $('maximum').textContent = Math.round(model.top * 3.6) + ' km/h'
+    $('weight').textContent = model.mass.toLocaleString('en-GB') + ' kg'
+    $('length').textContent = model.d.toFixed(2) + ' m'
+  }
+  private keyboard(e: KeyboardEvent) {
+    if (this.root.hidden || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.select(this.index + (e.key === 'ArrowDown' ? 1 : -1))
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      this.stage.angle += e.key === 'ArrowRight' ? 0.14 : -0.14
+      this.stage.request()
+    } else if (e.repeat) return
+    else if (e.key === 'Escape') this.close()
+    else if (controlCode(e) === 'KeyD') this.openDoor()
+    else if (controlCode(e) === 'KeyX') this.damage()
+    else if (
+      e.key === 'Enter' &&
+      (this.choices.includes(document.activeElement as HTMLButtonElement) ||
+        document.activeElement === document.body)
+    )
+      this.drive()
+    else return
+    e.preventDefault()
+  }
+}

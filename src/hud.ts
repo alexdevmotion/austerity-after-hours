@@ -1,42 +1,107 @@
 import './hud.css'
 import * as T from 'three'
-import { drawMap } from './cartography.ts'
+import { drawMap, floorPlan } from './cartography.ts'
 import { act, acts, beats } from './story.ts'
 import { clamp, distance, district, pathLength, race, route, sites, type Point } from './world.ts'
 import { holdDuration, type Simulation } from './simulation.ts'
+import { cellSize, rechargeTime } from './action.ts'
+import { vehicleFor } from './fleet.ts'
+import type { Damage } from './physics.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const canvas = (id: string) => $(id) as HTMLCanvasElement
 function put(id: string, text: string) {
-  if ($(id).textContent !== text) $(id).textContent = text
+  const node = $(id)
+  if (node.textContent !== text) node.textContent = text
 }
 function show(id: string, visible: boolean) {
-  $(id).hidden = !visible
+  const node = $(id)
+  if (node.hidden === visible) node.hidden = !visible
 }
+function fill(id: string, ratio: number) {
+  const value = 'scaleX(' + clamp(ratio, 0, 1).toFixed(3) + ')'
+  const node = $(id).firstElementChild as HTMLElement
+  if (node.style.transform !== value) node.style.transform = value
+}
+const zones = ['front', 'right', 'rear', 'left'] as const
+const damageColor = (loss: number) => (loss >= 0.58 ? 'var(--red)' : loss > 0.08 ? 'var(--gold)' : '#cfe6dc')
+
 export class Hud {
   map = false
+  private lastHelp = ''
+  private wanted = -1
   constructor() {
     $('hud').innerHTML = `
-    <div id="mission"><div class="caps" id="act"></div><h2 id="objective"></h2><p id="hint"></p></div>
-    <div id="crisis"><div id="stars"></div><div class="caps" id="heat"></div><div id="alert"><b></b></div></div>
-    <div id="nav"><div id="district"></div><canvas id="radar" width="420" height="420"></canvas><div class="caps"><kbd>M</kbd> Map &nbsp; <span id="range"></span></div></div>
-    <div id="dash"><div id="vehicle"><div id="speed"><span></span><small>KM/H</small></div><div id="carHealth"><b></b></div><div id="station" class="caps"></div></div><div id="help"></div></div>
-    <div id="marker"><span></span><i></i></div><div id="toast"></div><div id="prompt"><kbd></kbd> <span></span></div>
-    <div id="dialogue"><span class="caps" id="speaker"></span><span id="line"></span></div>
-    <div id="victory"><small>Builders House</small>Casa e a noastră!</div>
-    <div id="tuner"><h2>Hijack state TV</h2><div class="caps" id="bandLabel"></div><div id="band"><i></i><b></b></div>Press <kbd>E</kbd> in the green zone to lock the signal</div>
-    <div id="map"><aside><div class="caps">Sector network &nbsp; / &nbsp; 01–06</div><h2>București</h2><div id="mapTask"></div><hr>
-    <p><strong>◆ &nbsp; Story</strong><br>B &nbsp; Builders House · AFI Park 1<br>A &nbsp; Alex Need-Aid<br>N &nbsp; Nicușor LAN<br>⚑ &nbsp; Midnight circuit<br><em id="relays"></em></p><p id="record"></p><hr>
-    <p>Click a street to set GPS.<br>Right-click to clear it.</p><kbd>M</kbd> Back to city</aside><canvas width="1440" height="1440" id="cityMap"></canvas></div>`
+      <div id="mission"><div class="caps" id="act"></div><h2 id="objective"></h2><p id="hint"></p></div>
+      <div id="crisis"><div id="stars"></div><div class="caps" id="heat"></div><div id="alert" class="gauge"><b></b></div></div>
+      <div id="nav">
+        <div id="district"></div>
+        <canvas id="radar" width="420" height="420"></canvas>
+        <div id="vitals"><i></i><div id="health" class="gauge"><b></b></div></div>
+        <div class="caps"><kbd>M</kbd> Map &nbsp; <span id="range"></span></div>
+      </div>
+      <div id="dash">
+        <div id="vehicle">
+          <div class="caps" id="model"></div>
+          <div class="instruments">
+            <svg id="chassis" viewBox="0 0 42 79" fill="none" stroke="#112327" stroke-width="1.5" aria-label="Damage by body panel">
+              <path id="frontPanel" d="M5 26V9Q5 3 12 3H30Q37 3 37 9V26L30 21H12Z"/>
+              <path id="leftPanel" d="M5 26L12 21L11 56L5 63ZM1 29L5 27V33H1Z"/>
+              <path id="rightPanel" d="M37 26L30 21L31 56L37 63ZM41 29L37 27V33H41Z"/>
+              <path id="rearPanel" d="M5 63L11 56H31L37 63V73Q37 76 32 76H10Q5 76 5 73Z"/>
+              <path fill="#132127" d="M12 21H30L31 56H11Z"/><path fill="#8da19b" d="M13 32H29L30 51H12Z"/>
+            </svg>
+            <div id="speed"><span id="kmh"></span><small>KM/H</small></div>
+          </div>
+          <div id="carHealth" class="gauge"><b></b></div>
+          <div id="station" class="caps"></div>
+        </div>
+        <div id="cell"><div class="caps" id="tool"></div><b id="ammo"></b><small> / ${cellSize}</small><div class="gauge" id="power"><b></b></div></div>
+        <div id="help"></div>
+      </div>
+      <div id="crosshair"><i></i></div><div id="wound"></div>
+      <div id="marker"><span></span><i></i></div><div id="toast"></div>
+      <div id="prompt"><kbd></kbd> <span></span></div>
+      <div id="repair"><span class="caps" id="work"></span><div class="gauge" id="tools"><b></b></div></div>
+      <div id="dialogue"><span class="caps" id="speaker"></span><span id="line"></span></div>
+      <div id="victory"><small>Builders House</small>Casa e a noastră!</div>
+      <div id="tuner"><h2>Hijack state TV</h2><div class="caps" id="bandLabel"></div><div id="band"><i></i><b></b></div>Press <kbd>E</kbd> in the green zone to lock the signal</div>
+      <div id="map"><aside><div class="caps">Sector network &nbsp; / &nbsp; 01–06</div><h2>București</h2><div id="mapTask"></div><hr>
+        <p><strong>◆ &nbsp; Story</strong><br>B &nbsp; Builders House · AFI Park 1<br>A &nbsp; Alex Need-Aid<br>N &nbsp; Nicușor LAN<br>⚑ &nbsp; Midnight circuit<br><em id="relays"></em></p><p id="record"></p><hr>
+        <p id="mapHelp">Click a street to set GPS.<br>Right-click to clear it.</p><kbd>M</kbd> Back to city</aside><canvas width="1440" height="1440" id="cityMap"></canvas></div>`
   }
   update(g: Simulation, camera: T.PerspectiveCamera, pursuers: Point[], station: string) {
     const s = g.state,
       stage = s.stage,
       p = g.player,
-      goal = g.goal
+      goal = g.goal,
+      action = g.action
     const path = goal ? (distance(p, goal) < 32 ? [p, goal] : route(p, goal, g.viewYaw)) : []
-    const b = beats[stage],
-      a = act(stage),
+    const pursuit = g.driveMode === 'Pursuit',
+      result = g.chaseResult
+    const displayResult = result && g.pursuitTime < result.seconds + 9
+    const driveHint = !s.driving
+      ? 'F to get in. Esc to change vehicles.'
+      : 'C to change view. Esc to change vehicles.'
+    const b = g.testDrive
+      ? {
+          title: vehicleFor(g.car).name,
+          hint: g.onGrid
+            ? 'Accelerate to start. Hold B to check behind you.'
+            : pursuit && !result
+              ? 'Break contact or stay above 51 km/h to lose stars.'
+              : driveHint,
+        }
+      : beats[stage]
+    const run =
+      pursuit && !result
+        ? 'Five-star pursuit  /  ' + g.pursuitTime.toFixed(1) + ' s'
+        : displayResult
+          ? (result.escaped ? 'Escaped' : 'Detained') + '  /  ' + result.seconds.toFixed(1) + ' s'
+          : g.driveMode === 'Sunset'
+            ? 'Test drive'
+            : 'Night drive'
+    const a = act(stage),
       racing = g.raceIndex >= 0
     const data = {
       player: p,
@@ -55,18 +120,28 @@ export class Hud {
     if (this.map) {
       put('mapTask', b.title + '  /  ' + b.hint)
       put('relays', 'Radio relays   ' + s.hacked.length + ' / 6')
-      put('record', s.best ? 'Circuit record   ' + s.best.toFixed(2) + ' s' : 'Start the circuit in the Dacia.')
+      put(
+        'record',
+        s.best ? 'Circuit record   ' + s.best.toFixed(2) + ' s' : 'Drive to the flag to start the circuit.'
+      )
+      if (racing) put('mapHelp', 'Finish the circuit to set a waypoint.')
+      else $('mapHelp').innerHTML = 'Click a street to set GPS.<br>Right-click to clear it.'
       drawMap(canvas('cityMap'), data, true)
       return
     }
-    drawMap(canvas('radar'), data, false)
+    if (s.upstairs) floorPlan(canvas('radar'), data, stage === 'desk')
+    else drawMap(canvas('radar'), data, false)
+    const aiming = action.aiming
+    show('mission', !aiming)
     put(
       'act',
       racing
         ? 'Midnight circuit  /  ' + g.raceIndex + ' of ' + (race.length - 1)
-        : a === 4
-          ? 'Free roam'
-          : 'Act 0' + (a + 1) + '   /   ' + acts[a]
+        : g.testDrive
+          ? run
+          : a === 4
+            ? 'Free roam'
+            : 'Act 0' + (a + 1) + '   /   ' + acts[a]
     )
     put('objective', racing ? (g.time - g.raceStart).toFixed(2) + ' s' : b.title)
     let hint = b.hint
@@ -83,40 +158,60 @@ export class Hud {
         (g.distance > 55 ? 'Return to the tower!' : 'Stay within 55 m of the tower.')
     put('hint', racing ? 'Drive through the next gate. Exit the car to cancel.' : hint)
     put('district', s.upstairs ? 'Builders House' : district(p))
-    put('range', goal ? Math.round(distance(p, goal) < 24 ? distance(p, goal) : pathLength(path)) + ' m' : '')
-    const stars = '<b>' + '★'.repeat(s.stars) + '</b>' + '★'.repeat(5 - s.stars)
-    if ($('stars').innerHTML !== stars) $('stars').innerHTML = stars
-    put('heat', g.pressure > 0.05 ? 'Detention imminent' : s.stars ? 'Ministry alert' : '')
-    show('alert', s.stars > 0)
-    $('alert').firstElementChild!.setAttribute(
-      'style',
-      'transform:scaleX(' + (g.pressure || 1 - g.escape / 5) + ')'
+    put(
+      'range',
+      s.upstairs
+        ? '01'
+        : goal
+          ? Math.round(distance(p, goal) < 24 ? distance(p, goal) : pathLength(path)) + ' m'
+          : ''
     )
+    show('crisis', s.stars > 0 && !s.upstairs)
+    if (this.wanted !== s.stars) {
+      this.wanted = s.stars
+      $('stars').innerHTML = '<b>' + '★'.repeat(s.stars) + '</b>' + '★'.repeat(5 - s.stars)
+    }
+    put('heat', g.pressure > 0.05 ? 'Detention imminent' : 'Ministry alert')
+    fill('alert', g.pressure || 1 - g.escape / 5)
+    fill('health', g.hero.hp / 100)
+    $('health').classList.toggle('critical', g.hero.hp <= 33)
+    const hurt = Math.max(0, action.hitTime - g.time)
+    $('wound').style.opacity = String(Math.min(1, hurt * 1.1 + (g.hero.down > 0 ? g.hero.down * 0.77 : 0)))
     show('vehicle', s.driving)
     if (s.driving) {
-      $('speed').firstElementChild!.textContent = String(Math.round(Math.abs(g.speed) * 3.6))
-      $('carHealth').firstElementChild!.setAttribute('style', 'transform:scaleX(' + s.integrity / 100 + ')')
+      show('model', !g.testDrive || racing)
+      put('model', vehicleFor(g.car).name)
+      put('kmh', String(Math.round(Math.abs(g.speed) * 3.6)))
+      this.damage(s.damage, s.integrity)
       put('station', 'R   /   ' + station)
     }
-    const help = s.driving
-      ? ''
-      : s.upstairs
-        ? '<kbd>WASD</kbd> Move   <kbd>←</kbd><kbd>→</kbd> Look'
-        : stage === 'brief' || stage === 'server'
-          ? '<kbd>WASD</kbd> Move   <kbd>Shift</kbd> Sprint<br>Drag to look   <kbd>Esc</kbd> Pause'
-          : '<kbd>T</kbd> Call Dacia'
-    if ($('help').innerHTML !== help) $('help').innerHTML = help
+    show('crosshair', aiming || action.hitConfirm > 0)
+    $('crosshair').classList.toggle('confirmed', action.hitConfirm > 0)
+    $('crosshair').classList.toggle('charged', action.reload === 0)
+    $('crosshair').style.setProperty('--spread', 0.57 + action.recoil * 0.84 + 'em')
+    show('cell', !s.driving && !g.transfer && (aiming || action.reload > 0))
+    if (!$('cell').hidden) {
+      put('tool', action.reload ? 'Recharging' : 'Pulse')
+      put('ammo', String(action.ammo).padStart(2, '0'))
+      fill('power', action.reload ? 1 - action.reload / rechargeTime : action.ammo / cellSize)
+    }
+    show('repair', g.repair > 0)
+    if (g.repair > 0) {
+      put('work', 'Repairing ' + g.carName + '   /   ' + Math.floor(g.repair * 100) + '%')
+      fill('tools', g.repair)
+    }
+    this.controls(g)
     const [speaker, line] = g.dialogue.split('|')
     put('speaker', speaker)
     put('line', line || '')
     show('dialogue', g.lineEnd > g.time && g.winEnd <= g.time && g.tuning < 0)
     const [key, verb] = g.prompt().split('|')
-    show('prompt', !!key)
+    show('prompt', !!key && !g.repair && (!aiming || key === 'E'))
     if (key) {
       $('prompt').firstElementChild!.textContent = key
       $('prompt').lastElementChild!.textContent = verb
     }
-    show('toast', g.time < g.toastEnd)
+    show('toast', g.time < g.toastEnd && !g.repair)
     put('toast', g.toast)
     show('victory', g.time < g.winEnd)
     $('hud').classList.toggle('celebrate', g.time < g.winEnd)
@@ -128,19 +223,49 @@ export class Hud {
     }
     this.mark(goal, g, camera)
   }
+  damage(damage: Damage, integrity: number) {
+    fill('carHealth', integrity / 100)
+    $('carHealth').classList.toggle('critical', integrity <= 30)
+    for (const k of zones) $(k + 'Panel').setAttribute('fill', damageColor(damage[k]))
+  }
+  controls(g: Simulation) {
+    const s = g.state,
+      locked = !!document.pointerLockElement
+    let help = ''
+    if (g.transfer || g.tuning >= 0 || g.repair || g.hero.down) help = ''
+    else if (s.driving) {
+      if (s.integrity < 94 && g.car.speed < 1.6) help = '<kbd>T</kbd> Hold to repair'
+      else if (Math.abs(g.speed) < 1.8 && !g.onTask) help = '<kbd>↑ ← ↓ →</kbd> Drive &nbsp; <kbd>F</kbd> Exit'
+      else if (g.testDrive && g.time < 12) help = '<kbd>Space</kbd> Handbrake'
+    } else if (g.action.aiming) {
+      help = '<kbd>' + (locked ? 'LMB' : 'J') + '</kbd> Shoot &nbsp; <kbd>R</kbd> Recharge'
+      if (g.action.tool) help += '<br><kbd>Q</kbd> Holster'
+    } else if (g.nearCar && s.integrity < 100) help = '<kbd>T</kbd> Hold to repair'
+    else if (s.stage === 'brief' || g.time < 20) {
+      help = '<kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint<br><kbd>Space</kbd> Jump &nbsp; '
+      help += locked
+        ? '<kbd>LMB</kbd> Punch<br><kbd>RMB</kbd> Aim &nbsp; <kbd>Q</kbd> Pulse'
+        : g.dragMode
+          ? 'Drag to look'
+          : '<kbd>Click</kbd> Lock mouse'
+    } else if (!s.upstairs && !g.nearCar && distance(g.player, s.car) > 22)
+      help = '<kbd>T</kbd> Call ' + (g.testDrive ? 'vehicle' : 'Dacia')
+    if (help !== this.lastHelp) {
+      this.lastHelp = help
+      $('help').innerHTML = help
+    }
+  }
   mark(goal: Point | null, g: Simulation, camera: T.PerspectiveCamera) {
     const m = $('marker')
-    m.hidden = g.state.upstairs || !goal || g.tuning >= 0 || distance(g.player, goal) < 2.4
+    m.hidden = g.state.upstairs || !goal || g.tuning >= 0 || distance(g.player, goal) < 2.4 || g.action.aiming
     if (m.hidden || !goal) return
     const d = distance(g.player, goal)
-    const v = new T.Vector3(
-      goal.x,
-      (g.state.upstairs ? 5.1 : 0) + 2.5 + Math.sin(g.time * 3) * 0.1,
-      goal.z
-    ).project(camera)
+    const v = new T.Vector3(goal.x, 2.48 + Math.sin(g.time * 3) * 0.075, goal.z).project(camera)
     const x = v.z > 1 ? (v.x > 0 ? 4 : 96) : clamp(50 + v.x * 50, 4, 96)
     m.style.left = x + '%'
-    m.style.top = (v.z > 1 ? 55 : clamp(50 - v.y * 50, 21, 76)) + '%'
+    m.style.top = (v.z > 1 ? 55 : clamp(50 - v.y * 50, 24, 70)) + '%'
+    m.classList.toggle('left', x === 4)
+    m.classList.toggle('right', x === 96)
     m.style.color = g.waypoint ? 'var(--cyan)' : 'var(--gold)'
     m.firstElementChild!.textContent = Math.round(d) + ' m'
   }

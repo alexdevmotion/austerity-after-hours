@@ -7,19 +7,19 @@
     "dev": "vite --port 5187",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 4187",
-    "test": "node --experimental-transform-types --test tests/*.test.mjs",
+    "test": "node --experimental-transform-types --test tests/*.test.mjs scripts/vehicles/check.mjs scripts/vehicles/trucks.test.mjs && node scripts/people/check.mjs",
     "typecheck": "tsc --noEmit",
     "portable": "tsc --noEmit && node scripts/portable.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.2.0",
     "@fontsource/barlow-condensed": "^5.2.0",
-    "@fontsource/permanent-marker": "^5.2.0",
+    "planck": "1.5.1",
     "three": "0.185.1"
   },
   "devDependencies": {
     "@types/three": "0.185.0",
     "typescript": "5.9.3",
-    "vite": "8.1.5"
+    "vite": "8.1.7"
   }
 }

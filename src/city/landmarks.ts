@@ -1,4 +1,4 @@
-import { Batch, type Vec } from './batch'
+import { Batch, surface, type Vec } from './batch'
 import { blank, broadcaster, facade, flag, grass, metro, random } from './atlas'
 import type { Box } from '../world'
 
@@ -61,15 +61,29 @@ export function mast(g: Batch, solids: Box[]) {
     z = -165
   g.frame(x, z)
   solids.push({ x, z, w: 17, d: 17 })
-  g.box(0, 1.3, 0, 17, 2.6, 17, 0x756576)
-  g.box(0, 2.75, 0, 17.4, 0.22, 17.4, 0xf66639)
+  g.box(0, 1.3, 0, 17, 2.6, 17, 0x777262)
+  g.box(0, 2.72, 0, 17.4, 0.28, 17.4, 0x59423a, true)
   for (let side = 0; side < 4; side++) {
     g.frame(x, z, (side * Math.PI) / 2)
-    g.panel(0, 1.37, 8.53, 6.7, 1.63, broadcaster)
+    g.surface = surface.metal
+    g.box(0, 1.58, 8.52, 4.78, 1.19, 0.084, 0x35312d)
+    g.surface = surface.canvas
+    g.panel(0, 1.58, 8.575, 4.67, 1.08, broadcaster)
+    g.surface = surface.metal
+    g.box(0, 0.15, 8.51, 16.98, 0.3, 0.045, 0x34362f)
+    g.box(0, 2.61, 8.71, 17.41, 0.14, 0.071, 0x9c5437)
     for (const sign of [-1, 1]) {
-      g.box(sign * 7.98, 1.32, 8.5, 0.47, 2.64, 0.2, 0x564350)
-      for (let i = 0; i < 8; i++) g.panel(sign * 5.85, 0.58 + i * 0.21, 8.53, 3.04, 0.11, blank, 0x342439)
+      g.box(sign * 7.98, 1.32, 8.5, 0.47, 2.64, 0.2, 0x57534a)
+      g.box(sign * 5.79, 1.34, 8.514, 2.56, 1.61, 0.062, 0x27241f)
+      for (let i = 0; i < 10; i++) g.box(sign * 5.79, 0.64 + i * 0.155, 8.55, 2.46, 0.096, 0.089, 0x575950)
+      g.box(sign * 2.83, 1.33, 8.534, 0.081, 2.46, 0.081, 0x765844)
+      for (const h of [0.4, 1.61, 2.24]) g.box(sign * 2.83, h, 8.552, 0.16, 0.04, 0.143, 0x4c4940)
+      g.box(sign * 1.61, 2.42, 8.69, 0.75, 0.115, 0.23, 0x3c3935, true)
+      g.surface = surface.light
+      g.box(sign * 1.61, 2.386, 8.81, 0.61, 0.08, 0.063, sign === 1 ? 0xffac55 : 0xd9dbc7)
+      g.surface = surface.metal
     }
+    g.surface = surface.render
     g.pool(0, 8.61, 25, 4)
   }
   g.frame(x, z)
@@ -162,7 +176,7 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
       g.box(k * 5, 4.65, 0, 1.33, 0.37, 1.33, 0xe8c29a, true)
       g.pool(k * 5, 0, 4.4, 4.1)
       if (k % 3 === 0) g.panel(k * 5, 3.42, -side * 0.72, -side * 1.95, 2.87, flag)
-      solids.push({ x: x + k * 5, z: sz, w: 1.1, d: 1.1 })
+      solids.push({ x: x + k * 5, z: sz, w: 1.47, d: 1.47, height: 5.74 })
     }
     g.box(0, 5.5, 0, 42, 0.62, 1.58, 0xdcb98a, true)
   }

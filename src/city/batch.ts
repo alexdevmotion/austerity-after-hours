@@ -1,7 +1,20 @@
 import * as T from 'three'
 import { blank, type Tile } from './atlas'
+import type { Box } from '../world'
+
+export const surface = {
+  render: 0,
+  brick: 1,
+  metal: 2,
+  light: 3,
+  ash: 4,
+  canvas: 5,
+  fabric: 6,
+  beacon: 8,
+} as const
 
 export type Vec = [number, number, number]
+const samePoint = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
 export type Tint = number | T.Color
 const colors = new Map<number, T.Color>()
 
@@ -18,7 +31,20 @@ export function pigment(tint: Tint) {
 // Coordinates below are local to a façade. Z points out, X runs along its shopfront.
 // Each spatial batch shares one atlas and emits one indexed draw.
 export class Batch {
-  constructor(private contacts?: Batch) {}
+  constructor(
+    private contacts?: Batch,
+    private obstacles?: Box[]
+  ) {}
+
+  // Attach collision geometry in the same frame and units as the visible prop.
+  solid(x: number, z: number, w: number, d: number, height: number, kind = 'concrete') {
+    if (!this.obstacles) return
+    const [px, , pz] = this.point(x, 0, z)
+    const b: Box = { x: px, z: pz, w, d, height, kind }
+    if (Math.abs(this.c) < 1e-6) [b.w, b.d] = [d, w]
+    else if (Math.abs(this.s) > 1e-6) b.yaw = Math.atan2(this.s, this.c)
+    this.obstacles.push(b)
+  }
 
   // Ground contact shadows and the spill of shop lights share one soft decal.
   pool(x: number, z: number, w: number, d: number, tint: Tint = 0x1b1022) {
@@ -40,6 +66,8 @@ export class Batch {
   private positions: number[] = []
   private uv: number[] = []
   private color: number[] = []
+  private finish: number[] = []
+  surface: number = surface.render
   private faces: number[] = []
   private x = 0
   private z = 0
@@ -75,7 +103,14 @@ export class Batch {
       this.positions.push(this.x + this.c * px + this.s * pz, py, this.z - this.s * px + this.c * pz)
       this.color.push(color.r * shade, color.g * shade, color.b * shade)
     }
-    this.faces.push(n, n + 1, n + 2, n, n + 2, n + 3)
+    const loose = this.surface === surface.fabric ? this.surface + 1 : this.surface
+    this.finish.push(loose, loose, this.surface, this.surface)
+    // Triangular panels can end in two equivalent points from separate calls.
+    // Keep four attributes for material animation, skip the collapsed face.
+    if (!samePoint(a, c)) {
+      if (!samePoint(a, b) && !samePoint(b, c)) this.faces.push(n, n + 1, n + 2)
+      if (!samePoint(c, d) && !samePoint(d, a)) this.faces.push(n, n + 2, n + 3)
+    }
   }
 
   panel(x: number, y: number, z: number, w: number, h: number, tile = blank, tint: Tint = 0xffffff) {
@@ -105,23 +140,35 @@ export class Batch {
   strut(a: Vec, b: Vec, radius: number, color: Tint) {
     const [x, y, z] = a,
       [u, v, w] = b
-    this.quad([x - radius, y, z], [u - radius, v, w], [u + radius, v, w], [x + radius, y, z], color)
-    if (Math.abs(v - y) > Math.abs(u - x)) {
+    // Omit the longest axis. Offsetting a horizontal cable along its own
+    // length produces zero-area triangles and invalid normals in the bloom pass.
+    const dx = Math.abs(u - x),
+      dy = Math.abs(v - y),
+      dz = Math.abs(w - z)
+    if (!(dx || dy || dz)) return
+    const skipX = dx >= dy && dx >= dz
+    const skipY = !skipX && dy >= dz
+    if (!skipX) this.quad([x - radius, y, z], [u - radius, v, w], [u + radius, v, w], [x + radius, y, z], color)
+    if (skipX || skipY)
       this.quad([x, y, z - radius], [u, v, w - radius], [u, v, w + radius], [x, y, z + radius], color)
-    } else {
-      this.quad([x, y - radius, z], [u, v - radius, w], [u, v + radius, w], [x, y + radius, z], color)
-    }
+    if (!skipY) this.quad([x, y - radius, z], [u, v - radius, w], [u, v + radius, w], [x, y + radius, z], color)
   }
 
-  emit(scene: T.Scene, material: T.Material, name: string) {
+  emit(scene: T.Object3D, material: T.Material, name: string) {
     const geo = new T.BufferGeometry()
     geo.setIndex(this.faces)
     geo.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
     geo.setAttribute('color', new T.Float32BufferAttribute(this.color, 3))
+    const lit = material instanceof T.MeshLambertMaterial || material instanceof T.MeshStandardMaterial
+    if (lit) {
+      geo.setAttribute('finish', new T.Uint8BufferAttribute(this.finish, 1))
+      geo.computeVertexNormals()
+    }
     geo.computeBoundingSphere()
     const mesh = new T.Mesh(geo, material)
     mesh.name = name
+    mesh.castShadow = mesh.receiveShadow = lit
     scene.add(mesh)
     return mesh
   }

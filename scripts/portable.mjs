@@ -8,7 +8,7 @@ const { output } = await build({
   build: {
     write: false,
     cssCodeSplit: false,
-    assetsInlineLimit: 100000,
+    assetsInlineLimit: () => true,
     rolldownOptions: { output: { codeSplitting: false } },
   },
 })
@@ -16,9 +16,12 @@ const js = output.filter((x) => x.type === 'chunk')
 if (js.length !== 1) throw Error('Portable build requires exactly one JS bundle')
 const script = js[0].code.replace(/<\/script/gi, '<\\/script')
 const css = output.find((x) => x.fileName.endsWith('.css')).source
-const art = (await readFile('public/after-hours.png')).toString('base64')
 const icon = (await readFile('public/star.svg')).toString('base64')
-const notices = await readFile('public/NOTICES.txt', 'utf8')
+const notices = (
+  await Promise.all(
+    ['NOTICES.txt', 'audio/NOTICES.txt', 'people/NOTICE.txt'].map((name) => readFile('public/' + name, 'utf8'))
+  )
+).join('\n\n')
 const html = (await readFile('index.html', 'utf8'))
   .replace(
     '</body>',
@@ -27,18 +30,14 @@ const html = (await readFile('index.html', 'utf8'))
       notices.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
       '</template></body>'
   )
-  .replace('<link rel="preload" href="/after-hours.png" as="image">', '')
+  .replace('<link rel="preload" href="/src/materials/blackout.webp" as="image">', '')
   .replace('/star.svg', 'data:image/svg+xml;base64,' + icon)
-  .replace(
-    '</head>',
-    () => '<style>' + css.replaceAll('/after-hours.png', 'data:image/png;base64,' + art) + '</style></head>'
-  )
+  .replace('</head>', () => '<style>' + css + '</style></head>')
   .replace(
     '<script type="module" src="/src/main.ts"></script>',
     () => '<script type="module">' + script + '</script>'
   )
-if (/(?:src|href)="\//.test(html) || /url\(["']?\//.test(css.replaceAll('/after-hours.png', '')))
-  throw Error('External asset in portable build')
+if (/(?:src|href)="\//.test(html) || /url\(["']?\//.test(css)) throw Error('External asset in portable build')
 await mkdir('play', { recursive: true })
 await writeFile('play/Austerity.html', html)
 console.log('Portable game saved to play/Austerity.html')

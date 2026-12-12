@@ -16,6 +16,7 @@ function deck(g: Batch, x: number, z: number, direction: number, end: boolean) {
   const accent = central ? rose : blue
   const stone = 0xd4a08b
   g.frame(x, z, (direction * Math.PI) / 2)
+  g.solid(0, 0, 35, 0.76, 1.36)
   g.box(0, 0.22, 0, 35, 0.43, 0.76, stone)
   g.box(0, 1.15, 0, 35, 0.14, 0.24, violet)
   for (let k = -8; k <= 8; k++) {
@@ -25,6 +26,7 @@ function deck(g: Batch, x: number, z: number, direction: number, end: boolean) {
   g.box(0, 0.45, 0.38, 35, 0.065, 0.065, accent)
   for (const sign of [-1, 1]) {
     const u = sign * 17
+    g.solid(u, 0, 1.09, 0.92, 4.58)
     g.box(u, 0.89, 0, 1.07, 1.78, 0.89, stone)
     g.box(u, 1.83, 0, 1.22, 0.21, 1.06, cream)
     g.box(u, 2.8, 0, 0.25, 2, 0.25, brass)
@@ -52,6 +54,7 @@ function deck(g: Batch, x: number, z: number, direction: number, end: boolean) {
 
 function light(g: Batch, x: number, z: number) {
   g.frame(x, z)
+  g.solid(0, 0, 0.42, 0.42, 4.9, 'metal')
   g.box(0, 0.44, 0, 0.42, 0.88, 0.42, violet)
   g.box(0, 2.13, 0, 0.14, 4.25, 0.14, violet)
   g.box(0, 3.63, 0, 1.63, 0.12, 0.13, brass)
@@ -65,7 +68,8 @@ function light(g: Batch, x: number, z: number) {
 
 function coffee(g: Batch, solids: Box[], x: number, z: number, side: number, i: number) {
   g.frame(x, z, side > 0 ? Math.PI : 0)
-  solids.push({ x, z, w: 6.8, d: 3.6 })
+  solids.push({ x, z, w: 6.8, d: 3.6, height: 3.34 })
+  for (const u of [-3.23, 3.23]) g.solid(u, 2.92, 0.1, 0.1, 3.1, 'metal')
   g.box(0, 1.57, 0, 6.8, 3.14, 3.6, violet)
   g.panel(0, 1.55, 1.81, 6.7, 3.1, shop(i))
   g.box(0, 3.23, 0.6, 7.3, 0.27, 5.2, 0x9c3e51, true)
@@ -88,7 +92,13 @@ export function waterfront(g: Batch, solids: Box[], cx: number) {
     const x = left + k * length,
       z = riverZ(x),
       end = riverZ(x + length)
-    solids.push({ x: x + length / 2, z: (z + end) / 2, w: length, d: 2 * halfChannel + 0.4 + Math.abs(z - end) })
+    solids.push({
+      x: x + length / 2,
+      z: (z + end) / 2,
+      w: length,
+      height: 4,
+      d: 2 * halfChannel + 0.4 + Math.abs(z - end),
+    })
     for (const side of [-1, 1]) {
       const start = z + side * halfChannel,
         stop = end + side * halfChannel
@@ -135,7 +145,8 @@ export function waterfront(g: Batch, solids: Box[], cx: number) {
 }
 
 const waterShader = /* glsl */ `
-uniform float clock;
+uniform float clock, free;
+uniform vec3 haze;
 varying vec3 world;
 varying vec2 bank;
 float hash(vec2 p){return fract(sin(dot(mod(p,512.),vec2(119.1,73.7)))*14971.37);}
@@ -152,7 +163,7 @@ void main() {
   float wave=noise(vec2(p.x*.51+t*.47,p.y*3.-t*.27))-.5;
   float ripple=rough*.55+wave;
   float v=clamp(1.+ray.y,0.,1.);
-  vec3 col=mix(vec3(.008,.04,.074),vec3(.024,.135,.205),v+ripple*.5);
+  vec3 col=mix(vec3(.008,.019,.021),vec3(.042,.083,.086),v+ripple*.5);
   float glint=clamp(dot(ray,normalize(vec3(-.055,-.186,-1.)))+.058*ripple,0.,1.);
   col+=vec3(1.,.34,.16)*pow(glint,57.)*.65;
   col+=vec3(.94,.4,.21)*pow(glint,145.)*.81;
@@ -161,9 +172,9 @@ void main() {
   col+=vec3(1.,.47,.15)*exp(-lamps*1.25-edge*3.)*(ripple+.58);
   float fountain=min(abs(abs(p.x)-50.),abs(abs(p.x)-250.));
   float d=length(vec2(fountain,bank.y*17.));
-  col+=vec3(.115,.23,.47)*(1.+sin(d*3.-5.*t+ripple*4.))*(1.-smoothstep(3.,11.,d));
+  col+=free*vec3(.115,.23,.47)*(1.+sin(d*3.-5.*t+ripple*4.))*(1.-smoothstep(3.,11.,d));
   col*=.55+.45*smoothstep(0.,.17,edge);
-  col=mix(col,vec3(.84,.226,.277),smoothstep(65.,308.,length(world-cameraPosition)));
+  col=mix(col,haze,smoothstep(65.,308.,length(world-cameraPosition)));
   gl_FragColor=vec4(col,.68);
   #include <colorspace_fragment>
 }
@@ -172,6 +183,8 @@ void main() {
 // A translucent, moving highlight layer preserves the boulevard's planar reflections.
 export function riverScene(scene: T.Scene) {
   const clock = { value: 0 }
+  const free = { value: 0 },
+    haze = { value: scene.fog?.color ?? new T.Color(0x958373) }
   const water = new Batch()
   for (let cx = -350; cx < 400; cx += 100) {
     for (let i = 0; i < 12; i++) {
@@ -188,7 +201,7 @@ export function riverScene(scene: T.Scene) {
       depthWrite: false,
       side: T.DoubleSide,
       forceSinglePass: true,
-      uniforms: { clock },
+      uniforms: { clock, free, haze },
       vertexShader: `varying vec3 world; varying vec2 bank;
     void main() {
       world=position;
@@ -240,7 +253,9 @@ export function riverScene(scene: T.Scene) {
   )
   jets.name = 'Fântânile'
   scene.add(jets)
-  return (time: number) => {
+  return (time: number, liberated: boolean) => {
     clock.value = time
+    jets.visible = liberated
+    free.value = liberated ? 1 : 0
   }
 }

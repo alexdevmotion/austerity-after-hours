@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation, barrier, holdDuration } from '../src/simulation.ts'
-import { garage, sites, distance, pos, race, kiosks, blocked, carBlocked, route, start } from '../src/world.ts'
+import { garage, sites, distance, pos, race, kiosks, route, start } from '../src/world.ts'
 import { stages, next } from '../src/story.ts'
-import { advanceRoad, startRoad, collisionOffset } from '../src/streets/roads.ts'
+import { Physics } from '../src/physics.ts'
+import { advanceRoad, startRoad } from '../src/streets/roads.ts'
 
 function session(blocks = []) {
   const saved = []
@@ -11,14 +12,18 @@ function session(blocks = []) {
     blocks,
     () => {},
     (s) => saved.push(JSON.stringify(s)),
-    () => {}
+    false
   )
-  const at = (p) => Object.assign(g.player, p)
+  const at = (p) => {
+    Object.assign(g.player, p)
+    const a = g.state.driving ? g.car : g.hero
+    a.place(g.player, +g.state.upstairs)
+    g.hero.active = !g.state.driving
+  }
   const run = (seconds, ...keys) => {
     const down = new Set(keys)
     for (let i = 0; i < Math.round(60 * seconds); i++) {
       g.step(down, 1 / 60)
-      g.respond(1 / 60, 0, 0, [])
     }
   }
   const walk = (p) => {
@@ -40,13 +45,16 @@ test('AFI Park 1 to liberation, including each checkpoint and a return to the st
   assert.equal(s.stage, 'load')
   walk(garage)
   g.vehicle()
+  assert.equal(s.driving, false)
+  run(4)
   assert.equal(s.driving, true)
   run(8.5, 'KeyW')
   assert.equal(s.stage, 'alex')
   g.vehicle()
   assert.ok(s.driving, 'cannot exit at full speed')
-  run(3, 'Space')
+  run(4, 'Space')
   g.vehicle()
+  run(2)
   assert.equal(s.driving, false)
   at(sites.alex)
   g.interact()
@@ -96,7 +104,11 @@ test('AFI Park 1 to liberation, including each checkpoint and a return to the st
   for (const raw of saved) {
     const restored = session().g
     restored.load(raw)
-    assert.deepEqual(restored.state, JSON.parse(raw))
+    const expected = JSON.parse(raw)
+    // Saves on the exact centre of a mission NPC must move to free ground.
+    assert.ok(distance(restored.state.hero, expected.hero) < 1.55)
+    assert.deepEqual({ ...restored.state, hero: expected.hero }, expected)
+    if (!expected.driving) assert.ok(restored.space.fitsPerson(restored.hero, restored.hero.floor, restored.hero))
   }
   at(sites.down)
   g.interact()
@@ -106,17 +118,17 @@ test('AFI Park 1 to liberation, including each checkpoint and a return to the st
   assert.equal(next('free'), 'free')
 })
 
-test('wall and car collision prevent skipping the barricade, ram opens for foot only', () => {
-  const { g, s, run } = session()
-  assert.ok(blocked(barrier, 0.25, g.walls))
+test('wall and car collision prevent skipping the barricade, a ram opens the gate', () => {
+  const { g, s, run, at } = session()
+  assert.ok(g.gate.active)
   s.stage = 'gate'
+  g.syncStory()
   s.driving = true
-  s.car = { x: -296, z: 226, yaw: -Math.PI / 2 }
-  run(2, 'KeyW')
+  at({ x: -296, z: 226, yaw: -Math.PI / 2 })
+  run(1.48, 'KeyW')
   assert.equal(s.stage, 'lift')
   assert.ok(s.car.x < barrier.x)
-  assert.equal(blocked(barrier, 0.32, g.walls), false)
-  assert.equal(carBlocked(barrier, 0, g.cars), true)
+  assert.equal(g.gate.active, false)
   g.interact()
   assert.equal(s.stage, 'lift')
 })
@@ -126,7 +138,7 @@ test('detention preserves campaign, resets pursuit, costs transmission time', ()
   s.stage = 'hold'
   s.stars = 4
   s.signal = 15
-  for (let i = 0; i < 435; i++) g.respond(1 / 60, 0, 1, [g.player])
+  for (let i = 0; i < 435; i++) g.respond(1 / 60, 1, [g.player])
   assert.equal(s.signal, 5)
   assert.equal(s.stage, 'hold')
   assert.equal(s.stars, 4)
@@ -163,6 +175,7 @@ test('server recovery, relay progress, circuit finish and cancellation', () => {
   const time = s.best
   g.interact()
   g.vehicle()
+  run(2)
   assert.equal(g.raceIndex, -1)
   assert.equal(s.best, time)
 })
@@ -208,24 +221,11 @@ test('traffic follows connected streets across city edges, tram uses its actual 
     advanceRoad(car, 0.3, rand)
     assert.ok(Math.max(Math.abs(car.x), Math.abs(car.z)) < 408)
   }
-  const tram = { x: 0, z: 100, yaw: Math.PI / 2 }
-  assert.ok(collisionOffset({ x: 6, z: 100, yaw: 0 }, tram, 2.6, 13))
-  assert.equal(collisionOffset({ x: 0, z: 105, yaw: 0 }, tram, 2.6, 13), null)
-})
-
-test('head-on and oblique impacts separate the chassis, a direct hit rebounds', () => {
-  const { s, g } = session()
-  s.driving = true
-  s.car = { x: 2, z: 342, yaw: 0 }
-  for (const angle of [0, 0.5, 1.2, Math.PI]) {
-    g.speed = 25
-    const van = { x: s.car.x, z: s.car.z - (angle === Math.PI ? 4.12 : 2.8), yaw: angle }
-    const push = collisionOffset(s.car, van, 2, 4.96)
-    assert.ok(push)
-    g.respond(1 / 60, 0.5, 0, [], push)
-    assert.equal(collisionOffset(s.car, van, 2, 4.96), null)
-    if (angle === Math.PI) assert.ok(g.speed < 0)
-  }
+  const space = new Physics()
+  space.actor('tram', { x: 0, z: 100, yaw: Math.PI / 2 })
+  const dacia = space.actor('dacia')
+  assert.equal(space.canSpawn(dacia, { x: 6, z: 100, yaw: 0 }), false)
+  assert.equal(space.canSpawn(dacia, { x: 0, z: 105, yaw: 0 }), true)
 })
 
 test('calling a car from its parking lane never moves Ilie or traps him inside the chassis', () => {

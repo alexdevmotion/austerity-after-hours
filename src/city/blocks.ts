@@ -1,13 +1,14 @@
-import { Batch, pigment, type Vec } from './batch'
-import { banner, bistro, blank, facade, flag, neon, notice, shop, spill } from './atlas'
+import { Batch, pigment, surface, type Vec } from './batch'
+import { exposedCorner } from './shell'
+import { banner, bistro, blank, facade, flag, neon, notice, service, shop, spill, workshop } from './atlas'
 import type { Box } from '../world'
 
 const halfPi = Math.PI / 2
-const wallTone = [0xdea7bd, 0xd8b4db, 0xffc9a1, 0xffc4ac]
-const roof = [0x494257, 0x653740, 0x554058, 0x66505b]
+const wallTone = [0xe0ded3, 0xc3cccc, 0xebe4d7, 0xffebce]
+const roof = [0x464946, 0x594234, 0x544e42, 0x454947]
 const facing = [0, halfPi, Math.PI, -halfPi]
-const concrete = 0xb5988c
-const iron = 0x352a3b
+const concrete = 0xb0a899
+const iron = 0x342f2b
 
 export function hoarding(batch: Batch, screens: Batch, x: number, y: number, z: number, yaw: number, w: number) {
   const h = w * 0.5
@@ -53,7 +54,8 @@ function face(
   floors: number,
   style: number,
   detailed: boolean,
-  feature: boolean
+  feature: boolean,
+  breached = false
 ) {
   const yaw = facing[face]
   const height = 4 + floors * 3.2
@@ -62,14 +64,30 @@ function face(
     .multiplyScalar(0.78 + rng() * 0.28)
   const classic = style < 4
   g.frame(x, z, yaw)
-  for (let i = 0; i < floors; i += 6) {
-    const count = Math.min(floors - i, 6)
-    const tile = facade(style)
-    tile[3] = (1024 * count) / 6
-    g.panel(0, 4 + (i + count / 2) * 3.2, 0, width + 0.016, count * 3.2 + 0.014, tile, tone)
-  }
+  if (!breached)
+    for (let i = 0; i < floors; i += 6) {
+      const count = Math.min(floors - i, 6)
+      const tile = facade(style)
+      tile[3] = (1024 * count) / 6
+      g.panel(0, 4 + (i + count / 2) * 3.2, 0, width + 0.016, count * 3.2 + 0.014, tile, tone)
+    }
   if (!detailed) {
-    g.panel(0, 2, 0, width + 0.016, 4, blank, 0x544158)
+    // The backs of the blocks face service yards and, at TVR, the studio alley.
+    const count = Math.round(width / 6)
+    const span = width / count
+    const depot = Math.abs(Math.floor(x + z)) % count
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) * span - width / 2
+      g.panel(
+        u,
+        2,
+        0,
+        span + 0.007,
+        4,
+        i === depot ? service(0) : (i + depot) % 3 === 1 ? service(1) : workshop,
+        tone
+      )
+    }
     return
   }
   const shopCount = Math.max(2, Math.round(width / 8))
@@ -79,7 +97,7 @@ function face(
   for (let j = 0; j < shopCount; j++) {
     const u = -width / 2 + segment * (j + 0.5)
     const index = (firstShop + j * 7) % 16
-    g.panel(u, 1.97, 0, segment - 0.18, 3.94, shop(index), 0xffe6f4)
+    g.panel(u, 1.97, 0, segment - 0.18, 3.94, shop(index), 0xe7e6dc)
     g.pool(u, 0.55, segment * 2, 3.9)
     if (index % 3 !== 0 || !index)
       g.pool(
@@ -92,6 +110,7 @@ function face(
           .multiplyScalar(0.39)
       )
     if (j) {
+      g.solid(u - segment / 2, 0.04, 0.36, 0.37, 3.94)
       g.box(u - segment / 2, 1.97, 0.04, 0.36, 3.94, 0.37, concrete)
       if (j === 1) g.panel(u - segment / 2, 1.58, 0.231, 0.31, 0.46, notice)
     }
@@ -105,6 +124,7 @@ function face(
     }
   }
   g.box(0, 4, 0.12, width + 0.35, 0.29, 0.64, classic ? 0xbfa499 : 0x5d5161, true)
+  if (breached) return
   if (classic) {
     for (const end of [-1, 1]) {
       g.box(end * (width / 2 - 0.47), (height + 4) / 2, 0.068, 0.72, height - 4, 0.32, 0xc8a396)
@@ -132,14 +152,20 @@ function face(
     const image = neon(feature ? 0 : Math.floor(rng() * 8))
     g.frame(p[0], p[2], yaw + halfPi)
     g.box(0, 5 + h / 2, 0, h / 4 + 0.25, h + 0.25, 0.48, iron, true)
+    g.surface = surface.canvas
     g.panel(0, 5 + h / 2, 0.25, h / 4, h, image)
     g.panel(0, 5 + h / 2, -0.25, -h / 4, h, image)
+    g.surface = surface.render
   } else if (sign < 0.25 && height > 13) {
     hoarding(g, screens, x + Math.sin(yaw) * 0.52, 8.5, z + Math.cos(yaw) * 0.52, yaw, Math.min(13, width * 0.72))
   } else if (sign < 0.34) {
+    g.surface = surface.fabric
     for (const end of [-1, 1]) g.panel(end * (width / 2 - 2.2), 8.4, 0.45, 2.83, 5.4, flag)
+    g.surface = surface.render
   } else if (sign < 0.39) {
+    g.surface = surface.fabric
     g.panel(0, 6.65, 0.26, width - 0.9, 2.7, banner)
+    g.surface = surface.render
   } else if (sign < 0.52) {
     const p = g.point(1, 0, 0.75)
     g.frame(p[0], p[2], yaw + halfPi)
@@ -179,24 +205,34 @@ export function block(g: Batch, screens: Batch, solids: Box[], rng: () => number
         d = lot - (0.15 + rng() ** 3 * 6)
       const x = cx + a * (37 - w / 2),
         z = cz + b * (37 - d / 2)
-      solids.push({ x, z, w, d })
-      face(g, screens, rng, x, z + d / 2, 0, w, floors, style, b === 1, false)
-      face(g, screens, rng, x + w / 2, z, 1, d, floors, style, a === 1, hero)
-      face(g, screens, rng, x, z - d / 2, 2, w, floors, style, b === -1, false)
-      face(g, screens, rng, x - w / 2, z, 3, d, floors, style, a === -1, false)
+      solids.push({ x, z, w, d, height })
+      const breached =
+        screenCorner ||
+        (!hero && a !== 0 && b !== 0 && floors >= 4 && Math.abs(Math.sin(x * 0.77 + z * 1.52)) < 0.42)
+      face(g, screens, rng, x, z + d / 2, 0, w, floors, style, b === 1, false, breached && b === 1)
+      face(g, screens, rng, x + w / 2, z, 1, d, floors, style, a === 1, hero, breached && a === 1)
+      face(g, screens, rng, x, z - d / 2, 2, w, floors, style, b === -1, false, breached && b === -1)
+      face(g, screens, rng, x - w / 2, z, 3, d, floors, style, a === -1, false, breached && a === -1)
       g.frame(x, z)
-      g.box(0, height + 0.15, 0, w + 0.76, 0.35, d + 0.76, style < 4 ? 0xcda699 : 0x675564, true)
-      g.box(0, height + 0.56, 0, w - 0.2, 0.48, d - 0.2, roof[style % 4])
-      if (style < 4) {
-        g.box(0, height + 1.31, 0, w - 3, 1.16, d - 3, roof[style % 4])
-        if (a && b && (hero || rng() < 0.26)) turret(g, x + a * (w / 2 - 3.4), z + b * (d / 2 - 3.4), height, 3.65)
+      if (breached) {
+        const yaw = a > 0 ? (b > 0 ? 0 : halfPi) : b > 0 ? -halfPi : Math.PI
+        const swap = a !== b
+        exposedCorner(g, x + (a * w) / 2, z + (b * d) / 2, yaw, swap ? d : w, swap ? w : d, style, floors)
       } else {
-        g.box(1, height + 2, 0, 5.2, 2.8, 6, 0x806774)
-        if (rng() < 0.55) {
-          const mastTop = height + 7 + rng() * 8
-          g.box(1, (height + mastTop) / 2, 0, 0.12, mastTop - height, 0.12, iron)
-          g.box(1, mastTop, 0, 0.28, 0.31, 0.28, 0xff4930)
-          g.box(1, mastTop - 1.4, 0, 3.2, 0.08, 0.08, iron)
+        g.box(0, height + 0.15, 0, w + 0.76, 0.35, d + 0.76, style < 4 ? 0xcda699 : 0x675564, true)
+        g.box(0, height + 0.56, 0, w - 0.2, 0.48, d - 0.2, roof[style % 4])
+        if (style < 4) {
+          g.box(0, height + 1.31, 0, w - 3, 1.16, d - 3, roof[style % 4])
+          if (a && b && (hero || rng() < 0.26))
+            turret(g, x + a * (w / 2 - 3.4), z + b * (d / 2 - 3.4), height, 3.65)
+        } else {
+          g.box(1, height + 2, 0, 5.2, 2.8, 6, 0x806774)
+          if (rng() < 0.55) {
+            const mastTop = height + 7 + rng() * 8
+            g.box(1, (height + mastTop) / 2, 0, 0.12, mastTop - height, 0.12, iron)
+            g.box(1, mastTop, 0, 0.28, 0.31, 0.28, 0xff4930)
+            g.box(1, mastTop - 1.4, 0, 3.2, 0.08, 0.08, iron)
+          }
         }
       }
       if (screenCorner) {
@@ -207,6 +243,7 @@ export function block(g: Batch, screens: Batch, solids: Box[], rng: () => number
         hoarding(g, screens, cx + 37.65, 11.6, cz + 37.65, Math.PI / 4, 14)
         for (const end of [-1, 1]) {
           g.strut([0, 5.5, -2], [end * 5, 9, -0.1], 0.14, iron)
+          g.strut([end * 5, 9, -0.1], [end * 7.7, 4.1, -6.4], 0.13, 0x383531)
           g.strut([0, 17, -2], [end * 5, 14, -0.1], 0.14, iron)
         }
       }

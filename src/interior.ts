@@ -13,7 +13,7 @@ function flooring(parent: T.Group, upstairs: boolean) {
   const h = upstairs ? 16 : 64
   for (let y = 0; y < 1536; y += h)
     for (let x = ((y / h) % 3) * 32 - 96; x < 1024; x += 96) {
-      p.fillStyle = upstairs ? ['#6a4b4c', '#865756', '#795552', '#5b4249'][Math.floor(rng() * 4)] : '#5a5869'
+      p.fillStyle = upstairs ? ['#735347', '#82604c', '#715646', '#694839'][Math.floor(rng() * 4)] : '#606061'
       p.fillRect(x, y, 95, h - 1)
       for (let i = 0; i < 30; i++) {
         p.fillStyle = rng() > 0.5 ? '#150d2210' : '#ecc0ad10'
@@ -27,10 +27,41 @@ function flooring(parent: T.Group, upstairs: boolean) {
     p.fillStyle = light
     p.fillRect(0, z - 460, 1024, 920)
   }
+  // Dirt catches on the joints between the granite tiles. Shadows under
+  // fixed furniture stay in the texture rather than costing a shadow pass.
+  for (let i = 0; i < 47000; i++) {
+    p.fillStyle = i % 4 ? '#2212111c' : '#f7f0db29'
+    p.fillRect(rng() * 1024, rng() * 1536, 1 + rng() * 2, rng() * 2)
+  }
+  const shade = (x: number, z: number, r: number, deep: number) => {
+    p.save()
+    p.translate((x - 17) * 64, (z - 15) * 64)
+    p.scale(r * 64, deep * 64)
+    const ao = p.createRadialGradient(0, 0, 0.24, 0, 0, 1.19)
+    ao.addColorStop(0, '#000000da')
+    ao.addColorStop(1, '#0a161600')
+    p.fillStyle = ao
+    p.fillRect(-1.25, -1.25, 2.5, 2.5)
+    p.restore()
+  }
+  for (const s of [-1, 1]) {
+    shade(upstairs ? 30 : 26, 26 + s * 4.85, 1.37, 1.41)
+    if (upstairs) {
+      shade(21, 26 + s * 5.09, 4, 1.86)
+      shade(31.3, 26 + s * 3.82, 1.48, 1.16)
+    } else {
+      shade(22, 26 + s * 4.5, 1.04, 1.25)
+      shade(27.5, 26 + s * 6.49, 1.03, 5.84)
+    }
+  }
+  shade(28.1, 26, 2.1, 4.7)
   const map = new T.CanvasTexture(c)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  const floor = new T.Mesh(new T.PlaneGeometry(16, 24).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map }))
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(16, 24).rotateX(-Math.PI / 2),
+    new T.MeshPhongMaterial({ map, specular: upstairs ? 0x2a2119 : 0x5c5144, shininess: upstairs ? 24 : 40 })
+  )
   floor.position.set(25, 0.016, 27)
   parent.add(floor)
   return floor
@@ -52,10 +83,10 @@ function partyGlow(office: T.Group) {
         float k=float(i);
         vec2 center=vec2(.48+.35*sin(time*.8+k*3.1),.5+.25*cos(time*1.1+k*.8));
         float r=length((v-center)*vec2(.75,1.));
-        vec3 hue=mix(vec3(.02,.53,.74),vec3(.85,.06,.36),step(2.5,k));
+        vec3 hue=mix(vec3(.02,.41,.42),vec3(.82,.22,.06),step(2.5,k));
         sum+=hue*(.49*exp(-r*13.)+.087*exp(-abs(r-.083)*186.));
       }
-      gl_FragColor=vec4(sum,.82);
+      gl_FragColor=vec4(sum,.5);
     }`,
   })
   const mesh = new T.Mesh(g, mat)
@@ -157,7 +188,7 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
   }
   party.box(27.72, 1.6, 26, 0.04, 0.47, 0.86, 0x3affae)
   return (time: number, free: boolean) => {
-    floor.material.color.set(free ? 0xffffff : 0x8c74a3)
+    floor.material.color.set(free ? 0xffffff : 0xc0ad9d)
     glow.visible = free
     glow.material.uniforms.time.value = time
   }

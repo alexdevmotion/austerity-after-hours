@@ -1,13 +1,15 @@
+import { Field, hz, variation, type Clip } from './field.ts'
+
 /** One clock for drums and pitched voices. Durations in the patterns are sixteenth notes. */
-export type Voice = 'keys' | 'pad' | 'bass' | 'pluck' | 'reed'
-export interface Band {
+type Voice = 'keys' | 'pad' | 'bass' | 'pluck' | 'reed' | 'trem' | 'spic' | 'fiddle' | 'bow' | 'steel'
+interface Band {
   play(voice: Voice, at: number, midi: number, seconds: number, level: number, pan?: number): void
   drum(type: 'kick' | 'snare' | 'hat', at: number, level: number): void
 }
 
 export const stations = ['Ce Ne Enervează', 'Nocturna 94.7', 'Radio oprit']
 export type Mix = 'city' | 'avenue' | 'nocturne' | 'hora' | 'silent'
-const bpm = { city: 80, avenue: 108, nocturne: 84, hora: 138 }
+const bpm = { city: 72, avenue: 108, nocturne: 84, hora: 138 }
 
 // Root, then the upper voicing. The shared notes stay put as the bass moves.
 const avenue = [
@@ -62,37 +64,50 @@ function dance(band: Band, t: number, step: number, bar: number, s: number) {
     band.play('bass', t, bass + (step % 8 ? 7 : 0), s * 2.4, 0.14)
   }
   if (step % 4 === 2) {
-    band.play('reed', t, third, s * 1.65, 0.056, -0.35)
-    band.play('reed', t, fifth, s * 1.65, 0.056, -0.35)
+    band.play('spic', t, third, s * 1.65, 0.056, -0.35)
+    band.play('spic', t, fifth, s * 1.65, 0.056, -0.35)
     band.drum(step === 14 ? 'snare' : 'hat', t, 0.045)
   }
   if (note) {
     const length = song[step + 1] === 0 ? 1.95 : 0.94
     if (step % 8 === 0) band.play('reed', t, note + 2, 0.034, 0.065, 0.24)
     band.play('reed', t + (step % 8 === 0 ? 0.026 : 0), note, s * length, 0.093, 0.22)
-    band.play('pluck', t, note - 12, s * 2, 0.083, -0.24)
+    band.play('fiddle', t + 0.012, note, s * length * 1.4, 0.103, -0.24)
+    if (step % 2 === 0) band.play('pluck', t, note - 12, s * 2, 0.083, -0.24)
   }
 }
 
-// On foot, the radio's harmony hangs in the air. Let the rain occupy the spaces
-// between phrases until a pursuit turns that same pulse into a countdown.
+// A D pedal against a rising semitone. Sparse bowed phrases leave space for the PA.
+// As the pursuit builds, the same material contracts into alternating short bow strokes.
+const streets = [
+  [38, 45, 50, 64],
+  [38, 46, 53, 65],
+  [34, 41, 50, 62],
+  [33, 40, 49, 61],
+  [38, 45, 53, 69],
+  [39, 46, 55, 67],
+  [31, 43, 50, 65],
+  [33, 45, 49, 64],
+]
+
 function city(band: Band, t: number, step: number, bar: number, section: number, s: number, heat: number) {
-  const [root, a, b, c, d] = avenue[bar]
+  const [root, a, b, c] = streets[bar]
   if (!step && (heat || bar % 4 !== 3)) {
-    band.play('pad', t, root + 12, 19 * s, 0.041, -0.42)
-    band.play('pad', t + 0.17, b - 12, 17 * s, 0.029, 0.48)
-    if (section % 2) band.play('pad', t + 0.39, d - 12, 15 * s, 0.026)
+    band.play('trem', t, root, s * 18, 0.068, -0.25)
+    band.play('pad', t + 0.17, a, s * 18, 0.077, 0.37)
+    if (section % 2 && bar % 2) band.play('bow', t + 0.4, b, s * 13, 0.058, -0.32)
   }
+  if (bar === 5 && step === 3 && section !== 2) band.play('steel', t, 61, 4.12, 0.048, -0.55)
   if (bar % 4 === 1 && (step === 2 || step === 8)) {
-    band.play('keys', t, (step === 2 ? d : c) + 12, s * 12, 0.037, 0.54)
+    band.play('keys', t, step === 2 ? c : b + 12, s * 12, 0.11, 0.38)
   }
   if (heat >= 2 && step % 4 === 0) {
-    band.play('bass', t, root, s * 1.8, 0.027 * heat)
-    if (heat >= 4) band.drum('kick', t, 0.17)
+    band.play('bass', t, root, s * 1.8, 0.025 * heat)
+    if (heat >= 4) band.drum('kick', t, 0.19)
   }
   if (heat >= 3 && step % 2 === 1) {
-    band.play('pluck', t, [a, b, c, d][Math.floor(step / 4)] - 12, s * 3, 0.054, step % 4 === 1 ? -0.34 : 0.34)
-    if (heat === 5) band.drum('hat', t, 0.038)
+    band.play('spic', t, [a, b, c - 12, a][Math.floor(step / 4)], s * 2.5, 0.15, step % 4 === 1 ? -0.34 : 0.34)
+    if (heat === 5) band.drum('hat', t, 0.083)
   }
 }
 
@@ -150,14 +165,63 @@ function radio(
   }
 }
 
-export class Score {
+// The root notes are measured pitches of the recordings, independent of file naming conventions.
+const palette: Record<Voice, [Clip, number, number]> = {
+  keys: ['piano', 77, 1.9],
+  pad: ['cello', 50, 1.16],
+  bass: ['pizz', 38, 0.95],
+  pluck: ['harp', 55, 1.64],
+  reed: ['clarinet', 74, 1.22],
+  trem: ['bass', 36.1, 1.36],
+  spic: ['spic', 50, 1.38],
+  fiddle: ['fiddle', 72, 1.03],
+  bow: ['violin', 60.25, 1],
+  steel: ['brake', 84, 0.82],
+}
+
+export class Score implements Band {
+  private channel: GainNode
+
+  constructor(private f: Field) {
+    this.channel = f.bus(f.music, 0)
+  }
+
+  play(voice: Voice, at: number, midi: number, seconds: number, level: number, pan = 0) {
+    const f = this.f
+    const [clip, root, volume] = palette[voice]
+    const rate = 2 ** ((midi - root) / 12)
+    f.shot(clip, at, level * volume * variation(0.06), pan, rate, this.channel, seconds)
+    if (voice === 'bass' || !f.ready) {
+      f.note('sine', at, hz(midi), seconds, level * 0.53, pan, 1, 0.013, this.channel, true)
+    } else if (voice === 'pad' && this.mix !== 'city') {
+      f.note('triangle', at, hz(midi) * 1.004, seconds, level * 0.41, -pan, 1, 0.28, this.channel, true)
+    }
+  }
+
+  drum(type: 'kick' | 'snare' | 'hat', at: number, level: number) {
+    const f = this.f
+    if (this.mix === 'hora') {
+      const clip = type === 'hat' ? 'darbuka2' : type === 'kick' ? 'frame' : 'darbuka'
+      f.shot(clip, at, level * 2.46, type === 'hat' ? 0.44 : -0.09, variation(0.04), this.channel)
+      return
+    }
+    const pitch = this.mix === 'nocturne' ? 0.81 : 1
+    f.shot(type, at, level * 1.72, type === 'hat' ? 0.26 : 0, pitch * variation(0.02), this.channel)
+    if (type === 'kick') f.note('sine', at, 145, 0.33, level * 0.72, 0, 0.28, 0.002, this.channel)
+    if (type === 'snare') f.burst(at + 0.012, 2600, 0.13, level * 0.74, -0.14, this.channel)
+  }
+
   private cursor = 0
   private next = 0
   private mix: Mix = 'silent'
 
   /** Schedule against audio time, skipping elapsed notes after a suspended tab or long frame. */
-  update(band: Band, now: number, mix: Mix, heat: number) {
+  update(now: number, mix: Mix, heat: number) {
+    const band = this
     if (mix !== this.mix) {
+      this.channel.gain.setTargetAtTime(0, now, 0.045)
+      this.channel = this.f.bus(this.f.music, 0)
+      this.channel.gain.setTargetAtTime(mix === 'city' ? 0.82 : 0.86, now, 0.075)
       this.mix = mix
       this.cursor = 0
       this.next = now + 0.06

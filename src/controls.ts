@@ -1,0 +1,180 @@
+import type { Game } from './game.ts'
+import { clamp, pos, street } from './world.ts'
+
+// Some embedded browsers send an empty physical code for held keys.
+export function controlCode(e: KeyboardEvent) {
+  if (e.code && e.code !== 'Unidentified') return e.code
+  if (e.key === 'Shift') return e.location === 2 ? 'ShiftRight' : 'ShiftLeft'
+  if (e.key === ' ') return 'Space'
+  return /^[a-z]$/i.test(e.key) ? 'Key' + e.key.toUpperCase() : e.key
+}
+
+/** One click captures the mouse. The capture gesture never doubles as an attack.
+ * Explicit releases (map, pause, tab switch) and browser Esc both clear held inputs. */
+export function bindControls(game: Game) {
+  const node = game.view.renderer.domElement
+  const map = document.querySelector<HTMLCanvasElement>('#cityMap')!
+  const locked = () => document.pointerLockElement === node
+  let captured = false,
+    drag = false,
+    retry = 0
+  game.sim.dragMode = !node.requestPointerLock
+  const clear = () => {
+    game.keys.clear()
+    game.sim.action.clear()
+    drag = false
+  }
+  function release() {
+    clear()
+    captured = false
+    if (locked()) document.exitPointerLock()
+  }
+  function denied() {
+    if (!game.paused && !game.hud.map) game.sim.notice('Mouse lock unavailable  /  Drag to look, J to attack', 4)
+    game.sim.dragMode = true
+    retry = performance.now() + 2400
+  }
+  document.addEventListener('pointerlockerror', denied)
+  document.addEventListener('pointerlockchange', () => {
+    const wasLocked = captured
+    captured = locked()
+    if (captured) {
+      if (game.paused || game.hud.map) release()
+      else game.sim.dragMode = false
+    } else if (wasLocked && !game.paused && !game.hud.map) {
+      clear()
+      if (game.photo) game.togglePhoto()
+      else if (game.sim.tuning >= 0) game.sim.tuning = -1
+      else game.pause()
+    }
+  })
+  node.addEventListener('contextmenu', (e) => e.preventDefault())
+  node.addEventListener('mousedown', (e) => {
+    if (game.paused || game.hud.map) return
+    if (game.establishing > 0) game.endIntro()
+    if (!locked() && typeof node.requestPointerLock === 'function' && performance.now() > retry) {
+      try {
+        const pending = node.requestPointerLock()
+        pending?.catch(denied)
+      } catch {
+        denied()
+      }
+      return
+    }
+    const a = game.sim.action
+    if (e.button === 0 && !locked()) {
+      drag = true
+      return
+    }
+    if (game.photo) return
+    if (e.button === 2) a.holdAim = true
+    if (e.button === 0) {
+      a.firing = true
+      a.attack()
+    }
+  })
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) {
+      drag = false
+      game.sim.action.firing = false
+    }
+    if (e.button === 2) game.sim.action.holdAim = false
+  })
+  document.addEventListener('mousemove', (e) => {
+    if ((!locked() && !drag) || game.paused || game.hud.map || game.establishing > 0) return
+    const g = game.sim
+    const sensitivity = game.sensitivity * (g.action.aiming ? 0.00165 : 0.0031)
+    g.viewYaw -= e.movementX * sensitivity
+    g.pitch = clamp(g.pitch + e.movementY * sensitivity * 0.9, -0.97, game.photo ? 1.32 : 0.96)
+    if (e.movementX || e.movementY) g.orbit = 2.1
+  })
+  node.addEventListener('wheel', (e) => {
+    if (game.photo) game.zoom = clamp(game.zoom + e.deltaY * 0.004, 0.44, 5)
+  })
+  map.onclick = (e) => {
+    const r = map.getBoundingClientRect()
+    if (game.sim.raceIndex >= 0) return
+    game.sim.waypoint = street(
+      pos(
+        clamp(((e.clientX - r.left) / r.width) * 900 - 450, -400, 400),
+        clamp(((e.clientY - r.top) / r.height) * 900 - 450, -400, 400)
+      )
+    )
+    game.audio.cue('ping')
+    game.drawHud()
+  }
+  map.oncontextmenu = (e) => {
+    e.preventDefault()
+    game.sim.waypoint = null
+    game.drawHud()
+  }
+  window.addEventListener('blur', clear)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) game.pause()
+  })
+  window.addEventListener('pagehide', () => {
+    if (!game.paused) game.sim.save(game.sim.state)
+  })
+  window.addEventListener('keyup', (e) => {
+    const k = controlCode(e)
+    game.keys.delete(k)
+    if (k === 'KeyJ') game.sim.action.firing = false
+  })
+  window.addEventListener('keydown', (e) => {
+    if (game.paused || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
+    const g = game.sim,
+      k = controlCode(e)
+    if (k.startsWith('Arrow') || k === 'Space') e.preventDefault()
+    if (e.repeat) return
+    if (game.establishing > 0) {
+      game.endIntro()
+      if (k.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(k))
+        game.keys.add(k)
+      return
+    }
+    if (k === 'Escape' && g.tuning >= 0) {
+      g.tuning = -1
+      return
+    }
+    if ((k === 'KeyM' || (k === 'Escape' && game.hud.map)) && !game.photo && g.tuning < 0) {
+      game.hud.map = !game.hud.map
+      release()
+      game.drawHud()
+      game.audio.update(0, g.time, 0, false, false, 0, false, game.hud.map)
+      return
+    }
+    if (game.hud.map) return
+    if ((k === 'KeyP' || (k === 'Escape' && game.photo)) && g.tuning < 0) {
+      clear()
+      game.togglePhoto()
+      return
+    }
+    if (game.photo) return
+    if (k === 'Escape') {
+      game.pause()
+      return
+    }
+    if (k === 'KeyE') {
+      g.interact()
+      return
+    }
+    if (g.tuning >= 0) return
+    if (k === 'KeyF') g.vehicle()
+    if (k === 'KeyC') game.changeView()
+    if (k === 'KeyT') g.callCar()
+    if (k === 'KeyR') {
+      if (g.state.driving) g.notice(game.audio.radio())
+      else g.action.charge()
+    }
+    if (k === 'KeyH' && g.state.driving) game.audio.cue('horn', g.state.style)
+    if (k === 'KeyQ') g.action.toggle()
+    if (k === 'KeyV') g.action.attack(true)
+    if (k === 'KeyJ') {
+      g.action.firing = true
+      g.action.attack()
+    }
+    if (k === 'Space' && !g.state.driving) g.action.jump()
+    game.keys.add(k)
+  })
+  return release
+}

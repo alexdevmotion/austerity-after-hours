@@ -1,0 +1,343 @@
+#showroom {
+  position: fixed;
+  inset: 0;
+  background: #080f12;
+  overflow: hidden;
+  font-size: clamp(12px, min(2.03vh, 1.3vw), 24px);
+  --margin: 4.9vw;
+  --list: clamp(212px, 20.8vw, 456px);
+}
+#turntable {
+  border: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 74.5%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+#turntable:active {
+  cursor: grabbing;
+}
+#bay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #081013 23.8%, #081013f2 26%, #08101390 31%, transparent 42%),
+    radial-gradient(ellipse at 63% 46%, transparent 23%, #040a0d4f 62%, #02070baf),
+    linear-gradient(#060b10bc, transparent 23%, transparent 62%, #060b10b3 79%, #070d10f0);
+}
+#inventory {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  position: absolute;
+  inset: 7vh auto 6vh var(--margin);
+  width: var(--list);
+}
+.depot-line,
+#specs span,
+#inspection,
+#inspection button {
+  text-transform: uppercase;
+  font:
+    800 0.77em/1.3 Barlow,
+    sans-serif;
+  letter-spacing: 0.13em;
+}
+.depot-line {
+  color: var(--gold);
+  display: flex;
+  align-items: center;
+}
+.depot-line i {
+  background: var(--red);
+  clip-path: polygon(
+    0 0,
+    26% 0,
+    26% 100%,
+    0 100%,
+    0 0,
+    37% 0,
+    63% 0,
+    63% 100%,
+    37% 100%,
+    37% 0,
+    74% 0,
+    100% 0,
+    100% 100%,
+    74% 100%,
+    74% 0
+  );
+  width: 1.55em;
+  height: 0.95em;
+  margin-right: 0.81em;
+  transform: skewX(-19deg);
+}
+#showroom h2 {
+  width: max-content;
+  font: 900 4.7em/0.99 var(--big);
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  mask-image: linear-gradient(#000a, #000b), var(--distress);
+}
+#inventory h2 {
+  margin-top: 0.065em;
+  margin-bottom: 3.58vh;
+}
+#lineup {
+  width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #b3b0a7 transparent;
+}
+#lineup button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  height: 5.16vh;
+  min-height: 30px;
+  padding-left: 0.65em;
+  font: 700 1.42em/1 var(--big);
+  letter-spacing: 0.02em;
+  color: #e4e6d9;
+}
+#lineup button span {
+  font:
+    800 0.53em Barlow,
+    sans-serif;
+  margin-right: 1.96em;
+  opacity: 0.54;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}
+#showroom button::before {
+  display: none;
+}
+#lineup button:hover {
+  color: #ffd27b;
+  background: #ffdea113;
+}
+#lineup button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--gold);
+  clip-path: polygon(0 2%, 100% 0, 100% 75%, 96% 100%, 0 99%);
+}
+#lineup button[aria-pressed='true']:after {
+  content: '';
+  width: 0.38em;
+  height: 0.38em;
+  transform: rotate(45deg);
+  border-top: solid 0.12em;
+  border-right: solid 0.12em;
+  margin-left: auto;
+  margin-right: 0.34em;
+}
+#showroom :is(#leaveDepot, #inspection button) {
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.69em;
+  color: inherit;
+}
+#showroom kbd {
+  background: #eef4eb0e;
+  color: var(--cream);
+  font:
+    800 1em/1.18 Barlow,
+    sans-serif;
+  padding: 0.28em 0.48em;
+  border: 1px solid #f3ead87d;
+  border-radius: 0.18em;
+  letter-spacing: 0.04em;
+  min-width: 1.83em;
+  text-align: center;
+}
+#leaveDepot {
+  font-size: 1.29em;
+  margin-top: auto;
+}
+#leaveDepot kbd {
+  font-size: 0.61em;
+}
+#inspection {
+  font-size: 0.82em;
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2.55em;
+  top: 6.42vh;
+  right: var(--margin);
+  text-shadow: 0 2px 6px #000b;
+}
+#inspection span {
+  display: flex;
+  gap: 0.56em;
+  align-items: center;
+}
+#inspection svg {
+  width: 1.58em;
+  height: 1.58em;
+}
+#inspection button {
+  font-size: 1em;
+}
+#showroom :is(#inspection button, #leaveDepot):is(:focus-visible, :hover, [aria-pressed='true']) {
+  color: var(--gold);
+}
+#inspection button[aria-pressed='true'] kbd {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: var(--gold);
+}
+#spec {
+  position: absolute;
+  bottom: 6.6vh;
+  left: 34%;
+}
+#spec h2 {
+  font-size: 3.85em;
+  margin: 0.093em 0 0.28em;
+}
+#specs {
+  display: flex;
+  gap: 1.49em;
+}
+#specs span {
+  color: #eceddfbc;
+  font-size: 0.664em;
+}
+#specs b {
+  display: block;
+  font: 700 1.97em/1.34 var(--big);
+  letter-spacing: 0.02em;
+  color: var(--cream);
+}
+#specs span + span {
+  padding-left: 2.04em;
+  border-left: 1px solid #fff3;
+}
+#driveChoice {
+  position: absolute;
+  bottom: 6.75vh;
+  right: var(--margin);
+  text-align: center;
+}
+#conditions {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.72em;
+  border-bottom: 1px solid #fff4;
+  gap: 0.35em;
+}
+#conditions button {
+  font:
+    800 0.85em/1.1 Barlow,
+    sans-serif;
+  padding: 0.66em 0.27em;
+  text-transform: uppercase;
+  letter-spacing: 0.045em;
+  color: #e7e7d5c9;
+  border-bottom: 0.2em solid transparent;
+}
+#conditions button:is(:hover, :focus-visible) {
+  color: var(--cream);
+}
+#conditions button[aria-pressed='true'] {
+  color: var(--gold);
+  border-color: currentColor;
+}
+#driveNow {
+  font: 900 1.67em var(--big);
+  width: 9.55em;
+  background: var(--cream);
+  color: var(--ink);
+  padding: 0.49em 0.77em;
+  clip-path: polygon(0 1%, 100% 0, 100% 73%, 94% 100%, 0 99%);
+}
+#driveNow:is(:focus-visible, :hover) {
+  background: var(--gold);
+}
+#driveNow b {
+  font-family: Arial;
+  float: right;
+  line-height: 1.19;
+}
+#driveChoice p {
+  opacity: 0.72;
+  font-size: 0.85em;
+  margin-top: 0.7em;
+}
+@media (max-aspect-ratio: 4/3) {
+  #showroom {
+    --margin: 3.8vw;
+    --list: 24vw;
+  }
+  #lineup button {
+    font-size: max(15px, 1.73vw);
+  }
+  #inventory h2 {
+    font-size: 6.3vw;
+  }
+  #spec {
+    font-size: 1.24vw;
+  }
+  #driveChoice {
+    font-size: 1.32vw;
+  }
+}
+@media (max-aspect-ratio: 1) {
+  #showroom {
+    --list: 36vw;
+  }
+  #turntable {
+    width: 100%;
+    height: 43%;
+    top: 0;
+  }
+  #bay {
+    background: linear-gradient(#050c10a0, transparent 9%, transparent 30%, #080f13 43%);
+  }
+  #inspection {
+    font-size: 1.77vw;
+    top: 3.2vh;
+  }
+  #inventory {
+    top: 43%;
+    bottom: 3.5vh;
+  }
+  #inventory h2 {
+    margin-bottom: 1vh;
+  }
+  #inventory .depot-line {
+    display: none;
+  }
+  #lineup button {
+    height: 3.58vh;
+    font-size: clamp(12px, 2.77vw, 18px);
+  }
+  #lineup button span {
+    margin-right: 1.1em;
+  }
+  #spec {
+    top: 47%;
+    bottom: auto;
+    left: 46vw;
+    font-size: 2.05vw;
+  }
+  #specs {
+    flex-direction: column;
+    gap: 1em;
+    font-size: 1.3em;
+  }
+  #specs span + span {
+    padding-left: 0;
+    border-left: none;
+  }
+  #driveChoice {
+    bottom: 6vh;
+    font-size: 2.65vw;
+  }
+}

@@ -1,28 +1,46 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Austerity — After Hours</title>
-<link rel="icon" href="/star.svg">
-<link rel="preload" href="/after-hours.png" as="image">
-</head><body>
-<canvas id="world"></canvas><div id="grade"></div>
-<div id="hud" hidden></div>
-<div id="intro" hidden><div><small>București &nbsp; / &nbsp; 20:46</small>Cotroceni<p>President Georgescu has outlawed independent builders.<br>The Ministry of National De-Acceleration has sealed Builders House.</p></div><b>Press any key to skip</b></div>
-<main id="menu">
-  <div class="location"><i></i>București &nbsp; / &nbsp; România</div>
-  <div class="menu-body">
-    <div id="front">
-      <h1><span>Austerity</span><em>After Hours</em></h1>
-      <nav>
-        <button id="start" class="primary">New game</button>
-        <button id="new" hidden>New game</button>
-        <button id="controls">Controls</button>
-        <button id="settings">Settings</button>
-      </nav>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1417">
+  <meta name="description" content="Cross an occupied Bucharest in a battered Dacia. Take back Builders House in this open-world story.">
+  <title>Austerity — After Hours</title>
+  <link rel="icon" href="/star.svg">
+  <link rel="preload" href="/src/materials/blackout.webp" as="image">
+</head>
+<body>
+  <canvas id="world" aria-label="Bucharest game world"></canvas>
+  <div id="grade"></div>
+  <div id="hud" hidden></div>
+  <div id="intro" hidden>
+    <div><small>București &nbsp; / &nbsp; 20:46</small>Cotroceni
+      <p>President Georgescu has outlawed independent builders.<br>The Ministry of National De-Acceleration has sealed Builders House.</p>
     </div>
-    <div id="panel" hidden><h2></h2><section></section><button id="back">← &nbsp; Back</button></div>
+    <b>Press any key to skip</b>
   </div>
-  <footer><span><kbd>↵</kbd> Select</span><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span></footer>
-  <div id="chapter">Take back<br>Builders House<span>.</span></div>
-</main>
-<script type="module" src="/src/main.ts"></script></body></html>
+  <main id="menu">
+    <div id="embers" aria-hidden="true"></div>
+    <div class="location"><i></i>București<span></span>România</div>
+    <div class="menu-body">
+      <div id="front">
+        <h1>Austerity<em>After Hours</em></h1>
+        <nav>
+          <button id="start" class="primary">New game</button>
+          <button id="new" hidden>New game</button>
+          <button id="garage">Garage</button>
+          <button id="endDrive" hidden>End test drive</button>
+          <button id="controls">Controls</button>
+          <button id="settings">Settings</button>
+        </nav>
+      </div>
+      <div id="panel" hidden><h2></h2><section></section><button id="back">← &nbsp; Back</button></div>
+      <div id="loading" role="status" hidden><h2>After Hours</h2><p></p><i></i></div>
+    </div>
+    <footer><span><kbd>↵</kbd> Select</span><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span></footer>
+    <div id="chapter">Take back Builders House</div>
+  </main>
+  <section id="showroom" aria-label="Garage" hidden></section>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

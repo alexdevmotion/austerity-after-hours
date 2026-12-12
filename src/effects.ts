@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { Batch } from './city/batch'
+import { helicopter } from './models/aircraft.ts'
+import { fitment } from './render/fitment.ts'
 import { distance, forward, offset, race, sites, type Point } from './world.ts'
 import type { Simulation } from './simulation.ts'
 
@@ -32,23 +33,30 @@ function tireMarks(scene: T.Scene) {
   mesh.count = 0
   scene.add(mesh)
   let last: Point[] = []
+  let run: Simulation | undefined
   let index = 0
   const obj = new T.Object3D()
   return (g: Simulation) => {
+    if (run !== g) {
+      run = g
+      last = []
+      index = mesh.count = 0
+    }
     if (!g.skid || !g.state.driving) {
       last = []
       return
     }
     const car = g.state.car
-    const rear = offset(car, forward(car.yaw, -1.23))
-    const pair = [-1, 1].map((s) => offset(rear, forward(car.yaw + Math.PI / 2, s * 0.73)))
+    const tires = fitment[g.state.style]
+    const rear = offset(car, forward(car.yaw, -tires.rear))
+    const pair = [-1, 1].map((s) => offset(rear, forward(car.yaw + Math.PI / 2, s * tires.tread)))
     if (last.length) {
       if (distance(pair[0], last[0]) < 0.13) return
       pair.forEach((p, i) => {
         const q = last[i]
         obj.position.set((p.x + q.x) / 2, 0.016, (p.z + q.z) / 2)
         obj.rotation.y = Math.atan2(p.x - q.x, p.z - q.z)
-        obj.scale.set(0.18, 1, distance(p, q) + 0.06)
+        obj.scale.set(tires.tread > 0.9 ? 0.34 : 0.18, 1, distance(p, q) + 0.06)
         obj.updateMatrix()
         mesh.setMatrixAt(index, obj.matrix)
         mesh.count = Math.max(mesh.count, index + 1)
@@ -57,87 +65,6 @@ function tireMarks(scene: T.Scene) {
       mesh.instanceMatrix.needsUpdate = true
     }
     last = pair
-  }
-}
-function helicopter(scene: T.Scene, map: T.Texture) {
-  const rig = new T.Group()
-  scene.add(rig)
-  const b = new Batch()
-  const shell = 0x26223b,
-    glass = 0x8ac9df
-  b.box(0, 0, 0, 1.85, 1.57, 3.6, shell, true)
-  b.box(0, -0.2, -1.92, 1.68, 1.15, 1.07, shell, true)
-  b.box(0, 0.15, -2.16, 1.59, 0.66, 0.69, glass, true)
-  b.box(0, 0.89, 0.34, 1.23, 0.48, 2.04, shell, true)
-  b.box(0, 1.42, 0.25, 0.135, 0.78, 0.135, shell)
-  b.box(0, 0.15, 4, 0.37, 0.45, 5, shell, true)
-  b.box(0, 0.73, 6.42, 0.16, 1.84, 0.56, shell, true)
-  b.box(0, 1.7, 6.42, 0.17, 0.12, 0.43, 0xff2642)
-  for (const s of [-1, 1]) {
-    b.box(0.93 * s, 0.24, -0.56, 0.052, 0.57, 1.98, glass)
-    b.box(0.94 * s, -0.22, 0, 0.03, 0.18, 3.5, 0xf3424c)
-    b.box(1.11 * s, -1.31, 0, 0.112, 0.12, 3.73, shell, true)
-    for (const z of [-1, 1]) b.strut([s * 0.62, -0.54, z], [s * 1.11, -1.31, z], 0.05, shell)
-  }
-  const m = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
-  rig.add(b.emit(scene, m, 'Ministerul'))
-  const rotor = new Batch()
-  rotor.box(0, 0, 0, 11, 0.05, 0.22, shell, true)
-  rotor.box(0, 0, 0, 0.22, 0.05, 11, shell, true)
-  const blade = rotor.emit(scene, m, 'Rotor')
-  blade.position.set(0, 1.83, 0.24)
-  rig.add(blade)
-  const beam = new T.Mesh(
-    new T.ConeGeometry(5, 1, 24, 1, true).translate(0, -0.5, 0),
-    new T.ShaderMaterial({
-      depthWrite: false,
-      transparent: true,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-      vertexShader:
-        'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: 'varying vec2 v;void main(){gl_FragColor=vec4(.54,.78,1.,.04+pow(v.y,5.)*.17);}',
-    })
-  )
-  const pool = new T.Mesh(
-    new T.PlaneGeometry(12, 12).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({
-      map,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      color: 0xb1e5ff,
-      opacity: 0.7,
-    })
-  )
-  const light = new T.Sprite(
-    new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
-  )
-  light.scale.setScalar(4)
-  scene.add(beam, pool, light)
-  const down = new T.Vector3(0, -1, 0),
-    dir = new T.Vector3()
-  return (g: Simulation) => {
-    const t = g.time,
-      p = g.player
-    const active = g.state.stars >= 4
-    rig.visible = beam.visible = pool.visible = light.visible = active
-    if (!active) return
-    const f = forward(g.viewYaw, 39)
-    rig.position.set(
-      p.x + f.x + Math.sin(t * 0.36) * 18,
-      15 + Math.cos(t * 0.55) * 1.5,
-      p.z + f.z + Math.cos(t * 0.36) * 13
-    )
-    rig.rotation.set(0.04, g.viewYaw + Math.PI + 0.48 * Math.sin(t * 0.48), 0.17 * Math.sin(t * 0.7), 'YXZ')
-    blade.rotation.y = t * 27
-    pool.position.set(p.x + Math.sin(t * 1.4) * 3, 0.036, p.z + Math.cos(t * 1.4) * 4)
-    beam.position.copy(rig.position)
-    beam.position.y -= 1
-    light.position.copy(beam.position)
-    dir.subVectors(pool.position, beam.position)
-    beam.scale.y = dir.length()
-    beam.quaternion.setFromUnitVectors(down, dir.normalize())
   }
 }
 export function effects(scene: T.Scene) {
@@ -215,11 +142,12 @@ export function effects(scene: T.Scene) {
       v = Math.abs(g.speed)
     splash.visible = g.state.driving && v > 7
     if (splash.visible) {
-      const rear = offset(car, forward(car.yaw, -1.23))
+      const tires = fitment[g.state.style]
+      const rear = offset(car, forward(car.yaw, -tires.rear))
       for (let i = 0; i < 48; i++) {
         const age = (g.time * 2.35 + i * 0.311) % 1
         const p = offset(
-          offset(rear, forward(car.yaw + Math.PI / 2, (i % 2 ? 1 : -1) * (0.73 + 0.83 * age))),
+          offset(rear, forward(car.yaw + Math.PI / 2, (i % 2 ? 1 : -1) * (tires.tread + 0.83 * age))),
           forward(car.yaw + g.slip, -age * v * 0.36)
         )
         obj.position.set(p.x, 0.16 + Math.sin(age * 3.14) * (0.2 + (i % 7) * 0.09), p.z)

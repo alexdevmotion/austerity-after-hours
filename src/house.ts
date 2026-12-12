@@ -1,27 +1,21 @@
 import * as T from 'three'
+import { joinery, workstation } from './render/workspace.ts'
+import { headquarters } from './render/park.ts'
 import { detailInterior } from './interior'
-import { Batch } from './city/batch'
+import { Batch, surface } from './city/batch'
+import { makeWeatheredMaterial } from './city/surfaces'
+import { facade, contacts } from './obstacles.ts'
+import type { Actor } from './physics.ts'
 import { makePerson } from './models'
-import { afi, kiosks, sites, type Box } from './world.ts'
+import { kiosks, sites } from './world.ts'
 import { type Stage, pirate } from './story.ts'
 
 const wall = 0x9b8281,
   dark = 0x241d35,
   steel = 0x403548,
   coral = 0xff3752,
-  violet = 0x923cf6,
+  violet = 0x449a98,
   light = 0xffdfac
-const localWalls: Box[] = [
-  { x: 16.5, z: 19, w: 1, d: 10 },
-  { x: 16.5, z: 34, w: 1, d: 12 },
-  { x: 25, z: 14.5, w: 18, d: 1 },
-  { x: 25, z: 39.5, w: 18, d: 1 },
-  { x: 33.5, z: 27, w: 1, d: 26 },
-  { x: 28, z: 26, w: 1.55, d: 6 },
-  { x: 24, z: 19, w: 3, d: 4 },
-  { x: 22, z: 36, w: 6, d: 1.5 },
-]
-export const houseWalls = localWalls.map((b) => ({ ...b, ...afi(b.x, b.z) }))
 function sign(
   scene: T.Object3D,
   x: number,
@@ -57,8 +51,8 @@ function sign(
   scene.add(mesh)
   return mesh
 }
-export function createHouse(scene: T.Scene) {
-  const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+export function createHouse(scene: T.Scene, clouds: T.Texture) {
+  const mat = makeWeatheredMaterial()
   const campus = new T.Group()
   campus.position.set(-300, 0, 200)
   scene.add(campus)
@@ -69,8 +63,9 @@ export function createHouse(scene: T.Scene) {
     gateBatch = new Batch(),
     server = new Batch(),
     party = new Batch()
+  house.surface = surface.render
   let b = house.box.bind(house)
-  for (const a of localWalls.slice(0, 5)) b(a.x, 2.4, a.z, a.w, 4.8, a.d, steel)
+  for (const a of facade) b(a.x, 2.4, a.z, a.w, 4.8, a.d, steel)
   b(25, 4.87, 27, 18, 0.3, 26, dark, true)
   b(25, 25, 27, 18, 30, 26, 0x29304d)
   for (const band of [4.88, 15, 25, 35]) b(25, band, 27, 18.79, 0.27, 26.8, 0xd3d9ec)
@@ -80,18 +75,13 @@ export function createHouse(scene: T.Scene) {
     const y = 6.9 + 3.33 * i
     for (let n = 0; n < 13; n++) {
       const z = 15 + n * 2
-      const glass = [0x243b59, 0x545e85, 0x66829d, 0x589ac1, 0x5184b3]
-      const tint =
-        (i * 17 + n * 7) % 19 === 1
-          ? 0xf8c893
-          : glass[Math.min(4, Math.max(0, Math.floor(i * 0.42 + Math.sin(n * 0.8) * 0.55 + 0.46)))]
       b(15.96, y, z, 0.14, 3.24, 2.01, 0x20243b)
-      b(15.85, y, z, 0.12, 2.71, 1.93, tint)
+      b(15.85, y, z, 0.12, 2.71, 1.93, 0x1a2328)
       b(15.77, y + 0.58, z, 0.1, 0.049, 1.95, 0xb2abbd)
       if (n < 9)
         for (const side of [-1, 1]) {
           b(17 + n * 2, y, 27 + side * 13, 1.99, 3.33, 0.15, dark)
-          b(17 + n * 2, y, 27 + side * 13.1, 1.9, 2.71, 0.1, (n + i) % 7 ? tint : light)
+          b(17 + n * 2, y, 27 + side * 13.1, 1.9, 2.71, 0.1, 0x1a2328)
         }
     }
     b(15.73, y + 1.49, 27, 0.56, 0.11, 26.1, 0x98a0bd)
@@ -102,22 +92,21 @@ export function createHouse(scene: T.Scene) {
     sign(campus, 14.84, 37.38, z, 4.14, 4.22, 'AFI', '#f5f2e9', '#106794')
     sign(campus, 14.84, 33.38, z, 3.54, 3.52, '1', '#bc1435', '#fff9ea')
   }
-  sign(campus, 15.04, 7.05, 26, 11, 1.75, '01    /    BUILDERS HOUSE', '#20152e', '#ffde64')
+  sign(campus, 14.93, 6.56, 26, 10.96, 1.64, '01    /    BUILDERS HOUSE', '#132229', '#ffcc61')
   const flags: T.Mesh[] = []
-  for (const z of [19.9, 32.1]) {
-    const flag = sign(campus, 15, 12, z, 3.55, 10, '★', '#bc1938', '#ffce50')
-    flags.push(flag)
-  }
+  const towerDetails = headquarters(campus, house, clouds)
   for (const z of [14.3, 20, 23.9, 28.1, 32, 36, 39.7]) {
     b(15.84, 2.35, z, 0.52, 4.7, 0.45, wall)
     b(15.55, 2.25, z, 0.08, 4.4, 0.09, violet)
   }
+  house.surface = surface.metal
   for (const z of [17.2, 21.95, 30, 34, 37.9]) {
     b(15.94, 1.96, z, 0.17, 3.54, 3.5, 0x211d35)
     for (let i = 0; i < 13; i++) b(15.8, 0.46 + i * 0.247, z, 0.136, 0.07, 3.5, steel)
   }
+  house.surface = surface.render
   b(15.25, 3.78, 26, 2.36, 0.24, 10.36, dark, true)
-  b(14.13, 3.68, 26, 0.1, 0.116, 10.3, 0xfd3f79)
+  b(14.13, 3.68, 26, 0.1, 0.116, 10.3, 0xff9f58)
   b(14.27, 4.52, 26, 0.22, 1.46, 10.3, dark)
   sign(campus, 14.145, 4.51, 26, 10, 1.37, 'A F I    P A R K    1', '#1b102c', '#ffd995')
   for (const z of [21.2, 30.8]) b(14.47, 1.84, z, 0.14, 3.68, 0.14, steel)
@@ -139,11 +128,12 @@ export function createHouse(scene: T.Scene) {
   for (let i = 0; i < 16; i++) gateBatch.box(15, 1, 24.125 + i * 0.25, 0.23, 0.46, 0.25, i % 2 ? coral : light)
   const barricade = gateBatch.emit(scene, mat, 'Ministry barricade')
   const seal = sign(campus, 15.68, 2.26, 26, 3.57, 1.17, '★  SIGILAT  ★', '#a10e2a', '#fff3c1')
-  const front = house
+  const front = new Batch()
+  b = front.box.bind(front)
   b(25, 0.008, 27, 16, 0.014, 24, 0x302a3e)
   for (const z of [19, 33, 36]) b(25, 4.54, z, 15, 0.05, 0.1, 0xe3b7a7)
-  b(28.1, 2.3, 26, 1.55, 4.6, 6, 0x564762)
-  for (const z of [25.27, 26.73]) b(27.27, 1.62, z, 0.13, 3.24, 1.42, 0xa9a4ac)
+  b(28.1, 2.3, 26, 1.55, 4.6, 6, 0x272d2c)
+  for (const z of [25.27, 26.73]) b(27.27, 1.62, z, 0.13, 3.24, 1.42, 0x788080)
   sign(campus, 27.15, 3.8, 26, 5.7, 0.74, '↑   01    BUILDERS HOUSE', '#170f23', '#ffcf71')
   for (const z of [21.5, 30.5]) {
     b(22, 2.32, z, 0.62, 4.64, 0.62, 0x98869c)
@@ -152,26 +142,26 @@ export function createHouse(scene: T.Scene) {
   b(24, 0.5, 19, 3, 1, 4, 0x43354f)
   b(22, 0.6, 36, 6, 1.2, 1.51, 0x534563)
   const room = new Batch()
+  party.surface = surface.light
   b = room.box.bind(room)
-  for (const a of localWalls.slice(0, 5)) b(a.x, 2.4, a.z, a.w, 4.8, a.d, steel)
+  for (const a of facade) b(a.x, 2.4, a.z, a.w, 4.8, a.d, steel)
   b(16.6, 2.4, 26, 1, 4.8, 4, 0x34293f)
   for (const z of [25.24, 26.76]) b(17.16, 1.6, z, 0.11, 3.2, 1.48, 0x978da5)
   sign(office, 17.26, 3.75, 26, 5.7, 0.74, '↓   P    AFI PARK 1', '#170f23', '#ffcf71', Math.PI / 2)
   b(25, 4.87, 27, 18, 0.3, 26, dark, true)
   // Reception, work benches and ceiling strips share the same space before and after the power cut.
   b(25, 0.008, 27, 16, 0.014, 24, 0x32283e)
-  b(22, 0.027, 26, 10, 0.015, 3.6, 0x672c49)
-  for (const z of [24.3, 27.7]) b(22, 0.037, z, 10, 0.002, 0.058, 0xf2bc84)
-  b(28, 0.61, 26, 1.55, 1.22, 6, 0x46344a)
-  b(28, 1.24, 26, 1.7, 0.1, 6.16, 0xc7836d)
+  b(22, 0.027, 26, 10, 0.015, 3.6, 0x523c33)
+  for (const z of [24.3, 27.7]) b(22, 0.037, z, 10, 0.002, 0.058, 0xb38a5a)
+  b(28, 0.61, 26, 1.55, 1.22, 6, 0x22262b)
+  b(28, 1.24, 26, 1.7, 0.1, 6.16, 0x664630)
   b(27.2, 0.78, 26, 0.06, 0.12, 6, coral)
   b(27.88, 1.58, 26, 0.22, 0.59, 1, dark)
   b(27.753, 1.6, 26, 0.025, 0.44, 0.85, 0xf4305e)
-  sign(office, 32.4, 2.81, 26, 5.83, 1.35, 'BUILDERS HOUSE', '#20132d', '#dbaea2')
   for (const z of [16, 20, 22, 30, 32, 36, 38]) {
     b(25, 4.71, z, 15, 0.08, 0.2, 0x54465b)
-    party.box(25, 4.63, z, 15, 0.06, 0.16, z % 8 ? 0xff59c1 : 0x82ffef)
-    party.box(32.9, 2.23, z, 0.09, 4.4, 0.23, z % 8 ? 0xff59c1 : 0x82ffef)
+    party.box(25, 4.63, z, 15, 0.06, 0.16, z % 8 ? 0xffce80 : 0x75dfef)
+    party.box(32.9, 2.23, z, 0.09, 4.4, 0.23, z % 8 ? 0xffce80 : 0x75dfef)
   }
   for (const z of [18, 20, 36]) {
     const x = z === 36 ? 22 : 24
@@ -183,26 +173,19 @@ export function createHouse(scene: T.Scene) {
   }
   for (let i = 0; i < 50; i++) {
     b(18 + ((i * 3.13) % 11), 0.038 + i * 0.0002, 16 + ((i * 7.57) % 22), 0.21, 0.005, 0.29, 0xb7a3a4)
-    party.box(
-      18 + ((i * 7.23) % 13),
-      1.75 + Math.sin(i) * 1.5,
-      16 + ((i * 7.15) % 21),
-      0.1,
-      0.13,
-      0.06,
-      [coral, violet, light, 0x5cffe1][i % 4]
-    )
   }
+  const station = workstation(campus, office, front, room)
   const detail = detailInterior(campus, office, front, room, party)
-  const lit = party.emit(scene, mat, 'Power restored')
-  const open = sign(office, 27.11, 0.78, 26, 4.36, 0.71, '★   ONLINE   ★', '#64228e', '#75ffe1')
-  const partyLamp = new T.PointLight(0xff3f98, 58, 14)
-  partyLamp.position.set(25, 3, 26)
-  office.add(partyLamp)
-  const roomPaint = mat.clone()
-  room.emit(scene, roomPaint, 'Builders House 01').position.set(-300, 5.1, 200)
-  front.emit(scene, mat, 'AFI Park 1').position.set(-300, 0, 200)
-  for (const mesh of [rack, barricade, lit]) mesh.position.set(-300, mesh === lit ? 5.1 : 0, 200)
+  const lit = party.emit(
+    office,
+    new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }),
+    'Power restored'
+  )
+  const roomPaint = joinery()
+  room.emit(office, roomPaint, 'Builders House 01')
+  front.emit(campus, joinery(), 'AFI Park lobby')
+  house.emit(campus, mat, 'AFI Park 1')
+  for (const mesh of [rack, barricade]) mesh.position.set(-300, 0, 200)
   const terminal = new Batch()
   b = terminal.box.bind(terminal)
   const tower = sites.tower
@@ -233,36 +216,33 @@ export function createHouse(scene: T.Scene) {
     g.emit(scene, mat, 'Relay ' + i)
     return sign(scene, x, 1.8, z + 0.4, 1.27, 0.65, pirate[i], '#881833', '#fff8dc', 0)
   })
-  const people = [
-    { p: makePerson('builder', 28), at: sites.brief, yaw: 2.45 },
-    { p: makePerson('alex'), at: sites.alex, yaw: -Math.PI / 2 },
-    { p: makePerson('nicu'), at: sites.nicu, yaw: Math.PI / 2 },
-    ...Array.from({ length: 10 }, (_, i) => ({
-      p: makePerson('builder', i + 11),
-      at: afi(19 + (i % 5) * 1.72, i < 5 ? 22.5 + Math.sin(i) : 30.5 + Math.sin(i)),
-      yaw: i < 5 ? Math.PI : 0,
-    })),
-  ]
-  people.forEach(({ p, at, yaw }, i) => {
-    p.root.position.set(at.x, i >= 3 ? 5.1 : 0, at.z)
-    p.root.rotation.y = yaw
-    scene.add(p.root)
-  })
-  return (time: number, stage: Stage, hacked: number[]) => {
+  const people = contacts.map((_, i) =>
+    i === 0
+      ? makePerson('builder', 28)
+      : i === 1
+        ? makePerson('alex')
+        : i === 2
+          ? makePerson('nicu')
+          : makePerson('builder', i + 8)
+  )
+  for (const p of people) scene.add(p.root)
+  return (time: number, stage: Stage, hacked: number[], cast: Actor[], upstairs: boolean) => {
     const free = stage === 'free'
     seal.visible = barricade.visible = stage !== 'lift' && stage !== 'desk' && !free
     for (const flag of flags) flag.visible = !free
     detail(time, free)
-    roomPaint.color.set(free ? 0xffffff : 0x967faa)
-    lit.visible = open.visible = partyLamp.visible = free
-    if (free) {
-      partyLamp.color.setHSL((time * 0.28) % 1, 0.93, 0.6)
-      lit.position.y = 5.1 + Math.sin(time * 2.1) * 0.025
-    }
+    towerDetails(time, free)
+    station(time, free, upstairs)
+    roomPaint.color.set(free ? 0xffffff : 0xcfbbad)
+    lit.visible = free
     rack.visible = stage === 'brief' || stage === 'server'
-    people.forEach(({ p }, i) => {
-      p.root.visible = i !== 0 || stage === 'brief' || stage === 'server'
-      p.animate(time + i * 0.21, 0, free && i >= 3, false)
+    people.forEach((p, i) => {
+      const a = cast[i]
+      p.root.visible = a.active && (a.floor === 0 || upstairs)
+      if (!p.root.visible) return
+      p.root.position.set(a.x, a.floor * 5.1, a.z)
+      p.root.rotation.y = a.yaw
+      p.animate(time + i * 0.21, a.speed, free && i >= 3, false, a.reaction, { down: a.down })
     })
     terminals.forEach((s, i) => s.material.color.set(hacked.includes(i) ? 0x22ed94 : 0xffffff))
   }

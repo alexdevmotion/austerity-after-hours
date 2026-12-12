@@ -1,0 +1,217 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Simulation } from '../src/simulation.ts'
+import { bindControls } from '../src/controls.ts'
+import { cellSize } from '../src/action.ts'
+
+const send = (to, type, detail = {}) =>
+  to.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), detail))
+function session(t, support = 'capture') {
+  const world = new EventTarget(),
+    map = new EventTarget()
+  const doc = new EventTarget(),
+    win = new EventTarget()
+  Object.assign(globalThis, { document: doc, window: win })
+  t.after(() => {
+    delete globalThis.document
+    delete globalThis.window
+  })
+  doc.querySelector = () => map
+  if (support === 'capture')
+    world.requestPointerLock = () => {
+      doc.pointerLockElement = world
+      send(doc, 'pointerlockchange')
+    }
+  if (support === 'reject')
+    world.requestPointerLock = () => {
+      throw Error('Lock requires permission')
+    }
+  doc.exitPointerLock = () => {
+    doc.pointerLockElement = null
+    send(doc, 'pointerlockchange')
+  }
+  const sounds = [],
+    saves = []
+  const g = new Simulation(
+    [],
+    () => {},
+    (s) => saves.push(s)
+  )
+  g.load(null)
+  const game = {
+    view: { renderer: { domElement: world } },
+    keys: new Set(),
+    sim: g,
+    sensitivity: 1,
+    hud: { map: false },
+    establishing: 0,
+    photo: false,
+    paused: false,
+    driverView: false,
+    pause: () => {
+      game.paused = true
+      game.release()
+    },
+    endIntro: () => (game.establishing = 0),
+    drawHud: () => {},
+    changeView: () => (game.driverView = !game.driverView),
+    togglePhoto: () => {
+      game.photo = !game.photo
+    },
+    audio: { cue: (...args) => sounds.push(args), update: () => {} },
+  }
+  game.release = bindControls(game)
+  const button = (b) => send(world, 'mousedown', { button: b })
+  const up = (b) => send(win, 'mouseup', { button: b })
+  const move = (movementX = 20, movementY = 15) => send(doc, 'mousemove', { movementX, movementY })
+  const down = (code, repeat = false) => send(win, 'keydown', { code, repeat })
+  const release = (code) => send(win, 'keyup', { code })
+  const step = (n) => {
+    for (let i = 0; i < n; i++) g.step(game.keys, 1 / 60)
+  }
+  return { world, doc, win, game, g, saves, sounds, button, up, move, down, release, step }
+}
+
+test('Capture click never attacks, raw motion pans after release, and Escape drops all held keys', (t) => {
+  const { world, doc, game, g, button, up, move, down, step } = session(t)
+  const before = g.viewYaw,
+    initial = g.pitch
+  move()
+  assert.equal(g.viewYaw, before)
+  button(0)
+  assert.equal(doc.pointerLockElement, world)
+  up(0)
+  move(90, -10)
+  assert.ok(g.viewYaw < before && g.pitch < initial)
+  assert.ok(!g.action.firing && !g.action.punch)
+  button(2)
+  button(0)
+  step(1)
+  assert.equal(g.action.ammo, cellSize - 1)
+  assert.ok(g.events.some((event) => event.type === 'beam'))
+  up(2)
+  step(16)
+  assert.equal(g.action.punch, 0)
+  assert.equal(g.action.ammo, cellSize - 1)
+  down('KeyW')
+  doc.exitPointerLock()
+  assert.ok(game.paused && !game.keys.size && !g.action.firing)
+})
+
+test('Map, photo, blur and lost visibility reset held input without accidentally resuming', (t) => {
+  const { doc, win, game, g, button, up, down } = session(t)
+  button(0)
+  up(0)
+  down('KeyW')
+  down('KeyM')
+  assert.ok(game.hud.map && !game.keys.size && !game.paused)
+  assert.equal(doc.pointerLockElement, null)
+  down('KeyF')
+  down('Space')
+  assert.ok(!g.action.airborne && !g.transfer)
+  down('Escape')
+  assert.ok(!game.hud.map && !game.paused)
+  down('KeyP')
+  button(0)
+  up(0)
+  assert.ok(game.photo)
+  doc.exitPointerLock()
+  assert.ok(!game.paused && !game.photo)
+  down('KeyW')
+  down('KeyJ')
+  send(win, 'blur')
+  assert.ok(!game.keys.size && !g.action.firing)
+  doc.hidden = true
+  send(doc, 'visibilitychange')
+  assert.ok(game.paused)
+})
+
+for (const policy of ['unsupported', 'reject'])
+  test('Locked pointer ' + policy + ' permits drag and keyboard actions', (t) => {
+    const { g, button, up, move, down, step } = session(t, policy)
+    if (policy === 'reject') {
+      button(0)
+      up(0)
+    }
+    assert.equal(g.dragMode, true)
+    const yaw = g.viewYaw
+    button(0)
+    move()
+    up(0)
+    assert.notEqual(g.viewYaw, yaw)
+    const held = g.viewYaw
+    move()
+    assert.equal(g.viewYaw, held)
+    down('KeyQ')
+    down('KeyJ')
+    step(1)
+    assert.equal(g.action.ammo, cellSize - 1)
+  })
+
+test('Jump, held movement after skipping, arrow driving and the truck horn use live bindings', (t) => {
+  const { g, game, down, release, step, sounds } = session(t)
+  game.establishing = 4.8
+  const start = g.player.z
+  down('KeyW')
+  step(22)
+  release('KeyW')
+  assert.equal(game.establishing, 0)
+  assert.ok(g.hero.z < start - 1)
+  assert.equal(down('Space'), false)
+  step(12)
+  assert.ok(g.hero.lift > 0.55)
+  release('Space')
+  step(55)
+  g.driveFromGarage(9)
+  down('KeyC')
+  down('KeyC', true)
+  assert.equal(game.driverView, true)
+  down('KeyH')
+  assert.deepEqual(sounds.at(-1), ['horn', 9])
+  assert.equal(down('ArrowUp'), false)
+  step(80)
+  release('ArrowUp')
+  assert.ok(g.speed > 5.9)
+  down('KeyF')
+  assert.equal(g.transfer, null)
+  down('Space')
+  step(58)
+  assert.ok(g.speed < 0.5 && !g.action.airborne)
+})
+
+test('Only active campaign pages may create a checkpoint on pagehide', (t) => {
+  const { g, game, win, saves } = session(t)
+  game.paused = true
+  send(win, 'pagehide')
+  assert.equal(saves.length, 0)
+  game.paused = false
+  send(win, 'pagehide')
+  assert.equal(saves.length, 1)
+  g.driveFromGarage(10)
+  send(win, 'pagehide')
+  assert.equal(saves.length, 1)
+})
+test('A held key without a physical code drives and releases cleanly', (t) => {
+  const { g, game, win, step } = session(t)
+  const down = (key) => send(win, 'keydown', { code: '', key })
+  const up = (key) => send(win, 'keyup', { code: '', key })
+  down('Shift')
+  down('W')
+  assert.deepEqual([...game.keys], ['ShiftLeft', 'KeyW'])
+  up('Shift')
+  up('w')
+  down('q')
+  up('q')
+  assert.ok(g.action.tool)
+  down('J')
+  step(1)
+  assert.ok(g.action.firing)
+  up('j')
+  assert.ok(!g.action.firing)
+  g.driveFromGarage(10)
+  assert.equal(down('ArrowUp'), false)
+  step(75)
+  up('ArrowUp')
+  assert.ok(g.speed > 5)
+  assert.equal(game.keys.size, 0)
+})

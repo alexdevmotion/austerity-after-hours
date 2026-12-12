@@ -1,23 +1,30 @@
 # Build and play checks
 
-The game was exercised on Linux with Node 24 and Chromium WebGL 2 using software rendering. No Mac hardware was available. A simulated second is game time. Browser automation can advance it independently of the physical display.
+The game runs locally in the browser. The checks below were performed with Node 24 and Chromium on Linux using software WebGL 2. Simulation time measures game progress. Frame-by-frame captures do not measure display performance.
 
-- The development build was driven through all four acts in Chromium. A script supplied movement and steering inputs, oriented the walking camera, stepped the simulation and street actors, and used the interaction keys. It reached the first-floor celebration and took the lift back to street level. A run took about six simulated minutes. This was an automated route, with no human playtime measurement.
-- The standalone HTML was opened over the local file protocol. New game, the opening street, pause, reload, Continue, map, photo mode, and resume were exercised across the packaging checks. The final standalone build loaded with no external resource requests.
-- The automated suite exercises campaign ordering, save restoration, pursuits, the barricade, the signal timer, relays, race checkpoints, road routing, vehicle collision geometry and car recovery. Individual tests place the player at selected locations to isolate those rules.
-- The sound mix was checked using an offline Chromium audio context. The game synthesizes music and effects. There is no recorded dialogue.
-- The city and traffic use an arcade simulation. Some street furniture and crowds are decorative, and traffic can occasionally clip at crowded junctions. The interior covers the lobby and first-floor workspace. The street layout and scale are fictionalized.
+## Campaign and city
 
-## Progress captures
+- The [input-driven replay](playthrough.md) took 17,623 fixed steps, or 293.72 simulated seconds. It entered and left the Dacia twice, reached the five-star return with seven active pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. No detentions, 40.9% car integrity remaining. This is one scripted route through live traffic.
+- Reloading the 13 campaign snapshots retained story order, health, vehicle state, alert level, signal and floor. The two free-roam snapshots cover the celebration and the return downstairs.
+- The [city survey](city.md#check-the-routes) checked 3,671 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives and six radio kiosks.
+- A 900-second AFI simulation averaged 14.5 moving vehicles out of 20. A 420-second tram corridor simulation averaged 14.6. In these seeded runs traffic stopped at 623 and 283 red lights respectively, with no red entries and two prop contacts in each run. They exclude player interference and pursuit driving.
+- The automated suite covers the campaign, recovery, contacts and damage, doors, active drivers, jumping, Pulse, keyboard and pointer bindings, radio relays, the circuit, vehicle rigs and 12 skinned characters. Run `npm test` from the repository root.
 
-The [capture folder](progress) includes work in progress, model tests, development camera setups, scripted play and standalone screenshots. Earlier shots intentionally show superseded details.
+## Driving checks
 
-| Pass | Captures |
-| --- | --- |
-| Art and models | [Title](progress/01-title.png), [cast](progress/02-cast.png), [Dacia](progress/03-dacia.png) |
-| Initial layout | [First street](progress/04-first-street.png), [superseded storefront](progress/05-lockdown.png) |
-| Move to Cotroceni | [Flyover](progress/07-intro.png), [AFI campus](progress/07b-office.png), [opening](progress/08-afi-park.png) |
-| Story play | [Escape](progress/09-drive.png), [Recorder](progress/11-recorder.png), [broadcast](progress/13-broadcast.png) |
-| Interior | [Lobby](progress/18-lift.png), [blackout](progress/21-workspace.png), [liberation](progress/28-finale.png) |
-| River and collision QA | [River](progress/23-river.png), [staged pursuit](progress/25-chase.png), [overlap before fix](progress/26-bridge-chase.png), [same collision after fix](progress/27-rebound.png) |
-| Portable build | [Map](progress/29-offline-map.png), [street](progress/30-offline.png) |
+- The entry sweep used a ring of approach points in five-degree increments, with a second pass blocking the driver door. All 1,532 plans with a clear path reached the seat. The truck walk around the bumper exposed a timeout, now based on progress toward the next waypoint.
+- The driver handover check completed both approach sides across the ten civilian vehicles, then reloaded and got out. All eleven vehicles opened the AFI gate in separate collision tests.
+- A second run tested immediate starts and 1.5- and 8-second delays for all eleven vehicles in Pursuit. The three vans began behind the player. No run lost over half a point of integrity in the first four seconds of accelerating straight ahead. Traffic farther along the road still requires steering.
+- A garage drive preserved the exact campaign save across pause, page hide, return and reload. The two pursuit endings are tested independently.
+
+## Browser checks
+
+- Clicking the world captured the pointer without punching. Moving the mouse changed both camera angles. Opening the map released the pointer and cleared held keys. Jumping lifted the hero off the pavement. Attacking while aiming spent Pulse charge.
+- The [standalone file](../play/Austerity.html) loaded from disk with no HTTP resource requests. The checks covered New game, Continue, the map, photo mode, pause, Garage, the ROMAN night drive, arrow controls and the cab camera. Continue, pointer lock and the map were also checked with the browser reporting offline. The standalone build exposes no development game object.
+- The [sound demos](progress/blackout/) are in-engine stereo captures. Character dialogue is subtitled. Ministry loudspeaker lines use synthesized Romanian speech.
+
+## Limits
+
+The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation and loose debris are visual approximations. The playable interior covers the lobby and first-floor workspace. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
+
+[Rebuild captures and audio](progress/blackout/) · [Earlier prototype](progress/)

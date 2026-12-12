@@ -1,5 +1,19 @@
 export type Point = { x: number; z: number }
-export type Box = Point & { w: number; d: number }
+export type Pose = Point & { yaw: number }
+export type Box = Point & {
+  w: number
+  d: number
+  yaw?: number
+  kind?: string
+  height?: number
+  floor?: number
+}
+/** Local +X is right and local -Z is forward, in metres. */
+export function local(p: Pose, x: number, z: number): Point {
+  const c = Math.cos(p.yaw),
+    s = Math.sin(p.yaw)
+  return { x: p.x + x * c + z * s, z: p.z - x * s + z * c }
+}
 export const pos = (x: number, z: number): Point => ({ x, z })
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
@@ -49,21 +63,6 @@ export function district({ x, z }: Point) {
             : z > 80
               ? 'Piața Unirii'
               : 'Lipscani'
-}
-export function overlaps(p: Point, r: number, b: Box) {
-  return Math.max(Math.abs(p.x - b.x) - b.w / 2, 0) ** 2 + Math.max(Math.abs(p.z - b.z) - b.d / 2, 0) ** 2 < r * r
-}
-export function blocked(p: Point, r: number, solids: Box[]) {
-  return Math.max(Math.abs(p.x), Math.abs(p.z)) + r > 411 || solids.some((b) => overlaps(p, r, b))
-}
-// Three circles approximate the full car footprint, including its bumpers when rotating.
-export function carBlocked(p: Point, yaw: number, solids: Box[]) {
-  const end = forward(yaw, 1.31)
-  return (
-    blocked(p, 0.94, solids) ||
-    blocked(offset(p, end), 0.87, solids) ||
-    blocked(pos(p.x - end.x, p.z - end.z), 0.87, solids)
-  )
 }
 export function street(p: Point) {
   const x = Math.round(p.x / 100) * 100,

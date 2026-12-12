@@ -16,12 +16,12 @@ type MapData = {
 }
 
 type Pen = CanvasRenderingContext2D
-const ink = '#120e21',
-  cream = '#fff6e2',
-  gold = '#ffda4b',
-  cyan = '#5bfbd5',
-  red = '#ff385e',
-  violet = '#c78aff'
+const ink = '#081113',
+  cream = '#fff8e6',
+  gold = '#ffca68',
+  cyan = '#80e3cc',
+  red = '#ff5836',
+  peach = '#fda17b'
 const districts: [number, number, string][] = [
   [-180, -343, 'GARA DE NORD'],
   [178, -343, 'DOROBANȚI'],
@@ -64,21 +64,21 @@ function basemap(solids: Box[]) {
   c.setTransform(1.6, 0, 0, 1.6, 720, 720)
   c.fillStyle = ink
   c.fillRect(-450, -450, 900, 900)
-  c.fillStyle = '#30253e'
+  c.fillStyle = '#162329'
   c.fillRect(-411, -411, 822, 822)
   c.beginPath()
   for (let i = -900; i < 900; i += 9) {
     c.moveTo(i, -450)
     c.lineTo(i + 900, 450)
   }
-  stroke(c, 1, '#7b529b27')
+  stroke(c, 1, '#66797e16')
   for (const [x, z] of [
     [-250, -50],
     [150, -150],
   ]) {
-    c.fillStyle = '#27504f'
+    c.fillStyle = '#234238'
     c.fillRect(x - 37, z - 37, 74, 74)
-    c.strokeStyle = '#548580'
+    c.strokeStyle = '#4d705f'
     c.lineWidth = 1.2
     c.strokeRect(x - 31, z - 31, 62, 62)
     for (const r of [12, 17]) {
@@ -88,23 +88,24 @@ function basemap(solids: Box[]) {
     }
   }
   c.lineJoin = 'round'
-  for (const { x, z, w, d } of solids) {
+  for (const { x, z, w, d, floor, height } of solids) {
+    if (floor === 1 || w * d < 4 || (height ?? 5) < 1.9) continue
     const l = x - w / 2,
       t = z - d / 2
-    c.fillStyle = '#1f162e'
+    c.fillStyle = '#131c1c'
     c.fillRect(l + 1.3, t + 2.5, w, d)
-    c.fillStyle = x > -288 && x < -245 && z > 212 && z < 248 ? '#9263a9' : '#534263'
+    c.fillStyle = x > -288 && x < -245 && z > 212 && z < 248 ? '#866941' : '#334143'
     c.fillRect(l, t, w, d)
-    c.strokeStyle = '#80688a'
+    c.strokeStyle = '#4b5a58'
     c.lineWidth = 0.75
     c.strokeRect(l, t, w, d)
   }
   // Paint water over the collision strips, then draw the road decks on top.
   c.beginPath()
   for (let x = -410; x <= 410; x += 5) c.lineTo(x, riverZ(x))
-  stroke(c, halfChannel * 2 + 5, '#52908c')
-  stroke(c, halfChannel * 2, '#155576')
-  stroke(c, halfChannel * 2 - 7, '#136686')
+  stroke(c, halfChannel * 2 + 5, '#428279')
+  stroke(c, halfChannel * 2, '#1b4453')
+  stroke(c, halfChannel * 2 - 7, '#295664')
   c.fillStyle = '#b8e3e3'
   c.font = 'bold 9px Arial, sans-serif'
   c.textAlign = 'center'
@@ -117,23 +118,23 @@ function basemap(solids: Box[]) {
     c.moveTo(i, -400)
     c.lineTo(i, 400)
   }
-  stroke(c, 22, '#242038')
-  stroke(c, 18, '#b39bb1')
-  stroke(c, 15, '#8e7d9c')
+  stroke(c, 22, '#0d181b')
+  stroke(c, 18, '#a8b2a7')
+  stroke(c, 15, '#788681')
   c.beginPath()
   c.moveTo(0, -400)
   c.lineTo(0, 400)
   c.moveTo(-400, 100)
   c.lineTo(400, 100)
-  stroke(c, 16, '#c3adaf')
+  stroke(c, 16, '#afaea0')
   c.setLineDash([3, 5])
-  stroke(c, 1.3, '#674e6c')
+  stroke(c, 1.3, '#535955')
   c.setLineDash([])
   for (const v of [98, 102]) {
     c.beginPath()
     c.moveTo(-396, v)
     c.lineTo(396, v)
-    stroke(c, 0.9, '#644d72')
+    stroke(c, 0.9, '#495952')
   }
   atlas.set(solids, { image, count: solids.length })
   return image
@@ -142,12 +143,12 @@ function basemap(solids: Box[]) {
 function caption(c: Pen, x: number, z: number, text: string, size: number, color: string) {
   c.save()
   c.translate(x, z)
-  c.transform(1, 0, -0.115, 1, 0, 0)
+
   c.font = '900 ' + size + 'px "Barlow Condensed", sans-serif'
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.lineWidth = size * 0.27
-  c.strokeStyle = '#160f23e6'
+  c.strokeStyle = '#091214ed'
   c.strokeText(text, 0, 0)
   c.fillStyle = color
   c.fillText(text, 0, 0)
@@ -239,10 +240,10 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
   c.translate(-center.x, -center.z)
   c.drawImage(basemap(data.solids), -450, -450, 900, 900)
   if (full) {
-    for (const [x, z, text] of districts) caption(c, x, z, text, 20, '#f7ddee')
-    caption(c, -256, 200, 'AFI PARK 1', 11, violet)
+    for (const [x, z, text] of districts) caption(c, x, z, text, 20, '#eeeadd')
+    caption(c, -256, 200, 'AFI PARK 1', 11, peach)
     caption(c, -250, 150, 'AFI COTROCENI', 11, cream)
-    caption(c, 0, -429, 'PALATUL PARLAMENTULUI', 13.5, '#be9fc2')
+    caption(c, 0, -429, 'PALATUL PARLAMENTULUI', 13.5, '#c5cec2')
     caption(c, 409, -428, 'N', 17, cream)
     c.beginPath()
     c.moveTo(391, -421)
@@ -259,12 +260,12 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
   if (data.raceIndex >= 0) {
     lines(c, race)
     c.setLineDash([5, 6])
-    stroke(c, 4.2, violet)
+    stroke(c, 4.2, peach)
     c.setLineDash([])
   }
   if (data.route.length > 1) {
     lines(c, data.route)
-    stroke(c, (15 * unit) / scale, '#1d132ce3')
+    stroke(c, (15 * unit) / scale, '#112023ec')
     stroke(c, (9 * unit) / scale, color)
   }
   c.restore()
@@ -318,14 +319,14 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     if (kind !== 'car') occupied.push(location)
     badge(c, kind, location.x, location.y, unit * (full ? 25 : 19), tint)
   }
-  mark(sites.gate, 'B', violet)
+  mark(sites.gate, 'B', peach)
   mark(sites.tower, 'tower', cream)
   mark(sites.alex, 'A', cream)
   mark(sites.nicu, 'N', cream)
   kiosks.forEach((point, i) =>
-    mark(point, data.hacked.includes(i) ? 'done' : 'kiosk', data.hacked.includes(i) ? '#729b9d' : cyan)
+    mark(point, data.hacked.includes(i) ? 'done' : 'kiosk', data.hacked.includes(i) ? '#4a766e' : cyan)
   )
-  mark(race[0], 'race', violet)
+  mark(race[0], 'race', peach)
 
   for (const pursuer of data.pursuers) {
     const { x, y } = project(pursuer)
@@ -380,6 +381,47 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
   c.lineTo(-18, 19)
   c.closePath()
   stroke(c, 10, ink)
+  c.fillStyle = cream
+  c.fill()
+  c.restore()
+}
+
+// Draw furniture and the sealed lobby separately from the district grid.
+export function floorPlan(canvas: HTMLCanvasElement, data: MapData, reception: boolean) {
+  const c = canvas.getContext('2d')!,
+    mid = canvas.width / 2
+  c.save()
+  c.fillStyle = ink
+  c.fillRect(0, 0, canvas.width, canvas.height)
+  c.translate(mid, mid)
+  c.rotate(data.yaw)
+  const scale = canvas.width / 28
+  c.scale(scale, scale)
+  c.translate(-data.player.x, -data.player.z)
+  c.fillStyle = '#455a57'
+  c.fillRect(-284, 214, 18, 26)
+  for (const b of data.solids) {
+    if (!b.floor) continue
+    c.fillStyle = b.floor === 1 ? '#253536' : '#9ba696'
+    c.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d)
+  }
+  for (const [point, colour] of [
+    [sites.down, cyan],
+    [sites.desk, reception ? gold : cream],
+  ] as const) {
+    disk(c, point.x, point.z, 0.92, ink)
+    disk(c, point.x, point.z, 0.65, colour)
+  }
+  c.restore()
+  c.save()
+  c.translate(mid, mid)
+  c.beginPath()
+  c.moveTo(0, -23)
+  c.lineTo(17, 17)
+  c.lineTo(0, 10)
+  c.lineTo(-17, 17)
+  c.closePath()
+  stroke(c, 9, ink)
   c.fillStyle = cream
   c.fill()
   c.restore()

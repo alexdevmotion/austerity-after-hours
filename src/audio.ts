@@ -1,22 +1,39 @@
-import { Score, stations, type Band, type Mix, type Voice } from './audio/score.ts'
+import type { CueKind } from './action.ts'
+import { Field, clamp, hz, variation, type Clip } from './audio/field.ts'
+import { Foley, type Surroundings } from './audio/foley.ts'
+import { Score, stations, type Mix } from './audio/score.ts'
 
 type Cue = 'start' | 'mission' | 'hit' | 'door' | 'enter' | 'exit' | 'fail' | 'win' | 'ping' | 'horn' | 'tune'
-type Source = { gain: AudioParam; pitch: AudioParam }
-const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
-const clamp = (x: number) => Math.min(1, Math.max(0, x))
+export type Action = CueKind
+const attenuation = (distance: number) => 1 / (1 + (distance / 12) ** 2)
 
-/** Audio is optional. Only allocate a context in response to a user gesture. */
+/** Audio is optional. Only allocate the context in response to a user gesture. */
 export class Sound {
-  private sound?: Mixer
+  private sound?: { f: Field; foley: Foley; score: Score }
   private channel = 0
   private muted = false
+  private paused = false
+  private hornEnd = 0
+  private lastHit = -2
+  private lastForce = 0
+  private lastGlass = -2
+  private lastThunder = -10
+  private lastStage = ''
+  private speech?: GainNode
+  private warned = false
+  private nextPA = 0
+  private line = 0
 
   start() {
     if (!window.AudioContext) return
     try {
-      this.sound ??= new Mixer(new AudioContext({ latencyHint: 'interactive' }))
-      this.sound.mute(this.muted)
-      if (this.sound.ctx.state !== 'running') void this.sound.ctx.resume().catch(() => {})
+      if (!this.sound) {
+        const f = new Field(new AudioContext({ latencyHint: 'interactive' }))
+        this.sound = { f, foley: new Foley(f), score: new Score(f) }
+      }
+      this.mute(this.muted)
+      const ctx = this.sound.f.ctx
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {})
     } catch (error) {
       console.warn('Audio could not start', error)
     }
@@ -24,7 +41,8 @@ export class Sound {
 
   mute(muted: boolean) {
     this.muted = muted
-    this.sound?.mute(muted)
+    const f = this.sound?.f
+    if (f) f.master.gain.setTargetAtTime(muted || this.paused ? 0 : 0.92, f.ctx.currentTime, 0.02)
   }
 
   update(
@@ -35,8 +53,16 @@ export class Sound {
     sliding: boolean,
     stars: number,
     party: boolean,
-    paused: boolean
+    paused: boolean,
+    scene?: Surroundings
   ) {
+    if (this.paused !== paused) {
+      this.paused = paused
+      this.mute(this.muted)
+    }
+    if (!this.sound || paused || this.muted) return
+    const { f, score, foley } = this.sound
+    if (f.ctx.state !== 'running') return
     const mix: Mix = party
       ? 'hora'
       : !driving
@@ -46,11 +72,235 @@ export class Sound {
           : this.channel === 0
             ? 'avenue'
             : 'nocturne'
-    this.sound?.update(dt, time, speed, driving, sliding, stars, mix, paused)
+    foley.update(dt, time, speed, driving, sliding, stars, scene)
+    score.update(f.ctx.currentTime, mix, stars)
+    if (scene && !scene.intro && f.ready) this.broadcast(f, scene, driving, stars)
   }
 
-  cue(event: Cue) {
-    this.sound?.cue(event)
+  /** Priority addresses interrupt the much quieter rotation of public notices. */
+  private broadcast(f: Field, scene: Surroundings, driving: boolean, stars: number) {
+    const now = f.ctx.currentTime
+    const stage = scene.stage ?? ''
+    const changed = stage !== this.lastStage
+    this.lastStage = stage
+    if (scene.liberated || scene.indoors || ['hold', 'lift', 'desk', 'free'].includes(stage)) {
+      if (this.speech) {
+        this.speech.gain.setTargetAtTime(0, now, 0.11)
+        this.speech = undefined
+        this.duck(f, now, 0, false)
+      }
+      return
+    }
+    const opening = changed && stage === 'brief'
+    const interrupted = changed && stage === 'gate'
+    if (stage !== 'evade') this.warned = false
+    const pursuit = !this.warned && stage === 'evade' && driving && stars >= 3
+    if (pursuit) this.warned = true
+    if (now < this.nextPA && !opening && !interrupted && !pursuit) return
+    const priority = opening || interrupted || pursuit
+    const clip = opening
+      ? 'pa0'
+      : interrupted
+        ? 'pa5'
+        : driving && stars >= 3
+          ? 'pa4'
+          : (['pa1', 'pa2', 'pa3'] as const)[this.line++ % 3]
+    const pan = opening ? -0.14 : Math.sin(now * 0.23) * 0.59
+    const level = priority ? 0.77 : driving ? 0.32 : 0.34
+    const at = now + 0.04
+    f.burst(at, 1640, 0.28, 0.23 * level, pan)
+    f.note('sine', at, 835, 0.18, 0.082 * level, pan, 1, 0.011)
+    f.note('sine', at + 0.135, 618, 0.22, 0.082 * level, pan, 1, 0.014)
+    this.speech?.gain.setTargetAtTime(0, now, 0.034)
+    this.speech = f.bus(f.voice, 1)
+    const length = f.shot(clip, at + 0.22, level, pan, 1, this.speech)
+    f.burst(at + length, 2500, 0.26, level * 0.26, pan)
+    this.duck(f, now, length, priority)
+    this.nextPA = now + 42 + Math.random() * 28
+  }
+
+  private duck(f: Field, now: number, duration: number, priority: boolean) {
+    for (const [gain, target] of [
+      [f.street.gain, priority ? 0.53 : 0.8],
+      [f.music.gain, priority ? 0.54 : 0.69],
+    ] as const) {
+      gain.cancelScheduledValues(now)
+      if (duration) gain.setTargetAtTime(target, now, 0.076)
+      gain.setTargetAtTime(1, now + duration, 0.31)
+    }
+  }
+
+  /** Call on the visible flash. The same discharge reaches the ear after the propagation delay. */
+  thunder(distance = 450, pan = 0) {
+    if (!this.sound || this.muted || this.paused) return
+    const f = this.sound.f,
+      now = f.ctx.currentTime
+    if (now - this.lastThunder < 3.2) return
+    this.lastThunder = now
+    this.sound.foley.storm()
+    const at = now + Math.max(0, distance) / 343
+    const level = 0.87 / (1 + distance / 860)
+    f.shot('thunder', at, level, pan, variation(0.14), f.outside)
+    f.shot('thunder', at + 0.44, level * 0.39, -pan, 0.72 * variation(), f.outside)
+    f.note('sine', at + 0.04, 71, 2.4, level * 0.21, pan, 0.54, 0.12, f.outside)
+  }
+
+  /** Closing speed in metres per second. A heavy impact can supersede an earlier glancing one. */
+  impact(kind: string, speed: number, pan = 0, distance = 0) {
+    if (!this.sound || this.muted || this.paused || speed < 0.7 || distance > 57) return
+    const f = this.sound.f,
+      at = f.ctx.currentTime + 0.004
+    const force = clamp(speed / 20),
+      level = (0.11 + 0.66 * Math.sqrt(force)) * attenuation(distance)
+    if (at - this.lastHit < 0.14 && level < this.lastForce * 1.36) return
+    this.lastHit = at
+    this.lastForce = level
+    if (kind === 'person' || kind === 'body') {
+      f.shot('punch', at, level * 0.61, pan, 0.72 * variation())
+      f.burst(at + 0.01, 850, 0.24, level * 0.26, pan)
+      return
+    }
+    if (kind === 'glass') return this.action('glass', pan, distance)
+    const clank = ['metal', 'wreck', 'van', 'car', 'dacia', 'tram', 'drum', 'fence', 'pole'].includes(kind)
+    const hollow = ['tree', 'wood', 'crate', 'cone'].includes(kind)
+    const hit = hollow ? 'frame' : speed < 5 ? (clank ? 'clang' : 'bump') : speed < 14 ? 'crumple' : 'smash'
+    f.shot(hit, at, level, pan, variation(0.16))
+    f.note('sine', at, 135, 0.28 + force * 0.33, level * 0.61, pan, 0.28, 0.003)
+    if (clank) f.shot('clang', at + 0.052, level * 0.62, -0.4 * pan, 0.83 * variation(0.21))
+    else f.burst(at + 0.03, hollow ? 530 : 1550, 0.45, level * 0.4, pan)
+    if (speed > 10) {
+      f.shot('shards', at + 0.19, level * 0.72, -pan, variation(0.23))
+      f.shot('door', at + 0.31, level * 0.31, pan, 0.51)
+    }
+  }
+
+  action(kind: Action, pan = 0, distance = 0) {
+    if (!this.sound || this.muted || this.paused || distance > 60) return
+    const f = this.sound.f,
+      at = f.ctx.currentTime + 0.004
+    const level = attenuation(distance)
+    const hit = (clip: Clip, gain: number, pitch = 1, delay = 0) =>
+      f.shot(clip, at + delay, gain * level, pan, pitch * variation(0.055))
+    switch (kind) {
+      case 'jump':
+        hit('step3', 0.54, 1.25)
+        f.burst(at + 0.025, 630, 0.37, 0.25 * level, pan, f.space, 0.086)
+        break
+      case 'land':
+        hit('wet6', 0.32)
+        hit('step5', 0.72, 0.89, 0.04)
+        hit('frame', 0.39, 0.87)
+        break
+      case 'swing':
+        f.burst(at, 570, 0.29, 0.45 * level, pan, f.space, 0.096)
+        f.burst(at + 0.04, 2250, 0.16, 0.12 * level, pan, f.space, 0.048)
+        break
+      case 'punch':
+        hit('punch', 0.68, 0.94)
+        hit('frame', 0.31, 1.22, 0.013)
+        break
+      case 'hurt':
+        hit('punch', 0.51, 0.69)
+        f.note('sine', at, 86, 0.61, 0.38 * level, pan, 0.46)
+        break
+      case 'pulse':
+        f.note('sine', at, 1330, 0.26, 0.24 * level, pan, 0.14)
+        f.note('triangle', at + 0.018, 365, 0.44, 0.17 * level, pan, 3.12)
+        f.burst(at, 2540, 0.21, 0.29 * level, pan)
+        hit('bang', 0.37, 1.32)
+        break
+      case 'shock':
+        for (let i = 0; i < 4; i++) f.burst(at + i * 0.041, 2500 * variation(0.62), 0.14, 0.44 * level, pan)
+        hit('clang', 0.55, 1.36)
+        break
+      case 'empty':
+        hit('unlatch', 0.28, 1.68)
+        break
+      case 'charge':
+        hit('unlatch', 0.37)
+        f.note('sine', at, 173, 1.32, 0.073 * level, pan, 4.8, 0.61)
+        hit('bang', 0.27, 1.3, 1.27)
+        break
+      case 'glass':
+        if (at - this.lastGlass < 0.19) return
+        this.lastGlass = at
+        hit('glass', 0.94)
+        hit('shards', 0.74, 0.83, 0.14)
+        break
+      case 'repair':
+        hit('bang', 0.42, 0.61)
+        hit('bang', 0.38, 0.82, 0.18)
+        hit('unlatch', 0.31, 1.17, 0.27)
+        break
+      case 'doorOpen':
+        hit('unlatch', 0.68)
+        break
+      case 'doorShut':
+        hit('slam', 0.85)
+        break
+    }
+  }
+
+  cue(event: Cue, style = 0) {
+    if (!this.sound || this.muted) return
+    const { f, foley } = this.sound
+    const now = f.ctx.currentTime + 0.005
+    const motif = (notes: number[], interval: number, length = 0.95) => {
+      notes.forEach((note, i) => {
+        const at = now + i * interval,
+          pan = i % 2 ? -0.26 : 0.26
+        f.shot('piano', at, 0.24, pan, 2 ** ((note - 77) / 12), f.space, length)
+        f.note('sine', at, hz(note), length, 0.073, pan, 1, 0.012)
+      })
+    }
+    switch (event) {
+      case 'start':
+        this.lastStage = ''
+        this.warned = false
+        this.nextPA = now + 29
+        motif([38, 45, 50, 53], 0.19, 2.15)
+        break
+      case 'ping':
+        motif([81, 88], 0.064, 0.39)
+        break
+      case 'mission':
+        motif([50, 57, 65, 69], 0.085)
+        break
+      case 'win':
+        motif([50, 57, 62, 65, 69, 74, 81], 0.102, 1.24)
+        break
+      case 'fail':
+        f.shot('kick', now, 0.67, 0, 0.66)
+        motif([60, 59, 52], 0.15, 1.24)
+        break
+      case 'horn': {
+        if (now < this.hornEnd) break
+        const duration = foley.horn(style, now)
+        if (!duration) {
+          for (const pitch of [347, 435])
+            f.note('triangle', now, pitch, 0.32, 0.14, -0.08, 0.994, 0.018, f.space, true)
+        }
+        this.hornEnd = now + (duration > 0.55 ? duration : 0.31)
+        break
+      }
+      case 'tune':
+        f.burst(now, 2100, 0.32, 0.17)
+        f.note('sine', now, 620, 0.16, 0.04, 0, 2.8, 0.015)
+        break
+      case 'hit':
+        this.impact('car', 14)
+        break
+      case 'enter':
+        foley.ignite(style, now)
+        break
+      case 'exit':
+        foley.shutdown(style, now)
+        break
+      case 'door':
+        f.shot('door', now, 0.64, 0.09)
+        motif([81, 77], 0.16)
+        break
+    }
   }
 
   radio() {
@@ -61,335 +311,5 @@ export class Sound {
 
   station() {
     return stations[this.channel]
-  }
-}
-
-class Mixer implements Band {
-  readonly ctx: AudioContext
-  private readonly master: GainNode
-  private readonly world: GainNode
-  private music: GainNode
-  private mix: Mix = 'silent'
-  private readonly space: GainNode
-  private readonly noise: AudioBuffer
-  private readonly score = new Score()
-  private readonly instruments: Record<Voice, PeriodicWave>
-  private readonly motor: Source
-  private readonly rattle: Source
-  private readonly rain: Source
-  private readonly road: Source
-  private readonly skid: Source
-  private readonly siren: Source
-  private readonly sirenPan: StereoPannerNode
-  private muted = false
-  private paused = false
-  private lastHit = -2
-  private hornEnd = 0
-  private streetEvent = 0
-  private wasDriving = false
-  private previousSpeed = 0
-  private load = 0
-  private stride = 0
-  private lastGear = 0
-
-  constructor(ctx: AudioContext) {
-    this.ctx = ctx
-    const limiter = ctx.createDynamicsCompressor()
-    limiter.threshold.value = -12
-    limiter.knee.value = 9
-    limiter.ratio.value = 5
-    limiter.attack.value = 0.003
-    limiter.release.value = 0.2
-    limiter.connect(ctx.destination)
-    this.master = this.bus(limiter, 0)
-    this.world = this.bus(this.master, 1)
-
-    // One shared, damped echo puts the synth and the street into the same space.
-    const echo = ctx.createDelay(1)
-    echo.delayTime.value = 0.276
-    const damp = ctx.createBiquadFilter()
-    damp.frequency.value = 2400
-    echo.connect(damp).connect(this.world)
-    this.bus(echo, 0.27, damp)
-    this.space = this.bus(this.world, 1)
-    this.bus(echo, 0.19, this.space)
-    this.music = this.bus(this.space, 0)
-
-    this.noise = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate)
-    const data = this.noise.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-    this.instruments = {
-      keys: this.wave([1, 0.32, 0.03, 0.12, 0, 0.04]),
-      pad: this.wave([1, 0.37, 0.24, 0.12, 0.09, 0.04]),
-      bass: this.wave([1, 0.47, 0.2, 0.06]),
-      pluck: this.wave([1, 0.4, 0.26, 0.24, 0.15, 0.12, 0.095, 0.08]),
-      reed: this.wave([1, 0.16, 0.64, 0.1, 0.33, 0.09, 0.14]),
-    }
-    this.motor = this.tone(this.wave([0.3, 1, 0.42, 0.62, 0.2, 0.19, 0.23, 0.09, 0.12, 0.1, 0.08, 0.04]))
-    this.rattle = this.hiss(1.7)
-    this.road = this.hiss(0.45)
-    this.skid = this.hiss(5)
-    this.rain = this.hiss(0.7)
-    this.sirenPan = ctx.createStereoPanner()
-    this.sirenPan.connect(this.space)
-    this.siren = this.tone(this.wave([1, 0.16, 0.08]), this.sirenPan)
-  }
-
-  private bus(to: AudioNode, gain: number, from?: AudioNode) {
-    const node = this.ctx.createGain()
-    node.gain.value = gain
-    from?.connect(node)
-    node.connect(to)
-    return node
-  }
-
-  private wave(harmonics: number[]) {
-    return this.ctx.createPeriodicWave(new Float32Array(harmonics.length + 1), new Float32Array([0, ...harmonics]))
-  }
-
-  private tone(wave: PeriodicWave, to: AudioNode = this.world): Source {
-    const osc = this.ctx.createOscillator()
-    osc.setPeriodicWave(wave)
-    const gain = this.bus(to, 0, osc).gain
-    osc.start()
-    return { gain, pitch: osc.frequency }
-  }
-
-  private noiseSource(freq: number, q: number) {
-    const src = this.ctx.createBufferSource()
-    src.buffer = this.noise
-    const filter = this.ctx.createBiquadFilter()
-    filter.type = 'bandpass'
-    filter.frequency.value = freq
-    filter.Q.value = q
-    src.connect(filter)
-    return { src, filter }
-  }
-
-  private hiss(q: number): Source {
-    const { src, filter } = this.noiseSource(500, q)
-    src.loop = true
-    src.start(0, Math.random() * 2)
-    return { gain: this.bus(this.world, 0, filter).gain, pitch: filter.frequency }
-  }
-
-  private burst(at: number, freq: number, length: number, level: number, to: AudioNode = this.world) {
-    const { src, filter } = this.noiseSource(freq, 0.8)
-    const g = this.bus(to, 0, filter).gain
-    g.setValueAtTime(0, at)
-    g.linearRampToValueAtTime(level, at + 0.005)
-    g.exponentialRampToValueAtTime(0.0001, at + length)
-    src.start(at, Math.random() * 2)
-    src.stop(at + length + 0.01)
-  }
-
-  /** One-shot voices stop at their envelope end. No timers or per-frame node allocation. */
-  private note(
-    to: AudioNode,
-    wave: PeriodicWave | OscillatorType,
-    at: number,
-    pitch: number,
-    length: number,
-    level: number,
-    attack = 0.005,
-    pan = 0,
-    glide = 1,
-    sustain = false
-  ) {
-    const osc = this.ctx.createOscillator()
-    if (wave instanceof PeriodicWave) osc.setPeriodicWave(wave)
-    else osc.type = wave
-    osc.frequency.setValueAtTime(pitch, at)
-    if (glide !== 1) osc.frequency.exponentialRampToValueAtTime(pitch * glide, at + length * 0.56)
-    if (pan) {
-      const panner = this.ctx.createStereoPanner()
-      panner.pan.value = pan
-      panner.connect(to)
-      to = panner
-    }
-    const gain = this.bus(to, 0, osc).gain
-    gain.setValueAtTime(0, at)
-    gain.linearRampToValueAtTime(level, at + attack)
-    if (sustain) gain.linearRampToValueAtTime(level * 0.76, at + length * 0.78)
-    gain.exponentialRampToValueAtTime(0.0001, at + length)
-    osc.start(at)
-    osc.stop(at + length + 0.01)
-  }
-
-  play(voice: Voice, at: number, midi: number, seconds: number, level: number, pan = 0) {
-    const pad = voice === 'pad'
-    const attack = pad ? 0.29 : voice === 'reed' ? 0.016 : 0.006
-    this.note(
-      this.music,
-      this.instruments[voice],
-      at,
-      hz(midi),
-      seconds,
-      level,
-      attack,
-      pan,
-      1,
-      pad || voice === 'reed' || voice === 'bass'
-    )
-    if (pad) this.note(this.music, 'sine', at, hz(midi) * 1.004, seconds, level * 0.59, 0.38, -pan, 1, true)
-  }
-
-  drum(type: 'kick' | 'snare' | 'hat', at: number, level: number) {
-    if (type === 'kick') {
-      this.note(this.music, 'sine', at, 156, 0.34, level, 0.002, 0, 0.26)
-      this.burst(at, 2900, 0.024, level * 0.3, this.music)
-    } else if (type === 'snare') {
-      this.note(this.music, 'triangle', at, 195, 0.16, level, 0.002, 0, 0.69)
-      this.burst(at, 2250, 0.27, level * 1.8, this.music)
-      this.burst(at + 0.013, 3700, 0.13, level, this.music)
-    } else this.burst(at, 7600, 0.105, level, this.music)
-  }
-
-  private horn(at: number, level: number, pan: number) {
-    for (const pitch of [347, 435])
-      this.note(this.space, this.instruments.reed, at, pitch, 0.32, level, 0.018, pan, 0.994, true)
-  }
-
-  private steps(dt: number, speed: number, now: number) {
-    if (speed < 0.4) {
-      this.stride = 0
-      return
-    }
-    // Alternate heel and sole impacts at the same cadence as Ilie's gait.
-    this.stride += Math.min(0.1, dt) * Math.min(15, 4 + speed * 1.88)
-    if (this.stride < Math.PI) return
-    this.stride -= Math.PI
-    const level = 0.065 + 0.095 * clamp(speed / 6)
-    this.note(this.world, 'triangle', now, 97 + Math.random() * 18, 0.139, level, 0.004, 0, 0.51)
-    this.burst(now, 540 + Math.random() * 170, 0.148, level * 1.5)
-    this.burst(now + 0.033, 2380 + Math.random() * 760, 0.14, level * 0.61)
-  }
-
-  cue(event: Cue) {
-    if (this.muted) return
-    const now = this.ctx.currentTime + 0.005
-    const motif = (notes: number[], interval: number, length = 0.75) => {
-      notes.forEach((n, i) =>
-        this.note(
-          this.space,
-          this.instruments.keys,
-          now + i * interval,
-          hz(n),
-          length,
-          0.104,
-          0.008,
-          i % 2 ? -0.24 : 0.24
-        )
-      )
-    }
-    switch (event) {
-      case 'start':
-        motif([45, 52, 60, 64, 71], 0.1, 1.8)
-        break
-      case 'ping':
-        motif([81, 88], 0.064, 0.39)
-        break
-      case 'mission':
-        motif([64, 69, 72, 76], 0.075)
-        break
-      case 'win':
-        motif([50, 57, 62, 65, 69, 74, 81], 0.102, 1.24)
-        break
-      case 'fail':
-        this.note(this.space, this.instruments.bass, now, 146, 1.48, 0.19, 0.022, 0, 0.3)
-        motif([60, 59, 52], 0.15, 1.24)
-        break
-      case 'horn':
-        if (now >= this.hornEnd) this.horn(now, 0.082, -0.08)
-        this.hornEnd = now + 0.34
-        break
-      case 'tune':
-        this.burst(now, 2100, 0.32, 0.16)
-        this.note(this.world, 'sine', now, 620, 0.16, 0.04, 0.015, 0, 2.8)
-        break
-      case 'hit':
-        if (now - this.lastHit < 0.23) break
-        this.lastHit = now
-        this.burst(now, 680, 0.48, 0.64)
-        this.burst(now + 0.03, 3400, 0.31, 0.17)
-        this.note(this.world, 'triangle', now, 119, 0.48, 0.4, 0.003, 0, 0.27)
-        break
-      case 'enter':
-      case 'exit':
-      case 'door':
-        this.burst(now, 2300, 0.085, 0.17)
-        this.burst(now + 0.095, 390, 0.27, 0.33)
-        this.note(this.world, 'sine', now + 0.095, 138, 0.24, 0.23, 0.003, 0, 0.54)
-        if (event === 'enter') {
-          for (let i = 0; i < 3; i++) {
-            this.note(this.world, this.instruments.pluck, now + 0.22 + i * 0.112, 45, 0.22, 0.128, 0.02, 0, 1.48)
-          }
-        }
-        break
-    }
-  }
-
-  mute(muted: boolean) {
-    this.muted = muted
-    this.master.gain.setTargetAtTime(muted || this.paused ? 0 : 0.88, this.ctx.currentTime, 0.02)
-  }
-
-  update(
-    dt: number,
-    time: number,
-    speed: number,
-    driving: boolean,
-    sliding: boolean,
-    stars: number,
-    mix: Mix,
-    paused: boolean
-  ) {
-    if (this.paused !== paused) {
-      this.paused = paused
-      this.mute(this.muted)
-    }
-    if (paused || this.muted || this.ctx.state !== 'running') return
-    const now = this.ctx.currentTime
-    const set = (src: Source, freq: number, level: number, fade = 0.1) => {
-      src.pitch.setTargetAtTime(freq, now, 0.05)
-      src.gain.setTargetAtTime(level, now, fade)
-    }
-    const v = Math.abs(speed)
-    const acceleration = driving && this.wasDriving ? (v - this.previousSpeed) / Math.max(dt, 0.005) : 0
-    this.previousSpeed = v
-    this.wasDriving = driving
-    this.load += (clamp(acceleration / 6) - this.load) * (1 - Math.exp(-dt * 8))
-    // Firing frequency of a four-cylinder. Gear changes drop pitch without losing road hiss.
-    const ratio = v < 8 ? 11.6 : v < 16 ? 7.4 : v < 25 ? 5.3 : 4.1
-    const rev = 28 + Math.min(v * ratio, 152) + this.load * 9 + Math.sin(time * 10) * 0.85
-    if (driving && this.lastGear > ratio) this.burst(now, 210, 0.28, 0.29)
-    this.lastGear = driving ? ratio : 0
-    this.steps(dt, driving ? 0 : v, now)
-    set(this.motor, rev * 0.5, driving ? 0.068 + this.load * 0.064 + v * 0.0011 : 0)
-    set(this.rattle, rev * 4.1, driving ? 0.07 + 0.1 * this.load : 0)
-    set(this.road, 335 + 21 * v, driving ? 0.178 * clamp(v / 28) : 0)
-    set(this.skid, 1390 + 140 * Math.sin(time * 17), driving && sliding ? 0.5 * clamp(v / 7) : 0, 0.045)
-    set(this.rain, 1760 + 140 * Math.sin(time * 0.35), driving ? 0.019 : 0.042)
-    const phase = stars >= 5 ? 7 : 3.9
-    const wail = Math.sin(now * phase)
-    set(
-      this.siren,
-      695 + 205 * wail,
-      stars >= 3 ? (0.023 + 0.006 * (stars - 3)) * (0.68 + 0.32 * Math.sin(now * 1.4)) : 0,
-      0.31
-    )
-    this.sirenPan.pan.setTargetAtTime(0.57 * Math.sin(now * 0.7), now, 0.1)
-    if (now > this.streetEvent && mix !== 'hora') {
-      if (this.streetEvent > 0) this.horn(now, driving ? 0.009 : 0.016, Math.random() * 1.7 - 0.85)
-      this.streetEvent = now + 6 + Math.random() * 17
-    }
-    if (mix !== this.mix) {
-      // Fade the previous score including any notes already scheduled ahead.
-      this.music.gain.setTargetAtTime(0, now, 0.068)
-      this.mix = mix
-      this.music = this.bus(this.space, 0)
-      this.music.gain.setTargetAtTime(0.8, now, 0.075)
-    }
-    this.score.update(this, now, mix, stars)
   }
 }
