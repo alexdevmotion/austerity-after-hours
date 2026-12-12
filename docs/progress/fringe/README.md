@@ -83,3 +83,11 @@ In the standalone game, choose **Garage → ARO 244 → Sunset**. Hold **B** to 
 | The prompt accounts for the direction of the car | Back on the track without a tow |
 | --- | --- |
 | ![ARO reversing into reeds](27-bank.png) | ![ARO leaving the bank under its own power](28-shore.png) |
+
+## Across from AFI
+
+These are two runs with the ARO in Sunset. Both start with a hard right through the temporary barriers and end at the shops opposite Builders House. Holding **B** used to put the camera inside a ledge. The camera now rises above the roof so you can see the pavement and the approaching patrol.
+
+| Before, on the public build | After, in the standalone file |
+| --- | --- |
+| ![View obstructed by a shop ledge](29-cornice.png) | ![ARO and a patrol officer seen from above](30-aro-rear.png) |

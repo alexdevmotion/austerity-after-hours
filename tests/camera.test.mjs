@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import { Physics } from '../src/physics.ts'
 import { CameraArm } from '../src/render/camera-arm.ts'
 import { afi, local } from '../src/world.ts'
+import { Vector3 } from 'three'
+import { Batch } from '../src/city/batch.ts'
 
 const dt = 1 / 60
 
@@ -101,4 +103,61 @@ test('The AFI canopy stops a high shot without blocking a view below it or a fir
   for (let i = 0; i < 60; i++) frame()
   assert.ok(frame().clearance > 0.99)
   assert.ok(frame().y <= 4.44)
+})
+
+test('Looking back after the ARO hits a shop keeps the lens outside the awning and concrete cornice', () => {
+  const { space, car, view } = forecourt(Math.PI / 2)
+  const wall = -car.d * 0.5 - 0.03
+  view.yaw += Math.PI
+  view.pitch = 0.14
+  space.wall({ x: wall - 5, z: 0, w: 10, d: 24, height: 22 })
+  const covers = [],
+    solids = []
+  const facade = new Batch(undefined, solids, covers).frame(wall, 0, Math.PI / 2)
+  facade.overhang(0, 2.68, 0.505, 8, 0.64, 1.01)
+  facade.overhang(0, 4, 0.12, 24, 0.29, 0.64)
+  facade.overhang(0, 6.29, 0.6, 4, 4.42, 1.2)
+  assert.equal(solids.length, 0)
+  assert.ok(Math.abs(covers[0].max.x - wall - 1.01) < 1e-6)
+  const arm = new CameraArm(covers)
+  const start = new Vector3(view.x, view.y, view.z)
+  for (let i = 0; i < 90; i++) {
+    const eye = arm.resolve(space, view, dt)
+    const lens = new Vector3(eye.x, eye.y, eye.z)
+    for (let n = 0; n <= 80; n++) {
+      const sample = start.clone().lerp(lens, n / 80)
+      assert.ok(
+        covers.every((b) => b.distanceToPoint(sample) > 0.09),
+        'clipped the shop at frame ' + i
+      )
+    }
+    if (i === 89) assert.ok(eye.y > 4.5 && eye.clearance > 0.43)
+  }
+  // Low orbits still fit underneath. The awning only shortens the boom.
+  view.follow = false
+  view.y = 1.51
+  view.pitch = 0
+  assert.ok(arm.resolve(space, view, dt).x < wall + 0.4)
+  assert.equal(space.trace(view, { x: wall + 0.4, y: 3, z: 0 }, 0, (a) => a === car).actor, null)
+})
+
+test('A Cielo pinned side-on under a shop awning keeps the chase camera above the exposed side of its roof', () => {
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const { space, car, view } = forecourt(yaw, 4)
+    const covers = []
+    const wall = local(view, -0.96, 0)
+    new Batch(undefined, undefined, covers)
+      .frame(wall.x, wall.z, yaw + Math.PI / 2)
+      .overhang(0, 2.68, 0.505, 8, 0.64, 1.01)
+    space.wall({ ...local(view, -5.96, 0), yaw, w: 10, d: 24, height: 12 })
+    const arm = new CameraArm(covers)
+    for (const turn of [0.04, 0, -0.04]) {
+      view.yaw = yaw + turn
+      const eye = arm.resolve(space, view, dt)
+      assert.ok(eye.clearance > 0.6)
+      assert.equal(space.trace(view, eye, 0, (a) => a === car, 0.065).actor, null)
+    }
+    assert.equal(view.x, 0)
+    assert.equal(view.z, 0)
+  }
 })

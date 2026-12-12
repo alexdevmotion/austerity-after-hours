@@ -73,7 +73,7 @@ export class Game {
   nextSave = 0
   private warned = false
   carry = 0
-  private arm = new CameraArm()
+  private readonly arm: CameraArm
   sensitivity = Number(storage.getItem('sensitivity') || 1)
   release: () => void
   climate: ReturnType<typeof weather>
@@ -88,6 +88,7 @@ export class Game {
     job?: Job
   ) {
     this.city = createCity(this.view.scene, quality)
+    this.arm = new CameraArm(this.city.overhangs)
     this.block = obor(this.view.scene)
     this.queues = createQueues(this.view.scene)
     this.underground = underground(this.view.scene, stands)

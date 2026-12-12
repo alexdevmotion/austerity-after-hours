@@ -51,7 +51,8 @@ export class Batch {
   private current?: { prop: Scenery; start: number; shadow: number; motion: Motion; supports?: string[] }
   constructor(
     private contacts?: Batch,
-    private obstacles?: Box[]
+    private obstacles?: Box[],
+    private overhangs?: T.Box3[]
   ) {}
 
   /** Group draws and any number of fixtures, even in different frames.
@@ -102,6 +103,16 @@ export class Batch {
     if (Math.abs(this.c) < 1e-6) [b.w, b.d] = [d, w]
     else if (Math.abs(this.s) > 1e-6) b.yaw = Math.atan2(this.s, this.c)
     this.obstacles.push(b)
+  }
+
+  // An overhang clips a camera sweep but leaves the pavement below it open.
+  overhang(x: number, y: number, z: number, w: number, h: number, d: number) {
+    if (!this.overhangs) return
+    const c = Math.abs(this.c),
+      s = Math.abs(this.s)
+    const center = new T.Vector3(...this.point(x, y, z))
+    const size = new T.Vector3(w * c + d * s, h, w * s + d * c)
+    this.overhangs.push(new T.Box3().setFromCenterAndSize(center, size))
   }
 
   // Ground contact shadows and the spill of shop lights share one soft decal.

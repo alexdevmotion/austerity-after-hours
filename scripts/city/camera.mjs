@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
+import { Box3, Vector3 } from 'three'
 import { vehicles } from '../../src/fleet.ts'
 import { houseWalls } from '../../src/obstacles.ts'
 import { CameraArm } from '../../src/render/camera-arm.ts'
@@ -9,6 +10,12 @@ const path = process.argv[2]
 assert(path, 'Pass the exported city.solids JSON as described in docs/city.md')
 const street = JSON.parse(readFileSync(path, 'utf8'))
 assert(Array.isArray(street) && street.length)
+const covers = process.argv[3]
+  ? JSON.parse(readFileSync(process.argv[3], 'utf8')).map((coords) => {
+      assert(coords.length === 6 && coords.every(Number.isFinite))
+      return new Box3(new Vector3().fromArray(coords), new Vector3().fromArray(coords, 3))
+    })
+  : []
 const solids = [...street, ...houseWalls]
 const dt = 1 / 60,
   idle = new Set(),
@@ -29,8 +36,8 @@ for (const [style, body] of vehicles.entries()) {
       () => assert.fail('Unexpected save')
     )
     g.driveFromGarage(style, 'Pursuit')
-    const fixed = new CameraArm(),
-      follow = new CameraArm()
+    const fixed = new CameraArm(covers),
+      follow = new CameraArm(covers)
     let prior = g.pitch
     for (let i = 0; i < 90; i++) g.step(idle, dt)
     for (let i = 0; i < 15 * 60; i++) {
@@ -64,6 +71,7 @@ for (const [style, body] of vehicles.entries()) {
 }
 console.log({
   runs: vehicles.length * 2,
+  overhangs: covers.length,
   frames,
   fixedClose,
   followClose,

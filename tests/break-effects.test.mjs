@@ -44,6 +44,18 @@ function fixture() {
   return { g, step, draw, geo, mesh, slots, ...geo.attributes }
 }
 
+test('The first dry frame primes spray with a single expired instance, then idles until a real impact', () => {
+  const { draw, geo, origin, flight, mesh, slots } = fixture()
+  draw(0)
+  assert.ok(mesh.visible && geo.instanceCount === 1)
+  assert.ok(origin.getW(0) + flight.getW(0) < 0 && flight.getW(0) > 0)
+  draw(0.016)
+  assert.ok(!mesh.visible && geo.instanceCount === 0)
+  draw(2, event('water'))
+  assert.equal(slots('RING')[0], 0)
+  assert.equal(origin.getW(0), 2)
+})
+
 test('A tree breaks in two stages and the secondary spray follows its detached crown', () => {
   const { draw, slots, origin, flight, mesh, geo } = fixture()
   const part = { floor: 0, duration: 1.12, x: -2, z: 5, side: 1.4, height: 5.7, slide: 2.1 }

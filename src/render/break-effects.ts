@@ -445,6 +445,7 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
   }
 
   return (g: Simulation) => {
+    const first = !state
     const frame = Math.floor(g.time * 20)
     const floor = g.state.upstairs ? 5.1 : 0
     // Reloading a checkpoint replaces state in place without rewinding time.
@@ -467,7 +468,15 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
     if (!floor && g.wading > 0 && frame > tick) wake(g, frame)
     if (!g.wading) foot = 0.99
     tick = frame
-    mesh.visible = g.time < until
+    // Prime the Metal pipeline with the opening frame, before the first
+    // splash or collision. An expired instance exits in the vertex shader.
+    if (first && !dirty) {
+      origin.setW(0, -2)
+      flight.setW(0, 1)
+      geo.instanceCount = 1
+      dirty = true
+    }
+    mesh.visible = first || g.time < until
     if (dirty) for (const attr of [origin, flight, shape, pigment]) attr.needsUpdate = true
   }
 }

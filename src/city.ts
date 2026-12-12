@@ -40,6 +40,7 @@ const atlasSizes = [2048, 3072, 4096]
 
 export function createCity(scene: T.Scene, quality: number) {
   const solids: Box[] = []
+  const overhangs: T.Box3[] = []
   const fires: Fire[] = []
   const clutter = makeWeatheredMaterial(printAtlas())
   const districts: { x: number; z: number; main: T.Mesh; distant: T.Mesh | null; debris: T.Mesh }[] = []
@@ -60,7 +61,7 @@ export function createCity(scene: T.Scene, quality: number) {
   for (let x = -350; x <= 350; x += 100)
     for (let z = -350; z <= 350; z += 100) {
       const first = solids.length
-      const g = new Batch(contacts, solids)
+      const g = new Batch(contacts, solids, overhangs)
       if ((x === -250 && z === -50) || (x === 150 && z === -150)) {
         plaza(g, solids, x, z, x < 0)
         for (const u of [-1, 1])
@@ -187,5 +188,5 @@ export function createCity(scene: T.Scene, quality: number) {
     if (dirty) lights.needsUpdate = true
   }
   update(0, false, false)
-  return { solids, fires, update, setQuality }
+  return { solids, overhangs, fires, update, setQuality }
 }

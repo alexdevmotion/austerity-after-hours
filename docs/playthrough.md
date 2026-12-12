@@ -32,8 +32,14 @@ Add `--trace` to see the run and `--record=/tmp/after-hours-replays` to write th
 
 ## Check the chase camera
 
+For the full camera test, run this in the developer console of a local game and save the clipboard as `/tmp/after-hours-overhangs.json`. These camera bounds cover shop awnings, cornices, balconies and projecting signs above the walkable pavement. Omit the second JSON file to check the original route with physics geometry alone.
+
+```js
+copy(JSON.stringify(window.game.city.overhangs.map(b => [...b.min.toArray(), ...b.max.toArray()])))
+```
+
 ```sh
-node --experimental-transform-types scripts/city/camera.mjs /tmp/after-hours-solids.json
+node --experimental-transform-types scripts/city/camera.mjs /tmp/after-hours-solids.json /tmp/after-hours-overhangs.json
 ```
 
 Each of the 22 cars starts a fresh pursuit twice. After 1.5 seconds on the grid the driver accelerates for 30 or 110 ticks and applies the handbrake. Two cameras observe the same car for up to 15 seconds or until the pursuit ends. Both retract in front of obstacles. The automatic one can also rise over traffic and along a wall. The test counts ticks below 36% of normal camera distance, checks the sightline against the physical scene and records the largest change of pitch.

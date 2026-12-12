@@ -24,9 +24,29 @@ type View = Pose & {
 
 const padding = 0.17
 
+// Moving parallel to a shop can leave the pivot just under its valance.
+// Aim slightly across the roof, blending in over the last metre at each end.
+function clearAwning(view: View, { min, max }: T.Box3) {
+  if (!view.follow || !view.vehicle || min.y > view.y + 0.5 || max.y < view.y) return view
+  const across = max.x - min.x < max.z - min.z ? 'x' : 'z'
+  const along = across === 'x' ? 'z' : 'x'
+  const blend = Math.min(1, view[along] - min[along] + 1, max[along] - view[along] + 1)
+  if (blend <= 0) return view
+  const offset = view[across] - (max[across] + min[across]) * 0.5
+  const shift = (max[across] - min[across]) * 0.5 + 0.25 - Math.abs(offset)
+  if (shift <= 0 || shift > view.vehicle.w * 0.45) return view
+  return { ...view, [across]: view[across] + Math.sign(offset) * shift * blend }
+}
+
 export class CameraArm {
   private rise = 0
   private clearance = 1
+  private readonly covers: T.Box3[]
+  private readonly nearby: T.Box3[] = []
+
+  constructor(overhangs: readonly T.Box3[] = []) {
+    this.covers = [canopy, ...overhangs.map((b) => b.clone().expandByScalar(padding))]
+  }
 
   reset() {
     this.rise = 0
@@ -36,11 +56,35 @@ export class CameraArm {
   resolve(space: Physics, view: View, dt: number) {
     const { back, floor, shoulder, vehicle } = view
     const skip = (a: Actor) => a.person || a === vehicle
+    // Reuse the same local fittings for all candidate pitches. The collision
+    // world intentionally ends at the glass, behind signs and shop awnings.
+    const nearby = this.nearby
+    nearby.length = 0
+    if (!floor) {
+      const reach = back + Math.abs(shoulder)
+      for (const box of this.covers) {
+        if (box.max.x < view.x - reach || box.min.x > view.x + reach) continue
+        if (box.max.z < view.z - reach || box.min.z > view.z + reach) continue
+        view = clearAwning(view, box)
+        nearby.push(box)
+      }
+    }
     const sweep = (angle: number) => {
       const target = local(view, shoulder, back * Math.cos(angle))
       const y = clamp(view.y + Math.sin(angle) * back, 0.44, floor ? 4.44 : 42)
       const hit = space.trace(view, { ...target, y }, floor, skip, padding)
-      return { ...target, y, hit }
+      let limit = hit.t
+      if (nearby.length) {
+        ray.origin.set(view.x, view.y, view.z)
+        ray.direction.set(target.x - view.x, y - view.y, target.z - view.z)
+        const length = ray.direction.length()
+        ray.direction.normalize()
+        for (const box of nearby) {
+          if (length && !box.containsPoint(ray.origin) && ray.intersectBox(box, edge))
+            limit = Math.min(limit, edge.distanceTo(ray.origin) / length)
+        }
+      }
+      return { ...target, y, hit, limit }
     }
 
     let pitch = view.pitch
@@ -69,15 +113,17 @@ export class CameraArm {
         this.rise = Math.max(this.rise, Math.min(target, previous + dt * 2.45))
       }
       for (let pass = 0; pass < 2; pass++) {
-        const { hit } = end
-        if (hit.actor?.motor) {
+        const { hit, limit } = end
+        if (hit.actor?.motor && limit === hit.t) {
           const above = Math.atan2(hit.actor.top + padding + 0.14 - view.y, distance(hit, view))
           this.rise = Math.max(this.rise, Math.min(0.69, above) - view.pitch)
-        } else if (hit.actor && hit.t < 0.7 && vehicle.speed < 12) {
+        } else if (limit < 0.7 && vehicle.speed < 12) {
           // Boxed against a wall, gain vertical space along it. Limit how
           // fast the view tilts so passing a single post won't flip it up.
-          const angle = Math.acos(clamp(distance(hit, view) / (back * 0.7), 0, 1))
-          const lift = Math.min(1.25, angle) - view.pitch
+          const angle = Math.acos(clamp((distance(end, view) * limit) / (back * 0.7), 0, 1))
+          // A shop balcony can project over half of the vehicle. Only take
+          // the steeper angle when the trim cuts the sweep ahead of the wall.
+          const lift = Math.min(limit < hit.t ? 1.41 : 1.25, angle) - view.pitch
           this.rise = Math.max(this.rise, Math.min(lift, previous + dt * 2.45))
         }
         const raised = view.pitch + this.rise
@@ -87,20 +133,7 @@ export class CameraArm {
       }
     } else this.rise = 0
 
-    let limit = end.hit.actor ? Math.max(0.01, end.hit.t - 0.009) : 1
-    if (
-      !floor &&
-      Math.max(view.y, end.y) >= canopy.min.y &&
-      Math.abs(view.x - soffit.x) < back + 3 &&
-      Math.abs(view.z - soffit.z) < back + 11
-    ) {
-      ray.origin.set(view.x, view.y, view.z)
-      ray.direction.set(end.x - view.x, end.y - view.y, end.z - view.z)
-      const length = ray.direction.length()
-      ray.direction.normalize()
-      if (length > 0 && ray.intersectBox(canopy, edge))
-        limit = Math.min(limit, Math.max(0.01, edge.distanceTo(ray.origin) / length - 0.009))
-    }
+    const limit = end.limit < 1 ? Math.max(0.01, end.limit - 0.009) : 1
     const t = (this.clearance = Math.min(limit, 1 - (1 - this.clearance) * Math.exp(-dt * 8.6)))
     return {
       x: view.x + (end.x - view.x) * t,

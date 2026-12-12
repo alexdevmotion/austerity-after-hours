@@ -118,11 +118,13 @@ function face(
       const a = u - segment / 2 + 0.2,
         b = u + segment / 2 - 0.2
       const color = index === 1 ? 0xb32e35 : 0x7d2a4f
+      g.overhang(u, 2.68, 0.505, segment - 0.4, 0.64, 1.01)
       g.quad([a, 2.59, 1], [b, 2.59, 1], [b, 2.99, 0.02], [a, 2.99, 0.02], color)
       g.panel(u, 2.48, 1, segment - 0.4, 0.23, blank, 0x552445)
       g.panel(u, 2.4, 1.008, segment - 0.4, 0.034, blank, 0xffae6c)
     }
   }
+  g.overhang(0, 4, 0.12, width + 0.35, 0.29, 0.64)
   g.box(0, 4, 0.12, width + 0.35, 0.29, 0.64, classic ? 0xbfa499 : 0x5d5161, true)
   if (breached) return
   if (classic) {
@@ -134,6 +136,7 @@ function face(
     // A real cantilevered stack breaks up the flat planes of the prefab blocks.
     const u = (rng() < 0.5 ? 1 : -1) * width * 0.25
     const w = width / 6 + 0.4
+    g.overhang(u, (height + 4.08) / 2, 0.59, w, height - 4.08, 1.2)
     for (let n = 0; n < floors; n++) {
       const h = 4.2 + n * 3.2
       g.box(u, h, 0.55, w, 0.23, 1.25, 0x938292, true)
@@ -151,6 +154,7 @@ function face(
     const h = Math.min(height - 6, 8.8)
     const image = neon(feature ? 0 : Math.floor(rng() * 8))
     g.frame(p[0], p[2], yaw + halfPi)
+    g.overhang(0, 5 + h / 2, 0, h / 4 + 0.25, h + 0.25, 0.5)
     g.box(0, 5 + h / 2, 0, h / 4 + 0.25, h + 0.25, 0.48, iron, true)
     g.surface = surface.canvas
     g.panel(0, 5 + h / 2, 0.25, h / 4, h, image)
@@ -169,6 +173,7 @@ function face(
   } else if (sign < 0.52) {
     const p = g.point(1, 0, 0.75)
     g.frame(p[0], p[2], yaw + halfPi)
+    g.overhang(0, 3.14, 0, 1.15, 1.15, 0.18)
     g.box(0, 3.14, 0, 1.15, 1.15, 0.16, iron, true)
     g.panel(0, 3.14, 0.09, 1.05, 1.05, bistro)
     g.panel(0, 3.14, -0.09, -1.05, 1.05, bistro)
