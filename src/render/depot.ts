@@ -164,6 +164,8 @@ export class Depot {
   private models = new Map<number, ReturnType<typeof makeCar>>()
   private renderer: T.WebGLRenderer
   private mirror: T.WebGLRenderTarget
+  private sun = new T.DirectionalLight(0xffdfb8, 3.7)
+  private textures = new Set<T.Texture>()
   private dimensions = new T.Vector2()
   private floor: T.Mesh
   private pending = 0
@@ -225,7 +227,7 @@ export class Depot {
     this.floor = new T.Mesh(new T.PlaneGeometry(38, 38).rotateX(-Math.PI / 2), paint)
     this.floor.receiveShadow = true
     this.floor.position.y = -0.004
-    const sun = new T.DirectionalLight(0xffdfb8, 3.7)
+    const sun = this.sun
     sun.position.set(3.9, 6.7, -3.3)
     sun.castShadow = true
     Object.assign(sun.shadow.camera, { top: 5.7, bottom: -5.7, left: -5.7, right: 5.7, near: 0.6, far: 19 })
@@ -239,9 +241,26 @@ export class Depot {
     fill.position.set(-4, 1, -6)
     scene.add(this.floor, new T.HemisphereLight(0xcbdfe4, 0xa5825f, 1.37), sun, back, fill)
     hangar(scene, texture)
+    // Collect only the depot's own surfaces before adding any shared car meshes or their decals.
+    for (const mesh of scene.children) {
+      if (!(mesh instanceof T.Mesh)) continue
+      if (mesh.material.map) this.textures.add(mesh.material.map)
+      if (mesh.material.normalMap) this.textures.add(mesh.material.normalMap)
+    }
     window.addEventListener('resize', () => {
       if (this.active) this.resize()
     })
+  }
+  suspend() {
+    this.active = false
+    cancelAnimationFrame(this.pending)
+    this.pending = 0
+    this.renderer.setSize(1, 1, false)
+    this.mirror.setSize(1, 1)
+    this.sun.shadow.map?.dispose()
+    this.sun.shadow.map = null
+    for (const texture of this.textures) texture.dispose()
+    this.renderer.renderLists.dispose()
   }
   select(style: number) {
     const prev = this.models.get(this.model)

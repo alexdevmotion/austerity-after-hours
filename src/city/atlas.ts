@@ -620,8 +620,9 @@ function paintService(g: Context, shutter: boolean) {
   seep(g, age, 0, 7, 200, 41)
 }
 
-export function paintAtlas() {
-  const { g, map } = texture(4096)
+export function paintAtlas(size: number) {
+  const { g, map } = texture(size)
+  g.scale(size / 4096, size / 4096)
   for (let i = 0; i < 12; i++) inside(g, facade(i), () => paintBlock(g, i))
   for (let i = 0; i < 16; i++) inside(g, shop(i), () => paintShop(g, i))
   for (let i = 0; i < 3; i++) inside(g, foliage(i), () => paintTree(g, i))

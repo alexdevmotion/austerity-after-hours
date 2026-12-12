@@ -26,7 +26,7 @@ export type PersonAction = {
   vehicle?: number
 }
 const files = import.meta.glob<string>('./people/*.glb', { eager: true, import: 'default', query: '?url' })
-const cast = new Map<string, GLTF>()
+const cast = new Map<string, Pick<GLTF, 'scene' | 'animations'>>()
 let loading: Promise<void> | undefined
 
 /** Load once before constructing the city. Instances share textures, geometry and keyframes. */
@@ -52,7 +52,7 @@ export function preloadPeople(): Promise<void> {
           }
         }
       }
-      cast.set(key, asset)
+      cast.set(key, { scene: asset.scene, animations: asset.animations })
     })
   )
     .then(() => {})

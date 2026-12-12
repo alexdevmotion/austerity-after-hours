@@ -21,6 +21,7 @@ export type Surroundings = {
   pedestrians?: readonly Actor[]
   aircraft?: Place & { y: number; occluded: boolean }
   vehicle?: number
+  surface?: { water: number; pan: number }
   cabin?: boolean
   integrity?: number
   indoors?: boolean
@@ -198,13 +199,14 @@ export class Foley {
     f.note('sine', now, 116 * variation(), 0.124, level * 0.21, pan, 0.39)
     if (!f.ready) f.burst(now, 560, 0.15, 0.16)
     if (!scene || scene.indoors) return
-    const { x, z } = scene.player
-    const wet = 0.5 + 0.5 * Math.sin(x * 1.84 + Math.cos(z)) * Math.cos(z * 1.22)
+    const wet = scene.surface?.water ?? 0.5
     const n = (run ? 3 : 0) + (i % 3)
     f.shot(splash[n], now + 0.017, (n < 2 ? 0.11 : 0.24) * (0.24 + wet), pan, variation(0.17))
   }
 
-  private drive(dt: number, speed: number, driving: boolean, sliding: boolean, integrity: number, style: number) {
+  private drive(dt: number, speed: number, driving: boolean, sliding: boolean, scene?: Surroundings) {
+    const style = scene?.vehicle ?? 0,
+      integrity = scene?.integrity ?? 100
     const f = this.f,
       now = f.ctx.currentTime,
       v = Math.abs(speed)
@@ -273,9 +275,12 @@ export class Foley {
       this.knockAt = now + variation(0.48) * (0.44 - v * 0.004)
     }
     this.scrape(driving ? damage * 0.058 * clamp(v / 16) : 0, 0.39 + 0.01 * v, -0.2)
+    const water = scene?.surface?.water ?? 0.3
     this.tires(
-      driving ? (truck ? 0.33 : small ? 0.2 : 0.25) * clamp(v / 28) : 0,
-      (0.51 + v * 0.021) * (truck ? 0.78 : small ? 1.13 : 1)
+      driving ? (truck ? 0.33 : small ? 0.2 : 0.25) * clamp(v / 28) * (0.69 + 1.12 * water) : 0,
+      (0.51 + v * 0.021) * (truck ? 0.78 : small ? 1.13 : 1),
+      scene?.surface?.pan ?? 0,
+      0.048
     )
     this.skid(driving && sliding ? 0.35 * clamp(v / 9) : 0, 0.9 + v * 0.009, 0.09, 0.029)
   }
@@ -318,7 +323,7 @@ export class Foley {
     stars: number,
     scene?: Surroundings
   ) {
-    this.drive(dt, speed, driving, sliding, scene?.integrity ?? 100, scene?.vehicle ?? 0)
+    this.drive(dt, speed, driving, sliding, scene)
     this.walk(dt, driving ? 0 : Math.abs(speed), scene)
     const f = this.f,
       now = f.ctx.currentTime

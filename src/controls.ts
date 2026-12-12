@@ -16,8 +16,8 @@ export function bindControls(game: Game) {
   const map = document.querySelector<HTMLCanvasElement>('#cityMap')!
   const locked = () => document.pointerLockElement === node
   let captured = false,
-    drag = false,
-    retry = 0
+    drag = false
+  let pending: ReturnType<typeof setTimeout> | undefined
   game.sim.dragMode = !node.requestPointerLock
   const clear = () => {
     game.keys.clear()
@@ -26,19 +26,28 @@ export function bindControls(game: Game) {
   }
   function release() {
     clear()
+    clearTimeout(pending)
+    pending = undefined
+    game.sim.dragMode = !node.requestPointerLock
     captured = false
     if (locked()) document.exitPointerLock()
   }
   function denied() {
-    if (!game.paused && !game.hud.map) game.sim.notice('Mouse lock unavailable  /  Drag to look, J to attack', 4)
+    if (pending === undefined || locked()) return
+    clearTimeout(pending)
+    pending = undefined
+    if (game.paused || game.hud.map) return
+    game.sim.notice('Mouse lock unavailable  /  Drag to look, J to attack', 4)
     game.sim.dragMode = true
-    retry = performance.now() + 2400
   }
   document.addEventListener('pointerlockerror', denied)
   document.addEventListener('pointerlockchange', () => {
     const wasLocked = captured
     captured = locked()
     if (captured) {
+      clearTimeout(pending)
+      pending = undefined
+      drag = false
       if (game.paused || game.hud.map) release()
       else game.sim.dragMode = false
     } else if (wasLocked && !game.paused && !game.hud.map) {
@@ -52,10 +61,16 @@ export function bindControls(game: Game) {
   node.addEventListener('mousedown', (e) => {
     if (game.paused || game.hud.map) return
     if (game.establishing > 0) game.endIntro()
-    if (!locked() && typeof node.requestPointerLock === 'function' && performance.now() > retry) {
+    if (!locked() && !game.sim.dragMode && typeof node.requestPointerLock === 'function') {
+      // Some embedded browsers neither capture nor raise an error. Keep the first drag usable,
+      // switch to drag controls if silent and allow a fresh attempt after pause or the map.
+      if (e.button === 0) drag = true
+      if (pending !== undefined) return
+      const request = (pending = setTimeout(denied, 1000))
       try {
-        const pending = node.requestPointerLock()
-        pending?.catch(denied)
+        node.requestPointerLock()?.catch(() => {
+          if (pending === request) denied()
+        })
       } catch {
         denied()
       }

@@ -5,7 +5,7 @@ Enter the game to start audio. A click or keypress at the title gives the browse
 ## What to listen for
 
 - The opening address comes through a distorted street loudspeaker in Romanian. The Ministry also airs three rotating announcements, a call to surrender the yellow Dacia and an interrupted transmission. Liberation stops the notices. Story dialogue still has subtitles.
-- On foot, leather and wet boot layers follow the character's gait. Jumping breaks the cadence. Turn near a fire or moving vehicle to hear its direction change.
+- On foot, leather and wet boot layers follow the character's gait. Jumping breaks the cadence. In a car, drive one side through a puddle and listen for the tyre wash to shift toward that side. The sound and the wheel spray sample the same water pattern as the road.
 - Both Dacia 1300s use the original four engine recordings. The Tico shifts early with a quick clutch and a higher horn. The DAC and Roman pull away with a diesel clatter and a slower clutch. Brake to a stop from road speed to hear them vent compressed air.
 - The fleet uses model-specific shift points and ratios. Two nearby vehicles can pass at once. Their engines and tires follow them through the stereo field. Wheel slip, engine damage, a stall and a repair have distinct sounds.
 - Press **C** while driving to hear the road from the driver's seat. The glass muffles traffic, low engine vibrations carry through the dashboard, and rain taps on the roof. The wipers follow the same 2.4-second cycle as the animation. Switching views keeps the radio playing.

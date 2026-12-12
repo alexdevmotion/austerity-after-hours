@@ -74,7 +74,7 @@ async function play(reset = false, style?: number, mode?: DriveMode) {
       await preloadPeople()
       status.textContent = 'Opening the district'
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      game = new Game(sound, pause, saveKey, quality)
+      game = new Game(sound, pause, saveKey, quality, style, mode)
     } catch (e) {
       console.error(e)
       show(
@@ -85,8 +85,7 @@ async function play(reset = false, style?: number, mode?: DriveMode) {
     } finally {
       loading.hidden = true
     }
-  }
-  if (style !== undefined) game.testDrive(style, mode)
+  } else if (style !== undefined) game.testDrive(style, mode, campaignStarted)
   if (!game.sim.testDrive) campaignStarted = true
   game.resume(reset)
   menu.hidden = true

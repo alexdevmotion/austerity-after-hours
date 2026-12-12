@@ -1,6 +1,6 @@
 # Austerity — After Hours
 
-[**Play in your browser**](https://austerity-after-hours.vercel.app) · [Download the standalone game](https://github.com/alexdevmotion/austerity-after-hours/raw/refs/heads/main/play/Austerity.html) · [Screenshots and audio](docs/progress/blackout/) · [Play checks](docs/verification.md)
+[**Play in your browser**](https://austerity-after-hours.vercel.app) · [Download the standalone game](https://github.com/alexdevmotion/austerity-after-hours/raw/refs/heads/main/play/Austerity.html) · [Screenshots and audio](docs/progress/blackout/) · [34-second gameplay reel with ending spoilers](docs/progress/blackout/After-Hours.mp4) · [Play checks](docs/verification.md)
 
 ![Ilie on the boulevard in front of AFI Park 1](docs/progress/blackout/57-cotroceni.png)
 
@@ -49,6 +49,10 @@ After the opening getaway, approach a stopped traffic car and press **F**. Give 
 ### The garage
 
 Pick one of [11 vehicles](docs/fleet.md). Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Esc** to change cars or **End test drive** to return to your saved story.
+
+| Dacia Liberta in the rain | ROMAN 8.135 F on a five-star run |
+| --- | --- |
+| ![Liberta spray at the crossing](docs/progress/blackout/67-liberta-turn.png) | ![Bread truck at the AFI roundabout](docs/progress/blackout/68-roman-chase.png) |
 
 ### Mac and offline play
 

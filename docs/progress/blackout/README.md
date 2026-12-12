@@ -15,10 +15,16 @@ These captures include work in progress, studio model checks, staged damage test
 | Cockpits | [1300](47-driving.png) · [Fractured glass](48-glass.png) · [Seated legs](49-reach.png) · [DAC](44-dac-at-afi.png) · [ROMAN](45-roman-8.png) |
 | Five-star drive | [Choose](51-pursuit.png) · [Look back](52-grid.png) · [Launch](53-five-stars.png) · [Photo mode](54-tico-night.png) |
 | Standalone build | [Title](55-title.png) · [Keys](56-controls.png) · [Street](57-cotroceni.png) · [Garage](58-night-drive.png) · [Driver view](59-roman.png) · [City map](60-map.png) · [Photograph](61-photograph.png) |
+| Vercel playtest | [Street](62-live-start.png) · [Pulse](63-live-aim.png) · [DAC](64-live-dac.png) · [In the cab](65-live-cockpit.png) · [On foot](66-live-exit.png) |
+| Wet roads | [Liberta handbrake](67-liberta-turn.png) · [ROMAN under pursuit](68-roman-chase.png) · [Tico in a puddle](69-tico-spray.png) |
 
 <details>
 <summary>The return to Builders House includes story spoilers</summary>
 
 [Interception](22-interception.png) · [Breach](23-breach.png) · [Lobby](25-lobby.png) · [Office](26-office.png) · [Liberation](27-broadcast.png)
+
+[Download the gameplay reel](After-Hours.mp4) · 33.68 seconds · 1280 × 720 · stereo
+
+These are twelve cuts from the engine during development, with scripted inputs, staged shots, the HUD hidden and sound from the game's audio mixer. The last shot includes the celebration. The capture steps the simulation at 60 Hz and samples 25 frames per second for the edit. For real-time performance see the [browser checks](../../verification.md).
 
 </details>

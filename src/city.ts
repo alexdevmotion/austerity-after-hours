@@ -34,14 +34,22 @@ function silhouette(scene: T.Scene, material: T.Material, boxes: Box[]) {
   return mesh
 }
 
-export function createCity(scene: T.Scene) {
+const atlasSizes = [2048, 3072, 4096]
+
+export function createCity(scene: T.Scene, quality: number) {
   const solids: Box[] = []
   const fires: Fire[] = []
   const clutter = makeWeatheredMaterial(printAtlas())
   const districts: { x: number; z: number; main: T.Mesh; distant: T.Mesh | null; debris: T.Mesh }[] = []
   const heading = new T.Vector3()
-  const material = makeWeatheredMaterial(paintAtlas())
+  const material = makeWeatheredMaterial(paintAtlas(atlasSizes[quality]))
   const horizon = new T.MeshBasicMaterial({ map: material.map, vertexColors: true, side: T.DoubleSide })
+  function setQuality(level: number) {
+    if (level === quality) return
+    quality = level
+    material.map?.dispose()
+    material.map = horizon.map = paintAtlas(atlasSizes[level])
+  }
   const windows = glazing()
   const contacts = new Batch()
   const screens = new Batch()
@@ -152,5 +160,5 @@ export function createCity(scene: T.Scene) {
     if (dirty) lights.needsUpdate = true
   }
   update(0, false, false)
-  return { solids, fires, update }
+  return { solids, fires, update, setQuality }
 }

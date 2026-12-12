@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { lamps } from './obstacles.ts'
 import { fitment } from './render/fitment.ts'
+import { grainPixels, grainSize } from './render/pavement.ts'
 import type { Rearview } from './render/rearview.ts'
 import { film } from './render/film.ts'
 import { ground } from './render/ground.ts'
@@ -9,13 +10,7 @@ import { distance, sites } from './world.ts'
 import skyUrl from './materials/cloudfront.webp?url'
 
 function noiseMap() {
-  let n = 72
-  const pixels = new Uint8Array(512 * 512 * 4)
-  for (let i = 0; i < pixels.length; i++) {
-    n = (Math.imul(n, 1664525) + 1013904223) >>> 0
-    pixels[i] = n >>> 24
-  }
-  const tex = new T.DataTexture(pixels, 512, 512)
+  const tex = new T.DataTexture(grainPixels, grainSize, grainSize)
   tex.magFilter = T.LinearFilter
   tex.minFilter = T.LinearMipMapLinearFilter
   tex.generateMipmaps = true

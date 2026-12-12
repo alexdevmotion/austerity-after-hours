@@ -17,17 +17,18 @@ import { impacts } from './render/impacts.ts'
 import { weather } from './render/weather.ts'
 import { Driver } from './render/driver.ts'
 import { bindControls } from './controls.ts'
+import { roadSound } from './render/pavement.ts'
 
 const tick = 1 / 60
 const introLength = 6
 const smooth = (t: number) => t * t * (3 - 2 * t)
 export class Game {
   view = createView(document.querySelector<HTMLCanvasElement>('#world')!)
-  city = createCity(this.view.scene)
-  house = createHouse(this.view.scene, this.view.cloud)
-  streets = createStreets(this.view.scene)
+  readonly city
+  readonly house
+  readonly streets
   hud = new Hud()
-  fx = effects(this.view.scene)
+  fx = effects(this.view.scene, this.view.grain)
   establishing = 0
   hero = makePerson('ilie')
   impacts = impacts(this.view.scene, this.hero.emitter)
@@ -37,7 +38,7 @@ export class Game {
   driverView = false
   private saloons = new Map<number, ReturnType<typeof makeCar>>()
   sim: Simulation
-  private campaign?: { sim: Simulation; opening: number; nextSave: number }
+  private campaign?: { sim: Simulation; opening: number; nextSave: number; driverView: boolean }
   keys = new Set<string>()
   paused = true
   photo = false
@@ -55,12 +56,17 @@ export class Game {
     readonly audio: Sound,
     readonly menu: () => void,
     readonly saveKey: string,
-    quality: number
+    quality: number,
+    style?: number,
+    mode?: DriveMode
   ) {
+    this.city = createCity(this.view.scene, quality)
+    this.house = createHouse(this.view.scene, this.view.cloud)
+    this.streets = createStreets(this.view.scene)
     this.quality(quality)
     this.climate = weather(this.view.scene, this.view.grain, this.city.fires, this.audio)
     this.view.scene.add(this.hero.root, this.dacia.root)
-    this.sim = this.newRun(storage.getItem(saveKey))
+    this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode)
     this.release = bindControls(this)
     requestAnimationFrame(this.frame)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
@@ -80,12 +86,24 @@ export class Game {
     this.clearance = 1
     return g
   }
-  testDrive(style: number, mode?: DriveMode) {
-    this.campaign ??= { sim: this.sim, opening: this.establishing, nextSave: this.nextSave }
+  testDrive(style: number, mode: DriveMode | undefined, keepCampaign: boolean) {
+    if (keepCampaign && !this.sim.testDrive) {
+      this.campaign = {
+        sim: this.sim,
+        opening: this.establishing,
+        nextSave: this.nextSave,
+        driverView: this.driverView,
+      }
+    }
     this.sim = this.newRun(null, style, mode)
   }
   endDrive() {
-    if (!this.campaign) return
+    if (!this.sim.testDrive) return
+    this.driverView = this.campaign?.driverView ?? false
+    if (!this.campaign) {
+      this.sim = this.newRun(storage.getItem(this.saveKey))
+      return
+    }
     this.sim = this.campaign.sim
     this.establishing = this.campaign.opening
     this.nextSave = this.campaign.nextSave
@@ -93,11 +111,13 @@ export class Game {
     this.campaign = undefined
   }
   quality(q: number) {
+    this.city.setQuality(q)
     this.view.resize(q)
   }
   resume(reset: boolean) {
     if (reset) {
       storage.removeItem(this.saveKey)
+      this.driverView = false
       this.sim = this.newRun(null)
     }
     this.last = performance.now()
@@ -323,6 +343,7 @@ export class Game {
         player: g.player,
         yaw: g.viewYaw,
         vehicle: s.style,
+        surface: roadSound(g.player, s.style, s.driving),
         cabin: this.inCabin,
         fires: this.city.fires,
         traffic: g.traffic?.engines,
@@ -346,7 +367,7 @@ export class Game {
     const dusk = live || g.driveMode !== 'Sunset' ? 1 : s.stage === 'hold' ? s.signal / holdDuration : 0
     this.view.light(dusk)
     this.city.update(g.time, s.stage === 'free', live, dusk, this.view.camera)
-    this.fx(g, this.view.camera)
+    this.fx(g)
     this.impacts(g, this.view.camera)
     if (!this.photo && this.establishing <= 0) this.drawHud()
     this.view.render(g, this.city.fires, this.climate(g), this.inCabin ? this.driver.rear : undefined)

@@ -158,12 +158,19 @@ export class Batch {
     const geo = new T.BufferGeometry()
     geo.setIndex(this.faces)
     geo.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
-    geo.setAttribute('uv', new T.Float32BufferAttribute(this.uv, 2))
-    geo.setAttribute('color', new T.Float32BufferAttribute(this.color, 3))
+    // Atlas UVs need sub-texel precision even at 4K. Colours can exceed 1 on illuminated panels.
+    const uv = Uint16Array.from(this.uv, (v) => Math.round(v * 65535))
+    geo.setAttribute('uv', new T.BufferAttribute(uv, 2, true))
+    geo.setAttribute(
+      'color',
+      new T.Float16BufferAttribute(Uint16Array.from(this.color, T.DataUtils.toHalfFloat), 3)
+    )
     const lit = material instanceof T.MeshLambertMaterial || material instanceof T.MeshStandardMaterial
     if (lit) {
       geo.setAttribute('finish', new T.Uint8BufferAttribute(this.finish, 1))
       geo.computeVertexNormals()
+      const normals = Int16Array.from(geo.getAttribute('normal').array, (v) => Math.round(v * 32767))
+      geo.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
     }
     geo.computeBoundingSphere()
     const mesh = new T.Mesh(geo, material)

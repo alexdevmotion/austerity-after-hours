@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { helicopter } from './models/aircraft.ts'
+import { roadSpray } from './render/spray.ts'
 import { fitment } from './render/fitment.ts'
 import { distance, forward, offset, race, sites, type Point } from './world.ts'
 import type { Simulation } from './simulation.ts'
@@ -67,7 +68,7 @@ function tireMarks(scene: T.Scene) {
     last = pair
   }
 }
-export function effects(scene: T.Scene) {
+export function effects(scene: T.Scene, grain: T.Texture) {
   const map = glowTexture(),
     tracks = tireMarks(scene),
     patrol = helicopter(scene, map)
@@ -106,22 +107,9 @@ export function effects(scene: T.Scene) {
     new T.MeshBasicMaterial({ color: 0xf3bfff })
   )
   scene.add(finish)
-  const splash = new T.InstancedMesh(
-    new T.PlaneGeometry(1, 1),
-    new T.MeshBasicMaterial({
-      map,
-      color: 0xd9b7dd,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    }),
-    48
-  )
-  splash.frustumCulled = false
-  scene.add(splash)
-  const obj = new T.Object3D()
-  return (g: Simulation, camera: T.Camera) => {
+  const spray = roadSpray(scene, grain)
+  return (g: Simulation) => {
+    spray(g)
     dust.material.uniforms.time.value = g.time
     dust.visible = !g.state.upstairs && distance(g.player, sites.lift) > 9
     tracks(g)
@@ -138,25 +126,5 @@ export function effects(scene: T.Scene) {
     finish.visible = g.raceIndex >= 0 || (distance(g.player, cp) < 70 && g.state.driving)
     finish.position.set(cp.x, 0, cp.z)
     finish.rotation.y = n > 0 && race[n - 1].x === cp.x ? 0 : Math.PI / 2
-    const car = g.state.car,
-      v = Math.abs(g.speed)
-    splash.visible = g.state.driving && v > 7
-    if (splash.visible) {
-      const tires = fitment[g.state.style]
-      const rear = offset(car, forward(car.yaw, -tires.rear))
-      for (let i = 0; i < 48; i++) {
-        const age = (g.time * 2.35 + i * 0.311) % 1
-        const p = offset(
-          offset(rear, forward(car.yaw + Math.PI / 2, (i % 2 ? 1 : -1) * (tires.tread + 0.83 * age))),
-          forward(car.yaw + g.slip, -age * v * 0.36)
-        )
-        obj.position.set(p.x, 0.16 + Math.sin(age * 3.14) * (0.2 + (i % 7) * 0.09), p.z)
-        obj.quaternion.copy(camera.quaternion)
-        obj.scale.setScalar((g.skid ? 2.3 : 1.3) * Math.sin(age * 3.14) * Math.min(1, (v - 7) / 11))
-        obj.updateMatrix()
-        splash.setMatrixAt(i, obj.matrix)
-      }
-      splash.instanceMatrix.needsUpdate = true
-    }
   }
 }

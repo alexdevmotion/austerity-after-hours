@@ -1,6 +1,8 @@
 # Bucharest street geometry
 
-`createCity(scene)` builds the districts and returns the fixed collision boxes, fire positions and a frame update. Call `update(time, liberated, broadcast, dusk, camera)` before rendering. The camera controls distant building silhouettes and nearby street detail. All collision boxes stay active at every distance.
+`createCity(scene, quality)` builds the districts and returns the fixed collision boxes, fire positions and a frame update. Call `update(time, liberated, broadcast, dusk, camera)` before rendering. The camera controls distant building silhouettes and nearby street detail. All collision boxes stay active at every distance.
+
+The facade atlas uses a 4096-unit layout. Performance, Balanced and Cinema paint it at 2048, 3072 and 4096 pixels per side. Use `setQuality(level)` when the preset changes. Keep tile coordinates inside the sheet because normalised 16-bit UVs encode only the range from 0 to 1.
 
 When adding a street object, call `Batch.solid(x, z, width, depth, height, kind)` in the same local frame as the mesh. Dimensions are full metres and yaw is the Three.js Y rotation. Reserve solid boxes for substantial obstacles. Small glass shards, weeds and paper are decorative. Keep lamps, the AFI Park 1 interior and movable obstacles in `src/obstacles.ts` so they enter the physics world once.
 

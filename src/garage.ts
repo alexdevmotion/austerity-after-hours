@@ -111,7 +111,7 @@ export class Garage {
   }
   private hide() {
     this.root.hidden = true
-    this.stage.active = false
+    this.stage.suspend()
     this.drag = undefined
   }
   private drive() {

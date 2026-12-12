@@ -1,6 +1,6 @@
 # Build and play checks
 
-The game runs locally in the browser. The checks below were performed with Node 24 and Chromium on Linux using software WebGL 2. Simulation time measures game progress. Frame-by-frame captures do not measure display performance.
+The game runs locally in the browser. Simulation and regression checks used Node 24 and Chromium on Linux with software WebGL 2. Separate browser timing used Apple Silicon. Simulation time measures game progress. Frame-by-frame captures do not measure display performance.
 
 ## Campaign and city
 
@@ -22,6 +22,13 @@ The game runs locally in the browser. The checks below were performed with Node 
 - Clicking the world captured the pointer without punching. Moving the mouse changed both camera angles. Opening the map released the pointer and cleared held keys. Jumping lifted the hero off the pavement. Attacking while aiming spent Pulse charge.
 - The [standalone file](../play/Austerity.html) loaded from disk with no HTTP resource requests. The checks covered New game, Continue, the map, photo mode, pause, Garage, the ROMAN night drive, arrow controls and the cab camera. Continue, pointer lock and the map were also checked with the browser reporting offline. The standalone build exposes no development game object.
 - The [sound demos](progress/blackout/) are in-engine stereo captures. Character dialogue is subtitled. Ministry loudspeaker lines use synthesized Romanian speech.
+- In a running campaign paused at 64 km/h during the opening escape, a ROMAN drive followed by a Papuc drive returned to the same physics world. The simulation clock, state, checkpoint bytes and camera choice matched the values captured before opening the Garage.
+
+## Device and memory checks
+
+- On a MacBook Pro with an Apple M4 Max and 36 GiB memory, the first public fleet build (`0930964`) ran the Tico in muted Chrome 158 using ANGLE Metal. At 1512 × 900 and DPR 1, Balanced measured 59.8–60.0 FPS outside and 60.0 in the cockpit. Performance used a 1289 × 767 canvas and measured 60.0 FPS in each view. Median and 95th-percentile frame intervals were 16.7 and 16.8 ms after warmup. One 50 ms interval occurred during the first Balanced run. This headless test had a 60 Hz ceiling. Arrow Up reached 82 km/h, C changed the view, and clicking captured the pointer.
+- On an 8 GB M2 Mac mini the first release started a Tico drive on Metal. Memory pressure rose during warmup, so timing stopped. No M2 frame rate was measured.
+- A local allocation comparison followed the same path from the title into a Balanced Tico drive at 1512 × 900. With garbage collection requested, reported JavaScript heap dropped from 167.39 to 124.79 MiB. Estimated live buffer, texture and renderbuffer storage across the two WebGL contexts dropped from 441.49 to 355.36 MiB. The estimate tracks WebGL calls, approximates mip chains and excludes browser framebuffers, driver overhead and untracked allocations. These measurements do not establish total process memory or the impact on the Mac mini.
 
 ## Limits
 

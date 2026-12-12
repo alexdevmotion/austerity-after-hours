@@ -126,6 +126,34 @@ test('Map, photo, blur and lost visibility reset held input without accidentally
   assert.ok(game.paused)
 })
 
+test('A silent pointer lock supports the first drag and can recapture after pause', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { world, doc, g, game, button, up, move } = session(t)
+  const capture = world.requestPointerLock
+  let attempts = 0
+  world.requestPointerLock = () => {
+    attempts++
+  }
+  const initial = g.viewYaw
+  button(0)
+  move()
+  up(0)
+  assert.notEqual(g.viewYaw, initial)
+  t.mock.timers.tick(1001)
+  assert.ok(g.dragMode && !g.action.firing && !g.action.punch)
+  button(2)
+  assert.ok(g.action.holdAim)
+  up(2)
+  assert.equal(attempts, 1)
+  game.pause()
+  game.paused = false
+  world.requestPointerLock = capture
+  button(0)
+  up(0)
+  assert.equal(doc.pointerLockElement, world)
+  assert.equal(g.dragMode, false)
+})
+
 for (const policy of ['unsupported', 'reject'])
   test('Locked pointer ' + policy + ' permits drag and keyboard actions', (t) => {
     const { g, button, up, move, down, step } = session(t, policy)

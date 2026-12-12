@@ -7,9 +7,9 @@ import { layout } from '../models/vehicles/truck-frame.ts'
 export const fitment = vehicles.map((model, id) => {
   if (id === 9 || id === 10) {
     const { hub, lampX, axles } = layout(id)
-    return { tread: hub.x, rear: axles.at(-1)!, bulb: lampX, nose: model.d * 0.5 }
+    return { tread: hub.x, front: hub.front, rear: axles.at(-1)!, bulb: lampX, nose: model.d * 0.5 }
   }
   const { hub, lamp } = profile(id)
   const [x, , z] = lamp(1, false)
-  return { tread: hub.x, rear: hub.rear, bulb: x, nose: -z }
+  return { tread: hub.x, front: hub.front, rear: hub.rear, bulb: x, nose: -z }
 })
