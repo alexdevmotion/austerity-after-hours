@@ -6,11 +6,14 @@ https://creativecommons.org/publicdomain/zero/1.0/
 The game trims, filters, loops, repitches and combines excerpts.
 The Lăstun and Trabant pair original synthesized exhaust pulses with filtered
 recordings 170744 and 584878. The Logan, Volga and ARO reuse sources 401555,
-401556 and 680686. These are sound designs for the game.
+401556 and 680686. The six performance cars combine independent synthesized
+exhaust pulses with filtered microphone beds from 401551, 401552, 401555
+and 401556. The compressor whistle and release are original synthesis.
+These are sound designs for the game.
 
-The station signature, patrol calls and dispatch tones are original synthesis.
-The ticket printer and stamp layer electronic noise with the frame drum and
-door latch from the sources below.
+The station signature, Radio 89,9 arrangement, patrol sirens and dispatch
+tones are original. The typewriter, ticket printer, stamp and other action
+sounds combine electronic synthesis with excerpts from the sources below.
 
 Field recordings and foley from Freesound
 
@@ -87,10 +90,11 @@ https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
 Frame drum, darbuka, bass drum, snare, cymbal and brake drum.
 
 
-Romanian PA announcements
+Romanian announcements and tape narration
 
-Original fictional addresses and twelve satirical notices synthesized offline
-using Piper and the ro_RO-mihai medium voice. The model card identifies the
-speech dataset and base dataset as CC0.
+The fictional addresses, eighteen satirical public notices, intercepted
+patrol calls, Radio 89,9 programme, activity reports and nine VHS dubs were
+synthesized offline using Piper and the ro_RO-mihai medium voice. The model
+card identifies the speech dataset and base dataset as CC0.
 https://huggingface.co/rhasspy/piper-voices/blob/main/ro/ro_RO/mihai/medium/MODEL_CARD
 The soundtrack contains rendered speech only. No voice model or synthesis code ships in the game.

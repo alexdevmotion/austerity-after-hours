@@ -48,7 +48,7 @@ export class Action {
   constructor(readonly sim: Simulation) {}
   get ready() {
     const g = this.sim
-    return !g.state.driving && !g.transfer && g.tuning < 0 && !g.hero.down && !g.hero.stunned
+    return !g.state.driving && !g.transfer && !g.plan.panel && g.tuning < 0 && !g.hero.down && !g.hero.stunned
   }
   get aiming() {
     return this.ready && (this.tool || this.holdAim || this.recoil > 0.15)

@@ -141,7 +141,8 @@ route([51, -339], [64, -337, 0.35], [64, -311, 0.36], [10, -311], [1, -311], [-2
 phase('tower')
 assert.equal(s.stars, 0)
 
-// Press E in each timing window, then take cover in the alley behind TVR.
+// Press E in each timing window, then cut through the passage behind
+// TVR to the service yard. The patrol sweeps the entrance during the hold.
 route([-200, -165])
 walk(sites.tower, 2.2)
 g.interact()
@@ -153,13 +154,14 @@ for (const [index, frequency] of g.frequency.entries()) {
 }
 phase('hold')
 route([-188, -168, 0.4], [-188, -178], [-164, -178], [-164, -164])
+route([-147, -164], [-147, -142], [-157, -142])
 until(() => s.stage === 'gate', holdDuration)
 assert.equal(s.signal, holdDuration)
 assert.equal(s.stars, 5)
 phase('gate')
 
 // Frequent waypoints keep the runner on the boulevard after a glancing hit.
-route([-164, -151], [-189, -151], [-200, -151], [-200, -100], [-300, -100])
+route([-189, -142], [-200, -142], [-200, -100], [-300, -100])
 for (let z = -80; z <= 220; z += 20) walk(pos(-300, z), 3.3)
 walk(pos(-300, 226))
 walk(sites.gate, 2.6)

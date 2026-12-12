@@ -30,9 +30,13 @@ export class Powertrain {
     const torque = clamp(0.54 + car.hp * 0.0046 - broken.front * 0.31, 0.28, 1)
     const top = vehicle.top * Math.sqrt(torque)
     const braking = throttle * forwardSpeed < 0
+    // On the two turbo cars a fraction of the available thrust arrives as
+    // revs build. Lifting for a bend costs boost until the throttle is loaded.
+    const tune = vehicle.tune
+    const boost = tune?.boost ? 1 - tune.boost * (1 - this.load * clamp((speed - 4) / 17, 0, 1)) : 1
+    const pullForward = tune && handbrake ? 0 : vehicle.torque * torque * boost
     const drive =
-      throttle *
-      (braking ? vehicle.brake : throttle > 0 ? vehicle.torque * torque : Math.min(8, vehicle.torque) * torque)
+      throttle * (braking ? vehicle.brake : throttle > 0 ? pullForward : Math.min(8, vehicle.torque) * torque)
     const drag = parked
       ? 17
       : handbrake
@@ -40,7 +44,7 @@ export class Powertrain {
           ? 10
           : 14
         : throttle
-          ? 0.79 + 0.0062 * speed ** 2
+          ? 0.79 + (tune?.drag ?? 0.0062) * speed ** 2
           : 2.6 + speed * 0.038
     let along = damp(forwardSpeed + drive * dt, dt * drag)
     // Keep an impact's momentum even when it pushes the vehicle past its engine limit.
@@ -59,7 +63,9 @@ export class Powertrain {
     this.slip = Math.atan2(-cross * Math.sign(along), Math.max(speed, 2))
     this.skid = !parked && ((handbrake && speed > 5.8) || Math.abs(cross) > 4.8)
     car.body.setLinearVelocity({ x: along * n.x - cross * n.z, y: along * n.z + cross * n.x })
-    car.body.setAngularVelocity(blend(car.body.getAngularVelocity(), rate, parked ? 14 : 8, dt))
+    car.body.setAngularVelocity(
+      blend(car.body.getAngularVelocity(), rate, parked ? 14 : (tune?.response ?? 8), dt)
+    )
   }
 }
 
@@ -135,10 +141,10 @@ export class Transfer {
     readonly side: number,
     readonly path: Point[]
   ) {}
-  static plan(space: Physics, hero: Actor, car: Actor, entering: boolean) {
+  static plan(space: Physics, hero: Actor, car: Actor, entering: boolean, passenger = false) {
     let transfer: Transfer | undefined,
       shortest = Infinity
-    for (const side of [-1, 1]) {
+    for (const side of passenger ? [1] : [-1, 1]) {
       if (!doorClear(space, hero, car, side)) continue
       if (!entering) return new Transfer(false, side, [])
       const { path, score } = pathToDoor(space, hero, car, side)
@@ -181,12 +187,12 @@ export class Transfer {
   get seat() {
     return smooth(0.21, 0.79, this.t)
   }
-  pose(car: ChassisPose) {
+  pose(car: ChassisPose, passenger = false) {
     const t = this.t,
       s = this.side
     const reach = smooth(0.11, 0.37, t)
     const slide = smooth(0.36, 0.78, t)
-    const shift = s > 0 ? smooth(0.73, 1, t) : 0
+    const shift = s > 0 && !passenger ? smooth(0.73, 1, t) : 0
     const v = vehicleFor(car)
     const stand = doorSpace(car).stand
     const reachX = v.heavy ? 0.24 : 0.18

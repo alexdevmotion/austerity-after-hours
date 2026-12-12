@@ -1,5 +1,6 @@
-import { Batch, surface, type Vec } from './batch'
-import { blank, broadcaster, facade, flag, grass, metro, random } from './atlas'
+import { Batch, surface, type Vec } from './batch.ts'
+import { blank, broadcaster, facade, flag, grass, metro, random } from './atlas.ts'
+import { portico } from './palace.ts'
 import type { Box } from '../world'
 
 export function palace(g: Batch) {
@@ -47,13 +48,12 @@ export function palace(g: Batch) {
     terrace(sign * 34, 37.5, 25, 16, 14, 25, 5)
     g.panel(sign * 49, 18, 32, 3.4, 9.5, flag)
   }
-  terrace(0, 10.5, 36, 46, 26, 32, 11)
+  portico(g)
   terrace(0, 47.5, 13, 61, 13, 46, 13)
   terrace(0, 61.5, 11, 57, 8, 42, 12)
   g.box(0, 71, -10, 52, 1, 38, 0x7d5661)
   g.box(0, 76, 5, 0.2, 11, 0.2, 0x462e46)
   for (let j = 0; j < 3; j++) g.panel(1.3 + j * 2.6, 79.5, 5, 2.61, 4.5, blank, [0x273b98, 0xffd152, 0xe52436][j])
-  for (let k = 0; k < 8; k++) g.box(0, k * 0.5, 46 - k * 1.2, 51 - k * 1.2, 0.54, 1.24, 0xba9082)
 }
 
 export function mast(g: Batch, solids: Box[]) {

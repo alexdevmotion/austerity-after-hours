@@ -1,31 +1,48 @@
-// Some browsers deny persistent storage to local files. Keep the current
-// session playable there and show a warning before a player relies on saving.
-const memory = new Map<string, string>()
+// A large replay can hit quota even while a small story save still fits.
+// Fall back per key so a failed archive write cannot hide a valid checkpoint.
+const memory = new Map<string, string | null>()
+const pending = new Set<string>()
+const unread = new Set<string>()
 export const storage = {
-  persistent: true,
+  get persistent() {
+    return !pending.size && !unread.size
+  },
+  saved(key: string) {
+    return !pending.has(key) && !unread.has(key)
+  },
   getItem(key: string) {
-    if (!this.persistent) return memory.get(key) ?? null
+    if (pending.has(key)) return memory.get(key) ?? null
     try {
-      return localStorage.getItem(key)
+      const value = localStorage.getItem(key)
+      memory.set(key, value)
+      unread.delete(key)
+      return value
     } catch {
-      this.persistent = false
+      // Protect an unknown disk value from the next automatic save.
+      if (!memory.has(key)) unread.add(key)
       return memory.get(key) ?? null
     }
   },
   setItem(key: string, value: string) {
     memory.set(key, value)
+    pending.add(key)
+    if (unread.has(key)) return
     try {
       localStorage.setItem(key, value)
+      pending.delete(key)
     } catch {
-      this.persistent = false
+      // Newer in-session progress remains visible. Retry on the next save.
     }
   },
   removeItem(key: string) {
-    memory.delete(key)
+    memory.set(key, null)
+    pending.add(key)
+    unread.delete(key)
     try {
       localStorage.removeItem(key)
+      pending.delete(key)
     } catch {
-      this.persistent = false
+      // A deliberately reset game must not resurrect on the next menu open.
     }
   },
 }

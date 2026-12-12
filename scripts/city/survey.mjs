@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs'
 import { strict as assert } from 'node:assert'
 import { houseWalls } from '../../src/obstacles.ts'
 import { Physics } from '../../src/physics.ts'
+import { Simulation } from '../../src/simulation.ts'
+import { garageOrder } from '../../src/fleet.ts'
+import { doorClear, doorPoint, Transfer } from '../../src/motor.ts'
+import { booth, jobs, offices, stops, tapes } from '../../src/plan/districts.ts'
 import { distance, garage, kiosks, sites, start, street } from '../../src/world.ts'
 
 // The renderer builds collision geometry alongside each mesh in the browser.
@@ -38,7 +42,7 @@ function approach(name, from, to, floor = 0) {
   for (let i = 0; i < queue.length; i++) {
     const [u, v] = queue[i]
     const key = u + ',' + v
-    if (seen.has(key) || Math.max(Math.abs(u), Math.abs(v)) > 60) continue
+    if (seen.has(key) || Math.max(Math.abs(u), Math.abs(v)) > 80) continue
     seen.add(key)
     const p = { x: from.x + u * 0.4, z: from.z + v * 0.4 }
     if (!space.fitsPerson(p, floor)) continue
@@ -58,3 +62,49 @@ approach('lift', sites.gate, sites.lift)
 approach('reception', sites.down, sites.desk, 1)
 kiosks.forEach((point, i) => approach('kiosk ' + (i + 1), street(point), point))
 console.log(`All story approaches and ${kiosks.length} kiosks reachable through static geometry.`)
+assert(space.fitsPerson(booth, 0), 'Projectionist would intersect a wall')
+approach('Cinema Popular', street(booth), booth)
+for (const tape of tapes) {
+  assert(space.fitsPerson(tape.near, 0), 'Search marker inside geometry / ' + tape.label)
+  approach(tape.label, tape.near, tape)
+}
+for (const id of jobs) {
+  const { goal, label } = offices[id]
+  approach(label, street(goal), goal)
+}
+console.log(`${tapes.length} tapes and ${jobs.length} jobs accessible from their public routes.`)
+const g = new Simulation(
+  [...solids, ...houseWalls],
+  () => {},
+  () => assert.fail('Garage created a checkpoint')
+)
+for (const style of garageOrder) {
+  for (const id of jobs) {
+    g.driveFromGarage(style, 'Sunset', id)
+    const tag = style + ' / ' + id
+    assert(distance(g.player, offices[id].goal) < 0.05, tag + ' moved at spawn')
+    assert(doorClear(g.space, g.hero, g.car, -1) || doorClear(g.space, g.hero, g.car, 1), tag + ' stuck')
+    assert.equal(g.plan.nearby, id, tag)
+    g.interact()
+    assert.equal(g.plan.ride?.id ?? g.plan.panel?.kind, id, tag)
+    g.plan.cancel()
+  }
+  const neighbour = g.space.actor('walker')
+  for (const [i, s] of stops.entries()) {
+    const car = g.car
+    const point = { ...s.at, yaw: i % 2 ? Math.PI : -Math.PI / 2 }
+    const tag = style + ' / taxi bay ' + (i + 1)
+    neighbour.active = false
+    assert(g.space.canSpawn(car, point), tag + ' blocked')
+    car.place(point)
+    assert(doorClear(g.space, neighbour, car, 1), tag + ' passenger door blocked')
+    assert(g.space.fitsPerson(doorPoint(car, 1), 0, neighbour), tag + ' no exit')
+    if (i === stops.length - 1) continue
+    neighbour.reset({ ...s.stand, yaw: point.yaw })
+    assert(Transfer.plan(g.space, neighbour, car, true, true), tag + ' no route from kerb')
+  }
+  neighbour.active = false
+}
+console.log(
+  `${jobs.length * garageOrder.length} direct starts and ${stops.length * garageOrder.length} passenger stops clear.`
+)

@@ -17,6 +17,7 @@ import {
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
 import { ivoryRoof, periodLivery, quarterTrim, replacement } from './period.ts'
+import { competitionArch, competitionLivery, fillerDoor, sportsPillar, sportsSill } from './sport-panels.ts'
 import {
   Break,
   Club,
@@ -29,6 +30,11 @@ import {
   Trabant,
   Logan,
   Volga,
+  M3,
+  W124,
+  R5,
+  Vfts,
+  Turbo,
   type Profile,
 } from './profiles.ts'
 import { rimFor, wheel } from './runningGear.ts'
@@ -50,7 +56,15 @@ export function edge(p: Profile, s: number, z: number, top: number, v: number): 
 function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: number) {
   const { style, side, arch: r, sill, belt, color, hub, radius } = p,
     hi = f.detailed
-  const hard = style === Club || style === Nova || style === Tico || style === Lastun || style === Trabant
+  const hard =
+    style === Club ||
+    style === Nova ||
+    style === Tico ||
+    style === Lastun ||
+    style === Trabant ||
+    style === Vfts ||
+    style === R5 ||
+    style === M3
   const sweep = (n: number, profile: (u: number) => [number, number]) => {
     f.grid(
       color,
@@ -69,7 +83,7 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
     return [
       z - r * Math.cos(a),
       sill +
-        (radius * 2 + 0.064 - sill) *
+        (radius * 2 + (p.fit ? 0.037 : 0.064) - sill) *
           Math.max(0, Math.sin(a)) **
             (style === Trabant ? 0.39 : style === Lastun && z > 0 ? 0.29 : hard ? 0.68 : 1),
     ]
@@ -101,7 +115,8 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
     },
     0.018
   )
-  if (hi || p.pickup || p.club) {
+  if (p.fit) competitionArch(p, f, s, z, arc)
+  if (p.fit ? style === Vfts : hi || p.pickup || p.club) {
     const flap = z + r + 0.005
     f.box(0x1e1f20, s * hub.x, 0.215, flap, 0.189, 0.236, 0.026, 0.02)
     if (hi) {
@@ -154,7 +169,8 @@ function trimStrip(
       coat
     )
   }
-  if (style >= Lastun) periodLivery(p, f, labels, s, z0, z1, door)
+  if (p.fit) competitionLivery(p, f, labels, s, z0, z1, door)
+  else if (style >= Lastun) periodLivery(p, f, labels, s, z0, z1, door)
   else if (style === Club) {
     band(sill + 0.007, 0.178, 0x444846, 0.075)
     for (let i = 0; i < 5; i++) band(sill + 0.022 + 0.031 * i, 0.012, 0x67665f, 0.2, 0.018)
@@ -203,7 +219,7 @@ function trimStrip(
 
 function liner(p: Profile, f: Coach, s: number, z0: number, z1: number) {
   const { sill, belt, half, wide } = p
-  const inner = wide - 0.122
+  const inner = wide - 0.122 - (p.fit?.flare ?? 0) * 0.63
   const tan =
     p.style === Volga
       ? 0x682b21
@@ -354,7 +370,7 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
   for (const s of [-1, 1]) {
     const door = hi ? new Coach() : f,
       wind = hi ? new Coach() : windows
-    const labels = p.taxi || style === Logan ? (hi ? new Markings() : marks) : null
+    const labels = p.taxi || style === Logan || (p.fit && style !== W124) ? (hi ? new Markings() : marks) : null
     if (hi) doors.push({ s, shell: door, glass: wind, labels })
     const after = pickup || p.twoDoor ? doorEnd : rearEnd
     arch(p, f, s, hub.front, -end, doorStart)
@@ -384,21 +400,27 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
     if (!pickup) trimStrip(p, f, s, hub.rear + r, end - (p.modern ? 0.273 : 0.118), false)
     trimStrip(p, f, s, -end + (p.modern ? 0.273 : 0.118), hub.front - r, false)
     trimStrip(p, f, s, hub.front + r, doorStart, false)
-    const bPillar = doorEnd + (style === Lastun ? -0.037 : style === Trabant ? -0.007 : club ? 0.046 : 0.022)
+    const bPillar =
+      doorEnd +
+      (p.fit && p.twoDoor ? -0.055 : style === Lastun ? -0.037 : style === Trabant ? -0.007 : club ? 0.046 : 0.022)
     const rearTop =
-      style === Logan
-        ? 0.474
-        : style === Volga
-          ? 0.621
-          : style === Break
-            ? 0.691
-            : style === Cielo
-              ? 0.527
-              : style === Liberta
-                ? 0.529
-                : small
-                  ? 0.82
-                  : back - 0.11
+      style === W124
+        ? 0.59
+        : style === Vfts
+          ? 0.622
+          : style === Logan
+            ? 0.474
+            : style === Volga
+              ? 0.621
+              : style === Break
+                ? 0.691
+                : style === Cielo
+                  ? 0.527
+                  : style === Liberta
+                    ? 0.529
+                    : small
+                      ? 0.82
+                      : back - 0.11
     for (const front of [true, false]) {
       if (!front && (pickup || p.twoDoor)) continue
       const shell = front ? door : f,
@@ -464,24 +486,35 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       finalTop = t0
     if (!pickup && style !== Nova && style !== Logan) {
       const field =
-        style === Trabant
-          ? 0.827
-          : style === Lastun
-            ? 0.788
-            : style === Volga
-              ? 0.334
-              : style === Break
-                ? 0.915
-                : club
-                  ? 0.762
-                  : small
-                    ? 0.579
-                    : style === Cielo
-                      ? 0.706
-                      : 0.665
+        style === Turbo
+          ? 0.687
+          : style === R5
+            ? 0.708
+            : style === M3
+              ? 0.617
+              : style === Vfts
+                ? 0.307
+                : style === W124
+                  ? 0.39
+                  : style === Trabant
+                    ? 0.827
+                    : style === Lastun
+                      ? 0.788
+                      : style === Volga
+                        ? 0.334
+                        : style === Break
+                          ? 0.915
+                          : club
+                            ? 0.762
+                            : small
+                              ? 0.579
+                              : style === Cielo
+                                ? 0.706
+                                : 0.665
       finalBottom = mix(z0, glass, field)
-      finalTop =
-        style === Trabant
+      finalTop = p.fit
+        ? mix(t0, back, p.twoDoor ? 0.761 : 0.428)
+        : style === Trabant
           ? mix(t0, back, 0.809)
           : style === Lastun
             ? mix(t0, back, 0.635)
@@ -494,7 +527,8 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
     }
     const pillar: Surface = (u, v) => edge(p, s, mix(finalBottom, glass, u), mix(finalTop, back, u), v)
     f.grid(pickup ? color : style === Cielo ? 0x2d3031 : roofPaint, hi ? 6 : 3, hi ? 5 : 2, pillar, 0.256)
-    if (style >= Lastun) quarterTrim(p, f, s, pillar)
+    if (p.fit) sportsPillar(p, f, s, pillar)
+    else if (style >= Lastun) quarterTrim(p, f, s, pillar)
     if (pickup)
       for (let j = 0; j < 4; j++)
         f.rod(black, pillar(0.22, 0.31 + 0.077 * j), pillar(0.728, 0.31 + 0.077 * j), 0.008, 5)
@@ -508,22 +542,31 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
         hi ? 7 : 4
       )
     else f.rod(roofPaint, edge(p, s, glass, back, 0), edge(p, s, glass, back, 1), 0.032, hi ? 7 : 4, 0.21)
-    f.rod(
-      color,
-      [s * (wide - 0.047), sill, doorStart],
-      [s * (wide - 0.047), sill, rearEnd],
-      0.022,
-      hi ? 7 : 4,
-      0.18
-    )
-    f.grid(black, 4, 1, (u, v) => [s * (wide - 0.114), sill - 0.033 + 0.065 * v, mix(doorStart, rearEnd, u)], 0.03)
-    f.grid(
-      iron,
-      hi ? 10 : 4,
-      1,
-      (u, v) => [s * mix(wide - 0.047, wide - 0.248, v), sill - 0.017 + 0.052 * v, mix(doorStart, rearEnd, u)],
-      0.12
-    )
+    if (p.fit) sportsSill(p, f, s)
+    else {
+      f.rod(
+        color,
+        [s * (wide - 0.047), sill, doorStart],
+        [s * (wide - 0.047), sill, rearEnd],
+        0.022,
+        hi ? 7 : 4,
+        0.18
+      )
+      f.grid(
+        black,
+        4,
+        1,
+        (u, v) => [s * (wide - 0.114), sill - 0.033 + 0.065 * v, mix(doorStart, rearEnd, u)],
+        0.03
+      )
+      f.grid(
+        iron,
+        hi ? 10 : 4,
+        1,
+        (u, v) => [s * mix(wide - 0.047, wide - 0.248, v), sill - 0.017 + 0.052 * v, mix(doorStart, rearEnd, u)],
+        0.12
+      )
+    }
     f.grid(
       color,
       1,
@@ -531,13 +574,14 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       (u, v) => side(s, mix(p.frontGlass, doorStart, u), belt(p.frontGlass) - 0.008 + 0.015 * v),
       0.246
     )
-    if (s === -1 && style !== Trabant) {
+    if (p.fit && s === -1 && style !== R5) fillerDoor(p, f, s)
+    else if (!p.fit && s === -1 && style !== Trabant) {
       const z = hub.rear + (style === Lastun ? -0.044 : small ? -0.059 : pickup ? 0.396 : 0.262)
       const y = pickup ? 0.773 : small ? 0.688 : 0.743
       f.rod(black, side(s, z, y, -0.008), side(s, z, y, 0.013), 0.067, hi ? 14 : 7, 0.12)
       f.rod(pickup ? 0x39362f : color, side(s, z, y, 0.013), side(s, z, y, 0.019), 0.059, hi ? 14 : 7, 0.24)
     }
-    if (!pickup && style !== Break && style !== Trabant && style !== Lastun) {
+    if (!pickup && style !== Break && style !== Trabant && style !== Lastun && style !== Turbo) {
       const z = hub.front + 0.181
       f.ball(0xdd7a16, s * (p.half(z, 0.719) + 0.006), 0.719, z, 0.012, 0.02, 0.044, hi ? 7 : 5, 2.4)
     }

@@ -8,6 +8,10 @@ import { cellSize, rechargeTime } from './action.ts'
 import { vehicleFor } from './fleet.ts'
 import type { Damage } from './physics.ts'
 import { fileSteps } from './paperwork.ts'
+import { FieldBook, mapView } from './plan/book.ts'
+import { Workbench } from './plan/workbench.ts'
+import { papers } from './plan/districts.ts'
+import type { Source } from './audio.ts'
 
 const $ = (id: string) => document.getElementById(id)!
 const canvas = (id: string) => $(id) as HTMLCanvasElement
@@ -29,11 +33,15 @@ const damageColor = (loss: number) => (loss >= 0.58 ? 'var(--red)' : loss > 0.08
 
 export class Hud {
   map = false
+  readonly book = new FieldBook()
+  readonly workbench: Workbench
   private announcement?: { run: Simulation; until: number }
   private ticket?: Simulation['receipt']
-  bulletin(text: string, seconds: number, g: Simulation) {
+  bulletin(text: string, seconds: number, g: Simulation, source: Source = 'Canal 0') {
     this.announcement = text ? { run: g, until: g.time + seconds } : undefined
     put('newsLine', text)
+    $('news').dataset.source = source
+    $('newsFlag').innerHTML = source === 'Canal 0' ? 'CANAL <b>0</b>' : source.toUpperCase()
   }
   private lastHelp = ''
   private wanted = -1
@@ -45,7 +53,7 @@ export class Hud {
         <div id="district"></div>
         <canvas id="radar" width="420" height="420"></canvas>
         <div id="vitals"><i></i><div id="health" class="gauge"><b></b></div></div>
-        <div class="caps"><kbd>M</kbd> Map &nbsp; <span id="range"></span></div>
+        <div class="caps"><kbd>M</kbd> Map · Jobs &nbsp; <span id="range"></span></div>
       </div>
       <div id="dash">
         <div id="vehicle">
@@ -72,7 +80,7 @@ export class Hud {
       <div id="prompt"><kbd></kbd> <span></span></div>
       <div id="repair"><span class="caps" id="work"></span><div class="gauge" id="tools"><b></b></div></div>
       <div id="dialogue"><span class="caps" id="speaker"></span><span id="line"></span></div>
-      <div id="news" hidden lang="ro"><div>CANAL <b>0</b></div><span id="newsLine"></span></div>
+      <div id="news" hidden lang="ro"><div id="newsFlag">CANAL <b>0</b></div><span id="newsLine"></span></div>
       <aside id="receipt" lang="ro" hidden>
         <div id="issuer"></div><strong id="ticket"></strong>
         <b id="form"></b><p id="fineprint"></p><span id="stamp"></span>
@@ -81,12 +89,44 @@ export class Hud {
       </aside>
       <div id="victory"><small>Builders House</small>Casa e a noastră!</div>
       <div id="tuner"><h2>Hijack state TV</h2><div class="caps" id="bandLabel"></div><div id="band"><i></i><b></b></div>Press <kbd>E</kbd> in the green zone to lock the signal</div>
-      <div id="map"><aside><div class="caps">Sector network &nbsp; / &nbsp; 01–06</div><h2>București</h2><div id="mapTask"></div><hr>
-        <p><strong>◆ &nbsp; Story</strong><br>B &nbsp; Builders House · AFI Park 1<br>A &nbsp; Alex Need-Aid<br>N &nbsp; Nicușor LAN<br>⚑ &nbsp; Midnight circuit<br><em id="relays"></em></p><p id="record"></p><hr>
-        <div id="sideStory"><strong>Dosar cu șină</strong><span id="fileProgress"></span><button id="filePin"></button></div>
-        <p id="mapHelp">Click a street to set GPS.<br>Right-click to clear it.</p><kbd>M</kbd> Back to city</aside><canvas width="1440" height="1440" id="cityMap"></canvas></div>`
+      <div id="barricade" hidden><span></span><b></b></div>
+      <div id="rec" hidden>REC &nbsp; SP &nbsp; 21.12.89</div>
+      <div id="annex" hidden><span class="caps"></span><strong></strong><small></small></div>
+      <section id="cinema" hidden>
+        <div class="reel-title caps"><span>II</span> Cinema Popular &nbsp; / &nbsp; <b id="reel-title"></b></div>
+        <div id="alignment"><div id="dial-film"><i></i><b></b></div>
+          <div class="caps"><kbd>←</kbd><kbd>→</kbd> Tap to centre the signal &nbsp; <kbd>X</kbd> Leave</div>
+        </div>
+        <div id="testimony"><span id="speaker" class="caps"></span><p id="witness"></p>
+          <div class="caps"><kbd>E</kbd> Change reel &nbsp; <kbd>X</kbd> Leave</div>
+        </div>
+      </section>
+      <div id="workbench" hidden></div>
+      ${mapView}`
+    this.workbench = new Workbench()
   }
   update(g: Simulation, camera: T.PerspectiveCamera, pursuers: Point[], station: string) {
+    this.workbench.update(g.plan)
+    $('hud').classList.toggle('restoring', !!g.plan.reveal && !this.map)
+    const showFilm = g.plan.cinema,
+      reel = showFilm.active
+    const screening = showFilm.watching && !this.map
+    $('hud').classList.toggle('screening', screening)
+    show('cinema', screening)
+    if (screening && reel) {
+      put('reel-title', reel.n === 9 ? reel.label : '0' + reel.n + '   ' + reel.label)
+      show('alignment', showFilm.tuning)
+      show('testimony', !showFilm.tuning)
+      if (showFilm.tuning) {
+        $('dial-film').style.setProperty('--pos', String(50 + showFilm.offset * 7.5) + '%')
+        $('dial-film').classList.toggle('synced', showFilm.offset === 0)
+      } else {
+        put('speaker', reel.voice)
+        put('witness', reel.transcript)
+      }
+      return
+    }
+    if (g.plan.panel) return
     const s = g.state,
       stage = s.stage,
       p = g.player,
@@ -127,7 +167,9 @@ export class Hud {
       yaw: g.viewYaw,
       driving: s.driving,
       route: path,
-      goal: racing ? goal : g.target,
+      goal: g.plan.ride ? null : racing ? goal : g.target,
+      plan: g.plan,
+      block: g.roadblock,
       pursuers,
       solids: g.blocks,
       hacked: s.hacked,
@@ -138,17 +180,7 @@ export class Hud {
     }
     show('map', this.map)
     if (this.map) {
-      put('mapTask', b.title + '  /  ' + b.hint)
-      put('relays', 'Radio relays   ' + s.hacked.length + ' / 6')
-      put('fileProgress', fileSteps[s.file])
-      show('filePin', s.file < 3 && !s.upstairs && !racing)
-      put('filePin', g.trackFile ? 'G   /   Return to story GPS' : 'G   /   Track on GPS')
-      put(
-        'record',
-        s.best ? 'Circuit record   ' + s.best.toFixed(2) + ' s' : 'Drive to the flag to start the circuit.'
-      )
-      if (racing) put('mapHelp', 'Finish the circuit to set a waypoint.')
-      else $('mapHelp').innerHTML = 'Click a street to set GPS.<br>Right-click to clear it.'
+      this.book.update(g, b.title + '  /  ' + b.hint)
       drawMap(canvas('cityMap'), data, true)
       return
     }
@@ -183,6 +215,36 @@ export class Hud {
       put('act', 'Side job   /   ' + s.file + ' of 3')
       put('objective', 'Dosar cu șină')
       hint = fileSteps[s.file]
+    }
+    const job = g.plan.status
+    if (job && !s.upstairs) {
+      put('act', job.label)
+      put('objective', job.title)
+      hint = job.hint
+    }
+    $('mission').classList.toggle('tracked', !!job)
+    show('rec', g.plan.vhs)
+    const barrier = g.roadblock
+    show('barricade', !!barrier)
+    if (barrier) {
+      $('barricade').firstElementChild!.textContent =
+        'Filtru  /  ' + Math.round(distance(barrier, g.player)) + ' m'
+      $('barricade').lastElementChild!.textContent = barrier.side < 0 ? '←  Left lane open' : 'Right lane open  →'
+    }
+    const end = g.plan.result
+    const celebrating = !!end && g.time < end.until && !g.plan.reveal
+    show('annex', celebrating)
+    if (celebrating) {
+      const badge = $('annex')
+      const medal = end.id === 'rally' && g.plan.archive.medal
+      badge.classList.toggle('medal', medal)
+      badge.firstElementChild!.textContent = medal
+        ? '★   Erou al volanului   ★'
+        : 'Planul Cincinal  /  ' + g.plan.archive.count + ' of 5'
+      badge.children[1].textContent = papers[end.id].name
+      badge.lastElementChild!.textContent = end.reward
+        ? 'Ministry fleet unlocked   /   M then 0'
+        : (end.best ? 'New best   ·   ' : '') + end.score + '   /   M to read the file'
     }
     put('hint', racing ? 'Drive through the next gate. Exit the car to cancel.' : hint)
     put('district', s.upstairs ? 'Builders House' : district(p))
@@ -299,7 +361,7 @@ export class Hud {
       put('outcome', result.escaped ? 'Dosar clasat' : 'Reținut')
       put('caseTime', (result.record ? 'Personal best   /   ' : '') + result.seconds.toFixed(2) + ' s')
     }
-    show('toast', g.time < g.toastEnd && !g.repair && !verdict)
+    show('toast', g.time < g.toastEnd && !g.repair && !verdict && !celebrating)
     put('toast', g.toast)
     show('victory', g.time < g.winEnd)
     $('hud').classList.toggle('celebrate', g.time < g.winEnd)
@@ -321,6 +383,8 @@ export class Hud {
       locked = !!document.pointerLockElement
     let help = ''
     if (g.transfer || g.tuning >= 0 || g.repair || g.hero.down) help = ''
+    else if (g.plan.ride) help = '<kbd>X</kbd> Abandon run'
+    else if (g.plan.tracking && !s.upstairs && !g.action.aiming) help = '<kbd>X</kbd> Clear GPS'
     else if (s.driving) {
       if (s.integrity < 94 && g.car.speed < 1.6) help = '<kbd>T</kbd> Hold to repair'
       else if (Math.abs(g.speed) < 1.8 && !g.onTask) help = '<kbd>↑ ← ↓ →</kbd> Drive &nbsp; <kbd>F</kbd> Exit'

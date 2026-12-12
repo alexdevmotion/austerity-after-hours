@@ -28,6 +28,9 @@ import { PoleField } from './poles.ts'
 import { knockOver } from './streets/fall.ts'
 import { counters, queueLife } from './city/queue-life.ts'
 import { atWindow, presentFile, windowPrompt, windows, type Progress, type Receipt } from './paperwork.ts'
+import { Plan } from './plan/activity.ts'
+import { Archive } from './plan/archive.ts'
+import { rendezvous, type Job } from './plan/districts.ts'
 
 export const barrier: Box = { ...afi(15.42, 26), w: 1.18, d: 4.12, kind: 'gate', height: 3.85 }
 export const holdDuration = 25
@@ -132,13 +135,16 @@ export class Simulation {
   motor = new Powertrain()
   air = new AirPatrol()
   action = new Action(this)
+  readonly plan: Plan
   events: CueEvent[] = []
   constructor(
     readonly blocks: Box[],
     readonly cue: (c: Cue) => void,
     private readonly persist: (data: Save) => void,
-    populate = true
+    populate = true,
+    archive = new Archive()
   ) {
+    this.plan = new Plan(this, archive)
     this.space = new Physics(blocks)
     this.hero = this.space.actor('hero', this.state.hero)
     this.dacia = this.car = this.space.actor('dacia', this.state.car)
@@ -176,9 +182,11 @@ export class Simulation {
     return destination(s, this.state.car)
   }
   get goal() {
+    if (this.plan.ride) return this.plan.goal
     return this.raceIndex >= 0 ? race[this.raceIndex] : (this.pin ?? this.target)
   }
   get pin() {
+    if (this.plan.ride || this.plan.tracking) return this.plan.goal
     if (this.trackFile && this.state.file < 3) return windows[this.state.file === 1 ? 1 : 0]
     return this.waypoint
   }
@@ -240,9 +248,25 @@ export class Simulation {
   get searching() {
     return this.state.stars > 0 && !!this.traffic?.dispatch.searching && !this.onGrid
   }
+  get roadblock() {
+    const b = this.traffic?.dispatch.intercept
+    if (!b || !this.state.driving || this.state.stars < 3) return null
+    const along = forward(b.yaw, 1),
+      dx = b.x - this.car.x,
+      dz = b.z - this.car.z
+    return dx * along.x + dz * along.z >= 0 &&
+      Math.abs(dx * along.z - dz * along.x) < 13 &&
+      Math.abs(angle(this.car.yaw - b.yaw)) < 1.3
+      ? b
+      : null
+  }
   get outpacing() {
+    const dispatch = this.traffic?.dispatch
     return (
-      this.state.driving && Math.abs(this.speed) > 14 && (this.traffic?.dispatch.closestMotor ?? Infinity) > 18
+      this.state.driving &&
+      !dispatch?.intercept &&
+      Math.abs(this.speed) > 14 &&
+      (dispatch?.closestMotor ?? Infinity) > (this.state.stars >= 4 ? 29 : 18)
     )
   }
   // Every save path, including pagehide, pause, recovery and circuit records,
@@ -250,10 +274,11 @@ export class Simulation {
   save(data: Save) {
     if (!this.testDrive) this.persist(data)
   }
-  driveFromGarage(style: number, mode: DriveMode = 'Sunset') {
+  driveFromGarage(style: number, mode: DriveMode = 'Sunset', job?: Job) {
     if (!this.traffic || !Number.isInteger(style) || style < 0 || style > fleetCount)
       throw Error('Unknown vehicle')
     this.testDrive = true
+    const at = job && mode !== 'Pursuit' ? rendezvous(job) : null
     this.startStyle = style
     this.driveMode = mode
     this.launchTime = null
@@ -262,19 +287,25 @@ export class Simulation {
       JSON.stringify({
         ...fresh(),
         stage: 'alex',
-        driving: true,
+        driving: at?.driving ?? true,
+        hero: at?.hero ?? pose(start),
         style,
         stars: mode === 'Pursuit' ? 5 : 0,
-        car: { x: -298, z: 239, yaw: 0 },
+        car: at?.car ?? { x: -298, z: 239, yaw: 0 },
         original: style ? { pose: pose(garage), integrity: 100, damage: panels() } : null,
       })
     )
     if (this.onGrid) this.traffic.lineup(this.car)
+    if (at && job) this.plan.track(job)
     this.lineEnd = 0
     this.pitch = 0.16
-    this.cue('enter')
+    if (this.state.driving) this.cue('enter')
   }
   load(raw: string | null) {
+    this.plan.cancel()
+    this.plan.cab.reset()
+    this.plan.tracking = null
+    this.plan.result = undefined
     this.poles.reset()
     let state = fresh()
     try {
@@ -429,6 +460,7 @@ export class Simulation {
   }
   advance() {
     const s = this.state
+    this.plan.tracking = null
     s.stage = next(s.stage)
     this.syncStory()
     const b = beats[s.stage]
@@ -463,6 +495,7 @@ export class Simulation {
   }
   prompt(): string {
     const s = this.state
+    if (this.plan.panel) return ''
     if (this.transfer?.approaching && !this.traffic?.leaving) return 'F|Cancel entry'
     if (this.tuning >= 0 || this.transfer || this.hero.down || this.hero.fall || this.action.airborne) return ''
     const available = this.availableCar
@@ -471,6 +504,8 @@ export class Simulation {
     if (this.onTask && beats[s.stage].verb && !s.driving) return 'E|' + beats[s.stage].verb
     if (this.kiosk >= 0 && !s.driving) return 'E|Pirate state radio'
     if (this.window >= 0) return 'E|' + windowPrompt[this.window][s.file]
+    const planPrompt = this.plan.prompt()
+    if (planPrompt || this.plan.ride) return planPrompt
     if (s.driving && distance(this.player, race[0]) < 10 && this.raceIndex < 0)
       return 'E|Start the midnight circuit'
     if (s.driving && this.onTask && beats[s.stage].verb && Math.abs(this.speed) <= 1.8)
@@ -482,7 +517,15 @@ export class Simulation {
     return ''
   }
   interact() {
-    if (this.transfer || this.hero.down || this.hero.fall || this.action.airborne) return
+    if (
+      this.transfer ||
+      this.hero.down ||
+      this.hero.fall ||
+      this.action.airborne ||
+      this.plan.panel ||
+      this.plan.ride
+    )
+      return
     const s = this.state
     if (this.tuning >= 0) {
       if (Math.abs(this.dial - this.frequency[this.tuning]) <= 0.085) {
@@ -537,7 +580,9 @@ export class Simulation {
         if (next === 3) this.trackFile = false
         this.save(s)
       }
-    } else if (s.driving && this.raceIndex < 0 && distance(this.player, race[0]) < 10) {
+    } else if (this.plan.interact()) return
+    else if (s.driving && this.raceIndex < 0 && distance(this.player, race[0]) < 10) {
+      this.plan.tracking = null
       this.raceIndex = 1
       this.raceStart = this.time
       this.trackFile = false
@@ -562,6 +607,7 @@ export class Simulation {
   }
   vehicle() {
     const s = this.state
+    if (this.plan.panel || this.plan.cab.busy) return
     if (this.transfer?.approaching && !this.traffic?.leaving) {
       this.transfer = null
       return
@@ -707,6 +753,7 @@ export class Simulation {
       this.hero.active = true
       copyPose(s.hero, this.hero)
       s.driving = false
+      this.plan.cancel('Left the vehicle')
       this.cancelRace()
       this.cue('exit')
     }
@@ -717,7 +764,7 @@ export class Simulation {
       this.notice('Circuit abandoned')
     }
   }
-  parkNearby(origin: Point) {
+  private parkingSpot(origin: Point, car: Actor) {
     const a = street(origin)
     const vertical = a.x % 100 === 0
     const side = (vertical ? origin.x - a.x : origin.z - a.z) < 0 ? -1 : 1
@@ -736,16 +783,64 @@ export class Simulation {
     }
     choices.sort((a, b) => distance(a, origin) - distance(b, origin))
     for (const p of choices) {
-      if (!this.space.canSpawn(this.car, p)) continue
-      if (![-1, 1].some((sign) => doorClear(this.space, this.hero, this.car, sign, p))) continue
-      this.car.place(p)
-      copyPose(this.state.car, this.car)
-      return true
+      if (!this.space.canSpawn(car, p)) continue
+      if (![-1, 1].some((sign) => doorClear(this.space, this.hero, car, sign, p))) continue
+      return p
     }
-    return false
+    return null
+  }
+  parkNearby(origin: Point) {
+    const p = this.parkingSpot(origin, this.car)
+    if (!p) return false
+    this.car.place(p)
+    copyPose(this.state.car, this.car)
+    return true
+  }
+  get canOrder() {
+    return (
+      this.plan.archive.complete &&
+      !this.plan.cinema.watching &&
+      !!this.traffic &&
+      !this.plan.restricted &&
+      !this.plan.ride &&
+      !this.state.stars &&
+      !this.transfer &&
+      !this.state.driving &&
+      !this.hero.fall &&
+      !this.action.airborne &&
+      stages.indexOf(this.state.stage) >= 4
+    )
+  }
+  // The protocol registry lends out the actual fleet slot. Keep the current
+  // vehicle parked and only release a slot after a legal space has been found.
+  order(style: number) {
+    if (!this.canOrder || !Number.isInteger(style) || style < 0 || style > fleetCount) return false
+    const car = style ? this.traffic!.cars[style - 1].actor : this.dacia
+    const spot = this.parkingSpot(this.player, car)
+    if (!spot) return false
+    if (car === this.dacia || car.reserved) car.place(spot)
+    else {
+      car.reset(spot)
+      car.reserved = true
+    }
+    this.selectCar(car)
+    copyPose(this.state.car, car)
+    this.preferCarUntil = this.time + 6
+    this.cue('horn')
+    this.notice(vehicleFor(car).name + '   /   Protocol car delivered')
+    this.save(this.state)
+    return true
   }
   callCar() {
-    if (this.state.upstairs || this.transfer || this.hero.down || this.hero.fall) return
+    if (
+      this.state.upstairs ||
+      this.transfer ||
+      this.hero.down ||
+      this.hero.fall ||
+      this.plan.panel ||
+      this.plan.cab.busy
+    )
+      return
     if (this.state.driving && this.car.speed > 1.25) {
       this.notice('Stop first to recover the car')
       return
@@ -766,6 +861,7 @@ export class Simulation {
   recover(busted = false) {
     const s = this.state
     if (this.transfer || s.upstairs) return
+    if (busted) this.plan.cancel()
     if (busted && this.traffic) {
       this.traffic.reset()
       this.traffic.regroup = this.time + 5
@@ -777,6 +873,7 @@ export class Simulation {
     this.preferCarUntil = this.time + 3
     if (s.driving) this.viewYaw = s.car.yaw
     this.cancelRace()
+    this.plan.cancel('Vehicle recovered')
     if (busted) {
       if (this.driveMode === 'Pursuit' && !this.chaseResult)
         this.chaseResult = { escaped: false, seconds: this.pursuitTime }
@@ -801,8 +898,10 @@ export class Simulation {
     }
   }
   damageVehicle(vehicle: Actor, at: Point, severity: number) {
+    const before = vehicle.hp
     const panel = vehicle.dent(at, severity)
     if (vehicle === this.car) {
+      this.plan.damage(before - vehicle.hp)
       this.state.integrity = vehicle.hp
       if (!vehicle.hp) this.notice('Engine stalled  /  Hold T to repair', 4.5)
       else if (severity > 0.15)
@@ -913,6 +1012,10 @@ export class Simulation {
     h.walk(yaw, x || z ? pace : 0, dt, face)
   }
   step(keys: Input, dt: number) {
+    if (this.plan.panel) {
+      this.plan.tickPanel(dt)
+      return
+    }
     this.time += dt
     const s = this.state
     if (this.onGrid && (this.transfer || !s.driving || pressed(keys, 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'))) {
@@ -948,7 +1051,12 @@ export class Simulation {
     if (this.transfer) this.crossing(dt)
     else if (!s.driving) this.walk(keys, dt)
     if (this.dacia !== this.car) this.dacia.seek(0, 0, 16, dt)
-    this.motor.step(this.car, this.transfer ? noInput : keys, dt, !s.driving || !!this.transfer || !!this.repair)
+    this.motor.step(
+      this.car,
+      this.transfer ? noInput : keys,
+      dt,
+      !s.driving || !!this.transfer || !!this.repair || this.plan.cab.busy
+    )
     if (s.driving && !this.transfer && this.orbit <= 0 && this.car.speed > 0.85) {
       this.viewYaw += angle(this.car.yaw + this.slip * 0.42 - this.viewYaw) * (1 - Math.exp(-dt * 5.3))
       this.pitch += (0.155 - this.pitch) * dt * 3
@@ -978,6 +1086,11 @@ export class Simulation {
         this.onGrid
       ) ?? 0
     if (this.traffic?.dispatch.reacquired && !this.onGrid) this.cue('spotted')
+    if (this.traffic?.dispatch.slipped && s.driving && s.stars >= 3 && s.stage !== 'hold' && s.stage !== 'gate') {
+      this.heat(s.stars - 1)
+      this.notice('Roadblock cleared   /   −1 star', 2.4)
+      this.cue('ping')
+    }
     const collisions = this.space.step(dt)
     this.checkDoor()
     if (this.hero.active) copyPose(s.hero, this.hero)
@@ -992,8 +1105,9 @@ export class Simulation {
       s.original.integrity = this.dacia.hp
     }
     this.respond(dt, pressure, this.pursuers)
+    this.plan.update(keys, dt)
     this.air.update(this, dt)
-    if (this.waypoint && distance(this.player, this.waypoint) < 12) {
+    if (this.waypoint && !this.plan.cinema.pinned && distance(this.player, this.waypoint) < 12) {
       this.waypoint = null
       this.notice('Waypoint reached')
     }
@@ -1009,7 +1123,7 @@ export class Simulation {
       }
     }
     if (s.stage === 'escape' && s.driving && distance(this.player, sites.brief) >= 180) this.advance()
-    else if (s.stage === 'hold') {
+    else if (s.stage === 'hold' && this.hero.hp > 0) {
       s.signal = clamp(s.signal + (this.distance <= 55 ? dt : -dt * 0.7), 0, holdDuration)
       if (s.signal >= holdDuration) this.advance()
     }

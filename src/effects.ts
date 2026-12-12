@@ -123,7 +123,7 @@ export function effects(scene: T.Scene, grain: T.Texture) {
     }
     const n = Math.max(0, g.raceIndex),
       cp = race[n]
-    finish.visible = g.raceIndex >= 0 || (distance(g.player, cp) < 70 && g.state.driving)
+    finish.visible = g.raceIndex >= 0 || (!g.plan.ride && distance(g.player, cp) < 70 && g.state.driving)
     finish.position.set(cp.x, 0, cp.z)
     finish.rotation.y = n > 0 && race[n - 1].x === cp.x ? 0 : Math.PI / 2
   }

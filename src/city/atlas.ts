@@ -735,7 +735,15 @@ export function screenMap() {
     light = '#ffdb99',
     red = '#b61237'
   function redraw(state: number) {
-    const base = !state ? red : state === 1 ? '#43246f' : '#06605f'
+    const base = !state
+      ? red
+      : state === 1
+        ? '#43246f'
+        : state === 3
+          ? '#914125'
+          : state === 4
+            ? '#153753'
+            : '#06605f'
     fill(g, base, 0, 0, 1024, 512)
     for (let i = 0; i < 16; i++) {
       const t = (i * Math.PI) / 8
@@ -785,9 +793,18 @@ export function screenMap() {
       fill(g, light, 164, 183, 15, 5)
       fill(g, light, 246, 176, 12, 4)
       star(g, 317, 419, 14, light)
+    } else if (state === 4) {
+      fill(g, '#091523', 46, 58, 287, 391)
+      for (let j = 0; j < 7; j++)
+        for (let i = 0; i < 5; i++) {
+          const f = (i * 17 + j * 3) % 11
+          fill(g, f < 2 ? '#253348' : f > 7 ? '#d47738' : '#ffce72', 60 + i * 54, 80 + j * 51, 43, 33)
+          fill(g, '#091523', 75 + i * 54, 80 + j * 51, 3, 33)
+        }
+      poly(g, '#e23940', [195, 267, 219, 237, 251, 245, 275, 225, 262, 252, 239, 268, 220, 257])
     } else {
       star(g, 196, 242, 176, dark)
-      label(g, state === 1 ? 'REC' : 'B', '#fff4da', 196, 263, state === 1 ? 76 : 146, 199)
+      label(g, state === 1 ? 'REC' : state === 3 ? '98' : 'B', '#fff4da', 196, 263, state === 1 ? 76 : 146, 199)
       if (state === 1) {
         g.beginPath()
         g.arc(198, 174, 17, 0, 7)
@@ -802,6 +819,8 @@ export function screenMap() {
         'MINISTERUL DE-ACCELERĂRII NAȚIONALE',
         'RECORDER   /   TRANSMISIE ÎN DIRECT',
         'BUCUREȘTI   /   SEMNAL RESTABILIT',
+        'TIPOGRAFIA CLANDESTINĂ   /   NR. 01',
+        'CINEMA POPULAR   /   ANEXA ZERO',
       ][state],
       light,
       683,
@@ -809,9 +828,17 @@ export function screenMap() {
       25,
       558
     )
-    label(g, ['ORDINE.', 'IATĂ', 'CASA E'][state], '#fff0d6', 677, 201, 134, 600)
-    label(g, ['TĂCERE.', 'DOVADA.', 'LIBERĂ.'][state], '#fff0d6', 677, 326, 132, 600)
-    label(g, ['GEORGE GEORGESCU', 'NICIUN SECRET DE STAT', 'BUILDERS HOUSE'][state], light, 677, 440, 42, 523)
+    label(g, ['ORDINE.', 'IATĂ', 'CASA E', 'PÂINE.', 'NU ERA'][state], '#fff0d6', 677, 201, 134, 600)
+    label(g, ['TĂCERE.', 'DOVADA.', 'LIBERĂ.', 'CURENT.', 'GOL.'][state], '#fff0d6', 677, 326, 132, 600)
+    label(
+      g,
+      ['GEORGE GEORGESCU', 'NICIUN SECRET DE STAT', 'BUILDERS HOUSE', 'LIBERTATE.', 'ERAM TOȚI ACASĂ'][state],
+      light,
+      677,
+      440,
+      42,
+      523
+    )
     const rng = random(1967)
     for (let j = 0; j < 512; j += 4) fill(g, '#150f0e70', 0, j, 1024, 1)
     for (let x = 0; x < 1024; x += 64) {

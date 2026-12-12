@@ -20,6 +20,19 @@ export const engineHz = {
   loganIntake: 67.04,
   volgaLow: 49.28,
   aroPull: 74.88,
+  sportPull: 91,
+  sportRun: 164,
+  vftsPull: 76,
+  vftsRun: 159,
+  turboRun: 154,
+  v8Idle: 48,
+  v8Pull: 113,
+  v8Run: 230,
+  m3Pull: 98,
+  m3Run: 165,
+  flatIdle: 43,
+  flatPull: 115,
+  flatRun: 194,
 }
 type EngineClip = keyof typeof engineHz
 type Engine = {
@@ -32,6 +45,8 @@ type Engine = {
   starter?: { clip: 'tripleStart' | 'dieselStart' | 'start'; rate: number; delay: number }
   horn?: number
   stop?: number
+  rpmPerHz?: number
+  clutch?: number
 }
 export const dacia: Engine = {
   idle: 27.9,
@@ -154,6 +169,80 @@ export const fleet: Engine[] & { length: typeof vehicles.length } = [
     horn: 0.79,
     stop: 0.77,
   }, // ARO
+  {
+    idle: 31,
+    shifts: [10, 18.3, 27, 37],
+    gears: [15.3, 8.75, 6.1, 4.52, 3.65],
+    layers: ['idle', 'low', 'sportPull', 'sportRun'],
+    passing: 'sportPull',
+    gain: 0.92,
+    starter: { clip: 'start', rate: 1.06, delay: 0 },
+    horn: 1.09,
+    stop: 1.04,
+    clutch: 0.141,
+  }, // Dacia 1410 Sport
+  {
+    idle: 33.6,
+    shifts: [10.1, 18.5, 27.1, 38.2],
+    gears: [17.45, 9.45, 6.47, 4.6, 3.43],
+    layers: ['idle', 'vftsPull', 'vftsRun'],
+    passing: 'vftsPull',
+    gain: 0.97,
+    starter: { clip: 'start', rate: 1.19, delay: 0 },
+    horn: 0.84,
+    stop: 0.92,
+    clutch: 0.101,
+  }, // Lada VFTS
+  {
+    idle: 32.6,
+    shifts: [12.4, 22, 32, 43],
+    gears: [13.05, 7.68, 5.21, 3.95, 3.02],
+    layers: ['idle', 'loganIntake', 'sportPull', 'turboRun'],
+    passing: 'turboRun',
+    gain: 0.85,
+    starter: { clip: 'start', rate: 1.23, delay: 0 },
+    horn: 1.17,
+    stop: 1.13,
+    clutch: 0.134,
+  }, // Renault 5 Turbo
+  {
+    idle: 47,
+    shifts: [15, 28, 47.5],
+    gears: [17.82, 10.48, 6.44, 4.49],
+    layers: ['v8Idle', 'v8Pull', 'v8Run'],
+    passing: 'v8Pull',
+    gain: 0.83,
+    starter: { clip: 'start', rate: 0.77, delay: 0.15 },
+    horn: 0.79,
+    stop: 0.72,
+    rpmPerHz: 15,
+    clutch: 0.2,
+  }, // 500 E
+  {
+    idle: 31.2,
+    shifts: [13.4, 24.5, 35.9, 48.8],
+    gears: [12.85, 7.08, 4.92, 3.7, 2.77],
+    layers: ['idle', 'loganIntake', 'm3Pull', 'm3Run'],
+    passing: 'm3Pull',
+    gain: 0.88,
+    starter: { clip: 'start', rate: 1.14, delay: 0 },
+    horn: 0.92,
+    stop: 1.15,
+    clutch: 0.113,
+  }, // M3 E30
+  {
+    idle: 44.5,
+    shifts: [17.5, 32.2, 49.8],
+    gears: [13.55, 7.77, 5.18, 3.62],
+    layers: ['flatIdle', 'flatPull', 'flatRun'],
+    passing: 'flatPull',
+    gain: 0.91,
+    starter: { clip: 'start', rate: 0.91, delay: 0.04 },
+    horn: 0.98,
+    stop: 0.91,
+    rpmPerHz: 20,
+    clutch: 0.135,
+  }, // 911 Turbo
 ]
 
 export function nextGear(engine: Engine, gear: number, speed: number) {
@@ -172,7 +261,14 @@ export function engineReading(style: number, speed: number, load: number, previo
   const profile = fleet[style] ?? dacia
   const gear = !running || speed < 0 ? 0 : nextGear(profile, Math.min(previousGear, profile.shifts.length), speed)
   const truck = vehicles[style]?.heavy
-  const loadHz = truck || style === 11 ? 5 : style === 7 || style === 12 || style === 15 ? 7 : 11
+  const loadHz = profile.rpmPerHz
+    ? 300 / profile.rpmPerHz
+    : truck || style === 11
+      ? 5
+      : style === 7 || style === 12 || style === 15
+        ? 7
+        : 11
   const hz = profile.idle + Math.abs(speed) * profile.gears[gear] + load * loadHz
-  return { gear, hz, rpm: hz * (truck ? 20 : style === 7 ? 40 : style === 11 ? 60 : 30) }
+  const rpmPerHz = profile.rpmPerHz ?? (truck ? 20 : style === 7 ? 40 : style === 11 ? 60 : 30)
+  return { gear, hz, rpm: hz * rpmPerHz }
 }

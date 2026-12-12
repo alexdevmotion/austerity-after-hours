@@ -4,11 +4,16 @@ import test from 'node:test'
 import { Announcer, ident } from '../../src/audio/broadcast.ts'
 import { Dispatch } from '../../src/audio/dispatch.ts'
 import { engineHz, engineReading, fleet } from '../../src/audio/engines.ts'
+import { Receiver, activitySound, dubbed, typewriter } from '../../src/audio/tape.ts'
+import { Turbo } from '../../src/audio/turbo.ts'
+import { tapes, jobs, coda } from '../../src/plan/districts.ts'
 import { vehicles } from '../../src/fleet.ts'
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../src/audio/' + name + '.json', import.meta.url)))
 const clips = json('field')
 const bulletins = json('bulletins')
+const scripts = json('airwaves')
+const duration = (key) => clips[key][1] / (clips[key][2] ?? 1)
 const city = { player: { x: 0, z: 0 }, yaw: 0 }
 
 test('all captions have separate recordings and deterministic context triggers', () => {
@@ -24,6 +29,12 @@ test('all captions have separate recordings and deterministic context triggers',
     ['runner', city, false, 6],
     ['municipal', { ...city, vehicle: 13 }, true, 12],
     ['lost', { ...city, vehicle: 11 }, true, 12],
+    ['sport', { ...city, vehicle: 16 }, true, 12],
+    ['russian', { ...city, vehicle: 17 }, true, 12],
+    ['french', { ...city, vehicle: 18 }, true, 12],
+    ['delegation', { ...city, vehicle: 19 }, true, 12],
+    ['indicator', { ...city, vehicle: 20 }, true, 12],
+    ['tractor', { ...city, vehicle: 21 }, true, 12],
     ['petition', city, true, 6],
     ['collision', { ...city, integrity: 78 }, true, 2],
   ]) {
@@ -39,10 +50,150 @@ test('all captions have separate recordings and deterministic context triggers',
     assert.equal(clip, expected)
     assert.equal(pa.select(now + 7, scene, driving, speed, 0), undefined)
     assert.notEqual(pa.select(now + 55, scene, driving, speed, 0), clip)
-    assert.ok(clips[clip][1] > 3 && clips[clip][1] < 8)
+    assert.ok(duration(clip) > 3 && duration(clip) < 8)
     heard.push(clip)
   }
   assert.deepEqual(heard.sort(), Object.keys(bulletins).sort())
+})
+
+test('the earned receiver switches between walking and driving, preserving the previous preset', () => {
+  const radio = new Receiver()
+  assert.equal(radio.cycle(0, true), 'Radio oprit')
+  assert.equal(radio.mix(false, false), 'city')
+  assert.deepEqual(
+    [1, 2, 3].map((t) => radio.cycle(t, false)),
+    ['Nocturna 94.7', 'Radio oprit', 'Ce Ne Enervează']
+  )
+  radio.cycle(4, false)
+  radio.unlock(5, true, true)
+  assert.equal(radio.station, 'Radio 89,9')
+  assert.equal(radio.mix(true, false), 'pirate')
+  assert.equal(radio.mix(false, false), 'pirate')
+  assert.equal(radio.mix(false, true), 'hora')
+  assert.equal(radio.cycle(6, true), 'Radio oprit')
+  assert.equal(radio.station, 'Nocturna 94.7')
+  assert.equal(radio.mix(true, false), 'nocturne')
+  assert.equal(radio.select(8), undefined)
+  assert.equal(radio.cycle(9, false), 'Radio oprit')
+  assert.equal(radio.mix(true, false), 'silent')
+  assert.equal(radio.cycle(10, false), 'Radio 89,9')
+  radio.unlock(11, false, false)
+  assert.equal(radio.station, 'Radio oprit')
+  assert.equal(radio.cycle(12, false), 'Ce Ne Enervează')
+})
+
+test('eight transmissions, five job tags and the intercepted warnings have playable recordings', () => {
+  const radio = new Receiver()
+  radio.unlock(0, true, true)
+  assert.equal(radio.select(0.25), undefined)
+  const heard = new Set()
+  for (let i = 0; i < 8; i++) {
+    const now = 1 + i * 24
+    heard.add(radio.select(now))
+    assert.equal(radio.select(now + 12), undefined)
+  }
+  assert.equal(heard.size, 8)
+  assert.equal(radio.select(193), 'balcony')
+  radio.unlock(194, false, false)
+  const signatures = new Set()
+  for (const [i, job] of [...jobs, 'tape'].entries()) {
+    const now = 215 + 17 * i
+    const events = []
+    const f = {
+      note: (wave, t, hz) => events.push([wave, hz]),
+      burst: (t, hz) => events.push(['noise', hz]),
+      shot: (clip) => {
+        assert.ok(clips[clip])
+        events.push([clip])
+      },
+    }
+    activitySound(f, job, now)
+    assert.ok(events.length)
+    signatures.add(JSON.stringify(events))
+    if (job === 'tape') continue
+    radio.report(job, now)
+    assert.equal(radio.select(now + 0.3), undefined)
+    assert.equal(radio.select(now + 1), job)
+    assert.equal(radio.select(now + 2), undefined)
+    heard.add(job)
+  }
+  assert.equal(signatures.size, 6)
+  radio.report('video', 400)
+  assert.equal(radio.select(413), undefined)
+  radio.report('power', 421)
+  radio.reset()
+  assert.equal(radio.select(422), undefined)
+  for (const key of ['chase', 'left', 'right']) heard.add(key)
+  assert.deepEqual([...heard].sort(), Object.keys(scripts).sort())
+  for (const key of heard) assert.ok(duration(key) > 1 && duration(key) < 9, key)
+  assert.match(scripts.left, /stânga/)
+  assert.match(scripts.right, /dreapta/)
+  assert.ok(Math.max(duration('left'), duration('right')) < 3.4)
+})
+
+test('every archive tape maps to a distinct dubbed cut and the bank has no overlapping regions', () => {
+  assert.deepEqual(
+    [...tapes, coda].map((tape) => 'vhs' + tape.n),
+    [...dubbed]
+  )
+  for (const key of dubbed) {
+    assert.ok(duration(key) > 5 && duration(key) < 20, key)
+    assert.equal(clips[key][2], 0.5)
+  }
+  let end = 0
+  for (const [key, [start, length, pitch = 1]] of Object.entries(clips)) {
+    assert.ok(start > end && length > 0 && (pitch === 0.5 || pitch === 1), key)
+    end = start + length
+  }
+})
+
+test('the compressor builds under load and releases once per lift or upshift', () => {
+  const releases = [],
+    levels = []
+  const ctx = { currentTime: 0 }
+  const turbo = new Turbo(
+    {
+      ctx,
+      loop(clip) {
+        assert.equal(clip, 'spool')
+        return (level) => levels.push(level)
+      },
+      shot(clip) {
+        releases.push(clip)
+      },
+    },
+    {}
+  )
+  function run(boost, load, frames, shift = false) {
+    for (let i = 0; i < frames; i++) {
+      ctx.currentTime += 1 / 60
+      turbo.update(1 / 60, boost, 28, 4370, load, shift && i === 0)
+    }
+  }
+  run(0, 1, 120)
+  assert.equal(levels.length, 0)
+  run(0.31, 1, 32)
+  assert.ok(levels.at(-1) > 0.1)
+  run(0.31, 1, 32, true)
+  run(0.31, 0, 100)
+  assert.deepEqual(releases, ['flutter', 'flutter'])
+  assert.ok(levels.at(-1) < 0.0001)
+  run(0, 1, 1)
+  assert.equal(levels.at(-1), 0)
+})
+
+test('typebar returns within 80 ms and the bell rings only on a carriage return', () => {
+  const ends = []
+  const recorder = {
+    note: (_, t, hz, duration) => ends.push(t + duration),
+    burst: (t, hz, duration) => ends.push(t + duration),
+    shot: (_, t, level, pan, pitch, bus, duration) => ends.push(t + duration),
+  }
+  typewriter(recorder, 0, false)
+  assert.ok(Math.max(...ends) <= 0.08 && ends.length >= 2)
+  ends.length = 0
+  typewriter(recorder, 0, true)
+  assert.ok(Math.max(...ends) > 0.75 && Math.max(...ends) < 1)
 })
 
 test('a late reaction never displaces a priority address', () => {

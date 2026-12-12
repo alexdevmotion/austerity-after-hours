@@ -4,6 +4,10 @@ import { createView } from './atmosphere.ts'
 import type { Sound } from './audio.ts'
 import { createCity } from './city.ts'
 import { createQueues } from './city/queues.ts'
+import { underground } from './city/underground.ts'
+import { obor } from './city/obor.ts'
+import { Archive, archiveKey } from './plan/archive.ts'
+import { stands, officeWalls, projector, type Job } from './plan/districts.ts'
 import { createHouse } from './house.ts'
 import { houseWalls } from './obstacles.ts'
 import { effects } from './effects.ts'
@@ -15,6 +19,11 @@ import { angle, clamp, distance, forward, local, sites } from './world.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
 import { impacts } from './render/impacts.ts'
+import { paceCar } from './render/rally.ts'
+import { passengers } from './render/fares.ts'
+import { gates } from './render/gates.ts'
+import { rumours } from './render/rumours.ts'
+import { cinema, screeningShot } from './render/cinema.ts'
 import { weather } from './render/weather.ts'
 import { Driver } from './render/driver.ts'
 import { CameraArm } from './render/camera-arm.ts'
@@ -30,10 +39,19 @@ export class Game {
   view = createView(document.querySelector<HTMLCanvasElement>('#world')!)
   readonly city
   readonly queues
+  readonly underground
+  readonly block
+  readonly archive = new Archive(storage.getItem(archiveKey), (raw) => storage.setItem(archiveKey, raw))
+  private lastBlock = -1
   readonly house
   readonly streets
   hud = new Hud()
   fx = effects(this.view.scene, this.view.grain)
+  private pace = paceCar(this.view.scene)
+  private fares = passengers(this.view.scene)
+  private checkpoints = gates(this.view.scene)
+  private rumours = rumours(this.view.scene)
+  private cinema = cinema(this.view.scene)
   establishing = 0
   hero = makePerson('ilie')
   impacts = impacts(this.view.scene, this.hero.emitter)
@@ -51,6 +69,7 @@ export class Game {
   zoom = 1
   last = 0
   nextSave = 0
+  private warned = false
   carry = 0
   private arm = new CameraArm()
   sensitivity = Number(storage.getItem('sensitivity') || 1)
@@ -63,38 +82,45 @@ export class Game {
     readonly saveKey: string,
     quality: number,
     style?: number,
-    mode?: DriveMode
+    mode?: DriveMode,
+    job?: Job
   ) {
     this.city = createCity(this.view.scene, quality)
+    this.block = obor(this.view.scene)
     this.queues = createQueues(this.view.scene)
-    this.city.solids.push(...this.queues.solids)
+    this.underground = underground(this.view.scene, stands)
+    this.city.solids.push(...this.queues.solids, ...officeWalls, projector)
     this.house = createHouse(this.view.scene, this.view.cloud)
     this.quality(quality)
     this.climate = weather(this.view.scene, this.view.grain, this.city.fires, this.audio)
     this.view.scene.add(this.hero.root, this.dacia.root)
-    this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode)
+    this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode, job)
     this.streets = createStreets(this.view.scene, this.sim.traffic!)
-    this.audio.onNotice = (text, seconds) => this.hud.bulletin(text, seconds, this.sim)
+    this.audio.onNotice = (text, seconds, source) => this.hud.bulletin(text, seconds, this.sim, source)
     this.release = bindControls(this)
     requestAnimationFrame(this.frame)
     if (import.meta.env.DEV) Object.assign(window, { game: this })
   }
-  newRun(raw: string | null, style?: number, mode?: DriveMode) {
+  newRun(raw: string | null, style?: number, mode?: DriveMode, job?: Job) {
     const g: Simulation = new Simulation(
       [...this.city.solids, ...houseWalls],
       (event) => this.audio.cue(event, g.state.style),
-      (s) => storage.setItem(this.saveKey, JSON.stringify(s))
+      (s) => storage.setItem(this.saveKey, JSON.stringify(s)),
+      true,
+      this.archive
     )
     g.dragMode = !this.view.renderer.domElement.requestPointerLock
     if (style === undefined) g.load(raw)
-    else g.driveFromGarage(style, mode)
+    else g.driveFromGarage(style, mode, job)
+    this.audio.pirate(this.archive.radio)
+    this.lastBlock = -1
     this.establishing = raw || g.testDrive ? 0 : introLength
     g.lineEnd += this.establishing
     this.nextSave = 3
     this.arm.reset()
     return g
   }
-  testDrive(style: number, mode: DriveMode | undefined, keepCampaign: boolean) {
+  testDrive(style: number, mode: DriveMode | undefined, keepCampaign: boolean, job?: Job) {
     if (keepCampaign && !this.sim.testDrive) {
       this.campaign = {
         sim: this.sim,
@@ -103,7 +129,8 @@ export class Game {
         driverView: this.driverView,
       }
     }
-    this.sim = this.newRun(null, style, mode)
+    this.driverView = false
+    this.sim = this.newRun(null, style, mode, job)
   }
   endDrive() {
     if (!this.sim.testDrive) return
@@ -113,6 +140,7 @@ export class Game {
       return
     }
     this.sim = this.campaign.sim
+    this.sim.plan.refresh()
     this.establishing = this.campaign.opening
     this.nextSave = this.campaign.nextSave
     this.arm.reset()
@@ -186,7 +214,15 @@ export class Game {
     if (this.paused) return
     if (this.establishing > 0) this.endIntro()
     this.paused = true
+    if (this.sim.plan.cinema.watching) {
+      this.sim.plan.cinema.leave()
+      this.audio.endTape()
+    }
     this.release()
+    if (this.hud.map) {
+      this.hud.book.close()
+      this.audio.endTape()
+    }
     this.hud.map = false
     if (this.photo) this.togglePhoto()
     this.hudNode.hidden = true
@@ -257,6 +293,37 @@ export class Game {
     cam.updateMatrixWorld()
     act.camera = { x: cam.position.x, y: cam.position.y - height, z: cam.position.z }
     this.hero.root.visible = back * eye.clearance > 0.67
+    // The first restoration lights eight storeys that are out of frame at
+    // the switchboard. Cut back immediately on movement or a look input.
+    const reveal = g.plan.reveal
+    if (reveal) {
+      const t = g.time - reveal.start
+      if (
+        t >= 4.4 ||
+        this.keys.size ||
+        this.photo ||
+        s.driving ||
+        g.transfer ||
+        g.plan.panel ||
+        g.hero.down ||
+        act.aiming ||
+        Math.abs(g.viewYaw - reveal.yaw) > 0.003 ||
+        Math.abs(g.pitch - reveal.pitch) > 0.003
+      ) {
+        g.plan.reveal = undefined
+      } else {
+        const f = smooth(Math.min(t / 3.64, 1))
+        cam.position.set(203 + 5.2 * f, 3.54 + 0.16 * f, 59 - 3 * f)
+        cam.lookAt(187, 5.9 + 6.8 * f, 51.7 - 1.7 * f)
+        cam.fov = 61 + 9 * f
+        cam.updateProjectionMatrix()
+        this.hero.root.visible = true
+      }
+    }
+    if (g.plan.cinema.watching) {
+      screeningShot(g, cam)
+      this.hero.root.visible = true
+    }
     if (this.establishing > 0) {
       const elapsed = introLength - this.establishing
       if (elapsed < aerialEnd) {
@@ -318,7 +385,7 @@ export class Game {
       if (!model.root.visible) return
       model.root.position.set(car.x, 0, car.z)
       model.root.rotation.y = car.yaw
-      const door = selected ? (g.traffic?.leaving?.exit ?? t) : null
+      const door = selected ? (g.traffic?.leaving?.exit ?? t ?? g.plan.cab.transfer) : null
       model.animate(
         g.time,
         car.longitudinal,
@@ -348,6 +415,22 @@ export class Game {
   playAudio(dt: number) {
     const g = this.sim,
       s = g.state
+    const cinema = g.plan.cinema
+    if (cinema.audio !== undefined) {
+      if (cinema.audio) this.audio.activity('tape', cinema.audio)
+      else this.audio.endTape()
+      cinema.audio = undefined
+    }
+    for (const id of g.plan.sounds) {
+      this.audio.activity(id, g.plan.panel?.kind === 'cache' ? g.plan.panel.tape.n : undefined)
+      if (id === 'tape' && this.archive.radio) this.audio.pirate(true, true)
+    }
+    g.plan.sounds.length = 0
+    const wall = g.roadblock
+    if (wall && this.lastBlock !== wall.started) {
+      this.audio.roadblock(wall.side)
+      this.lastBlock = wall.started
+    }
     for (const ev of g.events) {
       if (ev.type === 'beam' || ev.type === 'debris') continue
       const d = distance(ev.at, g.player)
@@ -369,6 +452,7 @@ export class Game {
         player: g.player,
         yaw: g.viewYaw,
         vehicle: s.style,
+        load: g.motor.load,
         surface: roadSound(g.player, s.style, s.driving),
         cabin: this.inCabin,
         fires: this.city.fires,
@@ -395,8 +479,29 @@ export class Game {
     const live = ['gate', 'lift', 'desk'].includes(s.stage)
     const dusk = live || g.driveMode !== 'Sunset' ? 1 : s.stage === 'hold' ? s.signal / holdDuration : 0
     this.view.light(dusk)
-    this.city.update(g.time, s.stage === 'free', live, dusk, this.view.camera)
+    this.city.update(
+      g.time,
+      s.stage === 'free',
+      live,
+      dusk,
+      this.view.camera,
+      this.archive.done.has('press'),
+      this.archive.done.has('anexa-zero')
+    )
+    this.underground.update(
+      g.time,
+      g.player,
+      this.archive.done,
+      g.plan.ride?.id ?? g.plan.panel?.kind ?? null,
+      dusk
+    )
+    this.block.update(g.time, g.player, this.archive.done.has('power'), dusk)
     this.queues.update(g)
+    this.fares(g)
+    this.pace(g)
+    this.checkpoints(g)
+    this.rumours(g)
+    this.cinema(g)
     this.fx(g)
     this.impacts(g, this.view.camera)
     const broadcast = this.transmission
@@ -434,11 +539,16 @@ export class Game {
       this.playAudio(dt)
       if (!g.testDrive && g.time > this.nextSave && this.establishing <= 0 && !g.transfer) {
         g.save(g.state)
-        if (!storage.persistent && this.nextSave === 3) g.notice('Saving unavailable in this browser', 6)
         this.nextSave = g.time + 3
       }
+      const failed = !storage.saved(this.saveKey) ? 'Story' : !storage.saved(archiveKey) ? 'Street records' : ''
+      if (failed && !this.warned && !g.plan.panel) {
+        this.warned = true
+        g.notice(failed + ' saved for this session only', 6)
+      } else if (!failed) this.warned = false
     }
-    this.draw(dt)
+    if (g.plan.panel) this.drawHud()
+    else this.draw(dt)
     if (first) this.audio.ident()
     g.events.length = 0
   }

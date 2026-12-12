@@ -118,7 +118,15 @@ export function createCity(scene: T.Scene, quality: number) {
   const day = new T.Color(0xffffff),
     evening = new T.Color(0xa6a6e2)
   let state = 0
-  function update(time: number, liberated: boolean, broadcast: boolean, dusk = 0, camera?: T.Camera) {
+  function update(
+    time: number,
+    liberated: boolean,
+    broadcast: boolean,
+    dusk = 0,
+    camera?: T.Camera,
+    printed = false,
+    screened = false
+  ) {
     material.color.copy(day).lerp(evening, dusk)
     windows.color.copy(material.color)
     clutter.color.copy(material.color)
@@ -140,7 +148,7 @@ export function createCity(scene: T.Scene, quality: number) {
     }
     gusts.value = time
     river(time, liberated)
-    const mode = liberated ? 2 : broadcast ? 1 : 0
+    const mode = broadcast ? 1 : screened && time % 16 > 7 ? 4 : liberated ? 2 : printed ? 3 : 0
     if (state !== mode) {
       state = mode
       screen.redraw(state)

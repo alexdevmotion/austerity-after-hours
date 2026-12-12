@@ -14,7 +14,21 @@ import {
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
 import { hoodDetails, ivoryRoof, municipalCar, stateCar } from './period.ts'
-import { Break, Nova, Liberta, Lastun, Logan, Volga, Trabant, type Profile } from './profiles.ts'
+import { sportsDeck, sportsCab } from './sport-panels.ts'
+import {
+  Break,
+  Nova,
+  Liberta,
+  Lastun,
+  Logan,
+  Volga,
+  Trabant,
+  R5,
+  Turbo,
+  Sport,
+  Vfts,
+  type Profile,
+} from './profiles.ts'
 import { sample, sides, edge } from './bodyPanels.ts'
 import { commuter, interior } from './runningGear.ts'
 import { ends } from './fascias.ts'
@@ -25,7 +39,16 @@ function cabin(p: Profile, f: Coach) {
     dy = seat.seatY + 0.02,
     dz = seat.seatZ + 0.1
   const room = new Coach(f.detailed)
-  if (f.detailed) interior(room, p.eave - dy, p.header - dz, p.back - dz, p.taxi, p.pickup, false)
+  if (f.detailed)
+    interior(
+      room,
+      p.eave - dy,
+      p.header - dz,
+      p.back - dz,
+      p.taxi,
+      p.pickup || p.style === R5 || p.style === Turbo,
+      false
+    )
   else commuter(room, p.style - 1)
   f.include(room, (x, y, z) => [
     x * dx,
@@ -181,7 +204,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
     half,
   } = p
   const hi = f.detailed
-  const roofPaint = style === Trabant ? ivoryRoof : color
+  const roofPaint = style === Trabant ? ivoryRoof : style === Sport ? 0xfff6df : color
   const roof: Surface = (u, v) => {
     const x = u * 2 - 1,
       z = v * 2 - 1
@@ -281,6 +304,22 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
       return [x * width, y + bulge * mix(0.019, 0.046, v), z + s * bulge * (0.029 + 0.019 * Math.sin(v * Math.PI))]
     }
     panes.grid(glass, hi ? 13 : 6, hi ? 7 : 4, section, windowFinish)
+    if (nose && (style === Sport || style === Vfts)) {
+      const ribbon: Surface = (u, v) => {
+        const [x, y, z] = section(0.028 + 0.944 * u, 0.852 + 0.132 * v)
+        return [x, y + 0.003, z - 0.007]
+      }
+      f.grid(style === Sport ? 0xa41f21 : 0x153994, hi ? 19 : 8, 2, ribbon, 0.109)
+      marks.print(
+        style === Sport ? 'U.A.P.  •  PITEȘTI' : 'RALIUL PRIETENIEI',
+        (u, v) => {
+          const [x, y, z] = ribbon(0.829 - 0.658 * u, 0.022 + 0.942 * v)
+          return [x, y + 0.006, z - 0.004]
+        },
+        hi ? 15 : 7,
+        2
+      )
+    }
     // Close the rolled seam at the top and the rubber gland at the bottom.
     f.grid(
       roofPaint,
@@ -370,11 +409,13 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
         z = mix(a, s * end, v),
         base = belt(z)
       const raised = 0.024 + 0.015 * Math.sin(v * Math.PI)
+      if (style === Turbo && nose) return [x * half(z, base), p.frontDeck(x, v), z]
       const crease = nose && modern ? 0.014 * Math.exp(-((Math.abs(x) - 0.707) ** 2) / 0.005) : 0
       return [x * half(z, base), base + (1 - x ** 4) * raised + crease, z]
     }
     f.grid(color, hi ? 20 : 9, hi ? 13 : 5, lid, 0.284)
-    if (style >= Lastun) hoodDetails(p, f, lid, nose)
+    if (p.fit) sportsDeck(p, f, lid, nose)
+    else if (style >= Lastun) hoodDetails(p, f, lid, nose)
     for (const line of [0.063, 0.937])
       tube(
         f,
@@ -427,6 +468,7 @@ export function coachwork(p: Profile, detailed: boolean) {
   if (p.pickup) pickupBed(p, f, marks)
   if (p.style === Logan) municipalCar(p, f, marks)
   if (p.style === Volga) stateCar(p, f)
+  if (p.fit) sportsCab(p, f, marks)
   ends(p, f, marks)
   return { f, panes, marks, doors }
 }

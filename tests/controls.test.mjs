@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
 import { bindControls } from '../src/controls.ts'
 import { cellSize } from '../src/action.ts'
+import { rendezvous } from '../src/plan/districts.ts'
 
 const send = (to, type, detail = {}) =>
   to.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), detail))
@@ -158,6 +159,26 @@ test('Map, photo, blur and lost visibility reset held input without accidentally
   assert.ok(game.paused)
 })
 
+test('A pending camera request cannot steal the cursor from a puzzle that just opened', (t) => {
+  const { world, doc, game, g, button, down } = session(t)
+  const start = rendezvous('power')
+  Object.assign(g.state.hero, start.hero)
+  g.hero.place(g.state.hero)
+  const capture = world.requestPointerLock
+  world.requestPointerLock = () => {}
+  button(0)
+  down('KeyE')
+  assert.equal(g.plan.panel?.kind, 'power')
+  capture()
+  assert.equal(doc.pointerLockElement, null)
+  assert.equal(game.paused, false)
+  down('ArrowRight')
+  down('Space')
+  assert.equal(g.plan.panel.board.moves, 1)
+  assert.equal(g.plan.panel.board.selected, 5)
+  assert(!game.keys.size)
+})
+
 test('A silent pointer lock supports the first drag and can recapture after pause', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const { world, doc, g, game, button, up, move } = session(t)
@@ -274,4 +295,32 @@ test('A held key without a physical code drives and releases cleanly', (t) => {
   up('ArrowUp')
   assert.ok(g.speed > 5)
   assert.equal(game.keys.size, 0)
+})
+
+test('Projector controls do not move the player or trigger combat and release on a walk input', (t) => {
+  const { g, down, button, move, release, step } = session(t)
+  const c = g.plan.cinema
+  g.plan.archive.discover('vhs-1')
+  c.pin(1)
+  const at = { ...g.goal, yaw: 0 }
+  g.hero.place(at)
+  Object.assign(g.state.hero, at)
+  down('KeyE')
+  assert(c.tuning)
+  const before = g.viewYaw
+  button(0)
+  move(80, 40)
+  down('KeyJ')
+  down('Space')
+  for (let i = 0; i < 4; i++) down('ArrowRight')
+  step(121)
+  assert(c.watching && !c.tuning)
+  assert.equal(g.viewYaw, before)
+  assert.equal(g.hero.x, at.x)
+  assert(!g.action.airborne && !g.action.punch && !g.action.firing)
+  down('KeyW')
+  step(12)
+  release('KeyW')
+  assert(!c.watching)
+  assert(g.hero.z < at.z)
 })

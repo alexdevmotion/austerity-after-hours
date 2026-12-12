@@ -1,9 +1,10 @@
 import './garage.css'
 import { controlCode } from './controls.ts'
 import { Depot } from './render/depot.ts'
-import { drives, vehicles, type DriveMode } from './fleet.ts'
+import { drives, garageName, garageOrder as order, vehicles, type DriveMode } from './fleet.ts'
 import { clamp } from './world.ts'
 import { bestEscape } from './storage.ts'
+import { papers, type Job } from './plan/districts.ts'
 
 const body = [
   'Builders House • Escape car',
@@ -22,8 +23,13 @@ const body = [
   'Primăria • Ghișeul mobil',
   'Serviciul de protocol',
   'Ocolul silvic • 4×4',
+  'U.A.P. • Cupa constructorilor',
+  'Raliul Prieteniei • Grupa B',
+  'Import pe valută • Motor central',
+  'Protocol • Cabinetul doi',
+  'Tranziția S.R.L. • Omologare',
+  'C.A.P. Cotroceni • 930',
 ]
-// Registration order is stable across saves. The inspection list has its own display order.
 const notes = [
   'Cheia e la Mara. A doua e o șurubelniță.',
   'Șapte locuri. Nouă cu neamuri.',
@@ -41,8 +47,14 @@ const notes = [
   'Vine până la tine să te trimită la ghișeu.',
   'Toți suntem egali. Unii avem șofer.',
   'La plecare era pădure. La întoarcere era drum.',
+  'Cincinalul în patru trepte. A cincea e la export.',
+  'La Raliul Prieteniei, primul loc s-a stabilit ieri.',
+  'Motorul e în spate. În față, două kile de cafea.',
+  'De la partid a rămas doar șoferul. Și mașina.',
+  'Capital social, două sute de lei. Jantele, mărci.',
+  'În acte figurează ca utilaj de treierat.',
 ]
-const order = [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10, 11, 12, 13, 14, 15]
+const fastStart = order.findIndex((style) => vehicles[style].tune)
 const digits = (n: number) => String(n).padStart(2, '0')
 const $ = (id: string) => document.getElementById(id)!
 export class Garage {
@@ -50,6 +62,7 @@ export class Garage {
   private choices: HTMLButtonElement[]
   private modes: HTMLButtonElement[]
   private mode = 0
+  private job?: Job
   private index = 0
   private drag?: { x: number; y: number; id: number }
   constructor(
@@ -63,8 +76,9 @@ export class Garage {
       <section id="inventory">
         <div class="depot-line"><i></i>Cotroceni &nbsp; / &nbsp; Depot 06</div>
         <h2>Garage</h2>
+        <button id="fastFleet" aria-controls="lineup" aria-keyshortcuts="F"><kbd>F</kbd><strong></strong><span></span></button>
         <div id="lineup" role="group" aria-label="Choose a vehicle">
-        ${order.map((style, i) => '<button><span>' + digits(i + 1) + '</span>' + (style === 0 ? 'Builders 1300' : vehicles[style].name) + '</button>').join('')}
+        ${order.map((style, i) => '<button><span>' + digits(i + 1) + '</span>' + garageName(style) + '</button>').join('')}
         </div>
         <button id="leaveDepot"><kbd>Esc</kbd> Back</button>
       </section>
@@ -100,6 +114,7 @@ export class Garage {
         })
     )
     this.choices.forEach((b, i) => (b.onclick = () => this.select(i)))
+    $('fastFleet').onclick = () => this.jump()
     $('leaveDepot').onclick = () => this.close()
     $('driveNow').onclick = () => this.drive()
     $('openDoors').onclick = () => this.openDoor()
@@ -129,7 +144,11 @@ export class Garage {
       this.stage.request()
     }
   }
-  open(style?: number) {
+  open(style?: number, job?: Job) {
+    this.job = job
+    $('conditions').hidden = !!job
+    $('driveNow').innerHTML =
+      (job ? 'Start job' : drives[this.mode] === 'Pursuit' ? '5-star chase' : 'Test drive') + ' <b>↵</b>'
     this.root.hidden = false
     this.stage.active = true
     this.stage.resize()
@@ -149,6 +168,10 @@ export class Garage {
     this.start(this.stage.model, drives[this.mode])
   }
   private driveNote() {
+    if (this.job) {
+      $('driveNote').textContent = papers[this.job].name
+      return
+    }
     const time = drives[this.mode] === 'Pursuit' ? bestEscape(order[this.index]) : 0
     $('driveNote').textContent = time
       ? 'Best escape   /   ' + time.toFixed(2) + ' s'
@@ -163,6 +186,11 @@ export class Garage {
     this.stage.dent = !this.stage.dent
     $('inspectDamage').setAttribute('aria-pressed', String(this.stage.dent))
     this.stage.request()
+  }
+  private jump() {
+    this.select(this.index < fastStart ? fastStart : 0)
+    if (this.index === fastStart)
+      $('lineup').scrollTop = this.choices[this.index].offsetTop - this.choices[0].offsetTop
   }
   private select(index: number) {
     this.index = (index + order.length) % order.length
@@ -181,6 +209,11 @@ export class Garage {
     $('bodywork').textContent = body[style]
     $('logbook').textContent = notes[style]
     $('badge').textContent = model.name
+    $('badge').classList.toggle('long-name', model.name.length > 17)
+    $('fastFleet').querySelector('strong')!.textContent = model.tune ? 'Back to top' : 'Fast cars'
+    $('fastFleet').querySelector('span')!.textContent = model.tune
+      ? '01 ↑'
+      : digits(fastStart + 1) + '–' + digits(order.length) + ' ↓'
     $('maximum').textContent = Math.round(model.top * 3.6) + ' km/h'
     $('weight').textContent = model.mass.toLocaleString('en-GB') + ' kg'
     $('length').textContent = model.d.toFixed(2) + ' m'
@@ -188,11 +221,13 @@ export class Garage {
   private keyboard(e: KeyboardEvent) {
     if (this.root.hidden || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.select(this.index + (e.key === 'ArrowDown' ? 1 : -1))
+    else if (e.key === 'Home' || e.key === 'End') this.select(e.key === 'Home' ? 0 : order.length - 1)
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       this.stage.angle += e.key === 'ArrowRight' ? 0.14 : -0.14
       this.stage.request()
     } else if (e.repeat) return
     else if (e.key === 'Escape') this.close()
+    else if (controlCode(e) === 'KeyF') this.jump()
     else if (controlCode(e) === 'KeyD') this.openDoor()
     else if (controlCode(e) === 'KeyX') this.damage()
     else if (

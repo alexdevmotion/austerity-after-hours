@@ -1,6 +1,9 @@
 import { halfChannel, riverZ } from './city/riverPath.ts'
 import { kiosks, race, sites, type Box, type Point } from './world.ts'
 import { windows } from './paperwork.ts'
+import { booth, jobs, offices, routes, type Job } from './plan/districts.ts'
+import type { Plan } from './plan/activity.ts'
+import type { Intercept } from './streets/intercept.ts'
 
 type MapData = {
   player: Point
@@ -16,6 +19,8 @@ type MapData = {
   waypoint: Point | null
   file: number
   search?: Point
+  plan: Plan
+  block: Intercept | null
 }
 
 type Pen = CanvasRenderingContext2D
@@ -37,6 +42,11 @@ const districts: [number, number, string][] = [
   [174, 260, 'TINERETULUI'],
 ]
 const atlas = new WeakMap<Box[], { image: HTMLCanvasElement; count: number }>()
+const targets = new WeakMap<HTMLCanvasElement, { x: number; y: number; id: Job | 'cinema' }[]>()
+export function mapJob(canvas: HTMLCanvasElement, x: number, y: number) {
+  const buttons = targets.get(canvas)
+  return buttons?.find((p) => Math.hypot(p.x - x * canvas.width, p.y - y * canvas.height) < 39)?.id
+}
 
 function disk(c: Pen, x: number, y: number, r: number, color: string) {
   c.beginPath()
@@ -158,7 +168,7 @@ function caption(c: Pen, x: number, z: number, text: string, size: number, color
   c.restore()
 }
 
-type Icon = 'kiosk' | 'done' | 'race' | 'car' | 'tower' | 'A' | 'N' | 'B' | 'G'
+type Icon = 'kiosk' | 'done' | 'race' | 'car' | 'tower' | 'A' | 'N' | 'B' | 'G' | 'II'
 function badge(c: Pen, icon: Icon, x: number, y: number, size: number, color: string) {
   c.save()
   c.translate(x, y)
@@ -229,7 +239,10 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     return { x: half + dx * cos - dz * sin, y: half + dx * sin + dz * cos }
   }
   const user = project(data.player)
-  const color = data.waypoint ? cyan : gold
+  const plan = data.plan,
+    r = plan.ride,
+    tracked = plan.tracking
+  const color = r?.id === 'taxi' ? gold : data.waypoint ? cyan : gold
 
   c.save()
   c.setTransform(1, 0, 0, 1, 0, 0)
@@ -265,6 +278,26 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     c.setLineDash([5, 6])
     stroke(c, 4.2, peach)
     c.setLineDash([])
+  }
+  if (tracked && typeof tracked !== 'string' && data.waypoint === tracked.near) {
+    disk(c, tracked.near.x, tracked.near.z, 35, '#83ecdf26')
+    c.setLineDash([6, 3])
+    stroke(c, 2, cyan)
+    c.setLineDash([])
+  }
+  if (r && r.index < routes[r.id].length) {
+    const path = routes[r.id]
+    c.setLineDash([6, 5])
+    if (r.id !== 'taxi') {
+      lines(c, path.slice(r.index))
+      stroke(c, 3, peach)
+    }
+    c.setLineDash([])
+    for (const [i, v] of path.entries()) {
+      if (i <= r.index) continue
+      disk(c, v.x, v.z, full ? 8 : 3, ink)
+      disk(c, v.x, v.z, full ? 5 : 1.75, peach)
+    }
   }
   if (data.route.length > 1) {
     lines(c, data.route)
@@ -329,7 +362,24 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
   kiosks.forEach((point, i) =>
     mark(point, data.hacked.includes(i) ? 'done' : 'kiosk', data.hacked.includes(i) ? '#4a766e' : cyan)
   )
-  mark(race[0], 'race', peach)
+  if (!r) mark(race[0], 'race', peach)
+  const pace = plan.pace
+  if (pace) {
+    const p = project(pace)
+    if (full || Math.hypot(p.x - half, p.y - half) < half - 13) {
+      c.save()
+      c.translate(p.x, p.y)
+      c.rotate(angle - pace.yaw)
+      c.scale(unit, unit)
+      c.fillStyle = ink
+      c.fillRect(-10, -16, 20, 32)
+      c.fillStyle = cyan
+      c.fillRect(-7, -13, 14, 26)
+      c.fillStyle = ink
+      c.fillRect(-6, -7, 12, 5)
+      c.restore()
+    }
+  }
   if (data.file < 3 && data.raceIndex < 0) {
     const window = windows[data.file === 1 ? 1 : 0]
     const { x, y } = project(window)
@@ -338,6 +388,48 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
       badge(c, 'G', pt.x, pt.y, unit * (full ? 24 : 18), cyan)
     }
   }
+  if (full) targets.set(canvas, [])
+  if (data.raceIndex < 0 && !r && plan.archive.found) {
+    const p = project(booth)
+    if (full || (Math.hypot(p.x - half, p.y - half) < half - 23 && Math.hypot(p.x - user.x, p.y - user.y) > 35)) {
+      const { x, y } = place(p.x, p.y, peach)
+      badge(c, 'II', x, y, unit * (full ? 24 : 18), plan.cinema.pinned ? cyan : peach)
+      if (full) targets.get(canvas)!.push({ id: 'cinema', x, y })
+    }
+  }
+  if (data.raceIndex < 0 && !r)
+    jobs.forEach((id, i) => {
+      const at = offices[id].goal,
+        p = project(at),
+        running = tracked === id,
+        done = plan.archive.done.has(id)
+      if (
+        !full &&
+        (running || Math.hypot(p.x - half, p.y - half) > half - 24 || Math.hypot(p.x - user.x, p.y - user.y) < 34)
+      )
+        return
+      // Click targets follow fanned-out markers rather than their anchors.
+      const { x, y } = place(p.x, p.y, peach)
+      if (full) targets.get(canvas)!.push({ id, x, y })
+      c.save()
+      c.translate(x, y)
+      c.scale(unit * (full ? 1 : 0.73), unit * (full ? 1 : 0.73))
+      c.rotate(-0.08)
+      if (running) {
+        c.fillStyle = cyan
+        c.fillRect(-32, -32, 64, 64)
+      }
+      c.fillStyle = ink
+      c.fillRect(-28, -28, 56, 56)
+      c.fillStyle = running ? cyan : done ? '#5c7972' : gold
+      c.fillRect(-23, -23, 46, 46)
+      c.fillStyle = ink
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.font = '900 33px "Barlow Condensed", sans-serif'
+      c.fillText('0' + (i + 1), 0, 1.3)
+      c.restore()
+    })
 
   if (data.search) {
     const { x, y } = project(data.search)
@@ -351,6 +443,21 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     const { x, y } = project(pursuer)
     disk(c, x, y, unit * 13, ink)
     disk(c, x, y, unit * 9, red)
+  }
+  if (data.block) {
+    const b = data.block,
+      p = project(b)
+    c.save()
+    c.translate(p.x, p.y)
+    c.rotate(angle - b.yaw)
+    c.scale(unit, unit)
+    c.fillStyle = ink
+    c.fillRect(-35, -12, 70, 24)
+    c.fillStyle = red
+    c.fillRect(b.side === 1 ? -31 : -11, -8, 42, 16)
+    c.fillStyle = cyan
+    c.fillRect(b.side === 1 ? 16 : -31, -8, 15, 16)
+    c.restore()
   }
 
   function pin(at: Point, tint: string, waypoint: boolean) {
@@ -386,7 +493,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     (!data.waypoint || Math.hypot(data.waypoint.x - data.goal.x, data.waypoint.z - data.goal.z) > 1)
   )
     pin(data.goal, gold, false)
-  if (data.waypoint) pin(data.waypoint, cyan, true)
+  if (data.waypoint && !(full && tracked)) pin(data.waypoint, color, true)
   if (!data.driving) mark(data.car, 'car', cream)
   if (!full) caption(c, half + sin * (half - 19), half - cos * (half - 19), 'N', 27, cream)
 

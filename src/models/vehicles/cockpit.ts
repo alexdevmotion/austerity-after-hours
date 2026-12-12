@@ -1,11 +1,13 @@
 import * as T from 'three'
 import { vehicles } from '../../fleet.ts'
 import { engineReading } from '../../audio/engines.ts'
-import { Lastun, Trabant, Logan, Volga, type Profile } from './profiles.ts'
+import { Lastun, Trabant, Logan, Volga, W124, Turbo, type Profile } from './profiles.ts'
 import { periodWheel, periodCluster, periodTrim } from './period-dashboard.ts'
+import { sportsWheel, sportsCluster, sportsTrim } from './sport-dashboard.ts'
+import { edge, sample } from './bodyPanels.ts'
 import { makeEnamel, weathering } from './enamel.ts'
 import { Coach, black, chrome, iron, tau, tube } from './fabrication.ts'
-import { dialAngle, dialScale, instruments } from './instruments.ts'
+import { dialAngle, dialScale, tachScale, instruments } from './instruments.ts'
 import { rainFilm, sweep } from './rain.ts'
 import { wingGlass } from './mirrors.ts'
 import { driverLegs } from './driver-legs.ts'
@@ -133,23 +135,33 @@ function trimCabin(f: Coach, p: Profile, print: ReturnType<typeof instruments>) 
   for (const s of [-1, 1]) {
     const bottom = s * (low - 0.024),
       top = s * (side - 0.023)
-    f.rod(
-      liner,
-      [bottom, base - 0.035, frontGlass + 0.004],
-      [top, eave - 0.003, header + 0.027],
-      0.026,
-      10,
-      0.041,
-      0.024
-    )
-    f.rod(
-      ink,
-      [bottom - s * 0.016, base - 0.034, frontGlass + 0.014],
-      [top - s * 0.016, eave - 0.01, header + 0.033],
-      0.009,
-      8,
-      0.025
-    )
+    if (p.fit) {
+      const jamb = (offset: number) =>
+        sample(8, (v) => {
+          const [x, y, z] = edge(p, s, frontGlass, header, v)
+          return [x - s * offset, y - 0.017, z + 0.028]
+        })
+      tube(f, liner, jamb(0.022), 0.033, 0.041, 10)
+      tube(f, ink, jamb(0.05), 0.008, 0.025)
+    } else {
+      f.rod(
+        liner,
+        [bottom, base - 0.035, frontGlass + 0.004],
+        [top, eave - 0.003, header + 0.027],
+        0.026,
+        10,
+        0.041,
+        0.024
+      )
+      f.rod(
+        ink,
+        [bottom - s * 0.016, base - 0.034, frontGlass + 0.014],
+        [top - s * 0.016, eave - 0.01, header + 0.033],
+        0.009,
+        8,
+        0.025
+      )
+    }
     f.rod(black, [top, eave - 0.026, header + 0.023], [top, eave - 0.026, back], 0.016, 8, 0.037)
     for (const v of [0.196, 0.844]) {
       const x = bottom * (1 - v) + v * top - s * 0.014
@@ -239,7 +251,8 @@ function wheel(p: Profile) {
     p.style === Trabant || p.style === Volga ? 0.0118 : p.style === Lastun ? 0.0132 : p.vintage ? 0.0158 : 0.0178
   rim(p.style === Trabant || p.style === Volga ? 0x191917 : p.vintage ? 0x27221d : 0x28282a, 0, tau, thick, 72)
   if (p.style >= Lastun) {
-    periodWheel(f, p.style)
+    if (p.fit) sportsWheel(f, p.style)
+    else periodWheel(f, p.style)
     return f.finalize()
   }
   if (custom) {
@@ -380,7 +393,11 @@ function needle(x: number, y: number, z: number, r: number, part: string) {
 function fascia(p: Profile, group: T.Group) {
   const f = new Trim(),
     print = instruments(p)
-  trimCabin(f, p, print)
+  // Follow the folded roof corners with the headliner, leaving the dials
+  // and rear-view mirror in their calibrated positions.
+  const liner = p.fit ? new Trim() : f
+  trimCabin(liner, p, print)
+  if (p.fit) f.include(p.press(liner.finalize()))
   driverLegs(f, p.style)
   const { seatX, seatY, seatZ } = p.size
   const x = -seatX,
@@ -427,7 +444,8 @@ function fascia(p: Profile, group: T.Group) {
   f.bezel(0x282626, 0, shelf - 0.148, z - 0.006, reach * 2 - 0.034, 0.102, 0.017, 0.024, 0.03)
   f.bezel(vinyl, 0, shelf, fire + 0.016, reach * 2 + 0.01, 0.058, depth - 0.018, 0.02, 0.054)
   f.bezel(trim, 0, shelf - 0.031, z + 0.003, reach * 2, 0.006, 0.009, 0.002, p.vintage ? 0.49 : 0.08)
-  if (period) periodCluster(f, p.style, x, y, z, vinyl)
+  if (p.fit) sportsCluster(f, p.style, x, y, z)
+  else if (period) periodCluster(f, p.style, x, y, z, vinyl)
   else {
     f.bezel(vinyl, x, y - 0.011, z - 0.127, 0.404, 0.18, 0.124, hood, 0.036)
     f.bezel(trim, x, y - 0.006, z - 0.007, 0.376, 0.158, 0.008, hood * 0.77, p.vintage ? 0.48 : 0.12)
@@ -468,8 +486,10 @@ function fascia(p: Profile, group: T.Group) {
     f.rod(linen, [a, b + r * 0.38, z + 0.062], [a, b + r * 0.87, z + 0.062], 0.0013, 4, 0.03)
   }
   const span = p.small || mini ? 0.091 : 0.105
-  if (period) periodTrim(f, print, p.style, reach, shelf, z)
-  if (!period || mini || trabi) for (const s of [-1, 1]) vent(s * (reach - 0.086), shelf - 0.036, 0.112, 0.057)
+  if (p.fit) sportsTrim(f, print, p.style, reach, shelf, z)
+  else if (period) periodTrim(f, print, p.style, reach, shelf, z)
+  if (p.fit || !period || mini || trabi)
+    for (const s of [-1, 1]) vent(s * (reach - 0.086), shelf - 0.036, 0.112, 0.057)
   if (p.club) {
     for (const s of [-1, 1]) {
       const a = x + s * 0.163
@@ -536,7 +556,8 @@ function fascia(p: Profile, group: T.Group) {
     for (let i = 0; i < 3; i++)
       f.bezel(i === 0 ? 0x883623 : iron, 0.1, top + 0.086 - 0.02 * i, z - 0.021, 0.019, 0.012, 0.007, 0.004, 0.053)
   }
-  const middle = p.vintage || p.small || p.pickup || volga
+  const middle = p.vintage || p.small || p.pickup || volga || p.style === W124
+  const centralTach = p.style === Turbo
   function dial(key: 'speed' | 'tach' | 'fuel', a: number, b: number, r: number) {
     const depth = z + 0.012
     if (mini) f.bezel(0x474744, a, b, z + 0.004, r * 2 + 0.008, r * 2 + 0.008, 0.01, 0.004, 0.094)
@@ -552,14 +573,20 @@ function fascia(p: Profile, group: T.Group) {
     group.add(hand)
     return hand
   }
-  const speed = dial('speed', x + (middle || trabi ? 0 : 0.061), y, trabi ? 0.065 : mini ? 0.05 : 0.055)!
+  const speed = dial(
+    'speed',
+    x + (centralTach ? 0.116 : middle || trabi ? 0 : 0.061),
+    y,
+    centralTach ? 0.043 : trabi ? 0.065 : mini ? 0.05 : 0.055
+  )!
   const rev = dial(
     'tach',
-    x - (trabi ? -0.128 : middle ? 0.109 : 0.061),
+    x - (centralTach ? 0 : trabi ? -0.128 : middle ? 0.109 : 0.061),
     y - (trabi ? 0.018 : 0),
-    trabi ? 0.038 : middle ? 0.042 : mini ? 0.05 : 0.052
+    centralTach ? 0.059 : trabi ? 0.038 : middle ? 0.042 : mini ? 0.05 : 0.052
   )!
-  if (middle) dial('fuel', x + 0.109, y, 0.042)
+  if (centralTach) dial('fuel', x - 0.116, y, 0.043)
+  else if (middle) dial('fuel', x + 0.109, y, 0.042)
   else if (!p.club && !trabi && !mini) {
     for (const s of [-1, 1]) {
       const a = x + s * 0.142
@@ -582,6 +609,7 @@ function fascia(p: Profile, group: T.Group) {
   dash.name = 'Dashboard'
   group.add(dash, print.finish())
   const maxKmh = dialScale(p)
+  const maxRpm = tachScale(p)
   let gear = 0
   return (velocity: number, load: number, activating: boolean) => {
     if (activating) {
@@ -591,7 +619,7 @@ function fascia(p: Profile, group: T.Group) {
     const reading = engineReading(p.style, velocity, load, gear)
     gear = reading.gear
     speed.rotation.z = dialAngle((Math.abs(velocity) * 3.6) / maxKmh)
-    rev.rotation.z = dialAngle(reading.rpm / 7000)
+    rev.rotation.z = dialAngle(reading.rpm / maxRpm)
   }
 }
 

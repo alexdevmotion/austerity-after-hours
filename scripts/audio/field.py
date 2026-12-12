@@ -1,13 +1,14 @@
 """Rebuild the mono field recording and instrument bank. Only needed when re-editing sound assets.
 
-Run with uv run scripts/audio/field.py /path/to/cache (FFmpeg with libmp3lame on PATH).
-The game itself just decodes the rendered MP3. All inputs are public, credited in public/audio/NOTICES.txt.
+Run with uv run scripts/audio/field.py /path/to/cache (Node and FFmpeg with libmp3lame on PATH).
+The game itself just decodes the rendered MP3. Original recordings are credited in public/audio/NOTICES.txt.
 """
 # /// script
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["numpy", "scipy", "soundfile", "piper-tts==1.9.1"]
 # ///
 
+import hashlib
 import json
 import math
 import subprocess
@@ -58,6 +59,48 @@ bulletins = {
     'municipal': 'Mașina primăriei se poate folosi și în interes de serviciu.',
     'lost': 'Proprietarul Lăstunului e rugat să ridice mașina de la obiecte pierdute.',
 }
+motor_pool = {
+    'sport': 'Celor înscriși pe listă pentru o Dacie Sport le urăm multă sănătate. O să aveți nevoie.',
+    'russian': 'O Ladă a luat curba de-a latul. Ministerul o declară drum drept.',
+    'french': 'Tovarășul cu mașina franțuzească și-a uitat motorul în portbagaj.',
+    'delegation': 'Atenție, trece delegația. Vă rugăm să simulați prosperitatea.',
+    'indicator': 'Semnalizarea e inclusă în prețul mașinii. Pentru cunoscători.',
+    'tractor': 'Mașina sport din import a fost trecută la tractoare. Altfel nu ne iese planul.',
+}
+intercepts = {
+    'left': 'Atenție, baraj! E liber pe stânga.',
+    'right': 'Atenție, baraj! E liber pe dreapta.',
+    'chase': 'Atenție, toate echipajele! Suspectul a depășit coloana oficială!',
+}
+pirate = {
+    'press': 'S-a pierdut o literă de plumb. Cine o găsește e rugat să nu formeze cuvinte.',
+    'power': 'Atenție, s-a dat lumină. Imediat ce aflăm cine, o oprim.',
+    'video': 'Filmul a fost dublat de un singur om. Ancheta e condusă de șase.',
+    'taxi': 'Atenție, toate mașinile! Un taximetrist a dat restul. Repet, a dat restul.',
+    'rally': 'Ați terminat cursa înainte de termen. La anul alergați de două ori.',
+    'balcony': 'Aici Radio Optzeci și nouă virgulă nouă. Emitem de pe balcon. Cât ține prelungitorul.',
+    'digits': 'Mesaj pentru Ilie. Unu, nouă, opt, nouă. N-au schimbat codul de la scară.',
+    'orbit': 'Stația orbitală transmite. Se vede coada de la alimentară. Vreți să vă ținem loc?',
+    'future': 'Zero. Doi. Unu. La scara trei se dă viitorul. Aduceți borcane.',
+    'jammer': 'Pentru tovarășul de la bruiaj. Aveți microfonul deschis. Cântați frumos.',
+    'moon': 'Zborul spre Lună se anulează. Administratorul a plecat cu ștampila.',
+    'lift': 'Am prins un semnal din anul trei mii. Tot nu merge liftul.',
+    'wedding': 'Ilie, nu șterge caseta! După generic e nunta administratorului.',
+}
+
+# The text the player reads is the dubbing script. Capitalised shop names
+# are spoken as words. A changed line gets a new cached take automatically.
+transcripts = json.loads(subprocess.check_output([
+    'node', '--experimental-transform-types', '--input-type=module', '-e',
+    "import {tapes,coda} from './src/plan/districts.ts';"
+    "console.log(JSON.stringify(Object.fromEntries([...tapes,coda].map(t=>['vhs'+t.n,t.transcript]))))",
+], cwd=repo))
+archive = {key: line.replace('APROZAR', 'Aprozar').replace('AFI', 'Afi') for key, line in transcripts.items()}
+
+
+def voice_path(key):
+    digest = '-' + hashlib.sha256(archive[key].encode()).hexdigest()[:10] if key in archive else ''
+    return cache / f'{key}{digest}.wav'
 
 
 def pa(lines):
@@ -67,12 +110,12 @@ def pa(lines):
     source(name + '.json', url + name + '.json')
     model = PiperVoice.load(source(name, url + name))
     for key, text in lines.items():
-        with wave.open(str(cache / f'{key}.wav'), 'wb') as wav:
+        with wave.open(str(voice_path(key)), 'wb') as wav:
             model.synthesize_wav(text, wav, SynthesisConfig(
-                length_scale=1.04 if key in addresses else .99,
+                length_scale=.96 if key in intercepts else 1.04 if key in addresses else .99,
                 noise_scale=.53 if key == 'pa4' else .42,
                 noise_w_scale=.26 if key == 'pa4' else .29,
-                sentence_silence=.15 if key in addresses else .27))
+                sentence_silence=.08 if key in intercepts else .15 if key in addresses else .27))
 
 
 def load(path):
@@ -90,7 +133,7 @@ audio = [np.zeros(round(rate * .15))]
 audio[0][round(.05 * rate)] = .98  # timing reference for decoders with different delay compensation
 
 
-def add(name, x, hp=40, loop=0, fade=.055):
+def add(name, x, hp=40, loop=0, fade=.055, speech=False):
     x = filt(x, hp)
     if loop:
         n = round(rate * loop)
@@ -102,8 +145,14 @@ def add(name, x, hp=40, loop=0, fade=.055):
         end = round(fade * rate)
         x[-end:] *= np.linspace(1, 0, end)
     x = .92 * np.tanh(x * 1.28 / np.max(abs(x)))
+    # These voice takes are already band-limited. Store at 16 kHz in the
+    # 32 kHz bank and play at half speed, keeping cues and loops full-rate.
+    if speech:
+        x = signal.resample_poly(x, 1, 2)
     pad = round(rate * .06)
     index[name] = [(sum(map(len, audio)) + pad) / rate, len(x) / rate]
+    if speech:
+        index[name].append(.5)
     audio.append(np.pad(x, pad, 'wrap' if loop else 'constant'))
 
 
@@ -170,10 +219,11 @@ def loudspeaker(key):
     x += .24 * filt(x, [1210, 1670], 'bandpass')
     x = np.pad(x, (0, round(rate * .38)))
     x += .13 * np.roll(x, round(rate * .091)) + .06 * np.roll(x, round(rate * .167))
-    add(key, x, 167)
+    add(key, x, 167, speech=key in motor_pool)
 
 
-missing = {key: text for key, text in (addresses | bulletins).items() if not (cache / f'{key}.wav').exists()}
+scripts = addresses | bulletins | motor_pool | intercepts | pirate | archive
+missing = {key: text for key, text in scripts.items() if not voice_path(key).exists()}
 if missing:
     pa(missing)
 for key in addresses:
@@ -251,8 +301,104 @@ take('loganIntake', '401555_5820033-hq', .39, 2.45, 70, .29, 67.04, presence=2.3
 take('volgaLow', '401556_5820033-hq', .3, 1.99, 34, .27, 49.28, presence=.62, body=1.84, lp=2600)
 take('aroPull', '680686_14164674-hq', 34.21, 36.35, 44, .23, 24.96, presence=1.78, body=.7)
 
+for key in motor_pool:
+    loudspeaker(key)
+for key in intercepts:
+    x = load(cache / f'{key}.wav')
+    # Trim the lead-in to let the direction beat the driver to the junction.
+    x = x[max(0, np.flatnonzero(abs(x) > np.max(abs(x)) * .05)[0] - 290):]
+    add(key, np.tanh(3.2 * filt(x, [280, 4150], 'bandpass')), 190, speech=True)
+for key in pirate:
+    # The bootleg is one generation down from a domestic cassette recorder.
+    # A warped capstan adds slow pitch drift. Print-through trails each line.
+    x = load(cache / f'{key}.wav')
+    p = np.arange(len(x))
+    t = p / rate
+    drift = .00135 * np.sin(2 * np.pi * .78 * t) + .000073 * np.sin(2 * np.pi * 8.3 * t)
+    x = np.interp(p + drift * rate, p, x)
+    x = np.tanh(2.45 * filt(x, [115, 5650], 'bandpass'))
+    x = np.pad(x, (0, round(rate * .22)))
+    x += .09 * np.roll(x, round(rate * .146))
+    add(key, x, 105, speech=True)
+
+
+def performance(key, hz, accents, pipe_hz, bark, mic):
+    """Pitch-coherent exhaust, induction and valve noise over a real intake bed."""
+    rng = np.random.default_rng(hz)
+    overlap = .19
+    cycles = len(accents) * round(1.33 * hz / len(accents))
+    t = np.arange(round(rate * (cycles / hz + overlap))) / rate
+    drift = (.035 if hz < 50 else .015) * np.sin(2 * np.pi * 3.2 * t)
+    phase = hz * t + drift + .009 * np.sin(2 * np.pi * 9.3 * t)
+    n = np.floor(phase).astype(int)
+    p = phase - n
+    s = p / hz
+    pressure = np.take(accents, n % len(accents)) * rng.uniform(.87, 1, n.max() + 1)[n]
+    envelope = pressure * (1 - np.exp(-4600 * s)) * (1 - p ** 3)
+    # A bass pulse and a brighter set of pipe modes. Uneven accents give
+    # the V8 its off-beat burble and the flat six its alternating banks.
+    core = np.sin(2 * np.pi * (pipe_hz * s + .25 * (1 - np.exp(-800 * s))))
+    rasp = np.sin(2 * np.pi * pipe_hz * 4.7 * s)
+    hiss = filt(rng.normal(size=len(t)), [690, 3720], 'bandpass')
+    exhaust = envelope * (core * np.exp(-102 * s) + bark * (.55 * rasp + hiss) * np.exp(-265 * s))
+    exhaust = filt(exhaust, hz * .37)
+    # Short reflection from the opposite bank and the exhaust collector.
+    delay = round(rate * (.0049 if len(accents) == 8 else .0031 if len(accents) == 6 else .0012))
+    exhaust += .38 * np.roll(exhaust, delay)
+    intake = load(cache / f'{mic}.mp3')
+    start = round(rate * .21)
+    intake = filt(intake[start:start + len(t)], [175, 2600 + 1450 * bark], 'bandpass')
+    intake *= .68 + .32 * np.cos(2 * np.pi * (p - .23))
+    body = exhaust / np.std(exhaust) + (.59 + .25 * bark) * intake / np.std(intake)
+    add(key, np.tanh(body * .45), min(65, hz * .51), loop=overlap)
+
+
+four = [1, .84, .93, .78]
+six = [1, .64, .89, .69, .98, .62]
+eight = [1, .48, .82, 1, .42, .96, .55, .51]
+for name, hz, accents, pipe, grit, mic in [
+    ('sportPull', 91, four, 164, .65, 401555), ('sportRun', 164, four, 209, .77, 401551),
+    ('vftsPull', 76, four, 127, 1.08, 401556), ('vftsRun', 159, four, 159, 1.27, 401551),
+    ('turboRun', 154, four, 201, .39, 401555),
+    ('v8Idle', 48, eight, 81, .35, 401552), ('v8Pull', 113, eight, 101, .47, 401556),
+    ('v8Run', 230, eight, 134, .44, 401555),
+    ('m3Pull', 98, four, 198, .83, 401555), ('m3Run', 165, four, 261, .71, 401551),
+    ('flatIdle', 43, six, 131, .77, 401552), ('flatPull', 115, six, 162, .61, 401555),
+    ('flatRun', 194, six, 188, .48, 401551),
+]:
+    performance(name, hz, accents, pipe, grit, mic)
+
+
+# A pitched compressor whistle under load, then a short falling flutter
+# on lift-off. Both are dry so the engine compartment can filter them live.
+rng = np.random.default_rng(899)
+t = np.arange(round(1.38 * rate)) / rate
+air = filt(rng.normal(size=len(t)), [1240, 3820], 'bandpass')
+tone = np.sin(2 * np.pi * (1480 * t + .37 * np.sin(2 * np.pi * 3.5 * t)))
+add('spool', air + .27 * tone, 710, loop=.18)
+t = np.arange(round(.57 * rate)) / rate
+hiss = filt(rng.normal(size=len(t)), [880, 4760], 'bandpass')
+flutter = .66 + .34 * np.cos(2 * np.pi * (15.7 * t - 10.1 * t ** 2))
+valve = np.sin(2 * np.pi * (1620 * t - 1040 * t ** 2))
+add('flutter', (hiss + .09 * valve) * flutter * np.exp(-6.3 * t), 540)
+
+for i, key in enumerate(archive):
+    # One narrator dubs the whole set on a worn VCR. Slowly drifting tape
+    # speed, a mains harmonic and narrow leader hiss identify each copy.
+    x = load(voice_path(key))
+    x = np.pad(x, (round(rate * .14), round(rate * .26)))
+    p = np.arange(len(x))
+    t = p / rate
+    drift = .0013 * np.sin(2 * np.pi * (.63 + i * .04) * t) + .000055 * np.sin(2 * np.pi * 9.84 * t)
+    x = np.tanh(2.62 * filt(np.interp(p + drift * rate, p, x), [111, 4890], 'bandpass'))
+    x += .015 * np.sin(2 * np.pi * 100 * t)
+    hiss = filt(rng.normal(size=len(t)), [2570, 5750], 'bandpass')
+    x += (.013 + .136 * np.exp(-t * 13) + .068 * np.exp((t - t[-1]) * 12)) * hiss
+    add(key, x, 87, speech=True)
+
 out = repo / 'src' / 'audio'
-(out / 'bulletins.json').write_text(json.dumps(bulletins, ensure_ascii=False, indent=2) + '\n')
+(out / 'bulletins.json').write_text(json.dumps(bulletins | motor_pool, ensure_ascii=False, indent=2) + '\n')
+(out / 'airwaves.json').write_text(json.dumps(intercepts | pirate, ensure_ascii=False, indent=2) + '\n')
 (out / 'field.json').write_text(json.dumps(index, indent=2) + '\n')
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1',
                 '-i', '-', '-codec:a', 'libmp3lame', '-b:a', '112k', str(out / 'field.mp3')],

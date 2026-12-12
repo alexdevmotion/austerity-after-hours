@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Physics } from '../src/physics.ts'
 import { Dispatch } from '../src/streets/dispatch.ts'
 import { Traffic } from '../src/streets/traffic.ts'
-import { distance } from '../src/world.ts'
+import { angle, distance, forward, local } from '../src/world.ts'
 
 const dt = 1 / 60
 
@@ -87,5 +87,182 @@ test('A two-star patrol stops behind a stationary vehicle to detain the driver w
     }
     assert.ok(pressure > 0.68 && unit.speed < 0.12, 'missing pressure on style ' + style)
     assert.ok(distance(unit, car) > (unit.d + car.d) * 0.5 + 0.6)
+  }
+})
+
+function response(yaw = 0, right = 2) {
+  const space = new Physics()
+  const traffic = new Traffic(space)
+  for (const t of traffic.trams) t.actor.active = false
+  const origin = { x: 0, z: 0, yaw }
+  const car = space.actor('car', { ...local(origin, right, 0), yaw }, 0, 7)
+  const lead = traffic.patrols.find((a) => a.kind === 'car')
+  lead.reset({ ...local(origin, right, 25), yaw })
+  const d = traffic.dispatch
+  d.units.push(lead)
+  const reserves = d.reserves.cars
+  const v = forward(yaw, 25)
+  for (const a of [lead, car]) a.body.setLinearVelocity({ x: v.x, y: v.z })
+  let time = 0
+  const slips = []
+  function run(stars, frames) {
+    let impact = false
+    for (let i = 0; i < frames; i++) {
+      d.update(car, stars, dt, (time += dt))
+      if (d.slipped) slips.push(time)
+      for (const a of reserves) d.reserves.cover(a, dt)
+      const hits = space.step(dt)
+      impact ||= hits.some(
+        ({ a, b }) => (a === car && reserves.includes(b)) || (b === car && reserves.includes(a))
+      )
+    }
+    return impact
+  }
+  return { space, traffic, car, lead, d, reserves, run, slips }
+}
+
+test('A marked cross-street pair drives into position, keeps a truck-width exit and blocks the other side', () => {
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const right = yaw > 0 ? -2.6 : 2.6
+    const { car, space, d, reserves, run, slips } = response(yaw, right)
+    run(5, 159)
+    assert(!d.intercept && reserves.every((a) => !a.active))
+    run(5, 19)
+    const gate = d.intercept
+    assert.ok(gate && gate.started > 2.8 && Math.abs(angle(gate.yaw - yaw)) < 0.001)
+    assert.equal(gate.side, -Math.sign(right))
+    assert.ok(reserves.every((a) => d.units.includes(a) && distance(a, car) > 160))
+    const start = reserves.map((a) => ({ x: a.x, z: a.z }))
+    run(5, 240)
+    for (const [i, a] of reserves.entries()) {
+      assert.ok(distance(a, start[i]) > 25 && a.speed < 0.2 && distance(a, gate) < 6)
+    }
+    assert.ok(space.fits(local(gate, gate.side * 4.9, 0), 3.6, 16, yaw, false, 0))
+    assert.ok(!space.fits(local(gate, right, 0), 1.5, 16, yaw, false, 0))
+    assert.ok(run(5, 350), 'a car ignoring the sign passed through the checkpoint')
+    assert.equal(slips.length, 0)
+  }
+})
+
+test('A clean pass earns one break in pursuit. A hard hit in the gap cancels it', () => {
+  for (const damage of [0, 0.1, 20]) {
+    const { car, lead, d, slips, run } = response()
+    run(5, 188)
+    assert.equal(d.intercept.side, -1)
+    lead.active = false
+    // Take 3.5 s to move across to the left-hand exit. The new patrol
+    // has to see us itself after we shake the original tail.
+    car.body.setLinearVelocity({ x: -2, y: -25 })
+    run(5, 210)
+    car.body.setLinearVelocity({ x: 0, y: -25 })
+    assert.ok(d.searching)
+    run(5, 320)
+    assert.ok(!d.searching && d.intercept && car.z < -298 && car.z > -301)
+    car.hp -= damage
+    assert.equal(run(5, 88), false)
+    assert.equal(d.intercept, null)
+    assert.equal(slips.length, damage < 1 ? 1 : 0)
+    assert.equal(d.slipped, false)
+  }
+})
+
+test('A visible turn releases the reserves into the pursuit. They cannot warp to a second roadblock.', () => {
+  const { car, d, reserves, run } = response()
+  run(4, 195)
+  assert.ok(d.intercept)
+  car.body.setLinearVelocity({ x: 23, y: 0 })
+  run(4, 45)
+  assert.equal(d.intercept, null)
+  assert.ok(reserves.every((a) => a.active && d.units.includes(a)))
+  run(5, 215)
+  assert.equal(d.intercept, null)
+  run(0, 1)
+  assert.equal(d.reserves.deployed, false)
+  assert.equal(d.units.length, 0)
+})
+
+test('No ambush at low alert, after a blind report, over tracks, at a dead end or on a blocked approach', () => {
+  for (const condition of ['low', 'blind', 'tram', 'edge', 'blocked']) {
+    const { space, d, car, lead, reserves, run } = response()
+    if (condition === 'blind') lead.active = false
+    if (condition === 'edge') {
+      car.place({ x: 2, z: -100, yaw: 0 })
+      lead.place({ x: 2, z: -75, yaw: 0 })
+      for (const a of [car, lead]) a.body.setLinearVelocity({ x: 0, y: -25 })
+    }
+    if (condition === 'tram') {
+      car.place({ x: 0, z: 102, yaw: -Math.PI / 2 })
+      lead.place({ x: -25, z: 102, yaw: -Math.PI / 2 })
+      for (const a of [car, lead]) a.body.setLinearVelocity({ x: 25, y: 0 })
+    }
+    if (condition === 'blocked')
+      for (const side of [-1, 1]) space.wall({ x: side * 16, z: -300, w: 1.5, d: 13, height: 4 })
+    run(condition === 'low' ? 3 : 5, 235)
+    assert.ok(!d.intercept && reserves.every((a) => !a.active), condition)
+  }
+})
+
+test('A fast tail closes a moving gap, makes contact, then drops back instead of pushing indefinitely', () => {
+  const { space, d, traffic, car, lead } = response()
+  car.place({ x: 2.35, z: -22, yaw: 0 })
+  car.body.setLinearVelocity({ x: 0, y: -22 })
+  lead.reset({ x: 2.35, z: 22, yaw: 0 })
+  let peak = 0,
+    contact = false,
+    breakaway = 0
+  for (let i = 0; i < 635; i++) {
+    d.update(car, 5, dt, i * dt)
+    traffic.chase(lead, car, 5, dt, i * dt, assert.fail, 0)
+    const hits = space.step(dt)
+    peak = Math.max(peak, lead.speed)
+    contact ||= hits.some(({ a, b }) => (a === car && b === lead) || (a === lead && b === car))
+    if (contact) breakaway = Math.max(breakaway, distance(lead, car))
+  }
+  assert.ok(peak > 35 && peak < 40 && contact && breakaway > 22)
+})
+
+test('Inspectors split around a visible runner at high alert, and a sprint still beats a foot pursuit', () => {
+  const space = new Physics()
+  const traffic = new Traffic(space)
+  const hero = space.actor('hero', { x: 0, z: 0, yaw: 0 })
+  const officers = traffic.patrols.slice(0, 3)
+  officers.forEach((unit, i) => unit.reset({ x: [0, 2, -2][i], z: 14, yaw: 0 }))
+  const d = traffic.dispatch
+  d.units.push(...officers)
+  for (let i = 0; i < 90; i++) {
+    hero.walk(0, 7.4, dt)
+    d.update(hero, 5, dt, i * dt)
+    officers.forEach((a, slot) => traffic.chase(a, hero, 5, dt, i * dt, assert.fail, slot))
+    space.step(dt)
+  }
+  const [first, right, left] = officers.map((a, i) => d.onFoot(a, hero, i, distance(a, hero)))
+  assert.equal(first, hero)
+  assert.ok(right.x > 1 && left.x < -1 && left.z < hero.z && right.z < hero.z)
+  assert.ok(officers[1].x > hero.x && officers[2].x < hero.x)
+  assert.ok(officers.every((a) => distance(a, hero) > 14 && a.speed > 5.1 && a.speed < hero.speed))
+  d.update(hero, 2, dt, 1.6)
+  assert.equal(d.onFoot(officers[1], hero, 1, 18), hero)
+})
+
+test('Cruisers reverse away from a jam and can steer past a stopped car without moving it', () => {
+  for (const jammed of [true, false]) {
+    const { space, traffic, car, lead: unit } = response()
+    unit.reset({ x: 2.35, z: 22, yaw: 0 })
+    car.place({ x: 2.35, z: -22, yaw: 0 })
+    const obstacle = jammed
+      ? space.wall({ x: 2.35, z: 19.2, w: 2.5, d: 1, height: 1.55 })
+      : space.actor('car', { x: 2.35, z: 6, yaw: 0 }, 0, 8)
+    const spotter = space.actor('inspector', { x: -1.3, z: -16, yaw: 0 })
+    traffic.dispatch.units.push(spotter)
+    let reverse = false
+    for (let i = 0; i < 390; i++) {
+      traffic.dispatch.update(car, 5, dt, i * dt)
+      traffic.chase(unit, car, 5, dt, i * dt, assert.fail, 0)
+      space.step(dt)
+      reverse ||= unit.longitudinal < -2
+    }
+    assert.ok(distance(unit, car) < 7)
+    if (jammed) assert.ok(reverse)
+    else assert.ok(distance(obstacle, { x: 2.35, z: 6 }) < 0.04)
   }
 })

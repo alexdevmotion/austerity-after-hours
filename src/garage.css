@@ -85,13 +85,47 @@
 }
 #inventory h2 {
   margin-top: 0.065em;
-  margin-bottom: 2.45vh;
+  margin-bottom: 1.15vh;
+}
+#fastFleet {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.83em;
+  width: 100%;
+  margin-bottom: 0.98vh;
+  padding: 0.42em 0.69em 0.51em;
+  border-bottom: 1px solid #fff3;
+  color: var(--gold);
+  font:
+    800 0.83em/1.1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+#fastFleet strong {
+  font-weight: inherit;
+}
+#fastFleet span {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--cream);
+}
+#fastFleet:is(:hover, :focus-visible) {
+  background: #ffdea119;
+}
+#fastFleet kbd {
+  font-size: 0.94em;
 }
 #lineup {
   width: 100%;
   overflow: auto;
   margin-bottom: 1.32vh;
   overscroll-behavior: contain;
+  min-height: 0;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #b3b0a7 transparent;
 }
@@ -105,6 +139,8 @@
   font: 700 1.18em/1 var(--big);
   letter-spacing: 0.02em;
   color: #e4e6d9;
+  text-align: left;
+  white-space: nowrap;
 }
 #lineup button span {
   font:
@@ -204,6 +240,9 @@
   font-size: 3.85em;
   margin: 0.093em 0 0.28em;
 }
+#spec h2.long-name {
+  font-size: 3.06em;
+}
 #logbook {
   position: absolute;
   top: calc(100% + 0.76em);
@@ -282,7 +321,7 @@
   font-size: 0.85em;
   margin-top: 0.7em;
 }
-@media (max-aspect-ratio: 4/3) {
+@media (max-aspect-ratio: 4/3), (max-width: 930px) {
   #showroom {
     --margin: 3.8vw;
     --list: 24vw;
@@ -310,13 +349,34 @@
   }
   #spec,
   #driveChoice {
-    font-size: clamp(9px, 2.45vh, 12px);
+    font-size: min(1.32vw, clamp(9px, 2.45vh, 12px));
   }
   #logbook {
     display: none;
   }
   #lineup button {
     font-size: 13px;
+  }
+  #fastFleet {
+    font-size: max(8px, 1.78vh);
+  }
+}
+@media (max-width: 800px), (max-aspect-ratio: 1) {
+  #lineup button {
+    font-size: clamp(12px, 1.77vw, 14px);
+    white-space: normal;
+    min-height: 2.3em;
+    padding-left: 0.38em;
+  }
+  #lineup button span {
+    margin-right: 0.95em;
+    flex-shrink: 0;
+  }
+  #lineup button[aria-pressed='true']:after {
+    flex-shrink: 0;
+  }
+  #fastFleet {
+    font-size: clamp(7px, 1.16vw, 9.5px);
   }
 }
 @media (max-aspect-ratio: 1) {
@@ -349,19 +409,21 @@
     height: 2.84vh;
     font-size: clamp(12px, 2.77vw, 18px);
   }
-  #lineup button span {
-    margin-right: 1.1em;
+  #fastFleet {
+    font-size: clamp(7px, 1.87vw, 14px);
+  }
+  #spec h2 {
+    max-width: 50vw;
   }
   #spec {
     top: 47%;
     bottom: auto;
     left: 46vw;
-    font-size: 2.05vw;
+    font-size: min(2.05vw, 1.77vh);
   }
   #specs {
-    flex-direction: column;
     gap: 1em;
-    font-size: 1.3em;
+    font-size: 1.16em;
   }
   #logbook {
     display: none;
@@ -372,6 +434,12 @@
   }
   #driveChoice {
     bottom: 6vh;
-    font-size: 2.65vw;
+    font-size: min(2.65vw, 2.4vh);
+  }
+}
+@media (max-aspect-ratio: 2/3) {
+  #specs {
+    flex-direction: column;
+    font-size: 1.3em;
   }
 }

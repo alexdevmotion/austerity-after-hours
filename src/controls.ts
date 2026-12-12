@@ -1,5 +1,7 @@
 import type { Game } from './game.ts'
 import { clamp, pos, street } from './world.ts'
+import { mapJob } from './cartography.ts'
+import { tapes } from './plan/districts.ts'
 
 // Some embedded browsers send an empty physical code for held keys.
 export function controlCode(e: KeyboardEvent) {
@@ -36,7 +38,7 @@ export function bindControls(game: Game) {
     if (pending === undefined || locked()) return
     clearTimeout(pending)
     pending = undefined
-    if (game.paused || game.hud.map) return
+    if (game.paused || game.hud.map || game.sim.plan.panel) return
     game.sim.notice('Mouse lock unavailable  /  Drag to look, J to attack', 4)
     game.sim.dragMode = true
   }
@@ -48,9 +50,9 @@ export function bindControls(game: Game) {
       clearTimeout(pending)
       pending = undefined
       drag = false
-      if (game.paused || game.hud.map) release()
+      if (game.paused || game.hud.map || game.sim.plan.panel) release()
       else game.sim.dragMode = false
-    } else if (wasLocked && !game.paused && !game.hud.map) {
+    } else if (wasLocked && !game.paused && !game.hud.map && !game.sim.plan.panel) {
       clear()
       if (game.photo) game.togglePhoto()
       else if (game.sim.tuning >= 0) game.sim.tuning = -1
@@ -59,8 +61,9 @@ export function bindControls(game: Game) {
   })
   node.addEventListener('contextmenu', (e) => e.preventDefault())
   node.addEventListener('mousedown', (e) => {
-    if (game.paused || game.hud.map) return
+    if (game.paused || game.hud.map || game.sim.plan.panel) return
     if (game.establishing > 0) game.endIntro()
+    if (game.sim.plan.cinema.watching) return
     if (game.sim.winEnd > game.sim.time) game.skipCredits()
     if (!locked() && !game.sim.dragMode && typeof node.requestPointerLock === 'function') {
       // Some embedded browsers neither capture nor raise an error. Keep the first drag usable,
@@ -97,7 +100,8 @@ export function bindControls(game: Game) {
     if (e.button === 2) game.sim.action.holdAim = false
   })
   document.addEventListener('mousemove', (e) => {
-    if ((!locked() && !drag) || game.paused || game.hud.map || game.establishing > 0) return
+    if (game.sim.plan.cinema.watching) return
+    if ((!locked() && !drag) || game.paused || game.hud.map || game.sim.plan.panel || game.establishing > 0) return
     const g = game.sim
     const sensitivity = game.sensitivity * (g.action.aiming ? 0.00165 : 0.0031)
     g.viewYaw -= e.movementX * sensitivity
@@ -107,31 +111,66 @@ export function bindControls(game: Game) {
   node.addEventListener('wheel', (e) => {
     if (game.photo) game.zoom = clamp(game.zoom + e.deltaY * 0.004, 0.44, 5)
   })
-  function trackFile() {
+  function toggleMap() {
     const g = game.sim
-    if (!game.hud.map || g.raceIndex >= 0 || g.state.file === 3 || g.state.upstairs) return
-    g.trackFile = !g.trackFile
-    g.waypoint = null
+    game.hud.map = !game.hud.map
+    if (!game.hud.map) {
+      game.hud.book?.close()
+      game.audio.endTape?.()
+    }
+    release()
+    game.drawHud()
+    game.audio.update(0, g.time, 0, false, false, 0, false, game.hud.map)
+  }
+  function mapCommand(cmd: string) {
+    if (!game.hud.map) return
+    if (cmd === 'back') {
+      toggleMap()
+      return
+    }
+    const g = game.sim
+    game.hud.book.choose(g, cmd)
+    const t = tapes.find((t) => t.id === cmd)
+    if (t && g.plan.archive.done.has(t.id)) game.audio.activity('tape', t.n, true)
+    else {
+      game.audio.endTape()
+      game.audio.cue('ping')
+    }
     game.drawHud()
   }
-  document.querySelector('#filePin')!.addEventListener('click', trackFile)
+  document.querySelector('#map')!.addEventListener('click', (event) => {
+    const cmd = (event.target as HTMLElement).closest<HTMLElement>('[data-map]')?.dataset.map
+    if (cmd) mapCommand(cmd)
+  })
+  document.querySelector('#workbench')!.addEventListener('click', (event) => {
+    if (game.paused || !game.sim.plan.panel) return
+    const node = (event.target as HTMLElement).closest<HTMLElement>('button')
+    if (!node) return
+    const plan = game.sim.plan
+    if (node.dataset.dial) plan.rotate(Number(node.dataset.dial))
+    else if (node.dataset.key) plan.key(node.dataset.key)
+    if (!plan.panel) game.audio.endTape()
+    game.drawHud()
+  })
   map.onclick = (e) => {
-    const r = map.getBoundingClientRect()
-    if (game.sim.raceIndex >= 0) return
-    game.sim.trackFile = false
-    game.sim.waypoint = street(
-      pos(
-        clamp(((e.clientX - r.left) / r.width) * 900 - 450, -400, 400),
-        clamp(((e.clientY - r.top) / r.height) * 900 - 450, -400, 400)
-      )
-    )
+    const rect = map.getBoundingClientRect()
+    const g = game.sim
+    const x = (e.clientX - rect.left) / rect.width,
+      y = (e.clientY - rect.top) / rect.height
+    const id = mapJob(map, x, y)
+    if (id) {
+      mapCommand(id)
+      return
+    }
+    if (g.raceIndex >= 0 || g.plan.ride || g.plan.restricted) return
+    g.plan.track(null)
+    g.waypoint = street(pos(clamp(x * 900 - 450, -400, 400), clamp(y * 900 - 450, -400, 400)))
     game.audio.cue('ping')
     game.drawHud()
   }
   map.oncontextmenu = (e) => {
     e.preventDefault()
-    game.sim.trackFile = false
-    game.sim.waypoint = null
+    game.sim.plan.track(null)
     game.drawHud()
   }
   window.addEventListener('blur', clear)
@@ -159,19 +198,51 @@ export function bindControls(game: Game) {
         game.keys.add(k)
       return
     }
+    const cinema = g.plan.cinema
+    if (cinema.watching && !game.hud.map) {
+      if (k === 'KeyX' || k === 'Escape') {
+        cinema.leave()
+        clear()
+      } else if (k === 'KeyM') {
+        cinema.leave()
+        toggleMap()
+      } else if (cinema.tuning) {
+        if (k === 'ArrowLeft' || k === 'KeyA') cinema.adjust(-1)
+        if (k === 'ArrowRight' || k === 'KeyD') cinema.adjust(1)
+      } else if (k === 'KeyE') cinema.interact()
+      else if (['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) {
+        cinema.leave()
+        game.keys.add(k)
+      }
+      return
+    }
+    if (g.plan.panel) {
+      e.preventDefault()
+      g.plan.key(k)
+      if (!g.plan.panel) {
+        game.audio.endTape()
+        clear()
+      }
+      game.drawHud()
+      return
+    }
     if (k === 'Escape' && g.tuning >= 0) {
       g.tuning = -1
       return
     }
     if ((k === 'KeyM' || (k === 'Escape' && game.hud.map)) && !game.photo && g.tuning < 0) {
-      game.hud.map = !game.hud.map
-      release()
-      game.drawHud()
-      game.audio.update(0, g.time, 0, false, false, 0, false, game.hud.map)
+      toggleMap()
       return
     }
     if (game.hud.map) {
-      if (k === 'KeyG') trackFile()
+      if (game.hud.book?.key(g, k)) {
+        e.preventDefault()
+        const n = Number(k.replace(/^(Digit|Numpad)/, ''))
+        if (game.hud.book.page === 'tapes' && n && g.plan.archive.done.has(tapes[n - 1]?.id))
+          game.audio.activity('tape', n, true)
+        else game.audio.endTape()
+        game.drawHud()
+      }
       return
     }
     if ((k === 'KeyP' || (k === 'Escape' && game.photo)) && g.tuning < 0) {
@@ -193,6 +264,11 @@ export function bindControls(game: Game) {
     }
     if (k === 'KeyE') {
       g.interact()
+      if (g.plan.cinema.watching) clear()
+      if (g.plan.panel) {
+        release()
+        game.drawHud()
+      }
       return
     }
     if (g.tuning >= 0) return
@@ -203,7 +279,20 @@ export function bindControls(game: Game) {
       if (g.state.driving) g.notice(game.audio.radio())
       else g.action.charge()
     }
-    if (k === 'KeyH' && g.state.driving) game.audio.cue('horn', g.state.style)
+    if (k === 'KeyH' && g.state.driving) {
+      game.audio.cue('horn', g.state.style)
+      g.plan.horn()
+    }
+    if (k === 'KeyX') {
+      if (g.plan.ride) g.plan.cancel('Run cancelled')
+      else if (g.raceIndex >= 0) g.cancelRace()
+      else if (g.pin) g.plan.track(null)
+    }
+    if (k === 'KeyU' && !g.state.driving && g.plan.archive.radio) g.notice(game.audio.radio(true))
+    if (k === 'KeyY' && g.plan.archive.done.has('viteza')) {
+      g.plan.vhs = !g.plan.vhs
+      g.notice(g.plan.vhs ? 'REC   /   VHS-C' : 'Live feed', 1.25)
+    }
     if (k === 'KeyQ') g.action.toggle()
     if (k === 'KeyV') g.action.attack(true)
     if (k === 'KeyJ') {

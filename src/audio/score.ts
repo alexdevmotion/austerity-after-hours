@@ -1,15 +1,14 @@
 import { Field, hz, variation, type Clip } from './field.ts'
 
 /** One clock for drums and pitched voices. Durations in the patterns are sixteenth notes. */
-type Voice = 'keys' | 'pad' | 'bass' | 'pluck' | 'reed' | 'trem' | 'spic' | 'fiddle' | 'bow' | 'steel'
+type Voice = 'keys' | 'pad' | 'bass' | 'pluck' | 'reed' | 'trem' | 'spic' | 'fiddle' | 'bow' | 'steel' | 'pulse'
 interface Band {
   play(voice: Voice, at: number, midi: number, seconds: number, level: number, pan?: number): void
   drum(type: 'kick' | 'snare' | 'hat', at: number, level: number): void
 }
 
-export const stations = ['Ce Ne Enervează', 'Nocturna 94.7', 'Radio oprit']
-export type Mix = 'city' | 'avenue' | 'nocturne' | 'hora' | 'silent'
-const bpm = { city: 72, avenue: 108, nocturne: 84, hora: 138 }
+export type Mix = 'city' | 'avenue' | 'nocturne' | 'hora' | 'silent' | 'pirate'
+const bpm = { city: 72, avenue: 108, nocturne: 84, hora: 138, pirate: 120 }
 
 // Root, then the upper voicing. The shared notes stay put as the bass moves.
 const avenue = [
@@ -123,6 +122,26 @@ function radio(
 ) {
   const chord = (night ? nocturne : avenue)[bar]
   const [root, a, b, c, d] = chord
+  // Keep the station's key and clock through a pursuit. A double-time
+  // rhythm section takes over until the patrols lose sight of the car.
+  if (heat >= 4) {
+    if (!step) {
+      band.play('trem', t, root, s * 17, 0.067, -0.23)
+      band.play('pad', t, a - 12, s * 15, 0.052, 0.38)
+      if (bar % 2 === 0) band.play('bow', t + 0.11, c, s * 13, 0.046, -0.36)
+    }
+    if ([0, 3, 6, 8, 11, 14].includes(step)) {
+      band.drum('kick', t, step % 8 ? 0.16 : 0.23)
+      band.play('bass', t, root + (step === 6 || step === 14 ? 12 : 0), s * 1.8, 0.146)
+    }
+    if (step % 4 === 2 || (step === 15 && bar % 4 === 3)) band.drum('snare', t, 0.1)
+    if (step % 2 || heat === 5) band.drum('hat', t, step % 4 === 1 ? 0.048 : 0.026)
+    if (step % 2 === 1 || (heat === 5 && step % 4 === 0)) {
+      const pitch = [a, b, c, b, d, b, c, a][step >> 1]
+      band.play('spic', t, pitch - 12, s * 1.9, 0.116, step % 4 === 1 ? 0.32 : -0.32)
+    }
+    return
+  }
   const breakdown = section === 2 && bar < 4 && heat < 3
   const fill = bar % 4 === 3
   if (step === 0) {
@@ -165,8 +184,65 @@ function radio(
   }
 }
 
+// Radio 89,9. A home-built two-oscillator keyboard, a plucked 3+3+2
+// figure and a clarinet answering from the neighbouring balcony.
+const balcony = [
+  [40, 52, 55, 59],
+  [36, 52, 55, 60],
+  [33, 52, 57, 60],
+  [35, 51, 54, 59],
+  [40, 52, 55, 59],
+  [38, 50, 54, 57],
+  [36, 52, 55, 60],
+  [35, 51, 54, 59],
+]
+const numbers = [
+  [71, 0, 71, 72, 0, 71, 67, 0],
+  [64, 0, 0, 0, 67, 0, 0, 0],
+  [69, 0, 69, 71, 0, 69, 64, 0],
+  [63, 0, 66, 0, 71, 0, 0, 0],
+  [76, 0, 0, 71, 72, 71, 67, 0],
+  [69, 0, 66, 0, 62, 0, 0, 0],
+  [64, 0, 67, 0, 72, 0, 71, 69],
+  [66, 0, 63, 0, 59, 0, 0, 0],
+]
+
+function balconyRadio(band: Band, t: number, step: number, bar: number, section: number, s: number, heat: number) {
+  const [root, a, b, c] = balcony[bar]
+  const breakbeat = section === 2 && bar < 4 && heat < 3
+  const chase = heat >= 4
+  const accent = step % 8
+  if (step === 0) {
+    band.play('pad', t, b - 12, s * 18, 0.062, -0.4)
+    band.play('pad', t + 0.027, c, s * 15, 0.047, 0.41)
+    if (section === 3) band.play('bow', t + 0.19, a + 12, s * 14, 0.054, -0.29)
+  }
+  if (accent === 0 || accent === 3 || accent === 6) {
+    const note = root + (accent === 3 ? 12 : accent === 6 ? 7 : 0)
+    band.play('bass', t, note, s * (accent ? 1.6 : 2.45), 0.117)
+    band.play('pulse', t, note, s * 1.89, 0.087)
+    if (section !== 0 || bar >= 4) {
+      band.play('pluck', t + 0.017, (accent === 3 ? c : accent ? b : a) + 12, s * 3.2, 0.074, -0.43)
+    }
+  }
+  if (!breakbeat) {
+    if (step % 4 === 0 || (chase && accent === 6)) band.drum('kick', t, 0.213)
+    if (accent === 4 || (bar % 4 === 3 && step === 15)) band.drum('snare', t, 0.1)
+    if (step % 2 === 0 || chase || (bar % 4 === 3 && step > 11))
+      band.drum('hat', t, step % 4 === 2 ? 0.063 : 0.024)
+  }
+  const melody = numbers[bar]
+  const i = step >> 1
+  if (!(step % 2) && melody[i] && (section || bar >= 4)) {
+    const duration = s * (melody[i + 1] ? 1.75 : 3.4)
+    band.play('pulse', t, melody[i], duration, breakbeat ? 0.051 : 0.071, 0.27)
+    if (section % 2 && bar % 2) band.play('reed', t + 0.024, melody[i], duration, 0.058, -0.23)
+    if (chase || section === 3) band.play('spic', t, melody[i] - 12, s * 1.67, 0.105, 0.35)
+  }
+}
+
 // The root notes are measured pitches of the recordings, independent of file naming conventions.
-const palette: Record<Voice, [Clip, number, number]> = {
+const palette: Record<Exclude<Voice, 'pulse'>, [Clip, number, number]> = {
   keys: ['piano', 77, 1.9],
   pad: ['cello', 50, 1.16],
   bass: ['pizz', 38, 0.95],
@@ -188,6 +264,23 @@ export class Score implements Band {
 
   play(voice: Voice, at: number, midi: number, seconds: number, level: number, pan = 0) {
     const f = this.f
+    if (voice === 'pulse') {
+      const pitch = hz(midi)
+      f.note('triangle', at, pitch, seconds, level, pan, 0.998, 0.011, this.channel, true)
+      f.note(
+        'sine',
+        at + 0.009,
+        pitch * 2.013,
+        seconds * 0.83,
+        level * 0.47,
+        -pan,
+        0.995,
+        0.012,
+        this.channel,
+        true
+      )
+      return
+    }
     const [clip, root, volume] = palette[voice]
     const rate = 2 ** ((midi - root) / 12)
     f.shot(clip, at, level * volume * variation(0.06), pan, rate, this.channel, seconds)
@@ -240,6 +333,7 @@ export class Score implements Band {
       const t = this.next + (step % 2 && mix === 'nocturne' ? 0.027 : 0)
       if (mix === 'city') city(band, t, step, bar, section, s, heat)
       else if (mix === 'hora') dance(band, t, step, bar, s)
+      else if (mix === 'pirate') balconyRadio(band, t, step, bar, section, s, heat)
       else radio(band, t, step, bar, section, s, mix === 'nocturne', heat)
       this.cursor++
       this.next += s

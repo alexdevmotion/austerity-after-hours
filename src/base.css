@@ -184,6 +184,20 @@ nav:not(:has(button:is(:hover, :focus-visible))) .primary:after {
 nav button.primary {
   font-weight: 900;
 }
+#menu.paused h1 {
+  font-size: min(9vw, 14.7vh);
+  margin-bottom: 5vh;
+}
+#menu.paused nav {
+  gap: 0.44vh;
+}
+#streetJobs {
+  font-weight: 900;
+  color: var(--gold);
+}
+#streetJobs:is(:hover, :focus-visible) {
+  color: var(--ink);
+}
 #chapter,
 .location,
 footer,

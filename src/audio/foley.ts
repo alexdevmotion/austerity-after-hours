@@ -3,6 +3,7 @@ import { Cabin } from './cabin.ts'
 import { Dispatch } from './dispatch.ts'
 import { dacia, engineHz, engineReading, fleet, nextGear } from './engines.ts'
 import { Field, clamp, variation, type Loop } from './field.ts'
+import { Turbo } from './turbo.ts'
 
 type Place = { x: number; z: number }
 type Actor = Place & {
@@ -25,6 +26,7 @@ export type Surroundings = {
   pedestrians?: readonly Actor[]
   aircraft?: Place & { y: number; occluded: boolean }
   vehicle?: number
+  load?: number
   surface?: { water: number; pan: number }
   cabin?: boolean
   integrity?: number
@@ -147,6 +149,7 @@ export class Foley {
   private rail: Loop
   private railJoint = 0
   private motor: Loop[]
+  private turbo: Turbo
   private tires: Loop
   private skid: Loop
   private scrape: Loop
@@ -174,6 +177,7 @@ export class Foley {
 
   constructor(private f: Field) {
     this.cabin = new Cabin(f)
+    this.turbo = new Turbo(f, this.cabin.engine)
     this.dispatch = new Dispatch(f)
     this.wind = f.loop('wind', f.outside)
     this.gust = f.loop('wind', f.outside)
@@ -228,7 +232,8 @@ export class Foley {
       this.brakeCharged = false
     }
     const accel = running && this.driven ? (v - this.speed) / Math.max(dt, 0.005) : 0
-    this.load += (clamp(accel / 5.2) - this.load) * (1 - Math.exp(-dt * 8))
+    if (profile.clutch && scene?.load !== undefined) this.load = running ? clamp(scene.load) : 0
+    else this.load += (clamp(accel / 5.2) - this.load) * (1 - Math.exp(-dt * 8))
     // The two-stroke sputters as the driver lifts off. A hard brake should
     // give one short pair of pops, not a continuous sequence of backfires.
     if (style === 12 && accel < -1.5 && this.load > 0.3 && v > 8 && now > this.sputterAt) {
@@ -241,9 +246,15 @@ export class Foley {
     const last = this.gear
     const reading = engineReading(style, speed, this.load, last, running)
     this.gear = reading.gear
+    const boost = vehicles[style]?.tune?.boost ?? 0
+    this.turbo.update(dt, running ? boost : 0, speed, reading.rpm, accel < -6 ? 0 : this.load, this.gear > last)
     if (this.gear > last) {
       this.shiftedAt = now
-      f.shot('unlatch', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
+      if (profile.clutch) {
+        f.shot('unlatch', now, style === 19 ? 0.072 : 0.18, -0.27, 0.15 / profile.clutch, this.cabin.engine, 0.14)
+        f.note('sine', now + profile.clutch * 0.8, 131, 0.14, 0.15, 0.14, 0.38, 0.005, this.cabin.engine)
+        if (style === 17) f.shot('bang', now + 0.051, 0.16, 0.18, 1.64, this.cabin.engine, 0.084)
+      } else f.shot('unlatch', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
       if (truck || style === 6 || style === 15)
         f.shot('bang', now + 0.12, truck ? 0.19 : 0.09, 0.14, 0.65, f.street, 0.27)
     }
@@ -260,8 +271,8 @@ export class Foley {
     const miss = Math.sin(now * 16) ** 8 * damage
     const hunt = style === 11 ? 0.86 * clamp(1 - v / 4) * Math.sin(now * 5.8) : 0
     const rpm = reading.hz + Math.sin(now * 10) * 0.32 + hunt - miss * 4
-    const clutch =
-      profile === dacia ? 1 : 0.25 + 0.75 * clamp((now - this.shiftedAt) / (truck ? 0.38 : small ? 0.16 : 0.24))
+    const interval = profile.clutch ?? (truck ? 0.38 : small ? 0.16 : 0.24)
+    const clutch = profile === dacia ? 1 : 0.25 + 0.75 * clamp((now - this.shiftedAt) / interval)
     const throttle = running
       ? (0.21 + this.load * 0.135 + v * 0.0019) *
         (1 - 0.53 * miss) *
@@ -284,7 +295,8 @@ export class Foley {
             (!next || rpm <= rate ? 1 : (next - rpm) / (next - rate))
         )
       )
-      this.motor[i](throttle * power, Math.max(0.73, Math.min(1.7, rpm / rate)), i % 2 ? -0.1 : 0.1, 0.055, clip)
+      const pan = (i % 2 ? -1 : 1) * (profile.clutch ? 0.19 : 0.1)
+      this.motor[i](throttle * power, Math.max(0.73, Math.min(1.7, rpm / rate)), pan, 0.055, clip)
     }
     if (running && damage > 0 && this.knockAt < now) {
       f.shot('bang', now, 0.16 * damage, -0.23, variation(0.18) * 0.39)
@@ -308,8 +320,8 @@ export class Foley {
   horn(style: number, at: number) {
     const pitch = fleet[style]?.horn ?? [0.93, 0.87, 1.07, 0.97, 1, 0.96, 0.83][style] ?? 0.93
     if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.34, -0.08, pitch)
-    if (style === 14) {
-      this.f.shot('horn', at + 0.024, 0.22, 0.1, 0.92)
+    if (style === 14 || style === 19 || style === 21) {
+      this.f.shot('horn', at + 0.024, 0.22, 0.17, style === 14 ? 0.92 : pitch * 1.21)
       return this.f.shot('horn', at, 0.29, -0.12, pitch)
     }
     return this.f.shot('horn', at, 0.34, -0.08, pitch)

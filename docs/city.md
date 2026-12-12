@@ -1,6 +1,6 @@
 # Bucharest street geometry
 
-`createCity(scene, quality)` builds the districts and returns the fixed collision boxes, fire positions and a frame update. Call `update(time, liberated, broadcast, dusk, camera)` before rendering. The camera controls distant building silhouettes and nearby street detail. All collision boxes stay active at every distance.
+`createCity(scene, quality)` builds the districts and returns the fixed collision boxes, fire positions and a frame update. Call `update(time, liberated, broadcast, dusk, camera, printed, screened)` before rendering. The camera controls distant building silhouettes and nearby street detail. All collision boxes stay active at every distance.
 
 The facade atlas uses a 4096-unit layout. Performance, Balanced and Cinema paint it at 2048, 3072 and 4096 pixels per side. Use `setQuality(level)` when the preset changes. Keep tile coordinates inside the sheet because normalised 16-bit UVs encode only the range from 0 to 1.
 
@@ -9,6 +9,8 @@ When adding a street object, call `Batch.solid(x, z, width, depth, height, kind)
 The game appends both queue buildings to `city.solids` before constructing the simulation. Their seven patrons enter and leave the nearby pedestrian pool as the player travels. Each patron is a solid, independently moving actor. The ticket interaction is a separate point in front of the counter.
 
 A hard vehicle impact releases an indexed lamp from the static contact set. Its recorded direction and time drive a fall, bounce and slide. The same index controls the light cone, pavement reflection and glow. The mast settles as decoration low enough to roll over. A new world restores the lamp.
+
+The street-job stands and projection cart are also present in `city.solids`. The cart faces a 42-metre cloth that descends across the Palace, beyond the playable curb. Its real-world light volume runs from the lens to the four screen corners. The projector hardware and the film texture load when you approach and start a screening. The lights returning to Obor use one mesh for the apartments. A finished press run and the secret screening change the shared state screen texture.
 
 ## Check the routes
 

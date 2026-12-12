@@ -2,6 +2,8 @@ import { storage } from './storage.ts'
 import './base.css'
 import { Sound } from './audio.ts'
 import type { DriveMode } from './fleet.ts'
+import type { Job } from './plan/districts.ts'
+import type { Assignment } from './plan/briefing.ts'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const menu = $('menu'),
   front = $('front'),
@@ -13,6 +15,8 @@ const sound = new Sound()
 const saveKey = 'after-hours:story:v1'
 let game: import('./game.ts').Game | undefined
 let garage: import('./garage.ts').Garage | undefined
+let jobs: import('./plan/briefing.ts').Briefing | undefined
+let booking: Assignment | undefined
 let campaignStarted = false
 const preset = Number(storage.getItem('quality') ?? 1)
 let quality = [0, 1, 2].includes(preset) ? preset : 1
@@ -59,7 +63,7 @@ function show(title: string, html: string) {
   panel.querySelector('button')!.focus({ preventScroll: true })
   panel.scrollTop = 0
 }
-async function play(reset = false, style?: number, mode?: DriveMode) {
+async function play(reset = false, style?: number, mode?: DriveMode, job?: Job) {
   if (!loading.hidden) return
   sound.start()
   sound.mute(muted)
@@ -74,7 +78,7 @@ async function play(reset = false, style?: number, mode?: DriveMode) {
       await preloadPeople()
       status.textContent = 'Opening the district'
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      game = new Game(sound, pause, saveKey, quality, style, mode)
+      game = new Game(sound, pause, saveKey, quality, style, mode, job)
     } catch (e) {
       console.error(e)
       show(
@@ -85,14 +89,47 @@ async function play(reset = false, style?: number, mode?: DriveMode) {
     } finally {
       loading.hidden = true
     }
-  } else if (style !== undefined) game.testDrive(style, mode, campaignStarted)
+  } else if (style !== undefined) game.testDrive(style, mode, campaignStarted, job)
   if (!game.sim.testDrive) campaignStarted = true
   game.resume(reset)
   menu.hidden = true
 }
 start.onclick = () => play()
-$('garage').onclick = async () => {
+$('garage').onclick = () => depot()
+$('streetJobs').onclick = () => openJobs()
+async function openJobs() {
   if (!loading.hidden) return
+  menu.hidden = false
+  front.hidden = true
+  loading.hidden = false
+  loading.querySelector('p')!.textContent = 'Opening the archives'
+  try {
+    const [{ Briefing }, { Archive, archiveKey }] = await Promise.all([
+      import('./plan/briefing.ts'),
+      import('./plan/archive.ts'),
+    ])
+    jobs ??= new Briefing(
+      $('jobs'),
+      () => home($('streetJobs')),
+      (at, change) => {
+        menu.hidden = false
+        if (change) void depot(at)
+        else void play(false, at.style, at.mode, at.job)
+      }
+    )
+    jobs.open(game?.archive ?? new Archive(storage.getItem(archiveKey)))
+    menu.hidden = true
+  } catch (error) {
+    console.error(error)
+    $('jobs').hidden = true
+    show('Archive offline', '<p>Check your connection and try again.</p>')
+  } finally {
+    loading.hidden = true
+  }
+}
+async function depot(at?: Assignment) {
+  if (!loading.hidden) return
+  booking = at
   front.hidden = true
   loading.hidden = false
   loading.querySelector('p')!.textContent = 'Opening the depot'
@@ -100,13 +137,13 @@ $('garage').onclick = async () => {
     const { Garage } = await import('./garage.ts')
     garage ??= new Garage(
       $('showroom'),
-      () => home($('garage')),
+      () => (booking ? void openJobs() : home($('garage'))),
       (style, mode) => {
         menu.hidden = false
-        void play(false, style, mode)
+        void play(false, style, booking?.mode ?? mode, booking?.job)
       }
     )
-    garage.open(game?.sim.testDrive ? game.sim.state.style : undefined)
+    garage.open(at?.style ?? (game?.sim.testDrive ? game.sim.state.style : undefined), at?.job)
     menu.hidden = true
   } catch (error) {
     console.error(error)
@@ -146,11 +183,17 @@ $('controls').onclick = () => {
     ['H / R', 'Horn / radio'],
     ['Space', 'Handbrake'],
     ['T', 'Call car / hold to repair'],
-    ['M', 'Map & GPS'],
+    ['M', 'Map & street jobs'],
     ['P', 'Photo mode'],
     ['Esc', 'Pause / back'],
     ['Scroll', 'Photo zoom'],
     ['G on map', 'Track Dosar cu șină'],
+    ['L / V on map', 'Jobs / tape archive'],
+    ['O / 0 on map', 'City / earned fleet'],
+    ['I on map', 'Cinema after a tape'],
+    ['X', 'Cancel job or GPS'],
+    ['U', 'Portable radio when earned'],
+    ['Y', 'VHS camera when earned'],
   ]
   show('Controls', keys.map(([key, label]) => '<div><kbd>' + key + '</kbd>' + label + '</div>').join(''))
 }

@@ -1,0 +1,297 @@
+#jobs {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  font-size: clamp(11px, min(1.16vw, 2.03vh), 28px);
+  background: radial-gradient(ellipse at 63% 0%, #263634 0%, #101d20 51%, #060f13 100%);
+}
+#jobs::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.038;
+  background: var(--distress);
+}
+.jobwall {
+  width: min(90vw, 157vh);
+  position: relative;
+  padding: 2.1em 0 1.7em;
+}
+.jobwall header,
+.jobwall footer,
+.briefing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2em;
+}
+.jobwall header {
+  align-items: flex-end;
+}
+.jobwall header small,
+.synopsis small {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  color: var(--gold);
+  font:
+    800 0.86em/1.26 Barlow,
+    sans-serif;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.jobwall header i {
+  width: 2.22em;
+  height: 1em;
+  display: inline-block;
+  transform: skewX(-20deg);
+  background: linear-gradient(90deg, #4d8ee9 33%, #ffda56 33% 67%, #fb5942 67%);
+}
+.jobwall h2 {
+  font: 900 5.85em/0.93 var(--big);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  margin: 0.07em 0 0 -0.03em;
+  mask-image: linear-gradient(#000a, #000b), var(--distress);
+}
+.index-stamp {
+  text-align: right;
+  border-right: 0.34em solid var(--red);
+  padding-right: 1em;
+  margin-bottom: 0.3em;
+}
+.index-stamp b {
+  font: 900 3.13em/1.08 var(--big);
+  letter-spacing: 0.017em;
+}
+.jobwall .prints {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.04em;
+  margin: 2em 0 1.5em;
+}
+#jobs button:before {
+  display: none;
+}
+#jobs .prints button {
+  display: flex;
+  flex-flow: column;
+  justify-content: space-between;
+  padding: 0;
+  background: #132024;
+  color: var(--cream);
+  box-shadow: 0 0.45em 0.9em #0005;
+  font-size: 1em;
+  outline: 1px solid #fcf3d71c;
+  transition:
+    transform 0.19s,
+    background 0.18s;
+}
+#jobs .prints img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2/3;
+  object-fit: cover;
+  filter: saturate(0.75) brightness(0.77);
+  transition: filter 0.21s;
+}
+#jobs .prints button:is(:hover, [aria-pressed='true'], :focus-visible) img {
+  filter: none;
+}
+#jobs .prints button[aria-pressed='true'] {
+  outline: 0.23em solid var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+  z-index: 1;
+  transform: translateY(-0.46em);
+}
+#jobs .prints button:focus-visible:not([aria-pressed='true']) {
+  outline: 0.16em solid var(--cream);
+}
+#jobs .prints button > span {
+  display: flex;
+  gap: 0.54em;
+  align-items: baseline;
+  padding: 0.94em 0.7em 1.01em;
+  white-space: nowrap;
+}
+#jobs .prints i {
+  font:
+    800 0.86em/1 Barlow,
+    sans-serif;
+  opacity: 0.8;
+}
+#jobs .prints b {
+  font: 700 1.25em/1 var(--big);
+  letter-spacing: 0.02em;
+}
+#jobs .prints strong {
+  position: absolute;
+  right: 0.84em;
+  top: 0.81em;
+  background: #0b1417;
+  color: var(--cyan);
+  padding: 0.42em 0.72em;
+  font:
+    800 0.82em Barlow,
+    sans-serif;
+  letter-spacing: 0.1em;
+  transform: rotate(3deg);
+  border: 1px solid currentColor;
+}
+.briefing-foot {
+  min-height: 6.6em;
+}
+.synopsis {
+  max-width: 40em;
+}
+.synopsis small {
+  color: var(--cyan);
+}
+.synopsis p {
+  margin-top: 0.39em;
+  font-size: 1.32em;
+  line-height: 1.27;
+  color: #f2efe3;
+}
+.begin {
+  display: flex;
+  gap: 1.2em;
+  align-items: center;
+}
+#jobs .begin-job {
+  background: var(--cream);
+  color: var(--ink);
+  font: 900 1.58em var(--big);
+  padding: 0.56em 0.88em;
+  width: 9.16em;
+  clip-path: polygon(0 1%, 100% 0, 100% 73%, 94% 100%, 0 99%);
+}
+.begin-job b {
+  float: right;
+  font-family: Arial;
+  line-height: 1.25;
+}
+#jobs .begin-job:is(:hover, :focus-visible) {
+  background: var(--gold);
+}
+#jobs .car-picker,
+#jobs .job-back {
+  font:
+    800 0.87em Barlow,
+    sans-serif;
+  letter-spacing: 0.06em;
+  padding: 0.95em 0.14em;
+  white-space: nowrap;
+}
+#jobs .car-picker {
+  color: var(--gold);
+}
+#jobs kbd {
+  font-size: 0.92em;
+  margin-right: 0.16em;
+  color: inherit;
+}
+#jobs :is(.car-picker, .job-back):is(:hover, :focus-visible) {
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 0.38em;
+}
+#jobs .jobwall footer {
+  position: static;
+  border-top: 1px solid #edf2d935;
+  padding-top: 0.87em;
+  margin-top: 1.42em;
+  justify-content: flex-start;
+}
+.jobwall footer span {
+  font:
+    700 0.88em Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #aec4c1;
+}
+.jobwall footer span:last-child {
+  margin-left: auto;
+}
+@media (max-aspect-ratio: 4/3) {
+  #jobs {
+    font-size: 1.17vw;
+  }
+  .jobwall {
+    width: 93vw;
+  }
+  #jobs .prints b {
+    font-size: 1.26em;
+  }
+  .briefing-foot {
+    font-size: 1.23em;
+  }
+  .jobwall footer {
+    font-size: 1.28em;
+  }
+  .begin {
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #jobs {
+    font-size: min(2.24vw, 1.44vh);
+  }
+  .jobwall {
+    width: min(93vw, 60vh);
+    padding: 0.65em 0;
+  }
+  .jobwall h2 {
+    font-size: 3.85em;
+  }
+  .index-stamp b {
+    font-size: 2em;
+  }
+  .jobwall .prints {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 1.75em 0 0.58em;
+  }
+  #jobs .prints img {
+    aspect-ratio: 4/5;
+  }
+  #jobs .prints button > span {
+    padding: 0.51em 0.33em;
+    gap: 0.27em;
+    white-space: normal;
+  }
+  #jobs .prints b {
+    font-size: 1.16em;
+  }
+  .briefing-foot {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 0.85em;
+  }
+  .begin {
+    flex-direction: row-reverse;
+    gap: 1em;
+    font-size: 0.95em;
+  }
+  #jobs .jobwall footer {
+    font-size: 0.97em;
+    margin-top: 1em;
+    gap: 0.79em;
+  }
+  .jobwall footer span:last-of-type {
+    text-align: right;
+    max-width: 32%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #jobs .prints button,
+  #jobs .prints img {
+    transition: none;
+  }
+}

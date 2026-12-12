@@ -13,8 +13,8 @@ import {
   tube,
   type Surface,
 } from './fabrication.ts'
-import { Lastun, Trabant, Logan, Volga, type Profile } from './profiles.ts'
-import { periodPlates, type Markings } from './markings.ts'
+import { Lastun, Trabant, Logan, Volga, Sport, type Profile } from './profiles.ts'
+import { periodPlates, sportPlates, type Markings } from './markings.ts'
 import { ivoryRoof } from './period.ts'
 
 const ruby = 0xb11814,
@@ -23,7 +23,7 @@ const ruby = 0xb11814,
 
 /** Distances on the end press are measured out from the closing panel. All
  * fittings are wrapped around the corners by the same die as the bonnet. */
-function tooling(p: Profile, f: Coach, marks: Markings, s: number) {
+export function tooling(p: Profile, f: Coach, marks: Markings, s: number) {
   const front = s < 0,
     hi = f.detailed,
     Z = (d: number) => s * (p.end + d)
@@ -130,7 +130,7 @@ function tooling(p: Profile, f: Coach, marks: Markings, s: number) {
         f.box(0xdccda4, x, y + 0.068, Z(d + 0.011), 0.057, 0.006, 0.009, 1.58)
       }
     marks.print(
-      periodPlates[p.style - Lastun],
+      p.fit ? sportPlates[p.style - Sport] : periodPlates[p.style - Lastun],
       (u, v) => point(s * (u - 0.5) * 0.527, y + (v - 0.5) * 0.118, d + 0.006),
       8,
       4

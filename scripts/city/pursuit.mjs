@@ -15,26 +15,40 @@ const idle = new Set(),
   drive = new Set(['ArrowUp']),
   brake = new Set(['Space'])
 
-// Follow the northbound lane, brake into the first junction and turn east.
-// The approach is specified in metres before the lane and metres per second.
-function firstRight(lead, cornerSpeed) {
-  const lane = 202.2,
-    entry = lane + lead
-  let turning = false
+// Turn east, take the indicated opening, then turn north before the
+// reserves catch up. Read the same signal as the HUD at steering time.
+function course(style, late = false) {
+  const heavy = vehicles[style].heavy
+  const lead = late ? 12 : heavy ? 18 : 15,
+    cornerSpeed = late ? 21 : heavy ? 10 : 15
+  const entry = 202.2 + lead,
+    exit = 2.2 - lead
+  let gate = null,
+    leg = 0
   return (g) => {
     const { car, speed } = g
-    turning ||= car.z < entry
+    gate ??= g.traffic.dispatch.intercept
+    if (!leg && car.z < entry) leg = 1
+    if (leg === 1 && car.x > exit) leg = 2
+    let lane = 202.2
+    if (gate && car.x > gate.x - Math.max(52, speed * 2.7) && car.x < gate.x + 14)
+      lane = gate.z + gate.side * (style === 21 ? 4 : 4.85)
     const look = Math.max(7, speed * 0.66)
-    const target = turning ? Math.atan2(-look, car.z - lane) : Math.atan2(car.x + 298, look)
+    const target =
+      leg === 0
+        ? Math.atan2(car.x + 298, look)
+        : leg === 1
+          ? Math.atan2(-look, car.z - lane)
+          : Math.atan2(car.x - 2.2, look)
     // Ease off the wheel before the nose lines up with the lane.
     const delta = angle(target - car.yaw + car.body.getAngularVelocity() * 0.145 + g.steer * 0.135)
     const keys = new Set()
     if (Math.abs(delta) > 0.058) keys.add(delta > 0 ? 'ArrowLeft' : 'ArrowRight')
-    const limit = !turning
-      ? Math.sqrt(cornerSpeed ** 2 + 31 * (car.z - entry))
-      : car.x > -282 || car.yaw < -1.3
-        ? 35
-        : cornerSpeed
+    let limit = cornerSpeed
+    if (!leg) limit = Math.sqrt(cornerSpeed ** 2 + 31 * (car.z - entry))
+    else if (leg === 1 && (car.x > -282 || car.yaw < -1.3))
+      limit = Math.min(35, Math.sqrt(cornerSpeed ** 2 + (heavy ? 18 : 31) * (exit - car.x)))
+    else if (leg === 2 && (Math.abs(car.z - 200) > 18 || Math.abs(Math.sin(car.yaw)) < 0.24)) limit = 51
     if (speed < limit - 0.2) keys.add('ArrowUp')
     else if (speed > limit + 1.6) keys.add('ArrowDown')
     else if (speed > limit + 0.55) keys.add('Space')
@@ -60,16 +74,34 @@ function chase(style, name, route, escape, wait = 90) {
     label + ' inactive beacon'
   )
   const last = new Map()
+  const dispatch = g.traffic.dispatch
   let keys,
+    gate = null,
+    slips = 0,
+    peakSpeed = 0,
     searching = false,
     forecourt = false,
     pressure = 0,
     stars = 5,
     peak = 0
-  for (let tick = 0; tick < 35 * 60 && !g.chaseResult; tick++) {
+  for (let tick = 0; tick < 48 * 60 && !g.chaseResult; tick++) {
     // Make steering decisions at 10 Hz while physics runs at 60 Hz.
     if (tick % 6 === 0) keys = route(g, tick)
     g.step(keys, 1 / 60)
+    if (!gate && dispatch.intercept) {
+      gate = dispatch.intercept
+      assert(distance(g.car, gate) > 160, label + ' late warning')
+      assert(
+        dispatch.reserves.cars.every((a) => distance(a, g.car) > 155),
+        label + ' visible spawn'
+      )
+      if (args.includes('--trace')) console.log(label, 'gap', gate.side < 0 ? 'left' : 'right', gate.x, gate.z)
+    }
+    if (dispatch.slipped) {
+      slips++
+      assert(gate && g.time - gate.started > 3 && !dispatch.intercept, label + ' missed warning')
+      assert.equal(g.state.stars, stars - 1, label + ' missed clean-pass bonus')
+    }
     if (args.includes('--trace') && (tick % 120 === 0 || stars !== g.state.stars))
       console.log(
         label,
@@ -88,8 +120,9 @@ function chase(style, name, route, escape, wait = 90) {
     for (const a of g.traffic.patrols) {
       if (!a.active) last.delete(a)
       else {
-        if (last.has(a)) assert(distance(a, last.get(a)) < 5, label + ' patrol teleported')
+        if (last.has(a)) assert(distance(a, last.get(a)) < 2, label + ' patrol teleported')
         last.set(a, { x: a.x, z: a.z })
+        if (a.motor) peakSpeed = Math.max(peakSpeed, a.speed)
       }
     }
   }
@@ -99,18 +132,23 @@ function chase(style, name, route, escape, wait = 90) {
     label,
     result.escaped ? 'escaped' : 'caught',
     result.seconds.toFixed(2) + 's',
-    Math.round(g.car.hp) + '% integrity'
+    Math.round(g.car.hp) + '% integrity',
+    peak + ' motors',
+    Math.round(peakSpeed * 3.6) + ' km/h patrol peak',
+    slips + (slips === 1 ? ' clean pass' : ' clean passes')
   )
   assert.equal(result.escaped, escape, label)
-  assert(stars === 0 && peak === 5 && cues.includes(escape ? 'escaped' : 'fail'), label)
-  assert(escape ? searching && g.car.x > -150 : pressure > 0.9, label)
+  assert(stars === 0 && peak >= 5 && cues.includes(escape ? 'escaped' : 'fail'), label)
+  if (escape) {
+    assert(searching && g.car.x > -150 && g.car.hp > 0, label)
+    assert(peak === 7 && peakSpeed > 32 && slips === 1, label + ' missing intercept')
+  } else assert(pressure > 0.9 && !slips, label)
   if (name === 'late right') assert(forecourt, label + ' missed the off-road arrest')
 }
 
-for (const style of [7, 15, 9]) {
-  const turn = vehicles[style].heavy ? firstRight(18, 10) : firstRight(15, 15)
-  chase(style, 'first right', turn, true)
+for (const style of [7, 15, 9, 21]) {
+  chase(style, 'through the gap', course(style), true)
   chase(style, 'handbrake', (_, tick) => (tick < 96 ? drive : brake), false)
 }
 // Overshoot the bend. The patrol must leave the road to reach a stranded Tico.
-chase(7, 'late right', firstRight(12, 21), false, 0)
+chase(7, 'late right', course(7, true), false, 0)

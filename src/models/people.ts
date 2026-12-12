@@ -19,6 +19,7 @@ export type PersonAction = {
   fire?: number
   down?: number
   seat?: number
+  passenger?: boolean
   side?: number
   /** Standing is 0 and seated is 1, reversed on exit. Door yaw is signed radians. */
   doorPhase?: number
@@ -391,7 +392,7 @@ function boardingRig(actor: T.Object3D) {
     if (shoe) c.quaternion.slerp(frame.invert().multiply(foot), weight)
     else rotate(c, delta)
   }
-  function apply(t: number, side: number, style: number, doorAngle?: number) {
+  function apply(t: number, side: number, style: number, doorAngle?: number, passenger = false) {
     for (const [b, q] of source) q.copy(b.quaternion)
     posed = true
     const outside = side < 0 ? 0 : 1,
@@ -399,7 +400,7 @@ function boardingRig(actor: T.Object3D) {
     const transfer = path[outside]
     transfer.elapsed = t
     origin.style = style
-    const p = transfer.pose(origin)
+    const p = transfer.pose(origin, passenger)
     const angle = doorAngle ?? transfer.opening * 1.152
     const v = vehicleFor(origin),
       stand = doorSpace(origin).stand
@@ -473,7 +474,7 @@ function boardingRig(actor: T.Object3D) {
         board
       )
       const endZ = v.seatZ - (lead ? 0.71 : 0.66)
-      const cross = side > 0 ? 2 * v.seatX * rise(0.73, 1) : 0
+      const cross = side > 0 && !passenger ? 2 * v.seatX * rise(0.73, 1) : 0
       target(side * T.MathUtils.lerp(pavement, pedal, step) - cross, y, T.MathUtils.lerp(startZ, endZ, travel))
       pole.set(i === 0 ? 0.24 : -0.24, 0.46, 1)
       foot.setFromEuler(ankle.set(-1.147 + 0.18 * (lift - settle), (i === 0 ? 1 : -1) * 0.08, Math.PI, 'YXZ'))
@@ -659,7 +660,7 @@ export function makePerson(role: Role, seed = 0) {
     const phase = action.doorPhase
     if (phase !== undefined && phase > 0 && phase < 1 && !fall) {
       boarding ??= boardingRig(actor)
-      boarding.apply(phase, side, action.vehicle ?? 0, action.doorAngle)
+      boarding.apply(phase, side, action.vehicle ?? 0, action.doorAngle, action.passenger)
     }
     footprint.visible = !air && sit < 0.7
     footprint.scale.set(1.14 + fall * 0.38, 1, 0.86 + fall * 1.4)

@@ -27,11 +27,11 @@ const finishShader = /*glsl*/ `
   varying vec2 uv0;
   uniform sampler2D image,glow,zBuffer;
   uniform vec2 pixel;
-  uniform float time,alert,amount,hit,indoors,details,nearClip;
+  uniform float time,alert,amount,hit,indoors,details,nearClip,tape;
   float luma(vec3 x){return dot(x,vec3(.22,.69,.09));}
   float depth(vec2 p){return nearClip*550./(550.-texture2D(zBuffer,p).r*(550.-nearClip));}
-  float obstacle(float center,vec2 v){
-    float delta=center-depth(uv0+v*pixel);
+  float obstacle(float center,vec2 p,vec2 v){
+    float delta=center-depth(p+v*pixel);
     return smoothstep(.018,.21,delta)*(1.-smoothstep(.32,1.16,delta));
   }
   float grain(vec2 p){
@@ -44,6 +44,18 @@ const finishShader = /*glsl*/ `
   }
   void main(){
     vec2 p=uv0;
+    float tracking=0.;
+    if(tape>0.){
+      // 25 fields/s, horizontal sync wobble and an intermittent tracking
+      // fault near the bottom edge. Keep steering and the HUD legible.
+      float field=floor(time*25.);
+      float row=floor(p.y*288.);
+      float error=grain(vec2(row,field))-.5;
+      float band=abs(fract(p.y+.067*time)-.5);
+      tracking=(1.-smoothstep(.004,.033,band))*.68+1.-smoothstep(.0,.04,p.y);
+      p.x+=tape*(.00085*sin(row*.08+field*.44)+error*(.0017+.021*tracking));
+      p.y+=tape*(grain(vec2(17.,field))-.5)*.0011;
+    }
     vec2 corner=p-.5;
     float vign=dot(corner,corner);
     vec3 c=texture2D(image,p).rgb;
@@ -63,7 +75,7 @@ const finishShader = /*glsl*/ `
       float darken=0.;
       for(int i=0;i<4;i++){
         vec2 o=n*stride*(.35+.24*float(i));
-        darken+=max(0.,obstacle(d,o)+obstacle(d,-o)-.46);
+        darken+=max(0.,obstacle(d,p,o)+obstacle(d,p,-o)-.46);
         n=mat2(.707,.707,-.707,.707)*n;
       }
       c*=1.-min(.46,darken*.106);
@@ -79,6 +91,18 @@ const finishShader = /*glsl*/ `
     c*=1.-.56*vign;
     c+=hit*vec3(.53,.04,.019)*smoothstep(.065,.48,vign);
     c+=alert*vec3(.20,.007,.003)*smoothstep(.21,.41,vign);
+    if(tape>0.){
+      vec2 bleed=vec2(.0036+.006*tracking,0.);
+      vec3 split=vec3(texture2D(image,p+bleed).r,texture2D(image,p).g,texture2D(image,p-bleed*1.6).b);
+      vec3 leaked=curve(split);
+      float streak=.5+.5*sin(p.y*1809.5574);
+      float snow=grain(vec2(floor(p.x*490.),floor(p.y*288.)))-.5;
+      vec3 tv=mix(c,leaked,.36);
+      tv=mix(vec3(luma(tv)),tv,.75)*vec3(1.13,1.01,.92)+vec3(.023,.018,.036);
+      tv*=.78+.22*streak;
+      tv+=snow*(.033+.21*tracking)+tracking*.057;
+      c=mix(c,max(tv,vec3(0.)),tape);
+    }
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     gl_FragColor.rgb+=(grain(gl_FragCoord.xy)-.5)*.021;
@@ -116,6 +140,7 @@ export function film(renderer: T.WebGLRenderer) {
       alert: { value: 0 },
       hit: { value: 0 },
       indoors: { value: 0 },
+      tape: { value: 0 },
       details: { value: 1 },
       nearClip: { value: 0.065 },
     },
@@ -140,8 +165,9 @@ export function film(renderer: T.WebGLRenderer) {
     finish.uniforms.details.value = quality
     finish.uniforms.amount.value = quality === 0 ? 0 : 1
   }
-  function show(time: number, health: number, hit: number, indoors: boolean, near: number) {
+  function show(time: number, health: number, hit: number, indoors: boolean, near: number, tape = 0) {
     finish.uniforms.nearClip.value = near
+    finish.uniforms.tape.value = tape
     if (quality) {
       quad.material = blur
       blur.uniforms.image.value = screen.texture

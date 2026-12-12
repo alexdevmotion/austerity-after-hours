@@ -18,7 +18,17 @@ Use the same geometry for the pursuit controller.
 node --experimental-transform-types scripts/city/pursuit.mjs /tmp/after-hours-solids.json --trace
 ```
 
-The controller samples the road and heading ten times a second and uses the arrow keys and handbrake. It takes the first right in a Tico, ARO and DAC. Each vehicle has to escape the search, then get caught on a second run with the handbrake held. A seventh run overshoots a turn and tests whether the officers can follow the Tico onto a forecourt. The test checks the five-car starting formation, alert changes, continuous patrol movement, detention pressure and both results. It fails on any story save from the Garage.
+The controller samples the road and heading ten times a second and uses the arrow keys and handbrake. It takes the first right in a Tico, ARO, DAC and Porsche. Each driver steers through the announced gap in a moving roadblock. Each vehicle has to escape the search, then get caught on a second run with the handbrake held. A ninth run overshoots a turn and tests whether the officers can follow the Tico onto a forecourt. The test checks the five-car starting formation, alert changes, continuous patrol movement, detention pressure and both results. It fails on any story save from the Garage.
+
+## Street jobs
+
+```sh
+node --experimental-transform-types scripts/city/plan.mjs /tmp/after-hours-solids.json
+```
+
+Four controllers start at their job locations and drive with the same keys as the player. The Logan has to board three fares and reach all four bays. The M3 must reach three copy gates with a surviving tape, face five stars and escape the search. Both the Dacia 1300 and the Porsche must finish the five-gate rally ahead of the state pace car. Loading a new archive must recover its ghost and split times.
+
+Add `--trace` to see the run and `--record=/tmp/after-hours-replays` to write the inputs and camera reference points. The timings are simulation results. See the [release checks](verification.md) for what was played in Chromium.
 
 ## Check the chase camera
 
@@ -26,7 +36,7 @@ The controller samples the road and heading ten times a second and uses the arro
 node --experimental-transform-types scripts/city/camera.mjs /tmp/after-hours-solids.json
 ```
 
-Each of the 16 cars starts a fresh pursuit twice. After 1.5 seconds on the grid the driver accelerates for 30 or 110 ticks and applies the handbrake. Two cameras observe the same car for up to 15 seconds or until the pursuit ends. Both retract in front of obstacles. The automatic one can also rise over traffic and along a wall. The test counts ticks below 36% of normal camera distance, checks the sightline against the physical scene and records the largest change of pitch.
+Each of the 22 cars starts a fresh pursuit twice. After 1.5 seconds on the grid the driver accelerates for 30 or 110 ticks and applies the handbrake. Two cameras observe the same car for up to 15 seconds or until the pursuit ends. Both retract in front of obstacles. The automatic one can also rise over traffic and along a wall. The test counts ticks below 36% of normal camera distance, checks the sightline against the physical scene and records the largest change of pitch.
 
 ## Diagnose a changed route
 

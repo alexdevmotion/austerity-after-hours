@@ -144,6 +144,39 @@ function cargoMesh(kind: Cargo, scene: T.Scene) {
   return instances
 }
 
+/** The two cross-street cars carry folding amber diversion panels. Both
+ * sides point toward the bonnet, which faces the gap in the formation. */
+function diversionPanel(body: T.Group) {
+  const rack = new Batch(),
+    lamps = new Batch()
+  for (const sign of [-1, 1]) {
+    const x = sign * 0.506
+    for (const z of [-0.094, 0.69]) rack.box(x, 1.465, z, 0.047, 0.134, 0.058, 0xa2a093, true)
+    rack.box(x, 1.643, 0.315, 0.072, 0.28, 1.27, 0x242931, true)
+    for (const y of [1.507, 1.779]) rack.box(x, y, 0.315, 0.095, 0.012, 1.3, 0xbeb9a6, true)
+    for (let i = 0; i < 6; i++) {
+      const z = i * 0.202 - 0.267
+      const edge = x + sign * 0.042
+      for (const end of [1.54, 1.746]) {
+        lamps.quad(
+          [edge, 1.643, z],
+          [edge, end, z + 0.087],
+          [edge, end, z + 0.17],
+          [edge, 1.643, z + 0.083],
+          0xff9f21
+        )
+      }
+    }
+  }
+  rack.emit(body, new T.MeshLambertMaterial({ vertexColors: true }), 'Filtru / roof rack')
+  const light = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+  const arrows = lamps.emit(body, light, 'Filtru / diversion lamps')
+  return (time: number, on: boolean) => {
+    arrows.visible = on
+    if (on) light.color.setScalar(Math.floor(time * 6) % 2 ? 3.9 : 0.48)
+  }
+}
+
 /** Rendering stays outside the fixed physics step, including skeletal animation. */
 export function createStreets(scene: T.Scene, initial: Traffic) {
   const cars = makeStreetCars(initial.cars)
@@ -151,7 +184,11 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
   const trams = [makeCar('tram'), makeCar('tram', 1)]
   const officers = Array.from({ length: OFFICERS }, (_, i) => makePerson('inspector', i))
   const vans = Array.from({ length: VANS }, (_, i) => makeCar('van', i + OFFICERS))
-  const patrol = Array.from({ length: CRUISERS }, () => makeCruiser())
+  const patrol = Array.from({ length: CRUISERS }, (_, i) => {
+    const model = makeCruiser()
+    const reserve = initial.dispatch.reserves.cars.includes(initial.patrols[i + OFFICERS + VANS])
+    return { ...model, panel: reserve ? diversionPanel(model.body) : null }
+  })
   for (const m of [...cars, ...walkers, ...trams, ...officers, ...vans, ...patrol]) scene.add(m.root)
   const groups = {
     drum: cargoMesh('drum', scene),
@@ -221,6 +258,7 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
         const m = patrol[i - OFFICERS - VANS]
         if (place(m, a, player, 155)) {
           m.beacon(a.hp > 0 && traffic.dispatch.units.includes(a))
+          m.panel?.(time, !!traffic.dispatch.intercept && a.hp > 0)
           m.animate(time, a.longitudinal, a.body.getAngularVelocity(), a.speed < 3, a.damage, true)
         }
       } else if (a.motor) {

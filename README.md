@@ -14,6 +14,18 @@ Choose **New game**. Watch Canal 0 cut from the Ministry’s decree to the occup
 | --- | --- |
 | ![Taking the Cielo](docs/progress/blackout/29-taxi.png) | ![Five-star pursuit in the ARO](docs/progress/blackout/105-respond.png) |
 
+## Planul cincinal
+
+Choose **Street Jobs** to start a side story with a suggested vehicle. Use **1–5** to choose, **G** to swap cars on driving jobs, **Enter** to visit the location and **E** to begin there. For a first run, try **3** in the M3. Deliver the copies without wrecking the tape, then shake the patrols.
+
+| Lumină la bloc | Caseta cu probă |
+| --- | --- |
+| ![Lights return in Obor](docs/progress/plan/43-lumina.png) | ![A copy gate on a wet boulevard](docs/progress/plan/29-tvr.png) |
+
+During the campaign, press **M** to plan a trip. **L** shows the five stolen annexes, **V** lists the eight lost tapes and **O** opens the city leads and street rumours. Finish all five annexes for kerbside delivery from **0** on the map. Find one tape, then press **I** on the map to find the clandestine projector across from the Palace.
+
+[Street guide and secrets](docs/plan.md) · [Watch the gameplay reel](docs/progress/plan/Planul-Cincinal.mp4) · [Listen to Radio 89,9](docs/progress/plan/Balcon-89-9.mp3) · [Development gallery](docs/progress/plan/)
+
 ### The campaign
 
 1. **Ordin de Evacuare.** Find Mara, recover the Last Server and break the cordon in the yellow-and-purple Dacia.
@@ -27,6 +39,7 @@ After liberation you can revisit the party, return to the streets, pirate six st
 
 - **Watch the crossings.** Drivers try to brake. A late crossing can put Ilie on the ground, cost health and interrupt an attack or an attempt to get in a car. Hit someone while driving and the crowd scatters. The Miliția responds.
 - **Streetlights break.** A hard hit can tear a pole from its base, darken that patch of pavement and dent the bumper. A glancing scrape may leave the pole standing. The fallen mast stays down for that session.
+- **Watch for a rolling roadblock.** At four or five stars a pair of reserves can cut off the next crossing. The radio calls the open lane. Drive through it cleanly to shed a star.
 - **Lose the patrol.** Pull away on a boulevard or cut around a block. Blue stars indicate a search or a widening gap. During a search the ring marks the last sighting. If the police spot you again, listen for a radio chirp. A patrol can box you in at low speed. On foot, officers have to catch you. The TVR broadcast and the return to AFI keep the alert active until you finish those objectives.
 - **Dosar cu șină.** Open **M** and press **G**. Take a number at Ghișeul Unic, visit APROZAR in Piața Victoriei and bring the file back. Your certificate of existence cuts vehicle repair time in half. Story checkpoints retain the paperwork.
 
@@ -50,6 +63,8 @@ After liberation you can revisit the party, return to the streets, pirate six st
 | C · Hold B | Switch between the driver's seat and chase camera · Look behind |
 | T | Call or recover a vehicle. Hold for 2.5 seconds beside it or while stationary to repair damage. |
 | M | Open the map. Click a road to set GPS, right-click to clear it. Press **G** on the map to follow the side job. |
+| X | Abandon a street job, clear its pin or leave a screening |
+| U · Y | Toggle the portable radio or VHS camera after unlocking them |
 | P | Freeze for a photo. Orbit with the mouse and scroll to zoom. Press again to restore your original view. |
 | Esc | Back or pause. Releases the pointer. |
 
@@ -59,7 +74,7 @@ After the opening getaway, approach a stopped traffic car and press **F**. Give 
 
 ### The garage
 
-Pick one of [16 vehicles](docs/fleet.md). Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
+Pick one of [22 vehicles](docs/fleet.md). Press **F** to jump to the six fast cars or **End** to go straight to the 911 Turbo. Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
 
 | Dacia Liberta in the rain | ROMAN 8.135 F on a five-star run |
 | --- | --- |

@@ -7,12 +7,13 @@ import { DamageRig, type VehicleDamage } from './damage.ts'
 export type MirrorProfile = Pick<
   Profile,
   'vintage' | 'wide' | 'pickup' | 'belt' | 'doorStart' | 'modern' | 'side' | 'color' | 'size'
->
+> &
+  Partial<Pick<Profile, 'fit'>>
 
 /** One mounting for the door shell, outer lip and reflected image. The
  * portrait mirror on the Papuc is carried on both ends of a tubular stalk. */
 function mounting(p: MirrorProfile, s: number) {
-  const x = s * (p.vintage ? 0.912 : p.wide + (p.pickup ? 0.102 : 0.073))
+  const x = s * (p.vintage ? 0.912 : p.wide - (p.fit?.flare ?? 0) + (p.pickup ? 0.102 : 0.073))
   const y = p.vintage ? 0.953 : p.belt(p.doorStart) + (p.pickup ? 0.154 : 0.102)
   const z = p.vintage ? -0.753 : p.doorStart + (p.pickup ? 0.122 : 0.134)
   const width = p.vintage ? 0.084 : p.pickup ? 0.071 : 0.094,

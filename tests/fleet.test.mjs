@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { vehicles, registration } from '../src/fleet.ts'
+import { garageName, garageOrder, vehicles, registration } from '../src/fleet.ts'
 import { doorPoint, Transfer, Powertrain } from '../src/motor.ts'
 import { Physics } from '../src/physics.ts'
 import { Simulation } from '../src/simulation.ts'
@@ -24,6 +24,18 @@ test('Garage escapes keep a separate best by starting vehicle at the displayed p
 })
 
 const key = new Set(['ArrowUp'])
+test('Garage and Protocol keep the numbered lineup independent of the save registration', () => {
+  assert.deepEqual(garageOrder.slice(0, 16), [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10, 11, 12, 13, 14, 15])
+  assert.equal(new Set(garageOrder.map(garageName)).size, vehicles.length)
+  assert.deepEqual(garageOrder.slice(16).map(garageName), [
+    'Dacia 1410 Sport',
+    'Lada 2105 VFTS',
+    'Renault 5 Turbo',
+    'Mercedes-Benz 500 E',
+    'BMW M3 E30',
+    'Porsche 911 Turbo (930)',
+  ])
+})
 function drive(style) {
   const space = new Physics([])
   const pilot = new Powertrain()
@@ -38,13 +50,13 @@ function drive(style) {
   return { actor, pilot, step }
 }
 
-test('All fifteen street registrations are independently physical and the Builders car remains unique', () => {
-  assert.equal(vehicles.length, 16)
+test('All twenty-one street registrations are independently physical and the Builders car remains unique', () => {
+  assert.equal(vehicles.length, 22)
   assert.deepEqual(
-    Array.from({ length: 15 }, (_, i) => registration(i)),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    Array.from({ length: 21 }, (_, i) => registration(i)),
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
   )
-  assert.equal(registration(15), 1)
+  assert.equal(registration(21), 1)
   assert.deepEqual(
     vehicles
       .slice(1)
@@ -66,6 +78,12 @@ test('All fifteen street registrations are independently physical and the Builde
       'Dacia Logan',
       'GAZ-24 Volga',
       'ARO 244',
+      'Dacia 1410 Sport',
+      'Lada 2105 VFTS',
+      'Renault 5 Turbo',
+      'Mercedes-Benz 500 E',
+      'BMW M3 E30',
+      'Porsche 911 Turbo (930)',
     ].sort()
   )
   for (const [style, spec] of vehicles.entries()) {
@@ -76,11 +94,41 @@ test('All fifteen street registrations are independently physical and the Builde
     assert.equal(actor.height, spec.height)
     assert.ok(Math.abs(actor.body.getMass() - spec.mass) < 1e-6)
     actor.place({ x: 2, z: 352, yaw: 0 })
-    step(key, 900)
+    // Let each vehicle reach its limiter without reaching the far city wall.
+    step(key, spec.tune ? 510 : 900)
     assert.ok(Math.abs(actor.longitudinal - spec.top) < 0.18, spec.name + ' speed ' + actor.longitudinal)
     step(['ArrowDown'], 225)
     assert.ok(actor.longitudinal < 0, spec.name + ' reverse')
   }
+})
+
+test('Workshop cars pull ahead of the Cielo, have distinct launches and stop against a held throttle', () => {
+  const runs = [4, 16, 17, 18, 19, 20, 21].map((id) => {
+    const { actor, step } = drive(id)
+    step(key, 60)
+    const first = actor.speed
+    step(key, 60)
+    const second = actor.speed
+    if (id > 4) {
+      step(['ArrowUp', 'Space'], 190)
+      assert.equal(actor.speed, 0, vehicles[id].name)
+    }
+    return { first, second }
+  })
+  const [taxi, sport, vfts, turbo, protocol, m3, porsche] = runs
+  for (const run of runs.slice(1)) assert.ok(run.second > taxi.second * 1.15)
+  assert.ok(vfts.first > sport.first && m3.first > protocol.first)
+  assert.ok(m3.first > porsche.first)
+  assert.ok(turbo.second - turbo.first > turbo.first)
+  assert.ok(porsche.second > m3.second)
+  assert.deepEqual(
+    [m3, porsche].map((r) => [r.first, r.second].map((speed) => Math.round(speed * 3.6))),
+    [
+      [72, 133],
+      [65, 138],
+    ]
+  )
+  assert.equal(new Set(runs.map((r) => Math.round(r.second * 3.6))).size, runs.length)
 })
 
 test('Different power, wheelbase and brake response can be felt from identical inputs', () => {

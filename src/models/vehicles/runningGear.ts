@@ -1,28 +1,42 @@
 import { Coach, black, rubber, chrome, iron, trim, tau, tube } from './fabrication.ts'
 import type { P } from '../forms.ts'
+import { competitionWheel, sportRims, type SportRim } from './sport-rims.ts'
+import { Sport } from './profiles.ts'
 
 export type Rim =
-  'classic' | 'work' | 'disc' | 'sport' | 'petal' | 'compact' | 'duroplast' | 'state' | 'service' | 'mini'
+  | 'classic'
+  | 'work'
+  | 'disc'
+  | 'sport'
+  | 'petal'
+  | 'compact'
+  | 'duroplast'
+  | 'state'
+  | 'service'
+  | 'mini'
+  | SportRim
 export const rimFor = (style: number): Rim =>
-  style === 11
-    ? 'mini'
-    : style === 12
-      ? 'duroplast'
-      : style === 13
-        ? 'service'
-        : style === 14
-          ? 'state'
-          : style === 1 || style === 6
-            ? 'work'
-            : style === 2
-              ? 'disc'
-              : style === 3
-                ? 'petal'
-                : style === 4
-                  ? 'sport'
-                  : style === 7
-                    ? 'compact'
-                    : 'classic'
+  style >= Sport
+    ? sportRims[style - Sport]
+    : style === 11
+      ? 'mini'
+      : style === 12
+        ? 'duroplast'
+        : style === 13
+          ? 'service'
+          : style === 14
+            ? 'state'
+            : style === 1 || style === 6
+              ? 'work'
+              : style === 2
+                ? 'disc'
+                : style === 3
+                  ? 'petal'
+                  : style === 4
+                    ? 'sport'
+                    : style === 7
+                      ? 'compact'
+                      : 'classic'
 
 export function wheel(
   f: Coach,
@@ -37,6 +51,8 @@ export function wheel(
   radialSegments = 12
 ) {
   const size = r / 0.31
+  if (sportRims.includes(rim as SportRim))
+    return competitionWheel(f, rim as SportRim, s, offset, y, z, size, detail, motorized)
   const crown =
     rim === 'mini'
       ? 0xb3ada0

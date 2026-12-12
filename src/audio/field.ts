@@ -18,7 +18,9 @@ export class Field {
   private bank?: AudioBuffer
   private delay = 0
   private readonly noise: AudioBuffer
+  readonly loaded: Promise<void>
   readonly master: GainNode
+  readonly game: GainNode
   readonly street: GainNode
   readonly space: GainNode
   readonly outside: BiquadFilterNode
@@ -35,10 +37,13 @@ export class Field {
     limiter.release.value = 0.16
     limiter.connect(ctx.destination)
     this.master = this.bus(limiter, 0)
-    this.street = this.bus(this.master, 1)
+    // Archive replay can run by itself while the map pauses the city.
+    // Both routes still share the same master mute and limiter.
+    this.game = this.bus(this.master, 1)
+    this.street = this.bus(this.game, 1)
     this.space = this.bus(this.street, 1)
     this.music = this.bus(this.space, 1)
-    this.voice = this.bus(this.master, 1)
+    this.voice = this.bus(this.game, 1)
     this.outside = ctx.createBiquadFilter()
     this.outside.frequency.value = 16000
     this.outside.Q.value = -3
@@ -65,13 +70,16 @@ export class Field {
     this.space.connect(room)
     room.connect(this.bus(this.street, 0.38))
 
-    void this.load().catch((err) => console.warn('Using synthesized audio only', err))
+    this.loaded = this.load().catch((err) => console.warn('Using synthesized audio only', err))
   }
 
   private async load() {
     const response = await fetch(url)
     if (!response.ok) throw Error('Could not load sound recordings')
-    const decoded = await this.ctx.decodeAudioData(await response.arrayBuffer())
+    // Keep the 32 kHz bank at its native rate instead of allocating an
+    // upsampled copy of every clip when a device runs at 48 or 96 kHz.
+    const decoder = typeof OfflineAudioContext === 'undefined' ? this.ctx : new OfflineAudioContext(1, 1, 32000)
+    const decoded = await decoder.decodeAudioData(await response.arrayBuffer())
     // WebKit and Chromium can disagree about encoder lead-in. Align the cut list to
     // a reference impulse in the unplayed first 100 ms before starting seamless loops.
     const samples = decoded.getChannelData(0)
@@ -142,9 +150,20 @@ export class Field {
   }
 
   /** Clamp both source and output duration so pitch shifts never reach a neighboring recording. */
-  shot(clip: Clip, at: number, level: number, pan = 0, rate = 1, to: AudioNode = this.space, duration = Infinity) {
+  shot(
+    clip: Clip,
+    at: number,
+    level: number,
+    pan = 0,
+    rate = 1,
+    to: AudioNode = this.space,
+    duration = Infinity,
+    sources?: AudioBufferSourceNode[]
+  ) {
     if (!this.bank || level < 0.0001) return 0
-    const [start, length] = clips[clip]
+    // New speech is packed at double speed. Only one-shots carry this factor.
+    const [start, length, pitch = 1] = clips[clip]
+    rate *= pitch
     const seconds = Math.min(duration, length / rate)
     const src = this.ctx.createBufferSource()
     src.buffer = this.bank
@@ -156,6 +175,7 @@ export class Field {
     gain.gain.linearRampToValueAtTime(0, end)
     src.start(at, start + this.delay, length)
     src.stop(end)
+    sources?.push(src)
     return seconds
   }
 

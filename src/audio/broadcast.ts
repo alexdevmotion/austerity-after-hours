@@ -11,6 +11,14 @@ const neighbourhoods: Record<string, Bulletin | undefined> = {
   'Piața Victoriei': 'protest',
 }
 const rotation = ['queue', 'pa1', 'pa2', 'pa3'] as const
+const cars: Record<number, Bulletin | undefined> = {
+  16: 'sport',
+  17: 'russian',
+  18: 'french',
+  19: 'delegation',
+  20: 'indicator',
+  21: 'tractor',
+}
 
 /** Audio clock in seconds. A reaction can replace a scheduled bulletin, but
  * never queues behind a conversation to play after the moment has passed. */
@@ -21,6 +29,7 @@ export class Announcer {
   private lastHorn = -10
   private lastDamage = -10
   private vehicle = -1
+  private boarded = 0
   private condition = 100
   private recent = new Map<Bulletin, number>()
 
@@ -43,17 +52,20 @@ export class Announcer {
     if (!this.scheduled) this.defer(now - 9)
     const vehicle = driving ? (scene.vehicle ?? 0) : -1
     const condition = scene.integrity ?? 100
+    if (this.vehicle !== vehicle) this.boarded = now
     if (driving && vehicle === this.vehicle && this.condition - condition > 8) this.lastDamage = now
     this.condition = condition
     this.vehicle = vehicle
     if (now < this.eligible) return
     const fresh = (id: Bulletin) => now >= (this.recent.get(id) ?? 0)
     let id: Bulletin | undefined
+    const car = cars[vehicle]
     if (stars < 3) {
       if (driving && now - this.lastDamage > 1.4 && now - this.lastDamage < 5 && fresh('collision'))
         id = 'collision'
       else if (driving && now - this.lastHorn > 0.95 && now - this.lastHorn < 4 && fresh('petition'))
         id = 'petition'
+      else if (car && fresh(car) && (this.scheduled <= now || now - this.boarded > 4)) id = car
       else if (driving && speed > 22 && fresh('speeding')) id = 'speeding'
     }
     if (!id && now < this.scheduled) return

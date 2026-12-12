@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, tau } from './fabrication.ts'
-import type { Profile } from './profiles.ts'
+import { Sport, W124, type Profile } from './profiles.ts'
 
 type Dash = Pick<Profile, 'style'> &
   Partial<Pick<Profile, 'taxi' | 'modern' | 'small' | 'vintage' | 'club' | 'pickup'>>
@@ -22,6 +22,12 @@ const lettering = [
   'DACIA   LOGAN',
   'ВОЛГА   24',
   'ARO   244',
+  'DACIA   SPORT',
+  'ЛАДА    ВФТС',
+  'RENAULT   5   turbo',
+  '500   E',
+  'M   TECHNIK',
+  '911   turbo',
 ]
 const illumination = [
   '#ffe9ae',
@@ -40,6 +46,12 @@ const illumination = [
   '#ffab54',
   '#e9d8a4',
   '#ffd792',
+  '#ffdf9a',
+  '#e5f7c4',
+  '#ff9039',
+  '#ffce88',
+  '#ff8134',
+  '#fff5db',
 ]
 const tile = {
   speed: [0, 0, 320, 320],
@@ -54,18 +66,22 @@ const tile = {
   heater: [450, 422, 496, 90],
 } as const
 
+const competitionScales = [200, 200, 240, 260, 260, 300]
+export const tachScale = (p: Dash) => (p.style >= Sport && p.style !== W124 ? 8000 : 7000)
 export const dialScale = (p: Dash) =>
-  p.style === 11 || p.style === 12
-    ? 120
-    : p.style === 13
-      ? 200
-      : p.taxi
-        ? 220
-        : p.modern
-          ? 180
-          : p.small
-            ? 140
-            : 160
+  p.style >= Sport
+    ? competitionScales[p.style - Sport]
+    : p.style === 11 || p.style === 12
+      ? 120
+      : p.style === 13
+        ? 200
+        : p.taxi
+          ? 220
+          : p.modern
+            ? 180
+            : p.small
+              ? 140
+              : 160
 export const dialAngle = (fraction: number) => Math.PI * (1.22 - 1.44 * clamp(fraction))
 
 /** One atlas of printed parts per dashboard. Only the two sprung needles move. */
@@ -153,37 +169,41 @@ function print(p: Dash) {
       fill('#0b0c0b', -100, -24, 200, 48)
       for (let i = 0; i < 4; i++) fill(['#a04534', '#ffbd5c', '#6c8c69', '#486979'][i], -90 + i * 48, -10, 32, 20)
     } else {
-      const dash = id === 0 ? dialScale(p) / 20 : 7
+      const dash = id === 0 ? dialScale(p) / 20 : tachScale(p) / 1000
+      const limit = p.style >= Sport ? (p.style === W124 ? 6 : 6.75) / dash : 5.5 / 7
       arc(146, 0, 1, ink, p.club ? 6 : 2)
-      if (id === 1) arc(142, 5.5 / 7, 1, ember, 15)
+      if (id === 1) arc(142, limit, 1, ember, 15)
       for (let i = 0; i <= dash * 4; i++) {
         const fraction = i / (dash * 4)
         const a = dialAngle(fraction),
           x = Math.cos(a),
           y = -Math.sin(a),
           minor = i % 4 !== 0
-        const hue = id === 1 && fraction > 5.5 / 7 ? ember : ink
+        const hue = id === 1 && fraction > limit ? ember : ink
         const r = minor ? (i % 2 ? 135 : 129) : 121
         line(hue, x * r, y * r, x * 144, y * 144, minor ? 2.8 : 5.5)
-        if (!minor) text(String(i * (id === 0 ? 5 : 0.25)), x * 99, y * 99 + 1, id === 0 ? 24 : 29, hue)
+        if (!minor && (dash <= 11 || i % 8 === 0 || fraction === 1))
+          text(String(i * (id === 0 ? 5 : 0.25)), x * 99, y * 99 + 1, id === 0 ? (dash > 11 ? 19 : 24) : 29, hue)
       }
       text(id === 0 ? 'km/h' : 'x1000', 0, -34, 19)
       if (id === 0) {
         fill('#070805', -61, 34, 122, 33)
         const digits =
-          p.style === 11
-            ? '005001'
-            : p.style === 12
-              ? '060101'
-              : p.style === 13
-                ? '481960'
-                : p.style === 14
-                  ? '124824'
-                  : p.vintage
-                    ? '874261'
-                    : p.taxi
-                      ? '605184'
-                      : '148750'
+          p.style >= Sport
+            ? ['221289', '010589', '050500', '000002', '201989', '009309'][p.style - Sport]
+            : p.style === 11
+              ? '005001'
+              : p.style === 12
+                ? '060101'
+                : p.style === 13
+                  ? '481960'
+                  : p.style === 14
+                    ? '124824'
+                    : p.vintage
+                      ? '874261'
+                      : p.taxi
+                        ? '605184'
+                        : '148750'
         for (let i = 0; i < 6; i++) {
           const x = -50 + i * 20
           fill(i === 5 ? '#cebb94' : '#323331', x - 9, 36, 18, 29)
@@ -259,6 +279,12 @@ function print(p: Dash) {
     12: ['FĂRĂ PLOAIE', 'GARANȚIE DDR', '#30565c'],
     13: ['RESPINS', 'LIPSEȘTE ȘINA', '#a42e25'],
     14: ['PROTOCOL', 'FĂRĂ COADĂ', '#84201f'],
+    16: ['ETAPA 89', 'PITEȘTI — AFI', '#9d2020'],
+    17: ['LOCUL I', 'DECIZIE C.A.E.R.', '#183d7d'],
+    18: ['2 KG CAFEA', 'VAMĂ • CADOU', '#ab3824'],
+    19: ['CABINET 2', 'ACCES SPECIAL', '#77272a'],
+    20: ['TRANZIȚIA', 'CAPITAL 200 LEI', '#1b395c'],
+    21: ['TREIERAT', 'C.A.P. COTROCENI', '#6c4a24'],
   }
   const card = cards[p.style]
   if (card) {

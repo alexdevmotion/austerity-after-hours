@@ -1,37 +1,58 @@
 # Build and play checks
 
-The game runs locally in the browser. Simulation and regression checks used Node 24 and Chromium on Linux with software WebGL 2. Separate browser timing used Apple Silicon. Simulation time measures game progress. Frame-by-frame captures do not measure display performance.
+The game runs locally in the browser. The Planul cincinal simulation checks used Node 24 and geometry from a local Chromium WebGL 2 build on Linux. Browser captures used software rendering. Simulation time measures game progress. Frame-by-frame captures do not measure display performance.
 
 ## Campaign and city
 
-- The [input-driven replay](playthrough.md) took 18,824 fixed steps, or 313.73 simulated seconds. It entered and left the Dacia twice, reached the five-star return with nine active pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. No detentions, 25.7% car integrity remaining. This is one scripted route through live traffic.
-- Reloading the 13 campaign snapshots retained story order, health, vehicle state, alert level, signal and floor. The two free-roam snapshots cover the celebration and the return downstairs.
-- The [city survey](city.md#check-the-routes) checked 3,681 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives and six radio kiosks.
-- A 900-second AFI simulation averaged 14.7 moving vehicles out of 20. A 420-second tram corridor simulation averaged 14.2. In these seeded runs traffic stopped at 612 and 278 red lights respectively, with no red entries, no traffic-to-traffic impacts and one and two prop contacts respectively. They exclude player interference and pursuit driving.
-- The automated suite covers the campaign, recovery, contacts and damage, doors, active drivers, jumping, Pulse, keyboard and pointer bindings, radio relays, the circuit, vehicle rigs and 12 skinned characters. Run `npm test` from the repository root.
+- The [input-driven replay](playthrough.md) took 18,681 fixed steps, or 311.35 simulated seconds. Ilie entered and exited the Dacia twice, reached a peak of nine pursuers, restored power on floor 01 of AFI Park 1 and took the lift back to the street. He ended with 93 health, 100% car integrity and no detentions. This is one scripted route through live traffic.
+- Reloading all 13 campaign snapshots retained story order, health, vehicle state, alert level, signal and floor. The two free-roam snapshots cover the celebration and the return downstairs.
+- The [city survey](city.md#check-the-routes) checked 3,687 city solids and 906 additional obstacles. All 115,909 lane probes were clear of fixed geometry. It found walkable approaches to the story objectives, six radio kiosks, five jobs, eight tapes and the projection booth. It also checked all 110 vehicle and quick-start pairings and 88 combinations of vehicle and taxi stop.
+- Over 180 simulated seconds beside AFI, an average of 15.8 of 21 cars were moving. A second 180-second run on the tram corridor averaged 15.4. The drivers stopped 126 and 123 times respectively. Both runs had zero red-light entries or collisions with traffic, pedestrians or fixed obstacles. The tram run recorded one contact with a loose prop.
+- `npm test` passed 158 tests and 12 skinned character checks, including controls, active drivers, police, props, archive recovery, the projector and the Palace projection volume.
 
-## Driving checks
+## Planul cincinal
+
+| Scripted job | Score or time | Result |
+| --- | ---: | --- |
+| Logan · Ultima tură | 163 lei | 66.95 seconds, all three passengers, 100% car integrity |
+| M3 E30 · Caseta cu probă | 32.05 s | Three copies, 71.06% tape, five stars to zero |
+| Dacia 1300 · Raliu | 49.33 s | Beat the state ghost by 7.67 s |
+| 911 Turbo · Raliu | 36.98 s | Beat the state ghost by 20.02 s |
+
+[Reproduce these runs](playthrough.md#street-jobs). The timers start on launch. Each run also includes a 1.5-second setup. The game used the same saved split times and trajectory when reloading the ghost.
+
+In a local development browser I entered the missing words and switch positions through game methods, replayed the recorded driving inputs, and placed Ilie at each tape for the interaction tests. The same profile reloaded with all five records, eight tapes, three rumours and a 1,110-number ghost. The map delivered a Porsche, **F** opened its door and seated the driver, and the portable receiver tuned to Radio 89,9. At the Palace I used actual arrow keys to synchronise the projector, changed tapes, checked that the film continued from street level, and found the new window sign in Lipscani. See [screenshots 44–65](progress/plan/).
+
+The standalone file ran from disk with the browser offline. I selected job 03, changed the car to the Porsche, started with **E**, accelerated with the up arrow, and abandoned the run from the map. The test drive created no campaign save. In another session I paused at the opening objective, completed the press job with key input, ended the drive and resumed. The archive stamp appeared in the story map and the stored campaign was unchanged. I then clicked the twelve switches in order. Reloading the offline file displayed Continue and the two completed annexes. No HTTP resources or development game global were present.
+
+## Five-star pursuit
+
+The [pursuit controller](playthrough.md#five-star-pursuit) started behind the same five-unit formation with a fixed launch delay. In all four escape runs the radio warned of a moving roadblock in advance, the reserve pair joined the pursuit, the vehicle made one clean pass through the open lane and patrols entered a search. Peak patrol speed was 136 km/h. A ninth run missed the turn in the Tico and ended in detention after 12.48 seconds.
+
+| Five-star start | Escaped after a right turn | Detained after braking |
+| --- | ---: | ---: |
+| Daewoo Tico | 27.20 s | 14.37 s |
+| ARO 244 | 34.18 s | 15.22 s |
+| DAC 26.280 | 37.17 s | 14.27 s |
+| Porsche 911 Turbo (930) | 23.68 s | 19.65 s |
+
+The [camera replay](playthrough.md#check-the-chase-camera) compared fixed pitch and automatic lift on 38,621 ticks in 44 fresh pursuits. The view shortened below 36% of its normal distance on 4,941 ticks at fixed pitch and 7 with automatic lift. The largest automatic pitch change was 3.55 degrees in one tick. The sightline test ignores people and the player's own car.
+
+## Earlier releases
+
+The checks below are historical observations from the earlier fleet and Canal 0 builds.
+
+### Driving checks
 
 - The entry sweep used a ring of approach points in five-degree increments, with a second pass blocking the driver door. All 2,252 plans with a clear path reached the seat. The truck walk around the bumper exposed a timeout, now based on progress toward the next waypoint.
 - The driver handover check completed both approach sides across the fifteen civilian vehicles, then reloaded and got out. All sixteen vehicles opened the AFI gate in separate collision tests.
 - All 20 ambient car meshes matched their assigned registration. Both rendered bumper ends were within 4 cm of their collision bounds, including the repeated registrations at the end of the pool.
-- The [pursuit replay](playthrough.md#five-star-pursuit) checked five motor units behind the player and continuous travel after the launch. All three escapes included a search. The Tico reached an off-road forecourt after overshooting the turn and was detained in 18.47 seconds.
 - A separate 48-run sweep took all 16 vehicles straight ahead with immediate, 1.5-second and 8-second launches. Each started with all five police vehicles behind it. With an immediate launch, the first patrol car caught the DAC at 1.95 seconds and the ROMAN at 2.07 seconds. A straight line through the next intersections can end in a civilian collision.
 - The two-star approach test reproduces a patrol coming up behind a stopped car as the player takes the wheel. The patrol brakes before contact and still builds detention pressure. Separate physical tests cover external impacts during door movement.
 - A normally spawned Dacia Nova knocked Ilie down outside AFI in a browser replay. The camera followed the fall, the car passed, health fell from 100 to about 62, and sprinting worked again after recovery. In a separate replay, a Trabant hit a walker, took front damage, scattered the crowd and triggered a two-star response.
 - A garage drive preserved the exact campaign save across pause, page hide, return and reload. The two pursuit endings are tested independently.
 
-| Five-star start | Escaped after a right turn | Detained after braking |
-| --- | ---: | ---: |
-| Daewoo Tico | 25.83 s | 13.68 s |
-| ARO 244 | 21.53 s | 15.45 s |
-| DAC 26.280 | 25.73 s | 10.65 s |
-
-The times above are one repeatable route at a fixed launch delay. Changing when the chase starts also changes the position of civilian traffic.
-
-The [camera replay](playthrough.md#check-the-chase-camera) compared the previous and revised approach on 26,877 simulation ticks in 32 fresh pursuits. The view shortened below 36% of its normal distance on 5,080 ticks at fixed pitch and 19 with automatic lift. The largest automatic pitch change was 4.4 degrees in one tick. The sightline test ignores people and the player's own car. It checks physical colliders, so a clear ray does not guarantee that visual effects or the rendered roof never obscure the car.
-
-## Browser checks
+### Browser checks
 
 - Clicking the world captured the pointer without punching. Moving the mouse changed both camera angles. Opening the map released the pointer and cleared held keys. Jumping lifted the hero off the pavement. Attacking while aiming spent Pulse charge.
 - The [standalone file](../play/Austerity.html) loaded from disk with no HTTP resource requests. The checks covered New game, Continue, the map, photo mode, pause, Garage, the ROMAN night drive, arrow controls and the cab camera. Continue, pointer lock and the map were also checked with the browser reporting offline. The standalone build exposes no development game object.
@@ -44,7 +65,7 @@ The [camera replay](playthrough.md#check-the-chase-camera) compared the previous
 - On the public 16-car release (`8588626`), a fresh story captured the pointer and fired a Pulse from 12 to 11 cells. The map released the mouse, and reload showed Continue. Every vehicle rendered in the garage. A live ARO pursuit ended in detention after 11.65 s. Enter reset the five-star timer and speed, with the campaign save unchanged.
 - In an isolated browser the same release loaded the lift checkpoint exported by the full replay. Keyboard input moved Ilie through the lobby to floor 01 and restored power. The celebration played, the lift returned to street level, and the saved free-roam stage survived reload.
 
-## Device and memory checks
+### Device and memory checks
 
 - The 16-car build (`8588626`) ran an ARO 244 five-star pursuit in muted headless Chrome on the M4 Max using ANGLE Metal, Balanced and a 1512 × 900 canvas at DPR 1. The exterior measured 60.00 FPS for 7.016 s and the cockpit measured 60.00 FPS for 5.016 s after a 405 ms transition. The median and p95 frame intervals were 16.7 ms in each view. ArrowUp reached 67 km/h in 2.5 s. Pressure stayed normal. The browser required focus emulation on retry, logged display-link errors and rejected pointer lock in this run. Retina was skipped. This measurement predates the follow camera adjustment.
 
@@ -64,6 +85,6 @@ The estimate tracks buffer, texture and renderbuffer calls across both WebGL con
 
 ## Limits
 
-The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation, loose debris and knockdown poses are approximations. Broken poles and ambient damage reset when a fresh game world loads. Active quests, current car damage and approved forms persist in campaign saves. The playable interior covers the lobby and first-floor workspace. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
+The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation, loose debris and knockdown poses are approximations. Broken poles and ambient damage reset when a fresh game world loads. The story checkpoint, current car damage and approved forms persist in campaign saves. A partial street job restarts after reloading. The playable interior covers the lobby and first-floor workspace. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
 
 [Rebuild captures and audio](progress/blackout/) · [Earlier prototype](progress/)

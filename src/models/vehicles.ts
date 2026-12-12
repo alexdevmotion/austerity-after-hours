@@ -5,8 +5,9 @@ import { DamageRig, clean, displace, type Kind, type VehicleDamage } from './veh
 import { makeEnamel, roadLight } from './vehicles/enamel.ts'
 import { Markings, stencil } from './vehicles/markings.ts'
 import { steeringWheel, wheel, rimFor, type Rim } from './vehicles/runningGear.ts'
+import { tyreWidth, sportRims } from './vehicles/sport-rims.ts'
 import { saloon } from './vehicles/saloon.ts'
-import { profile, type Profile } from './vehicles/profiles.ts'
+import { profile, Sport, type Profile } from './vehicles/profiles.ts'
 import { coachwork } from './vehicles/coachwork.ts'
 import { makeCabin } from './vehicles/cockpit.ts'
 import { patrolBeacon } from './vehicles/cruiser.ts'
@@ -135,13 +136,17 @@ function roadVehicle(kind: Kind, registration: number, seed: number, patrol: boo
   // The protocol fleet lives under cover. The Lăstun lives on the kerb.
   const age = patrol
     ? 0.482
-    : registration === 14
-      ? 0.21
-      : registration === 13
-        ? 0.39
-        : registration === 12
-          ? 0.53
-          : 1
+    : p.fit
+      ? registration >= 19
+        ? 0.11
+        : 0.28
+      : registration === 14
+        ? 0.21
+        : registration === 13
+          ? 0.39
+          : registration === 12
+            ? 0.53
+            : 1
   const finish = makeEnamel(0, van, van || tram ? undefined : p.hub, false, age)
   const glass: T.Mesh[] = []
   const assemble = (
@@ -193,6 +198,7 @@ function roadVehicle(kind: Kind, registration: number, seed: number, patrol: boo
         mesh.name = (s < 0 ? 'Left' : 'Right') + (z < 0 ? ' front wheel' : ' rear wheel')
         mesh.position.set(s * p.hub.x, p.radius + 0.001, z)
         mesh.scale.setScalar(p.radius / 0.31)
+        if (p.fit) mesh.scale.x *= tyreWidth(sportRims[registration - Sport], z > 0)
         mesh.rotation.order = 'YZX'
         wheels.push(mesh)
         root.add(mesh)

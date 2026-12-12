@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { blank, type Tile } from './atlas'
+import { blank, type Tile } from './atlas.ts'
 import type { Box } from '../world'
 
 export const surface = {

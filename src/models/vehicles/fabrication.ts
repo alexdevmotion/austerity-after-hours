@@ -50,8 +50,12 @@ export class Coach extends Forms {
       }
   }
   /** Fit an existing interior into a different cabin, keeping it in the body draw. */
-  include(source: Coach, pose: (x: number, y: number, z: number) => P, proxy = false) {
-    const mesh = source.finalize()
+  include(
+    source: Coach | T.BufferGeometry,
+    pose: (x: number, y: number, z: number) => P = (x, y, z) => [x, y, z],
+    proxy = false
+  ) {
+    const mesh = source instanceof Coach ? source.finalize() : source
     const { position, color, finish } = mesh.attributes
     const base = this.coats.length
     for (let i = 0; i < position.count; i++) {

@@ -15,7 +15,8 @@ function model(
   top: number,
   torque: number,
   brake: number,
-  grip: number
+  grip: number,
+  tune?: { drag: number; boost: number; response: number }
 ) {
   return {
     name,
@@ -33,6 +34,7 @@ function model(
     torque,
     brake,
     grip,
+    tune,
     heavy: mass > 3500,
   }
 }
@@ -56,8 +58,122 @@ export const vehicles = [
   model('Dacia Logan', 1.77, 4.29, 1.54, 1075, 2.63, 0.379, 0.024, -0.128, 0.29, 0.981, 40.8, 12.5, 21.7, 9.62),
   model('GAZ-24 Volga', 1.855, 4.86, 1.53, 1530, 2.82, 0.398, 0.018, -0.115, 0.31, 1.015, 37.8, 10.1, 18.6, 7.7),
   model('ARO 244', 1.81, 4.27, 1.98, 1785, 2.35, 0.404, 0.276, -0.065, 0.325, 0.95, 31.6, 8.95, 17.5, 8.9),
+  model(
+    'Dacia 1410 Sport',
+    1.695,
+    4.16,
+    1.367,
+    930,
+    2.52,
+    0.366,
+    -0.083,
+    -0.085,
+    0.385,
+    1.172,
+    47,
+    15.65,
+    24.7,
+    11.6,
+    { drag: 0.0058, boost: 0, response: 9.5 }
+  ),
+  model(
+    'Lada 2105 VFTS',
+    1.765,
+    4.155,
+    1.427,
+    975,
+    2.424,
+    0.356,
+    -0.04,
+    -0.082,
+    0.318,
+    0.955,
+    51.1,
+    17.4,
+    25.8,
+    9.84,
+    { drag: 0.0057, boost: 0, response: 11.8 }
+  ),
+  model(
+    'Renault 5 Turbo',
+    1.808,
+    3.674,
+    1.379,
+    990,
+    2.43,
+    0.343,
+    -0.064,
+    -0.061,
+    0.37,
+    1.157,
+    56.9,
+    20.25,
+    26.9,
+    11.1,
+    { drag: 0.005, boost: 0.239, response: 12.6 }
+  ),
+  model(
+    'Mercedes-Benz 500 E',
+    1.798,
+    4.75,
+    1.426,
+    1730,
+    2.8,
+    0.399,
+    -0.042,
+    -0.075,
+    0.301,
+    1.021,
+    67.2,
+    19.55,
+    25.4,
+    10.74,
+    { drag: 0.00358, boost: 0, response: 7.4 }
+  ),
+  model(
+    'BMW M3 E30',
+    1.743,
+    4.345,
+    1.356,
+    1230,
+    2.562,
+    0.379,
+    -0.097,
+    -0.083,
+    0.396,
+    1.209,
+    64.2,
+    21.3,
+    28.1,
+    12.26,
+    { drag: 0.00419, boost: 0, response: 10.8 }
+  ),
+  model(
+    'Porsche 911 Turbo (930)',
+    1.8,
+    4.291,
+    1.32,
+    1320,
+    2.274,
+    0.361,
+    -0.124,
+    -0.144,
+    0.315,
+    1.181,
+    70,
+    24.7,
+    29.5,
+    10.34,
+    { drag: 0.00412, boost: 0.314, response: 9.7 }
+  ),
 ] as const
 export const fleetCount = vehicles.length - 1
+// Garage and Protocol display the two 1300s together. Never persist these
+// display numbers in place of the registration IDs used by the simulation.
+export const garageOrder: readonly number[] = [
+  0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+]
+export const garageName = (style: number) => (style === 0 ? 'Builders 1300' : vehicles[style].name)
 export const drives = ['Sunset', 'Night', 'Pursuit'] as const
 export type DriveMode = (typeof drives)[number]
 export const registration = (slot: number) => 1 + (slot % fleetCount)

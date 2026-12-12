@@ -18,7 +18,8 @@ import {
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
 import { periodFascia } from './period-fascias.ts'
-import { Break, Nova, Cielo, Liberta, Papuc, Tico, Lastun, Volga, type Profile } from './profiles.ts'
+import { sportFascia } from './sport-fascias.ts'
+import { Break, Nova, Cielo, Liberta, Papuc, Tico, Lastun, Volga, Turbo, type Profile } from './profiles.ts'
 
 const grey = 0x323336,
   lens = 0xf5ebca,
@@ -489,16 +490,24 @@ export function ends(p: Profile, f: Coach, marks: Markings) {
       hi = f.detailed
     f.grid(
       color,
-      hi ? 27 : 10,
+      style === Turbo && front ? (hi ? 20 : 9) : hi ? 27 : 10,
       hi ? 11 : 5,
       (u, v) => {
-        const x = u * 2 - 1,
-          y = mix(sill, belt(s * end) + 0.024 * (1 - x ** 4), v)
+        const x = u * 2 - 1
+        if (style === Turbo && front) {
+          const w = half(-end, mix(sill, belt(-end), v))
+          return [x * w, mix(sill, p.frontDeck(x, 1), v), -end]
+        }
+        const y = mix(sill, belt(s * end) + 0.024 * (1 - x ** 4), v)
         return [half(s * end, y) * x, y, s * end]
       },
       0.252,
       (_u, v) => 0.57 + 0.43 * smooth(v / 0.72)
     )
+    if (p.fit) {
+      sportFascia(p, f, marks, s)
+      continue
+    }
     if (style >= Lastun && style <= Volga) {
       periodFascia(p, f, marks, s)
       continue

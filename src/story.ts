@@ -109,7 +109,7 @@ export const beats: Record<Stage, Beat> = {
   },
   free: {
     title: 'Builders House is free',
-    hint: 'Explore the city, pirate the kiosks or run the circuit.',
+    hint: 'Press M for the five-year plan, lost tapes and more.',
     line: 'Ilie|Aprindeți luminile. Deschideți ușile. Chemați pe toată lumea!',
     heat: 0,
   },

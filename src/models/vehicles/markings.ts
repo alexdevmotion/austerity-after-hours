@@ -3,6 +3,7 @@ import type { P } from '../forms.ts'
 import type { Surface } from './fabrication.ts'
 
 export const periodPlates = ['TM 50 AER', 'B 60 DDR', 'B 06 DOS', '1-B-1']
+export const sportPlates = ['AG 89 UAP', 'B 05 CAE', 'B 05 RPR', 'B 500 PCR', 'B 30 SRL', 'B 930 CAP']
 const numbers = [
   'B 130 BLD',
   'B 82 WEB',
@@ -18,6 +19,7 @@ const numbers = [
   'MAI 0719',
   ...periodPlates,
   '4-B-4712',
+  ...sportPlates,
 ]
 // Pigment and backing for signs painted directly at the workshop. A vertical
 // bar separates lines on the municipal door shields and the inspection card.
@@ -43,6 +45,25 @@ const transfers: Record<string, [string, string]> = {
   'MAI EGAL': ['#e7cb8d', '#79231c'],
   PROTOCOL: ['#f5d399', '#83251c'],
   'DOSARE CU ȘINĂ': ['#153666', '#dce1db'],
+  '89': ['#181b20', '#f9f4e3'],
+  '05': ['#1d2434', '#f0efdd'],
+  'U.A.P.  •  PITEȘTI': ['#f6eadb', '#a81f26'],
+  'CINCINAL ÎN 4 TREPTE': ['#f5f0d7', '#90191d'],
+  '1410  Sport': ['#efeadf', '#252526'],
+  'L A D A': ['#fcfcf6', '#1d3c8d'],
+  VFTS: ['#efefe3', '#103067'],
+  'RALIUL PRIETENIEI': ['#e7e8d2', '#163987'],
+  'CAER  /  05': ['#ffecaf', '#a11e20'],
+  'RENAULT   5': ['#eee9d9', '#1b1b1e'],
+  turbo: ['#faede1', '#b8211c'],
+  'PLAN DEPĂȘIT': ['#f5f0db', '#263a6c'],
+  '500 E': ['#dee1df', '#272e3c'],
+  'ACCES SPECIAL': ['#eedf9d', '#702324'],
+  M3: ['#e1e4dc', '#17191b'],
+  'TRANZIȚIA  S.R.L.': ['#eff1e5', '#172339'],
+  'P O R S C H E': ['#201718', '#bc1c1e'],
+  'TURBO   3.3': ['#fbecc2', '#1d1d1d'],
+  'CAP  •  COTROCENI': ['#e1d09f', '#422825'],
 }
 const decals = [
   'DACIA   1300',
@@ -187,7 +208,16 @@ export function stencil() {
     } else {
       if (inked && text.length > 6) g.font = '900 103px "Barlow Condensed", sans-serif'
       if (text === 'MILIȚIA') g.font = 'italic 1000 122px sans-serif'
+      if (text === 'turbo' || text === 'VFTS') g.font = 'italic 900 126px sans-serif'
+      g.save()
+      if (text === '89' || text === '05' || text === 'M3') {
+        g.translate(256, 0)
+        g.scale(text === 'M3' ? 2.419 : 2.94, 1)
+        g.translate(-256, 0)
+        g.font = 'italic 1000 133px sans-serif'
+      }
       g.fillText(text, plate && !official ? 283 : 256, 70, plate ? 416 : 475)
+      g.restore()
     }
     for (let i = 0; i < 1800; i++) {
       g.fillStyle = rand() < 0.4 ? 'rgba(246,236,215,.3)' : 'rgba(24,18,8,.35)'

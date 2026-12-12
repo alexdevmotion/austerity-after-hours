@@ -8,6 +8,7 @@ import { telecast, type Transmission } from './render/telecast.ts'
 import { ground } from './render/ground.ts'
 import { type Simulation } from './simulation.ts'
 import { distance, sites } from './world.ts'
+import { offices } from './plan/districts.ts'
 import skyUrl from './materials/cloudfront.webp?url'
 
 function noiseMap() {
@@ -179,6 +180,11 @@ export function createView(canvas: HTMLCanvasElement) {
         lamp.color.setHex(0xa6cfee)
         lamp.position.set(g.air.focus.x, 4.4, g.air.focus.z)
         lamp.intensity = 69
+      } else if (i === 1 && g.plan.archive.done.has('power') && distance(g.player, offices.power) < 20) {
+        v.z = 0
+        lamp.color.setHex(0x79f7e6)
+        lamp.position.set(offices.power.x + 0.9, 2.45, offices.power.z)
+        lamp.intensity = 36
       } else if (f) {
         lamp.color.setHex(0xff751e)
         const power = f.size * (0.97 + 0.1 * Math.sin(t * 21 + f.z) + 0.09 * Math.sin(t * 13.4 + f.x))
@@ -250,7 +256,8 @@ export function createView(canvas: HTMLCanvasElement) {
         tv.dispose()
         tv = undefined
       }
-      pipeline.show(t, g.hero.hp, g.hero.reaction, inside, camera.near)
+      const scuff = 1 - T.MathUtils.smoothstep(t - g.plan.videoHit, 0, 0.46)
+      pipeline.show(t, g.hero.hp, g.hero.reaction, inside, camera.near, g.plan.vhs ? 1 : scuff)
     }
     frame++
   }

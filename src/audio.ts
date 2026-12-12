@@ -1,9 +1,11 @@
 import type { CueKind } from './action.ts'
 import { Field, clamp, hz, variation, type Clip } from './audio/field.ts'
 import { Foley, type Surroundings } from './audio/foley.ts'
-import { Score, stations, type Mix } from './audio/score.ts'
+import { Score } from './audio/score.ts'
 import notices from './audio/bulletins.json'
+import scripts from './audio/airwaves.json'
 import { Announcer, ident } from './audio/broadcast.ts'
+import { Receiver, activitySound, dubbed, typewriter, type Activity } from './audio/tape.ts'
 
 type Cue =
   | 'start'
@@ -18,17 +20,20 @@ type Cue =
   | 'horn'
   | 'tune'
   | 'stamp'
+  | 'key'
+  | 'newline'
   | 'spotted'
   | 'escaped'
 export type Action = CueKind
+export type Source = 'Canal 0' | 'Radio 89,9' | 'Miliția'
 const attenuation = (distance: number) => 1 / (1 + (distance / 12) ** 2)
 
 /** Audio is optional. Only allocate the context in response to a user gesture. */
 export class Sound {
   /** Called with an original bulletin's exact script and display time, or ('', 0) on interruption. */
-  onNotice?: (text: string, seconds: number) => void
+  onNotice?: (text: string, seconds: number, source?: Source) => void
   private sound?: { f: Field; foley: Foley; score: Score }
-  private channel = 0
+  private receiver = new Receiver()
   private muted = false
   private paused = false
   private hornEnd = 0
@@ -38,7 +43,8 @@ export class Sound {
   private lastThunder = -10
   private lastDispatch = -10
   private lastStage = ''
-  private speech?: { bus: GainNode; end: number; priority: boolean; notice: boolean }
+  private speech?: { bus: GainNode; end: number; priority: boolean; notice: boolean; source: Source }
+  private tape?: { bus: GainNode; end: number; sources: AudioBufferSourceNode[] }
   private warned = false
   private announcer = new Announcer()
   private identEnd = 0
@@ -62,8 +68,10 @@ export class Sound {
     this.muted = muted
     const f = this.sound?.f
     if (!f) return
-    if ((muted || this.paused) && this.speech && !this.speech.priority) this.silence(f)
-    f.master.gain.setTargetAtTime(muted || this.paused ? 0 : 0.92, f.ctx.currentTime, 0.02)
+    if (muted) this.endTape()
+    if ((muted || this.paused) && this.speech && (!this.speech.priority || this.speech.notice)) this.silence(f)
+    f.game.gain.setTargetAtTime(this.paused ? 0 : this.tape ? 0.18 : 1, f.ctx.currentTime, 0.02)
+    f.master.gain.setTargetAtTime(muted ? 0 : 0.92, f.ctx.currentTime, 0.02)
   }
 
   /** A 1.5 s station signature. All voices work before the sample bank loads. */
@@ -90,6 +98,7 @@ export class Sound {
     paused: boolean,
     scene?: Surroundings
   ) {
+    if (paused || this.paused !== paused) this.endTape()
     if (this.paused !== paused) {
       this.paused = paused
       this.mute(this.muted)
@@ -97,18 +106,15 @@ export class Sound {
     if (!this.sound || paused || this.muted) return
     const { f, score, foley } = this.sound
     if (f.ctx.state !== 'running') return
-    const mix: Mix = party
-      ? 'hora'
-      : !driving
-        ? 'city'
-        : this.channel === 2
-          ? 'silent'
-          : this.channel === 0
-            ? 'avenue'
-            : 'nocturne'
+    const mix = this.receiver.mix(driving, party)
     foley.update(dt, time, speed, driving, sliding, stars, scene)
     score.update(f.ctx.currentTime, mix, scene?.searching ? Math.max(0, stars - 2) : stars)
-    if (scene && !scene.intro && f.ready) this.broadcast(f, scene, driving, speed, stars)
+    if (this.tape) {
+      if (f.ctx.currentTime < this.tape.end) return
+      this.endTape()
+    }
+    if (scene && !scene.intro && f.ready && !party) this.broadcast(f, scene, driving, speed, stars)
+    else if (party && this.speech) this.silence(f)
   }
 
   private silence(f: Field) {
@@ -126,13 +132,18 @@ export class Sound {
     if (now < this.identEnd) return
     if (this.speech && this.speech.end <= now) this.speech = undefined
     const stage = scene.stage ?? ''
-    const changed = stage !== this.lastStage
-    this.lastStage = stage
-    if (scene.liberated || scene.indoors || ['hold', 'lift', 'desk', 'free'].includes(stage)) {
+    if (scene.indoors || ['hold', 'lift', 'desk'].includes(stage)) {
+      this.lastStage = stage
       this.announcer.discardReactions()
       this.silence(f)
       return
     }
+    const free = scene.liberated || stage === 'free'
+    if (free && this.speech?.source === 'Canal 0') this.silence(f)
+    if (this.speech?.source === 'Miliția' && this.speech.priority) return
+    // Let a roadblock warning finish before consuming a story transition.
+    const changed = stage !== this.lastStage
+    this.lastStage = stage
     const opening = changed && stage === 'brief'
     const interrupted = changed && stage === 'gate'
     if (stage !== 'evade') this.warned = false
@@ -145,6 +156,15 @@ export class Sound {
       if (!this.speech?.priority) this.silence(f)
       return
     } else if (this.speech) return
+    if (!priority) {
+      const report = this.receiver.select(now)
+      if (report) {
+        this.announcer.defer(now)
+        this.transmit(f, report, 'Radio 89,9', 0.057, 0.62, false)
+        return
+      }
+      if (free || this.receiver.listening) return
+    }
     const clip = opening
       ? 'pa0'
       : interrupted
@@ -153,26 +173,45 @@ export class Sound {
           ? 'pa4'
           : this.announcer.select(now, scene, driving, speed, stars)
     if (!clip) return
-    const notice = clip in notices
+    if (clip === 'pa4' && (stage !== 'evade' || scene.vehicle !== 0)) {
+      this.transmit(f, 'chase', 'Miliția', -0.13, 0.61, priority)
+      return
+    }
     const pan = opening ? -0.14 : Math.sin(now * 0.23) * 0.59
-    const level = priority ? 0.77 : notice ? 0.47 : driving ? 0.32 : 0.34
-    const at = now + 0.04
-    this.silence(f)
-    const bus = f.bus(f.voice, 1)
-    f.burst(at, 1640, 0.28, 0.23 * level, pan, bus)
-    f.note('sine', at, 835, 0.18, 0.082 * level, pan, 1, 0.011, bus)
-    f.note('sine', at + 0.135, 618, 0.22, 0.082 * level, pan, 1, 0.014, bus)
-    const length = f.shot(clip, at + 0.22, level, pan, 1, bus)
-    f.burst(at + length, 2500, 0.26, level * 0.26, pan, bus)
-    const seconds = length + 0.3
-    this.speech = { bus, end: now + seconds, priority, notice }
-    this.duck(f, now, seconds, priority)
-    if (notice) this.onNotice?.(notices[clip as keyof typeof notices], seconds)
+    const level = priority ? 0.77 : clip in notices ? 0.47 : driving ? 0.32 : 0.34
+    this.transmit(f, clip, 'Canal 0', pan, level, priority)
   }
 
-  private duck(f: Field, now: number, duration: number, priority: boolean) {
+  private transmit(f: Field, clip: Clip, source: Source, pan: number, level: number, priority: boolean) {
+    const now = f.ctx.currentTime
+    const at = now + 0.008
+    this.silence(f)
+    const bus = f.bus(f.voice, 1)
+    const police = source === 'Miliția'
+    const delay = police ? 0.091 : 0.22
+    if (source === 'Radio 89,9') {
+      f.shot('unlatch', at, 0.19, -0.31, 1.21, bus, 0.16)
+      f.burst(at, 2240, 0.56, 0.19, 0.33, bus)
+      f.note('sine', at + 0.033, 574, 0.27, 0.058, 0.15, 1.9, 0.018, bus)
+    } else {
+      f.burst(at, 1640, 0.28, 0.23 * level, pan, bus)
+      f.note('sine', at, police ? 1094 : 835, 0.18, 0.082 * level, pan, 1, 0.011, bus)
+      f.note('sine', at + (police ? 0.065 : 0.135), police ? 1513 : 618, 0.22, 0.082 * level, pan, 1, 0.014, bus)
+    }
+    const length = f.shot(clip, at + delay, level, pan, 1, bus)
+    f.burst(at + length + delay - 0.04, 2500, 0.26, level * 0.23, pan, bus)
+    // A roadblock can spawn before the MP3 finishes decoding. Keep the
+    // direction readable even if only the two panned radio chirps are ready.
+    const seconds = length ? length + delay + 0.1 : 2.8
+    const text = clip in notices ? notices[clip as keyof typeof notices] : scripts[clip as keyof typeof scripts]
+    this.speech = { bus, end: now + seconds, priority, notice: !!text, source }
+    this.duck(f, now, length ? seconds : 0.25, priority, police)
+    if (text) this.onNotice?.(text, seconds, source)
+  }
+
+  private duck(f: Field, now: number, duration: number, priority: boolean, police = false) {
     for (const [gain, target] of [
-      [f.street.gain, priority ? 0.53 : 0.8],
+      [f.street.gain, police ? 0.26 : priority ? 0.53 : 0.8],
       [f.music.gain, priority ? 0.54 : 0.69],
     ] as const) {
       gain.cancelScheduledValues(now)
@@ -333,6 +372,10 @@ export class Sound {
         f.note('triangle', now + 0.3, hz(62), 1.01, 0.076, 0.12, 1, 0.047)
         f.note('sine', now + 0.42, hz(69), 1.16, 0.058, 0.19, 1, 0.052)
         break
+      case 'key':
+      case 'newline':
+        typewriter(f, now, event === 'newline')
+        break
       case 'stamp': {
         // Paper feed, the stop on the platen, then the return spring.
         const pan = variation(0.08) - 1
@@ -389,13 +432,89 @@ export class Sound {
     }
   }
 
-  radio() {
-    this.channel = (this.channel + 1) % stations.length
+  /** Map replay is the only explicit opt-in to play while the city is paused. */
+  activity(kind: Activity, tapeNumber?: number, replay = false) {
+    if (!this.sound || this.muted) return
+    const f = this.sound.f
+    const clip = tapeNumber === undefined ? undefined : dubbed[tapeNumber - 1]
+    if (kind === 'tape' && clip && (replay || !this.paused)) {
+      this.endTape()
+      this.silence(f)
+      const current = { bus: f.bus(f.master, 1), end: Infinity, sources: [] as AudioBufferSourceNode[] }
+      this.tape = current
+      const play = () => {
+        if (this.tape !== current) return
+        if (!f.ready) return this.endTape()
+        const now = f.ctx.currentTime
+        f.game.gain.setTargetAtTime(this.paused ? 0 : 0.18, now, 0.04)
+        f.shot('unlatch', now, 0.39, -0.25, 1.36, current.bus, 0.15)
+        f.note('sine', now + 0.027, 395, 0.26, 0.052, 0.24, 3.2, 0.045, current.bus)
+        const seconds = f.shot(clip, now + 0.12, 0.41, 0, 1, current.bus, Infinity, current.sources)
+        if (clip === 'vhs9') {
+          // One clap in the pause between sentences and its return off the opposite block.
+          for (const [delay, gain, pan] of [
+            [0, 0.61, -0.12],
+            [0.08, 0.16, 0.41],
+            [0.19, 0.082, -0.39],
+          ]) {
+            const at = now + 8.56 + delay
+            f.burst(at, 1180, 0.088, gain, pan, current.bus, 0.001)
+            f.burst(at + 0.006, 2960, 0.084, 0.67 * gain, pan, current.bus, 0.002)
+            f.burst(at + 0.011, 620, 0.149, 0.64 * gain, pan, current.bus, 0.002)
+          }
+        }
+        f.shot('door', now + seconds, 0.14, 0.19, 1.85, current.bus, 0.14, current.sources)
+        current.end = now + seconds + 0.17
+      }
+      if (f.ready) play()
+      else void f.loaded.then(play)
+      return
+    }
+    if (this.paused) return
+    const now = f.ctx.currentTime
+    activitySound(f, kind, now + 0.005)
+    if (kind !== 'tape') {
+      this.receiver.report(kind, now)
+      this.announcer.defer(now)
+    }
+  }
+
+  /** Also invalidates a playback request made while the MP3 was decoding. */
+  endTape() {
+    if (!this.tape || !this.sound) return
+    const f = this.sound.f
+    this.tape.bus.gain.setTargetAtTime(0, f.ctx.currentTime, 0.012)
+    for (const source of this.tape.sources) source.stop(f.ctx.currentTime + 0.08)
+    this.tape = undefined
+    f.game.gain.setTargetAtTime(this.paused ? 0 : 1, f.ctx.currentTime, 0.076)
+  }
+
+  /** Immediate, panned towards the opening of a physical roadblock. */
+  roadblock(side: -1 | 1) {
+    if (!this.sound || this.muted || this.paused) return
+    const f = this.sound.f
+    this.announcer.defer(f.ctx.currentTime)
+    this.transmit(f, side === -1 ? 'left' : 'right', 'Miliția', side * 0.48, 0.91, true)
+  }
+
+  pirate(unlocked: boolean, tune = false) {
+    const f = this.sound?.f
+    if (!tune) this.endTape()
+    this.receiver.reset()
+    this.receiver.unlock(f?.ctx.currentTime ?? 0, unlocked, tune)
+    if (f && !this.speech?.priority) this.silence(f)
+    if (tune && unlocked && !this.tape) this.cue('tune')
+  }
+
+  radio(onFoot = false) {
+    const f = this.sound?.f
+    const label = this.receiver.cycle(f?.ctx.currentTime ?? 0, onFoot)
+    if (f && !this.speech?.priority) this.silence(f)
     this.cue('tune')
-    return this.station()
+    return label
   }
 
   station() {
-    return stations[this.channel]
+    return this.receiver.station
   }
 }
