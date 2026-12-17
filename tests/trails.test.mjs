@@ -1,15 +1,18 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mapSpan, mapWaypoint, navigation } from '../src/trails.ts'
+import { passLimit } from '../src/carpati.ts'
+import { mapSpan, mapUnit, mapWaypoint, navigation } from '../src/trails.ts'
 import { shoreDepth, trackDistance, perimeterLimit } from '../src/fringe.ts'
 import { waterDepth } from '../src/water.ts'
 import { pathLength, pos, street, route, distance } from '../src/world.ts'
 import { Archive } from '../src/plan/archive.ts'
-const click = (x, z) => mapWaypoint(x / mapSpan + 0.5, z / mapSpan + 0.5)
+const click = (x, z) => mapWaypoint(mapUnit(x), mapUnit(z))
 const radius = (p) => Math.max(Math.abs(p.x), Math.abs(p.z))
 
 test('Map clicks and GPS use the expanded frame, and the original city grid stays connected', () => {
-  assert.equal(mapSpan, 2 * perimeterLimit)
+  assert.equal(mapSpan, passLimit + perimeterLimit)
+  assert.equal(mapUnit(-passLimit), 0)
+  assert.equal(mapUnit(perimeterLimit), 1)
   for (const p of [pos(-350, -192), pos(63, 97), pos(300, -343), pos(-20, 63), pos(0, 0)]) {
     assert.ok(distance(click(p.x, p.z), street(p)) < 0.001)
     assert.deepEqual(navigation(p, pos(-200, 200), 0.73), route(p, pos(-200, 200), 0.73))

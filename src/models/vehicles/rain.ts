@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { wiperThreshold } from '../../life/weather.ts'
+
+export const carRain = { value: 1 }
 
 type XY = readonly [number, number]
 type Blade = { x: number; y: number; from: XY; to: XY; arc: number }
@@ -6,7 +9,8 @@ type Field = { left: number; right: number; low: number; high: number; glass: (x
 
 /** Phase of a physical wipe. The return stroke retraces the same path.
  * Audio uses these same 520 ms half-cycles with a park between strokes. */
-export function sweep(time: number) {
+export function sweep(time: number, rain = carRain.value) {
+  if (rain < wiperThreshold) return 0
   return 0.5 - 0.5 * Math.cos((Math.min(1.04, time % 2.4) * Math.PI) / 0.52)
 }
 
@@ -77,10 +81,10 @@ export function rainFilm(parent: T.Group, surface: Field, blades: Blade[]) {
     depthWrite: false,
     side: T.DoubleSide,
     forceSinglePass: true,
-    uniforms: { clock },
+    uniforms: { clock, rainfall: carRain },
     vertexShader: `
       attribute vec2 timing;
-      uniform float clock;
+      uniform float clock, rainfall;
       varying vec2 point;
       varying float wet;
       void main(){
@@ -89,6 +93,7 @@ export function rainFilm(parent: T.Group, surface: Field, blades: Blade[]) {
         float free=2.4-last+phase;
         wet=phase<0.? .53+.16*cos(clock*2.618+timing.y*27.) :
               smoothstep(timing.y,timing.y+.128,age)*(1.-smoothstep(free-.018,free,age));
+        wet*=rainfall;
         point=uv;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
@@ -112,6 +117,7 @@ export function rainFilm(parent: T.Group, surface: Field, blades: Blade[]) {
   film.name = 'Windscreen droplets'
   parent.add(film)
   return (time: number) => {
+    film.visible = carRain.value > 0.004
     clock.value = time % 2.4
   }
 }

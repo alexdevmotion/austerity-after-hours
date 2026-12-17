@@ -9,6 +9,7 @@
     "preview": "vite preview --port 4187",
     "test": "node --experimental-transform-types --test tests/*.test.mjs scripts/audio/check.mjs scripts/vehicles/check.mjs scripts/vehicles/*.test.mjs && node scripts/people/check.mjs",
     "typecheck": "tsc --noEmit",
+    "terrain": "node --experimental-transform-types scripts/city/bake.mjs",
     "portable": "tsc --noEmit && node scripts/portable.mjs"
   },
   "dependencies": {

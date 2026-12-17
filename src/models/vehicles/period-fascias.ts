@@ -1,4 +1,5 @@
 import type { P } from '../forms.ts'
+import { registration } from '../../plates.ts'
 import {
   Coach,
   black,
@@ -13,8 +14,8 @@ import {
   tube,
   type Surface,
 } from './fabrication.ts'
-import { Lastun, Trabant, Logan, Volga, Sport, type Profile } from './profiles.ts'
-import { periodPlates, sportPlates, type Markings } from './markings.ts'
+import { Lastun, Trabant, Logan, Volga, type Profile } from './profiles.ts'
+import type { Markings } from './markings.ts'
 import { ivoryRoof } from './period.ts'
 
 const ruby = 0xb11814,
@@ -122,16 +123,16 @@ export function tooling(p: Profile, f: Coach, marks: Markings, s: number) {
   function stripe(map: (u: number, v: number, e: number) => P, c: number, v: number, h: number, finish: number) {
     f.grid(c, hi ? 48 : 24, 1, (u, t) => map(u, v + (t - 0.5) * h, 0.006), finish)
   }
-  function plate(y: number, d: number) {
-    block(black, 0, y, 0.548, 0.139, d, 0.08, 0.012, 0.021)
+  function plate(y: number, d: number, offset = 0, width = 0.527) {
+    block(black, offset, y, width + 0.021, 0.139, d, 0.08, 0.012, 0.021)
     if (hi && !front)
-      for (const x of [-0.201, 0.201]) {
+      for (const x of [offset - 0.38 * width, offset + 0.38 * width]) {
         f.box(iron, x, y + 0.076, Z(d), 0.082, 0.019, 0.027, 0.265)
         f.box(0xdccda4, x, y + 0.068, Z(d + 0.011), 0.057, 0.006, 0.009, 1.58)
       }
     marks.print(
-      p.fit ? sportPlates[p.style - Sport] : periodPlates[p.style - Lastun],
-      (u, v) => point(s * (u - 0.5) * 0.527, y + (v - 0.5) * 0.118, d + 0.006),
+      registration(p.style),
+      (u, v) => point(offset + s * (u - 0.5) * width, y + (v - 0.5) * 0.118, d + 0.006),
       8,
       4
     )

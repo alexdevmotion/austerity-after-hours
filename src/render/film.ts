@@ -1,4 +1,9 @@
 import * as T from 'three'
+import { indirectShader, resolveLight } from './indirect.ts'
+import { headlamps } from './headlamps.ts'
+import { drivingShutter, shutterShader } from './shutter.ts'
+
+export type FilmSettings = { exposure: number; aperture: number; stock: number }
 
 const vertexShader = /*glsl*/ `
   varying vec2 uv0;
@@ -9,6 +14,25 @@ const bloomShader = /*glsl*/ `
   varying vec2 uv0;
   uniform vec2 spread;
   uniform float isolate;
+  uniform sampler2D zBuffer;
+  uniform vec4 sun;
+  float shafts(){
+    // The alpha plane of the second, low-resolution bloom pass is free.
+    // Integrate the visible sky toward the disc. A roof, a passing lorry
+    // and even the fingers of the plane trees cut the beam in screen space.
+    vec2 delta=sun.xy-uv0;
+    float radial=length(vec2(delta.x*sun.w,delta.y));
+    if(sun.z==0. || isolate>0. || radial>.8)return 0.;
+    float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    float visible=0.;
+    for(int i=0;i<18;i++){
+      float step=(float(i)+jitter)/18.;
+      vec2 p=uv0+delta*(1.-step*step);
+      float open=smoothstep(.999976,.999996,texture2D(zBuffer,p).r);
+      visible+=open*(1.-step*.63);
+    }
+    return visible*(sun.z/12.62)*exp2(-radial*6.37)*(1.-smoothstep(.59,.8,radial));
+  }
   vec3 sampleGlow(vec2 p){
     vec3 col=texture2D(image,p).rgb;
     float l=dot(col,vec3(.3,.59,.11));
@@ -18,22 +42,40 @@ const bloomShader = /*glsl*/ `
     vec3 col=sampleGlow(uv0)*.22703;
     col+=(sampleGlow(uv0+spread*1.3846)+sampleGlow(uv0-spread*1.3846))*.31621;
     col+=(sampleGlow(uv0+spread*3.2307)+sampleGlow(uv0-spread*3.2307))*.07027;
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=vec4(col,shafts());
   }`
 
-// Small, depth-relative contact shadows under eaves, vehicles, shoes and set dressing.
-// Opposing samples reject flat sloped surfaces such as the pavement.
 const finishShader = /*glsl*/ `
   varying vec2 uv0;
   uniform sampler2D image,glow,zBuffer;
   uniform vec2 pixel;
-  uniform float time,alert,amount,hit,indoors,details,nearClip,tape;
+  uniform vec2 focus;
+  uniform float exposure,stock;
+  uniform float time,alert,amount,hit,indoors,details,tape;
+  uniform vec2 clipDepth;
   float luma(vec3 x){return dot(x,vec3(.22,.69,.09));}
-  float depth(vec2 p){return nearClip*550./(550.-texture2D(zBuffer,p).r*(550.-nearClip));}
-  float obstacle(float center,vec2 p,vec2 v){
-    float delta=center-depth(p+v*pixel);
-    return smoothstep(.018,.21,delta)*(1.-smoothstep(.32,1.16,delta));
+  float depth(vec2 p){return 1./mix(clipDepth.x,clipDepth.y,texture2D(zBuffer,p).r);}
+  ${shutterShader}
+  vec3 defocus(vec3 sharp,vec2 uv,float z,float focal){
+    float coc=focus.y*abs(1./focal-1./max(.15,z));
+    float size=min(coc,6.);
+    if(size<.6)return sharp;
+    vec2 axis=vec2(0.,size);
+    vec3 sum=sharp;
+    float count=1.;
+    for(int i=0;i<13;i++) {
+      vec2 p=uv+axis*pixel*sqrt((float(i)+.5)/13.);
+      float neighbour=depth(p);
+      float nearObject=smoothstep(.0,.38,z-neighbour);
+      float ownBlur=smoothstep(.3,1.3,focus.y*abs(1./focal-1./max(.15,neighbour)));
+      vec3 sampleCol=texture2D(image,p).rgb;
+      float w=(1.-nearObject*(1.-ownBlur))*(1.+.21*min(3.,luma(sampleCol)));
+      sum+=w*sampleCol; count+=w;
+      axis=mat2(-.73737,-.67549,.67549,-.73737)*axis;
+    }
+    return mix(sharp,sum/count,smoothstep(.6,1.7,size));
   }
+  ${resolveLight}
   float grain(vec2 p){
     return fract(52.982*.01*100.*fract(dot(p,vec2(.06711056,.00583715)) + time*11.727));
   }
@@ -69,22 +111,20 @@ const finishShader = /*glsl*/ `
     vec3 average=(texture2D(image,p+tap).rgb+texture2D(image,p-tap).rgb)*.5;
     c=mix(c,average,smoothstep(.048,.25,diff)*.83);
     float d=depth(p);
-    if(details>0. && d<57.){
-      float stride=clamp(74./max(1.,d),1.75,16.);
-      vec2 n=vec2(.756,.655);
-      float darken=0.;
-      for(int i=0;i<4;i++){
-        vec2 o=n*stride*(.35+.24*float(i));
-        darken+=max(0.,obstacle(d,p,o)+obstacle(d,p,-o)-.46);
-        n=mat2(.707,.707,-.707,.707)*n;
-      }
-      c*=1.-min(.46,darken*.106);
+    if(displacement.w>0.)c=expose(c,p,d);
+    if(details>0. && focus.x!=0.){
+      float focal=focus.x<0.?depth(vec2(.5,.5)):focus.x;
+      c=defocus(c,p,d,focal);
     }
-    vec3 haze=texture2D(glow,p).rgb;
-    c+=amount*(.285*haze+vec3(.033,.023,.02)*luma(haze));
+    if(details>0. && d<68.)c=lit(c,p,d);
+    vec4 mist=texture2D(glow,p);
+    vec3 haze=mist.rgb;
+    c+=amount*(.243*haze+vec3(.033,.023,.02)*luma(haze));
+    c+=amount*mist.a*vec3(.257,.134,.061)*(.51+.49*smoothstep(0.,7.,d));
+    c*=exposure;
     float y=luma(c);
     // Retain warm light in the midtones and push the shadow hue toward cool steel.
-    c=mix(vec3(y),c,.86);
+    c=mix(vec3(y),c,.928);
     c*=mix(vec3(.83,.99,1.07),vec3(1.11,1.014,.92),smoothstep(.02,.42,y));
     c=curve(c*mix(1.13,1.19,indoors));
     c=c*.993+vec3(.003,.005,.006);
@@ -103,9 +143,14 @@ const finishShader = /*glsl*/ `
       tv+=snow*(.033+.21*tracking)+tracking*.057;
       c=mix(c,max(tv,vec3(0.)),tape);
     }
-    gl_FragColor=vec4(c,1.);
+    if(stock==1.){
+      float silver=clamp(dot(c,vec3(.32,.55,.13))*1.053-.009,0.,1.);
+      c=silver*vec3(1.,.992,.961)+.003;
+    }
+    if(stock==2.)c=mix(vec3(luma(c)),c,1.24)*vec3(.933,1.011,1.146)+vec3(.009,.001,.012);
+    gl_FragColor=vec4(max(c,vec3(0.)),1.);
     #include <colorspace_fragment>
-    gl_FragColor.rgb+=(grain(gl_FragCoord.xy)-.5)*.021;
+    gl_FragColor.rgb+=(grain(gl_FragCoord.xy)-.5)*.017;
   }
 `
 
@@ -118,6 +163,27 @@ export function film(renderer: T.WebGLRenderer) {
     wide = low.clone()
   const camera = new T.Camera()
   const common = { depthWrite: false, depthTest: false, vertexShader }
+  const bounce = new T.WebGLRenderTarget(1, 1, {
+    type,
+    depthBuffer: false,
+    magFilter: T.NearestFilter,
+    minFilter: T.NearestFilter,
+  })
+  const clipDepth = { value: new T.Vector2() }
+  const lamps = headlamps()
+  const indirect = new T.ShaderMaterial({
+    ...common,
+    fragmentShader: indirectShader,
+    uniforms: {
+      ...lamps.uniforms,
+      image: { value: screen.texture },
+      zBuffer: { value: screen.depthTexture },
+      pixel: { value: new T.Vector2() },
+      scale: { value: new T.Vector2() },
+      clipDepth,
+      details: { value: 1 },
+    },
+  })
   const blur = new T.ShaderMaterial({
     ...common,
     fragmentShader: bloomShader,
@@ -125,16 +191,26 @@ export function film(renderer: T.WebGLRenderer) {
       image: { value: screen.texture },
       spread: { value: new T.Vector2() },
       isolate: { value: 1 },
+      zBuffer: { value: screen.depthTexture },
+      sun: { value: new T.Vector4() },
     },
   })
+  const shutter = drivingShutter()
   const finish = new T.ShaderMaterial({
     ...common,
     fragmentShader: finishShader,
     uniforms: {
       image: { value: screen.texture },
       glow: { value: wide.texture },
+      ...shutter.uniforms,
+      inverseLens: { value: new T.Vector2() },
+      indirect: { value: bounce.texture },
+      halfStep: { value: new T.Vector2() },
       zBuffer: { value: screen.depthTexture },
       pixel: { value: new T.Vector2() },
+      focus: { value: new T.Vector2() },
+      exposure: { value: 1 },
+      stock: { value: 0 },
       amount: { value: 1 },
       time: { value: 0 },
       alert: { value: 0 },
@@ -142,7 +218,7 @@ export function film(renderer: T.WebGLRenderer) {
       indoors: { value: 0 },
       tape: { value: 0 },
       details: { value: 1 },
-      nearClip: { value: 0.065 },
+      clipDepth,
     },
   })
   const geo = new T.BufferGeometry()
@@ -161,14 +237,52 @@ export function film(renderer: T.WebGLRenderer) {
     const div = quality === 2 ? 3 : 4
     low.setSize(Math.ceil(w / div), Math.ceil(h / div))
     wide.setSize(low.width, low.height)
+    bounce.setSize(mode ? Math.ceil(w / 2) : 1, mode ? Math.ceil(h / 2) : 1)
+    finish.uniforms.halfStep.value.set(1 / bounce.width, 1 / bounce.height)
+    indirect.uniforms.details.value = quality
+    indirect.uniforms.pixel.value.set(1 / w, 1 / h)
     finish.uniforms.pixel.value.set(1 / w, 1 / h)
     finish.uniforms.details.value = quality
     finish.uniforms.amount.value = quality === 0 ? 0 : 1
   }
-  function show(time: number, health: number, hit: number, indoors: boolean, near: number, tape = 0) {
-    finish.uniforms.nearClip.value = near
+  const projected = new T.Vector3()
+  function show(
+    time: number,
+    health: number,
+    hit: number,
+    indoors: boolean,
+    view: T.PerspectiveCamera,
+    solarDir: T.Vector3,
+    light: number,
+    tape = 0,
+    photo?: FilmSettings
+  ) {
+    const focus = view.focus
+    const lens = finish.uniforms
+    const projection = view.projectionMatrix.elements
+    lens.inverseLens.value.set(2 / projection[0], 2 / projection[5])
+    clipDepth.value.set(1 / view.near, 1 / view.far)
+    lens.exposure.value = photo?.exposure ?? 1
+    lens.stock.value = photo?.stock ?? 0
+    lens.focus.value.set(focus, ((photo?.aperture ?? 15) * screen.height) / 720)
+    const sun = blur.uniforms.sun.value
+    sun.z = 0
+    if (quality && light > 0 && !indoors) {
+      projected.copy(solarDir).transformDirection(view.matrixWorldInverse)
+      if (projected.z < -0.22) {
+        projected.applyMatrix4(view.projectionMatrix)
+        const border = Math.max(Math.abs(projected.x), Math.abs(projected.y))
+        const fade = 1 - T.MathUtils.smoothstep(border, 0.81, 1)
+        sun.set(0.5 + 0.5 * projected.x, 0.5 + 0.5 * projected.y, light * fade, view.aspect)
+      }
+    }
     finish.uniforms.tape.value = tape
     if (quality) {
+      quad.material = indirect
+      const projection = view.projectionMatrix.elements
+      indirect.uniforms.scale.value.set(1 / projection[0], 1 / projection[5])
+      renderer.setRenderTarget(bounce)
+      renderer.render(quad, camera)
       quad.material = blur
       blur.uniforms.image.value = screen.texture
       blur.uniforms.spread.value.set(1.1 / low.width, 0)
@@ -189,5 +303,5 @@ export function film(renderer: T.WebGLRenderer) {
     renderer.setRenderTarget(null)
     renderer.render(quad, camera)
   }
-  return { screen, resize, show }
+  return { screen, resize, show, lamps, shutter }
 }

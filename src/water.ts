@@ -1,11 +1,17 @@
 import { halfChannel, riverZ, channelWidth } from './city/riverPath.ts'
 import { perimeterLimit, shoreDepth } from './fringe.ts'
+import { deckEdge, inPass, insidePass } from './carpati.ts'
+import { passDepth } from './carpati/terrain.ts'
 import { clamp, distance, type Point, type Pose } from './world.ts'
 import type { Actor, Physics } from './physics.ts'
 
 /** Distances in plan view. A bridge is dry all the way to the outside of its
  * parapet. The same 75 m openings and 25 m decks are drawn by riverScene. */
 export function waterDepth(x: number, z: number) {
+  if (x < -395 && z < -395) {
+    const bank = inPass({ x, z }) ? passDepth(x, z) : shoreDepth(x, z)
+    return Math.min(bank, deckEdge(x, z))
+  }
   const edge = Math.max(Math.abs(x), Math.abs(z))
   const shore = edge > 398 ? shoreDepth(x, z) : -64
   if (z < 311 || z > 389 || Math.abs(x) > 400) return shore
@@ -38,9 +44,13 @@ const immersion = (a: Actor, depth: number) => clamp(depth / (a.motor ? 4.7 : 2.
 /** No collision wall. Shallows take kinetic energy, then a submerged
  * engine stalls. The tow returns the same vehicle, damage and occupants. */
 export class Water {
+  /** The coastal boat and swimming controller owns exactly one body.
+   * Other occupants, dropped cargo and cars still use the tow service. */
+  bather?: Actor
   private tracks = new WeakMap<Actor, Track>()
   readonly events: WaterEvent[] = []
   reset() {
+    this.bather = undefined
     this.tracks = new WeakMap()
     this.events.length = 0
   }
@@ -90,6 +100,10 @@ export class Water {
   }
 
   step(a: Actor, space: Physics, dt: number) {
+    if (a === this.bather) {
+      this.tracks.delete(a)
+      return
+    }
     if (!a.active || a.floor !== 0 || a.kind === 'tram') return
     const { x, z } = a
     const limit = Math.max(Math.abs(x), Math.abs(z))
@@ -129,7 +143,8 @@ export class Water {
     // boundary give way to a deeper, open reservoir.
     if (a.person ? !canWade(limit, depth) : depth > (a.motor ? 2.15 : 1.55)) t.deep += dt
     else t.deep = 0
-    if (limit <= perimeterLimit && depth < 20 && t.deep < 2.1 && (a.person || t.wet < 6.5)) return
+    if ((limit <= perimeterLimit || insidePass(a)) && depth < 20 && t.deep < 2.1 && (a.person || t.wet < 6.5))
+      return
     if (a.prop) {
       a.active = false
     } else {

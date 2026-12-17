@@ -1,3 +1,4 @@
+import { wiperThreshold } from '../life/weather.ts'
 import { Field, clamp, variation, type Loop } from './field.ts'
 
 /** The glass, dashboard and roof affect different sources. The radio stays
@@ -34,7 +35,15 @@ export class Cabin {
     this.blade = f.loop('rain', this.rubber)
   }
 
-  update(active: boolean, time: number, speed: number, truck: boolean, integrity: number, storm: number) {
+  update(
+    active: boolean,
+    time: number,
+    speed: number,
+    truck: boolean,
+    integrity: number,
+    storm: number,
+    rain = 1
+  ) {
     const f = this.f,
       now = f.ctx.currentTime
     if (active !== this.active) {
@@ -52,23 +61,29 @@ export class Cabin {
     if (!active) return
 
     const moving = clamp(Math.abs(speed) / 22)
-    this.roof(0.048 + storm * 0.083 + moving * 0.021, 0.79 + 0.1 * moving, 0.13)
-    if (now >= this.dripAt) {
+    this.roof((0.048 + storm * 0.083 + moving * 0.021) * rain, 0.79 + 0.1 * moving, 0.13)
+    if (rain > 0.01 && now >= this.dripAt) {
       f.burst(
         now,
         2100 * variation(0.55),
         0.054,
-        0.038 * variation(0.5),
+        0.038 * variation(0.5) * rain,
         Math.random() * 1.6 - 0.8,
         this.inside,
         0.001
       )
-      this.dripAt = now + variation(0.72) * (0.39 - 0.23 * storm)
+      this.dripAt = now + (variation(0.72) * (0.39 - 0.23 * storm)) / Math.max(0.25, rain)
     }
     if (moving > 0.14 && now >= this.rattleAt) {
       const vibration = moving * ((truck ? 0.12 : 0.075) + 0.09 * clamp(1 - integrity / 100))
       f.shot('unlatch', now, vibration, 0.33, variation(0.16) * 1.21, this.inside, 0.135)
       this.rattleAt = now + (1.95 - moving) * variation(0.61)
+    }
+
+    if (rain < wiperThreshold) {
+      this.blade(0, 1, 0, 0.021)
+      this.lastTime = time
+      return
     }
 
     // Same half-cosine sweep as the meshes. Sample game time so a pause,

@@ -36,6 +36,43 @@ p {
 body {
   overflow: hidden;
 }
+#hud[hidden] + #soundPrompt {
+  display: none;
+}
+#soundPrompt {
+  position: fixed;
+  white-space: nowrap;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.45em 0.95em;
+  border: 0;
+  border-bottom: 2px solid var(--gold);
+  color: var(--cream);
+  background: #081318f2;
+  font: 700 clamp(12px, 1.8vh, 18px) var(--big);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+@media (max-aspect-ratio: 4/3), (max-height: 540px) {
+  #hud:has(+ #soundPrompt:not([hidden])) :is(#mission, #crisis, #corners) {
+    top: max(34px, var(--edge));
+  }
+}
+#soundPrompt:is(:hover, :focus-visible) {
+  color: var(--gold);
+  outline: 1px solid currentColor;
+}
+#soundPrompt svg {
+  width: 1.3em;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.9;
+}
 #world,
 #grade,
 #menu,
@@ -195,12 +232,14 @@ nav button.primary {
   font-weight: 900;
   color: var(--gold);
 }
-#streetJobs:is(:hover, :focus-visible) {
+#streetJobs:is(:hover, :focus-visible),
+#lifeMenu:is(:hover, :focus-visible),
+#nightMenu:is(:hover, :focus-visible) {
   color: var(--ink);
 }
 #chapter,
 .location,
-footer,
+#menu > footer,
 #loading p {
   display: flex;
   align-items: center;
@@ -210,7 +249,7 @@ footer,
   letter-spacing: 0.13em;
 }
 .location,
-footer,
+#menu > footer,
 #chapter {
   position: absolute;
   left: var(--pad);
@@ -232,7 +271,7 @@ footer,
   background: #d3d5ca99;
   margin: 0 1em;
 }
-footer,
+#menu > footer,
 #chapter {
   bottom: 5.4vh;
 }
@@ -251,7 +290,7 @@ footer,
   transform: rotate(45deg);
   background: var(--red);
 }
-footer {
+#menu > footer {
   gap: 1.5em;
   color: #d5dbd8;
 }
@@ -449,5 +488,148 @@ h2,
   }
   nav button {
     font-size: clamp(20px, 3vh, 30px);
+  }
+}
+
+/* The press building and the grocery sign remain visible beside the title. */
+#winterPoster {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #04132048, transparent 47%),
+    linear-gradient(transparent 84%, #040c11a8),
+    url(./materials/capital/decembrie.webp) 62% 47% / cover no-repeat #09121b;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+#menu.paused #winterPoster {
+  display: none;
+}
+#menu.decembrie #winterPoster {
+  opacity: 1;
+}
+#menu.decembrie #embers i {
+  animation-name: december-flakes;
+  background: #e3e9ee;
+  box-shadow: 0 0 5px #fff3da88;
+  bottom: auto;
+  top: -6px;
+  border-radius: 100%;
+}
+@keyframes december-flakes {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  14%,
+  58% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(-14vw, 105vh, 0) scale(0.5);
+  }
+}
+@media (min-aspect-ratio: 5/4) {
+  #menu:not(.paused) h1 {
+    font-size: min(7.86vw, 17.4vh);
+  }
+  #menu:not(.paused) {
+    --pad: clamp(35px, 5.75vw, 168px);
+  }
+}
+@media (min-aspect-ratio: 21/10) {
+  #winterPoster {
+    background-position: right center;
+    background-size:
+      100% 100%,
+      100% 100%,
+      auto 108%;
+  }
+  #menu:not(.paused) {
+    --nav: 42vh;
+  }
+}
+@media (max-aspect-ratio: 5/4) {
+  #winterPoster {
+    background-position: 82% center;
+  }
+  #menu.decembrie:not(.paused) .menu-body {
+    filter: drop-shadow(0 3px 7px #0409119e);
+  }
+  #menu.decembrie:not(.paused):before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #010d1af0, transparent 83%);
+    z-index: 1;
+    pointer-events: none;
+  }
+  #menu.decembrie :is(.menu-body, .location, footer) {
+    z-index: 2;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  #winterPoster {
+    background-position: 92% center;
+  }
+  #menu.decembrie:not(.paused):before {
+    background: linear-gradient(#050c0f55, transparent 22%, #070d14ce 56%, #040c13ef);
+  }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  #panel:has(#quality) {
+    width: min(74vw, 108vh);
+    padding-block: 2vh;
+  }
+  #panel:has(#quality) h2 {
+    font-size: 7vh;
+    margin-bottom: 1.6vh;
+  }
+  #panel:has(#quality) button {
+    font-size: clamp(15px, 4.25vh, 19px);
+    padding-block: 0.24em;
+  }
+  #panel:has(#quality) section {
+    gap: 0.53vh;
+    margin-bottom: 0.8vh;
+  }
+  #preset {
+    font-size: 0.93em;
+  }
+  #menu {
+    --nav: clamp(178px, 31vw, 42vh);
+  }
+  #menu .menu-body {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+  #menu:not(.paused) h1,
+  #menu.paused h1 {
+    font-size: 13vh;
+    margin-bottom: 4vh;
+  }
+  #menu .location {
+    top: 3.5vh;
+  }
+  #menu > footer,
+  #chapter {
+    bottom: 3.4vh;
+  }
+  #menu nav button {
+    font-size: clamp(14px, 3.54vh, 20px);
+    padding-block: 0.315em;
+  }
+  #menu nav {
+    gap: 0.29vh;
+  }
+}
+nav:not(:has(button:is(:hover, :focus-visible))) #lifeMenu.primary {
+  color: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  #winterPoster {
+    transition: none;
   }
 }

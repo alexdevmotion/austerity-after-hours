@@ -1,3 +1,4 @@
+import { classicFascia } from './classic-fascias.ts'
 import type { P } from '../forms.ts'
 import {
   Coach,
@@ -504,6 +505,10 @@ export function ends(p: Profile, f: Coach, marks: Markings) {
       0.252,
       (_u, v) => 0.57 + 0.43 * smooth(v / 0.72)
     )
+    if (p.classic) {
+      classicFascia(p, f, marks, s)
+      continue
+    }
     if (p.fit) {
       sportFascia(p, f, marks, s)
       continue

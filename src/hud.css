@@ -150,6 +150,27 @@
   color: var(--gold);
   margin-bottom: 0.55em;
 }
+#siren {
+  margin-bottom: 0.52em;
+  letter-spacing: 0.03em;
+}
+#siren span {
+  margin-right: 0.32em;
+}
+html[data-pad] #siren span:first-child,
+html:not([data-pad]) #siren span:nth-child(2) {
+  display: none;
+}
+#siren b {
+  padding: 0.05em 0.34em;
+  background: #05131bd9;
+  color: #b6e4ff;
+}
+#siren.on b {
+  background: #1452c7;
+  color: white;
+  box-shadow: 0 0 0.7em #288fff99;
+}
 #speed {
   font: 900 4.52em/0.88 var(--big);
   font-variant-numeric: tabular-nums;
@@ -268,6 +289,13 @@
   display: block;
   margin-bottom: 0.22em;
 }
+#translation:not(:empty) {
+  display: block;
+  margin-top: 0.18em;
+  font-size: 0.88em;
+  color: #d3dddb;
+  font-weight: 500;
+}
 #prompt,
 #toast,
 #repair {
@@ -290,6 +318,25 @@
   color: var(--ink);
   text-shadow: none;
   margin-right: 0.48em;
+}
+#prompt.at-door {
+  font-size: 0.9em;
+  padding: 0.38em 0.7em;
+  bottom: 36%;
+  right: var(--edge);
+  left: auto;
+  transform: none;
+  max-width: min(34vw, 17em);
+}
+@media (max-height: 530px) {
+  #prompt.at-door {
+    bottom: 48%;
+    max-width: 25vw;
+  }
+  #hud:has(#flank:not([hidden], .left)) #prompt.at-door {
+    left: var(--edge);
+    right: auto;
+  }
 }
 #repair {
   border: 0;
@@ -322,6 +369,40 @@
 #marker.right i {
   border-bottom: 0;
   border-left: 0;
+}
+#oranges {
+  position: absolute;
+  background: #231912dd;
+  border-bottom: 0.15em solid #ffc060;
+  padding: 0.27em 0.58em;
+  color: #fff1cf;
+  font:
+    700 0.93em Barlow,
+    sans-serif;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+#oranges b {
+  color: #ffc060;
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+  margin-right: 0.25em;
+}
+#oranges.left {
+  left: var(--edge);
+  transform: translateY(-50%);
+}
+#oranges.right {
+  right: var(--edge);
+  transform: translateY(-50%);
+}
+#oranges.left::before {
+  content: '‹ ';
+  color: #ffc060;
+}
+#oranges.right::after {
+  content: ' ›';
+  color: #ffc060;
 }
 #victory {
   top: 6%;
@@ -652,7 +733,11 @@
 #mission.tracked {
   border-color: var(--cyan);
 }
-#hud.restoring > :not(#dialogue, #workbench) {
+#streetCalls {
+  display: contents;
+}
+#hud.restoring > :not(#streetCalls, #workbench),
+#hud.restoring #streetCalls > :not(#dialogue) {
   visibility: hidden;
 }
 #rec {
@@ -838,4 +923,123 @@
   font-size: 1.12em;
   font-weight: 700;
   text-wrap: balance;
+}
+
+#news[data-source='Radio Vacanța'] #newsFlag {
+  white-space: normal;
+  background: linear-gradient(108deg, #025971 0% 78%, #f36541 78% 85%, #f8c963 85% 92%, #f8edca 92% 100%);
+  padding: 0.3em 1.65em 0.3em 0.72em;
+  max-width: 6.3em;
+  text-shadow: 1px 1px #073440;
+}
+#news[data-source='Radio Vacanța'] span {
+  white-space: pre-line;
+  border-color: #ffab4a;
+  color: #685542;
+  font-size: 0.94em;
+  font-weight: 550;
+}
+#news[data-source='Radio Vacanța'] span::first-line {
+  color: #142533;
+  font-weight: 800;
+}
+
+/* Use a shared caption strip so the attack cue, car door and subtitle
+ * can all be read when the bottom corners meet on a narrow screen. */
+@media (max-aspect-ratio: 1/1), (max-width: 720px) and (min-height: 501px) {
+  #hud {
+    --edge: min(2.9vmin, 16px);
+    --small-map: clamp(72px, 22vw, 115px);
+    font-size: clamp(12px, 1.81vh, 15px);
+  }
+  #mission {
+    max-width: 54vw;
+    font-size: 0.89em;
+    padding-right: 0.9em;
+  }
+  #crisis {
+    font-size: 0.86em;
+  }
+  #nav {
+    font-size: 0.82em;
+    max-width: 35vw;
+  }
+  #radar {
+    width: var(--small-map);
+  }
+  #hud:not(.inRing, .inGallery, .wrist) #dash {
+    width: 52vw;
+    max-width: 20em;
+    font-size: 0.86em;
+  }
+  #hud #belt {
+    font-size: clamp(8px, 2.1vw, 10px);
+  }
+  #hud #belt span {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  #hud #help {
+    font-size: clamp(11px, 2.7vw, 13px);
+    line-height: 1.75;
+  }
+  #hud #dash:has(#vehicle:not([hidden])) #help {
+    display: none;
+  }
+  #hud #dash:has(#belt:not([hidden])):has(#cell:not([hidden])) #help {
+    display: none;
+  }
+  #hud:not(.inRing) #streetCalls {
+    position: absolute;
+    left: var(--edge);
+    right: var(--edge);
+    bottom: calc(var(--edge) + var(--small-map) + 5.2em);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.38em;
+  }
+  #hud:not(.inRing) #streetCalls > * {
+    position: relative;
+    inset: auto;
+    transform: none;
+    max-width: 100%;
+  }
+  #streetCalls :is(#dialogue, #news) {
+    flex-basis: 100%;
+    font-size: 0.95em;
+    line-height: 1.26;
+    padding: 0.39em 0.74em 0.5em;
+    text-wrap: balance;
+  }
+  #streetCalls #ringCue {
+    font-size: 1.16em;
+  }
+  #streetCalls #prompt {
+    font-size: 0.87em;
+    padding: 0.35em 0.53em;
+  }
+  #hud #toast {
+    max-width: 76vw;
+    font-size: 0.95em;
+  }
+}
+@media (max-height: 500px) and (min-aspect-ratio: 4/3) {
+  #hud #dialogue {
+    padding: 0.4em 0.81em 0.54em;
+    max-width: min(42vw, 35em);
+  }
+  #hud:not(.inRing) #ringCue {
+    bottom: 29%;
+  }
+  #hud:not(.wrist, .inRing) #belt {
+    font-size: 0.82em;
+  }
+  #hud:has(#dialogue:not([hidden])) #dash:has(#belt:not([hidden])) {
+    max-width: 25vw;
+  }
+  #hud:has(#dialogue:not([hidden])) #dash:has(#belt:not([hidden])) #belt span:not(.armed) {
+    display: none;
+  }
 }

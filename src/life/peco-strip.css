@@ -1,0 +1,142 @@
+#petrol {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  width: 12.75em;
+  color: #15272d;
+  background: #fbebc9;
+  border: 0.15em solid #122229;
+  border-radius: 0.23em;
+  overflow: hidden;
+  font-family: var(--big);
+  text-shadow: none;
+  box-shadow:
+    0 0.2em 0.45em #0005,
+    inset 0 0 0.45em #44241955;
+}
+#petrol header,
+#petrol > div:first-of-type,
+#petrolBook > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#petrol header {
+  background: #9e2c23;
+  color: #fff4d8;
+  padding: 0.27em 0.58em;
+}
+#petrol i,
+#petrolBook b {
+  font-weight: 900;
+  letter-spacing: -0.04em;
+}
+#petrol header i {
+  font-size: 1.26em;
+  line-height: 1;
+}
+#petrol header b {
+  letter-spacing: 0.09em;
+  font-size: 0.95em;
+}
+#petrol > div:first-of-type {
+  gap: 0.52em;
+  justify-content: center;
+  padding: 0.41em 0.55em;
+}
+#petrol span {
+  color: #fff3d4;
+  background: linear-gradient(#293335 46%, #0b141a 49% 52%, #1d282c 56%);
+  letter-spacing: 0.087em;
+  text-align: center;
+  font: 700 2.26em/0.98 var(--big);
+  font-variant-numeric: tabular-nums;
+  padding: 0.045em 0.11em 0.1em 0.2em;
+  min-width: 2.55em;
+  border-radius: 0.045em;
+  box-shadow: 0 0.04em #fff;
+}
+#petrol .benzina {
+  margin: 0 0.65em;
+  position: relative;
+  background: #17323f44;
+  height: 0.32em;
+}
+#petrol .benzina i {
+  display: block;
+  height: 100%;
+  background: #11646c;
+  transform-origin: left;
+}
+#petrol .benzina b {
+  position: absolute;
+  width: 3px;
+  height: 212%;
+  top: -56%;
+  background: #a53218;
+}
+#petrol.low span {
+  color: #ff8965;
+}
+#petrol.low .benzina i {
+  background: #c0451a;
+}
+#petrol footer {
+  white-space: pre;
+  text-align: center;
+  font: 700 0.88em/1.76 var(--big);
+  letter-spacing: 0.02em;
+}
+#petrolBook {
+  color: #1f494c;
+  border: 1.5px solid;
+  font:
+    700 0.87em/1.1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  background: #b8d0b4a1;
+}
+#petrolBook b {
+  font: italic 900 1.52em var(--big);
+}
+#petrolBook div:first-child {
+  padding: 0.25em 0.6em;
+  border-bottom: 1px dashed;
+}
+#petrolBook i {
+  text-align: center;
+  flex: 1;
+  font-style: normal;
+  padding: 0.43em 0.12em;
+}
+#petrolBook i + i {
+  border-left: 1px dashed currentColor;
+}
+#petrolBook strong {
+  font: 900 1.64em/1 var(--big);
+}
+#petrolBook small {
+  display: block;
+  font:
+    800 0.63em/1.2 Barlow,
+    sans-serif;
+  color: #943e2f;
+}
+#news[data-source='PECO'] #newsFlag {
+  background: #9e2c23;
+  color: #fff5da;
+}
+@media (max-aspect-ratio: 4/3) {
+  #petrol {
+    font-size: 0.85em;
+  }
+  #hud:has(#petrol:not([hidden])) #mission {
+    max-width: 54vw;
+    padding-right: 0.6em;
+  }
+}
+@media (max-width: 560px) {
+  #petrol {
+    font-size: min(0.8em, 3.15vw);
+  }
+}

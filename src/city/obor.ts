@@ -1,3 +1,4 @@
+import { atlasInk } from '../render/ink.ts'
 import * as T from 'three'
 import { Batch, surface } from './batch.ts'
 import { facade, random, type Tile } from './atlas.ts'
@@ -78,7 +79,7 @@ function interiors() {
   const panel = document.createElement('canvas')
   const cell = 192
   panel.width = panel.height = 6 * cell
-  const g = panel.getContext('2d')!
+  const g = atlasInk(panel)
   const rnd = random(841922)
   const charcoal = '#271f23'
   const box = (x: number, y: number, w: number, h: number, c: string) => {

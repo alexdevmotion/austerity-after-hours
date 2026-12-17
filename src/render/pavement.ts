@@ -1,3 +1,4 @@
+import { seaAir } from '../life/weather.ts'
 import { clamp, local, type Pose } from '../world.ts'
 import { looseGround } from '../fringe.ts'
 import { waterDepth } from '../water.ts'
@@ -31,7 +32,8 @@ function noise(x: number, z: number, scale: number) {
 export function puddle(x: number, z: number) {
   const below = noise(x, z, 0.24) * 0.79 + noise(x, z, 3.2) * 0.15 + noise(x, z, 13.8) * 0.06
   const t = clamp((below + 0.24 * (noise(x, z, 0.83) - 0.5) - 0.57) / 0.065, 0, 1)
-  return t * t * (3 - 2 * t)
+  const air = seaAir(x, z)
+  return t * t * (3 - 2 * t) * (1 - air * air * (3 - 2 * air))
 }
 
 // A leading wheel can already be in the water while the axle centre is dry.

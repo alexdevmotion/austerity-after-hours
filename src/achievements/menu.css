@@ -1,0 +1,100 @@
+/* The extra choices share the front page with the original title and footer. */
+#menu:not(.paused) h1 {
+  margin-bottom: 5.8vh;
+}
+#menu #front nav {
+  gap: 0.42vh;
+}
+#menu nav button {
+  min-width: min(86vw, max(185px, 8.85em));
+  font-size: clamp(18px, min(5.6vw, 3.2vh), 42px);
+  white-space: nowrap;
+}
+#menu nav:has(:focus-visible) button:hover:not(:focus-visible) {
+  color: var(--cream);
+}
+#menu nav:has(:focus-visible) button:hover:not(:focus-visible)::before,
+#menu nav:has(:focus-visible) button:hover:not(:focus-visible)::after {
+  display: none;
+}
+@media (max-height: 570px) and (orientation: landscape) {
+  #menu nav button {
+    font-size: max(12px, 3.4vh);
+    padding-block: 0.24em;
+  }
+  #menu .location {
+    top: 3.4vh;
+  }
+  #menu footer,
+  #chapter {
+    bottom: 3.55vh;
+  }
+}
+#panel.controls {
+  display: grid;
+  width: min(86vw, 133vh);
+  padding: 2.2vh 2.75vw;
+  grid-template-areas: 'title back' 'keys keys';
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: 1fr auto;
+  gap: 1.4vh;
+  overflow: hidden;
+}
+#panel.controls h2 {
+  grid-area: title;
+  margin: 0;
+  font-size: clamp(29px, 5.6vh, 68px);
+}
+#panel.controls #back {
+  grid-area: back;
+  align-self: center;
+  font-size: clamp(16px, 2.65vh, 32px);
+}
+#panel.controls section {
+  grid-area: keys;
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2vh 3.2vw;
+  overflow: auto;
+  font-size: clamp(12px, 1.82vh, 24px);
+  scrollbar-width: thin;
+}
+#panel.controls article {
+  min-width: 0;
+}
+#panel.controls h3 {
+  color: var(--cyan);
+  margin: 0;
+  padding: 0.3em 0 0.44em;
+  font:
+    800 0.93em/1 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+#panel.controls section div {
+  padding: 0.15em 0 0.23em;
+  gap: 0.43em;
+  line-height: 1.15;
+}
+#panel.controls div kbd {
+  font-size: 0.91em;
+  height: 1.54em;
+  white-space: nowrap;
+}
+#panel.controls div span {
+  text-align: right;
+}
+@media (max-aspect-ratio: 6/5), (max-width: 640px) {
+  #panel.controls {
+    width: 86vw;
+    max-height: 73vh;
+  }
+  #panel.controls section {
+    grid-template-columns: 1fr;
+    font-size: clamp(12px, min(3.55vw, 1.84vh), 20px);
+  }
+  #panel.controls section div {
+    padding: 0.32em 0 0.39em;
+  }
+}

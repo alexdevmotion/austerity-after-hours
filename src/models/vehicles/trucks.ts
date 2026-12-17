@@ -3,6 +3,7 @@ import { contact, glow } from '../forms.ts'
 import { Coach, clamp } from './fabrication.ts'
 import { clean, DamageRig, displace, type VehicleDamage } from './damage.ts'
 import { makeEnamel, roadLight } from './enamel.ts'
+import { Ride } from './ride.ts'
 import { steeringWheel } from './runningGear.ts'
 import { truckCabin } from './truck-cockpit.ts'
 import { buildCab } from './truck-cab.ts'
@@ -62,6 +63,7 @@ export function makeTruck(style: Style, detailed: boolean) {
   if (!cache.has(key)) cache.set(key, fabricate(spec, detailed))
   const source = cache.get(key)!
   const finish = makeEnamel(0, true, hub)
+  finish.lamps.set(spec.lampX, spec.lampY, 0.758, 0.77)
   const rig = new DamageRig('van', size)
   root.name = size.name
   root.add(body)
@@ -117,8 +119,7 @@ export function makeTruck(style: Style, detailed: boolean) {
       beams.push(lamps(body, spec, s, false))
     }
   } else contact(root, size.w * 1.67, size.d * 1.54)
-  let lastTime = 0,
-    velocity = 0
+  const ride = new Ride(body, finish, hub, 'freight', !detailed, style)
   function animate(
     time: number,
     speed: number,
@@ -129,28 +130,19 @@ export function makeTruck(style: Style, detailed: boolean) {
     door = 0
   ) {
     rig.update(damage)
-    const dt = clamp((time - lastTime) * 10) * 0.1
-    lastTime = time
-    const easing = 1 - Math.exp(-dt * 7)
+    ride.update(time, speed, steer, braking, occupied)
     finish.brake.value = braking ? 1 : 0
     finish.headlights.value = occupied || !detailed ? 1 : 0.16
-    finish.axle.x -= (speed * dt) / hub.y
-    finish.axle.y += (-steer * 0.46 - finish.axle.y) * easing
     if (!helm) return
-    const acceleration = dt > 0 ? T.MathUtils.clamp((speed - velocity) / dt, -12, 8) : 0
-    velocity = speed
-    body.rotation.z += (clamp(Math.abs(speed) / 8) * steer * 0.029 - body.rotation.z) * easing
-    body.rotation.x += (acceleration * 0.00115 - body.rotation.x) * easing
-    body.position.x = 0.75 * Math.sin(body.rotation.z)
-    helm.rotation.z += (-steer * 2.15 - helm.rotation.z) * easing
+    helm.rotation.z = -ride.steer * 2.15
     for (const { hinge, s } of doors) hinge.rotation.y = 1.152 * s * clamp(door * s)
     for (const m of wheels) {
       const s = Math.sign(m.position.x),
         front = m.position.z < 0
       const load = Math.max(s < 0 ? damage.left : damage.right, front ? damage.front : damage.rear)
       const bent = s * clamp((load - 0.43) * 1.35)
-      m.rotation.x = finish.axle.x
-      m.rotation.y = (front ? finish.axle.y : 0) + bent * 0.077
+      ride.wheel(m)
+      m.rotation.y += bent * 0.077
       m.rotation.z = bent * (-0.119 + 0.026 * Math.sin(m.rotation.x))
     }
     for (let i = 0; i < stop.length; i++) {
@@ -162,10 +154,18 @@ export function makeTruck(style: Style, detailed: boolean) {
     }
   }
   let inside: ReturnType<typeof truckCabin> | undefined
-  function cockpit(active: boolean, speed: number, steer: number, time: number, load: number) {
+  function cockpit(
+    active: boolean,
+    speed: number,
+    steer: number,
+    time: number,
+    load: number,
+    _portrait?: string,
+    summer = false
+  ) {
     if (!helm || (!active && !inside)) return
     inside ??= truckCabin(style, spec, body, helm, panes, finish.cabin)
-    inside(active, speed, steer, time, load)
+    inside(active, speed, steer, time, load, summer)
   }
   return { root, body, helm, animate, cockpit }
 }

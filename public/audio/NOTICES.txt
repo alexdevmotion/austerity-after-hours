@@ -15,6 +15,60 @@ The station signature, Radio 89,9 arrangement, patrol sirens and dispatch
 tones are original. The typewriter, ticket printer, stamp and other action
 sounds combine electronic synthesis with excerpts from the sources below.
 
+Radio Plan, its continuity announcements and all character dialogue are
+fiction. Marșul schimbului doi, Ultimul tramvai, Sârba de la Obor,
+Planul la difuzor, Hora tramvaielor, La fereastra dinspre sat,
+the Luna Park waltz, the opening music and the village supper music
+are original compositions.
+La poartă, the family photograph cue, is an original instrumental reprise
+of La fereastra dinspre sat. It uses Versilian piano, harp, strings,
+clarinet and glockenspiel. Dad is a fictional character with new Romanian
+dialogue synthesized in Piper and recoloured using WORLD.
+The lyrics are original. Both choirs, the hammered strings, synth, electric
+bass, church bells and airport propellers are synthesized.
+
+Radio Vacanța Costinești and Discoteca Ring
+Ultimul tren spre mare and Ora de bronz are original compositions for the
+game. The lyrics, station ID, beach announcements and dedication were
+written for this fictional programme. The singer and presenter use the
+Romanian Piper voice credited below, with WORLD synthesis for the song.
+There are no archival broadcasts or imitations of actual presenters.
+The arrangements combine original synthesis and individual Versilian
+instrument notes. Surf, volleyball impacts and the whistle are original
+sound designs. The gulls use Kinoton’s recording credited below.
+
+Transfăgărășan and the Bâlea cableway
+Sub muchia Bâlii is an original instrumental in 7/8. The score combines
+synthesized hammered strings with Versilian flute, violin, viola, horn,
+clarinet, double bass, harp and frame drum samples credited below.
+The co-driver and cable attendant speak original Romanian lines rendered
+offline with the same Piper voice. The attendant uses WORLD resynthesis.
+The cable carriage, doors, bells, wind, waterfall and birds in the mountain
+bank are original synthesis.
+
+Cântecul tricolorului by Ciprian Porumbescu
+Public-domain melody published in Vienna in 1880. A new instrumental
+wind-band arrangement and performance for the game, using the individual
+Versilian instrument notes credited below. No lyrics or archival audio.
+Familia Paul Leu, Cântecul Tricolorului printre secole, 25 October 2011
+https://no14plusminus.wordpress.com/2011/10/25/cantecul-tricolorului-printre-secole/
+Melody reproduced in the article
+https://no14plusminus.wordpress.com/wp-content/uploads/2011/10/22.jpg
+Romania, Law 33 of 28 October 1977 on the later state anthem
+https://legislatie.juridice.ro/act/83b12b3d0649
+
+The shortwave bulletin in the flat has an original script and a fictional
+Romanian newsreader. The voice was synthesized offline with the same Piper
+model credited below. No archival broadcast or speaker imitation is used.
+
+Nina, the fictional bottle return clerk, has an original Romanian greeting
+synthesized offline with Piper and recoloured with WORLD. The bottles,
+counter, receipt and change are original procedural sounds.
+
+The M2 trains, ventilation and escalator sounds are original synthesis.
+The metro gate, footsteps and station crowd also draw on the existing
+mechanical effects, boot recordings and fictional street conversations.
+
 Field recordings and foley from Freesound
 
 Clank Car Crash Collision by qubodup
@@ -78,23 +132,60 @@ https://freesound.org/people/innov8_Music/sounds/871628/
 Car Headlight Smashing Inside Garage by tonu.muzic
 https://freesound.org/people/tonu.muzic/sounds/877216/
 
+Milk bottles_1.wav by waterboy920
+https://freesound.org/people/waterboy920/sounds/67041/
+factory1.wav by viertelnachvier
+https://freesound.org/people/viertelnachvier/sounds/249636/
+Paper crumpling.WAV by DDT197
+https://freesound.org/people/DDT197/sounds/445783/
+cash register old antique open close drawer with bell ring various combinations.wav by kyles
+https://freesound.org/people/kyles/sounds/452572/
+Seagull Swarm at Port by Kinoton
+https://freesound.org/people/Kinoton/sounds/468080/
+Boxing Bell Signals by Mateusz_Chenc
+https://freesound.org/people/Mateusz_Chenc/sounds/520998/
+bitinganapple.wav by BiancaDrey
+https://freesound.org/people/BiancaDrey/sounds/543559/
+Pig_Moving_Grass_And_Grunting_01.flac and Pig_Grunt_01.flac by wwstudioswastaken
+https://freesound.org/people/wwstudioswastaken/sounds/612677/
+https://freesound.org/people/wwstudioswastaken/sounds/612680/
+Sizzling in Frying Pan by DigPro120
+https://freesound.org/people/DigPro120/sounds/811952/
+Small Auditorium Crowd Applause and Cheering by ElevatorFan2020
+https://freesound.org/people/ElevatorFan2020/sounds/859009/
+Footsteps on crusty snow by kyles
+https://freesound.org/people/kyles/sounds/451962/
+Chickens in coop by kyles
+https://freesound.org/people/kyles/sounds/362069/
+Friends' Dogs by qubodup
+https://freesound.org/people/qubodup/sounds/189895/
+Distant Dog Bark by qubodup, from a recording by Sadiquecat
+https://freesound.org/people/qubodup/sounds/813116/
+https://freesound.org/people/Sadiquecat/sounds/792440/
+
 
 Acoustic instruments by Versilian Studios LLC
 
 VSCO 2 Community Edition
 https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e
-Cellos, double bass, solo violin, harp, clarinet and upright piano.
+Cellos, viola and violin sections, double bass, solo violin, harp, clarinet,
+flute, upright piano, trumpets, horn, trombone, tuba, marching snare and crash.
 
 Versilian Community Sample Library
 https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
-Frame drum, darbuka, bass drum, snare, cymbal and brake drum.
+Frame drum, darbuka, bass drum, snare, cymbal, brake drum, saxophone,
+harmonica, FM piano, anvil, glockenspiel, sleigh bells, shaker,
+tambourine and tom.
 
 
 Romanian announcements and tape narration
 
 The fictional addresses, eighteen satirical public notices, intercepted
-patrol calls, Radio 89,9 programme, activity reports and nine VHS dubs were
-synthesized offline using Piper and the ro_RO-mihai medium voice. The model
+patrol calls, Radio 89,9 programme, activity reports, nine VHS dubs,
+Radio Plan links, choral syllables, street conversations, TV announcements,
+metro announcements and dialogue were synthesized offline using Piper and the ro_RO-mihai
+medium voice. Both choirs and several fictional characters use WORLD
+analysis and resynthesis for pitch, vowel colour and timing. The model
 card identifies the speech dataset and base dataset as CC0.
 https://huggingface.co/rhasspy/piper-voices/blob/main/ro/ro_RO/mihai/medium/MODEL_CARD
 The soundtrack contains rendered speech only. No voice model or synthesis code ships in the game.

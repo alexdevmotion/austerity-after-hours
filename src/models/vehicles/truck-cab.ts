@@ -1,3 +1,4 @@
+import { exteriorBlades } from './blades.ts'
 import type { P } from '../forms.ts'
 import {
   Coach,
@@ -62,6 +63,7 @@ function shell(f: Section, l: Layout) {
     return [x, y, side(x, y) - 0.004]
   }
   f.glass.grid(glass, 10, 12, glassAt, windowFinish)
+  exteriorBlades(f, tipper ? 9 : 10, glassAt, { left: -0.185, right: 0.705, reach: 0.673, arc: -1.368 })
   for (const s of [-1, 1]) {
     f.grid(cab, 4, 12, (u, v) => {
       const [edge, y] = glassAt(s < 0 ? 0 : 1, v)
@@ -112,27 +114,6 @@ function shell(f: Section, l: Layout) {
       )
     }
     wingMirror(f, l, s, s < 0)
-    const p = s * 0.445
-    tube(
-      f,
-      black,
-      [
-        [p + 0.26, belt + 0.003, side(p + 0.26, belt) - 0.031],
-        [p - 0.032, belt + 0.113, nose - 0.042],
-        [p - 0.216, belt + 0.144, nose - 0.032],
-      ],
-      0.011,
-      parked(0.12),
-      4
-    )
-    f.rod(
-      black,
-      [p - 0.483, belt + 0.111, side(p - 0.483, belt) - 0.017],
-      [p + 0.193, belt + 0.161, side(p + 0.193, belt) - 0.017],
-      0.012,
-      4,
-      parked(0)
-    )
     const z = side(s * out, bottom)
     const beltZ = side(s * out, belt - 0.206)
     f.box(

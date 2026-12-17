@@ -221,6 +221,39 @@ test('A fast tail closes a moving gap, makes contact, then drops back instead of
   assert.ok(peak > 35 && peak < 40 && contact && breakaway > 22)
 })
 
+test('A patrol braking behind a fast lorry leaves the rear bumper clear and makes another approach', () => {
+  for (const style of [9, 10])
+    for (const yaw of [0, Math.PI / 2]) {
+      const space = new Physics()
+      const traffic = new Traffic(space)
+      for (const t of traffic.trams) t.actor.active = false
+      const p = { x: 2, z: -2, yaw }
+      const truck = space.actor('car', p, 0, style)
+      const unit = traffic.patrols.find((a) => a.kind === 'car')
+      const reach = (unit.d + truck.d) / 2
+      unit.reset({ ...local(p, 0, reach + 3), yaw })
+      for (const [a, speed] of [
+        [truck, 20],
+        [unit, 25],
+      ]) {
+        const v = forward(yaw, speed)
+        a.body.setLinearVelocity({ x: v.x, y: v.z })
+      }
+      const dispatch = traffic.dispatch
+      dispatch.units.push(unit)
+      let gap = 0,
+        fastestReturn = 0
+      for (let i = 0; i < 6 * 60; i++) {
+        dispatch.update(truck, 5, dt, i * dt)
+        traffic.chase(unit, truck, 5, dt, i * dt, assert.fail, 0)
+        for (const hit of space.step(dt)) assert.ok(hit.a !== truck && hit.b !== truck, 'ran under the tailgate')
+        gap = Math.max(gap, distance(unit, truck) - reach)
+        if (i > 4 * 60) fastestReturn = Math.max(unit.speed, fastestReturn)
+      }
+      assert.ok(gap > 25 && fastestReturn > truck.speed, 'patrol should regroup and give chase again')
+    }
+})
+
 test('Inspectors split around a visible runner at high alert, and a sprint still beats a foot pursuit', () => {
   const space = new Physics()
   const traffic = new Traffic(space)

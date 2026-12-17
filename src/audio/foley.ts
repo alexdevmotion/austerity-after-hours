@@ -1,9 +1,13 @@
-import { vehicles } from '../fleet.ts'
+import { Aro10, Estafette, Maluch, Tourist, vanStyle, vehicles } from '../fleet.ts'
+import { Footfalls } from './footfalls.ts'
 import { Cabin } from './cabin.ts'
 import { Dispatch } from './dispatch.ts'
-import { dacia, engineHz, engineReading, fleet, nextGear } from './engines.ts'
+import { EngineMix } from './engine-mix.ts'
+import { dacia, engineFor, engineHz, engineReading, nextGear } from './engines.ts'
 import { Field, clamp, variation, type Loop } from './field.ts'
 import { Turbo } from './turbo.ts'
+import type { MountainSound } from './mountain/calls.ts'
+import { Bore, hillMix, underRock } from './mountain/portal.ts'
 
 type Place = { x: number; z: number }
 type Actor = Place & {
@@ -18,10 +22,12 @@ type Actor = Place & {
 
 export type Surroundings = {
   player: Place
+  mountain?: MountainSound
   yaw: number
   fires?: readonly (Place & { size: number })[]
   traffic?: readonly Actor[]
   patrols?: readonly Actor[]
+  siren?: 'cruiser' | 'van' | false
   searching?: boolean
   pedestrians?: readonly Actor[]
   aircraft?: Place & { y: number; occluded: boolean }
@@ -31,8 +37,11 @@ export type Surroundings = {
   cabin?: boolean
   integrity?: number
   indoors?: boolean
+  snow?: boolean
+  rain?: number
   liberated?: boolean
   airborne?: boolean
+  gait?: number
   intro?: boolean
   dialogue?: boolean
   stage?: string
@@ -40,6 +49,8 @@ export type Surroundings = {
 
 const step = ['step0', 'step1', 'step2', 'step3', 'step4', 'step5'] as const
 const splash = ['wet0', 'wet1', 'wet2', 'wet3', 'wet4', 'wet5'] as const
+const snow = ['snow0', 'snow1', 'snow2', 'snow3', 'snow4', 'snow5'] as const
+const winter = (scene: Surroundings) => !scene.indoors && scene.snow
 const cadence = (speed: number) =>
   speed > 2.4 ? Math.min(4.25, Math.max(2.55, speed * 0.747)) : Math.min(2.55, Math.max(1.15, speed * 1.247))
 
@@ -107,7 +118,7 @@ class PassingCar {
     const v = Math.abs(car.speed)
     const doppler = Math.min(1.13, Math.max(0.87, 343 / (343 + radial)))
     const power = clamp(1 - distance / 40) ** 2 * clamp(0.15 + v * 0.1)
-    const profile = fleet[car.style ?? 0] ?? dacia
+    const profile = engineFor(car.style ?? 0)
     const truck = vehicles[car.style ?? 0]?.heavy
     if (!same) {
       this.gear = 0
@@ -142,13 +153,15 @@ class PassingCar {
 /** Fixed voice budget. Passing traffic, trams and fire follow the camera, including free look. */
 export class Foley {
   private cabin: Cabin
+  private bore?: Bore
+  private mouth = 0
   private wind: Loop
   private gust: Loop
   private rain: Loop
   private fire: Loop
   private rail: Loop
   private railJoint = 0
-  private motor: Loop[]
+  private motor: EngineMix
   private turbo: Turbo
   private tires: Loop
   private skid: Loop
@@ -161,7 +174,7 @@ export class Foley {
   private bellAt = 0
   private strides = new WeakMap<Actor, number>()
   private gustAt = -60
-  private stride = 0
+  private steps = new Footfalls()
   private foot = 0
   private speed = 0
   private load = 0
@@ -178,6 +191,7 @@ export class Foley {
 
   constructor(private f: Field) {
     this.cabin = new Cabin(f)
+    this.motor = new EngineMix((clip) => f.loop(clip, this.cabin.engine))
     this.turbo = new Turbo(f, this.cabin.engine)
     this.dispatch = new Dispatch(f)
     this.wind = f.loop('wind', f.outside)
@@ -186,29 +200,34 @@ export class Foley {
     this.fire = f.loop('fire', f.outside)
     this.rail = f.loop('rail', f.outside)
     this.passing = [new PassingCar(f), new PassingCar(f)]
-    this.motor = (['idle', 'low', 'mid', 'high'] as const).map((clip) => f.loop(clip, this.cabin.engine))
     this.tires = f.loop('rain', this.cabin.engine)
     this.skid = f.loop('skid', this.cabin.engine)
     this.scrape = f.loop('scrape', this.cabin.engine)
   }
 
+  get room() {
+    return this.mouth && this.bore ? this.bore.direct : this.f.space
+  }
+
   private walk(dt: number, speed: number, scene?: Surroundings) {
-    if (speed < 0.38 || scene?.airborne) {
-      this.stride = 0.62
-      return
-    }
-    const run = speed > 2.4
     const pace = scene?.stage === 'load' ? 2.55 : cadence(speed)
-    this.stride += dt * pace
-    if (this.stride < 1) return
-    this.stride %= 1
+    const side = this.steps.sample(speed >= 0.38 && !scene?.airborne, scene?.gait, dt * pace)
+    if (!side) return
+    const run = speed > 2.4
     const f = this.f,
       now = f.ctx.currentTime + 0.003
     const i = (this.foot = (this.foot + (Math.random() < 0.7 ? 1 : 3)) % step.length)
-    const pan = i % 2 ? 0.16 : -0.16
+    const pan = side * 0.16
     const level = 0.48 + 0.28 * clamp(speed / 5)
     const soil = scene?.surface?.loose ?? 0
-    f.shot(step[i], now, level * (1 - 0.24 * soil), pan, variation(0.055) * (run ? 1.13 : 1))
+    if (scene && winter(scene) && f.radioReady) {
+      // The boot stops first. The crust breaks a fraction later.
+      f.shot(step[i], now, level * 0.18, pan, 0.84 * variation(0.06), this.room)
+      f.shot(snow[i], now + 0.012, level * 0.69, pan, variation(0.062) * (run ? 1.16 : 0.96))
+      f.note('sine', now, 97 * variation(), 0.157, level * 0.11, pan, 0.51)
+      return
+    }
+    f.shot(step[i], now, level * (1 - 0.24 * soil), pan, variation(0.055) * (run ? 1.13 : 1), this.room)
     f.note('sine', now, 116 * variation(), 0.124, level * 0.21, pan, 0.39)
     if (!f.ready) f.burst(now, 560, 0.15, 0.16)
     if (!scene || scene.indoors) return
@@ -226,9 +245,9 @@ export class Foley {
       now = f.ctx.currentTime,
       v = Math.abs(speed)
     const running = driving && integrity > 0
-    const profile = fleet[style] ?? dacia
+    const profile = engineFor(style)
     const truck = vehicles[style]?.heavy
-    const small = style === 7 || style === 11 || style === 12
+    const small = style === 7 || style === 11 || style === 12 || style === Maluch
     if (this.profile !== profile) {
       this.profile = profile
       this.gear = this.load = 0
@@ -236,11 +255,16 @@ export class Foley {
       this.brakeCharged = false
     }
     const accel = running && this.driven ? (v - this.speed) / Math.max(dt, 0.005) : 0
+    const grade = scene?.mountain?.grade ?? 0
+    const hill = Math.abs(grade) > 0.008
     if (profile.clutch && scene?.load !== undefined) this.load = running ? clamp(scene.load) : 0
-    else this.load += (clamp(accel / 5.2) - this.load) * (1 - Math.exp(-dt * 8))
+    else {
+      const pull = running && hill ? hillMix(grade, scene?.load ?? 0, accel) : clamp(accel / 5.2)
+      this.load += (pull - this.load) * (1 - Math.exp(-dt * 8))
+    }
     // The two-stroke sputters as the driver lifts off. A hard brake should
     // give one short pair of pops, not a continuous sequence of backfires.
-    if (style === 12 && accel < -1.5 && this.load > 0.3 && v > 8 && now > this.sputterAt) {
+    if ((style === 12 || style === Tourist) && accel < -1.5 && this.load > 0.3 && v > 8 && now > this.sputterAt) {
       f.shot('bang', now + 0.025, 0.094, -0.17, 1.54, this.cabin.engine, 0.092)
       f.shot('bang', now + 0.143, 0.067, -0.14, 1.8, this.cabin.engine, 0.072)
       this.sputterAt = now + 1.4
@@ -248,7 +272,8 @@ export class Foley {
     this.speed = v
     const damage = clamp((73 - integrity) / 57)
     const last = this.gear
-    const reading = engineReading(style, speed, this.load, last, running)
+    const selected = scene?.mountain?.gear
+    const reading = engineReading(style, speed, this.load, selected && selected > 0 ? selected - 1 : last, running)
     this.gear = reading.gear
     const boost = vehicles[style]?.tune?.boost ?? 0
     this.turbo.update(dt, running ? boost : 0, speed, reading.rpm, accel < -6 ? 0 : this.load, this.gear > last)
@@ -259,8 +284,14 @@ export class Foley {
         f.note('sine', now + profile.clutch * 0.8, 131, 0.14, 0.15, 0.14, 0.38, 0.005, this.cabin.engine)
         if (style === 17) f.shot('bang', now + 0.051, 0.16, 0.18, 1.64, this.cabin.engine, 0.084)
       } else f.shot('unlatch', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
-      if (truck || style === 6 || style === 15)
+      if (truck || style === 6 || style === 15 || style === Aro10 || style === Estafette || style === vanStyle)
         f.shot('bang', now + 0.12, truck ? 0.19 : 0.09, 0.14, 0.65, f.street, 0.27)
+    }
+    if (running && hill && this.gear < last && v > 4.5) {
+      // The box takes up the load on a downshift. The crankshaft and
+      // physical gear use the same hysteresis, even across a slow frame.
+      f.shot('unlatch', now, 0.145, 0.12, truck ? 0.62 : 0.87, this.cabin.engine, 0.115)
+      f.note('triangle', now + 0.038, reading.hz * 0.84, 0.244, 0.046, 0.09, 1.14, 0.033, this.cabin.engine)
     }
     if (!running) this.brakeCharged = false
     else if (truck && v > 5) this.brakeCharged = true
@@ -273,35 +304,27 @@ export class Foley {
     this.stalled = driving && !running
     this.driven = running
     const miss = Math.sin(now * 16) ** 8 * damage
-    const hunt = style === 11 ? 0.86 * clamp(1 - v / 4) * Math.sin(now * 5.8) : 0
+    const hunt =
+      style === Maluch
+        ? 0.78 * clamp(1 - v / 5) * Math.sin(now * 6.84)
+        : style === 11
+          ? 0.86 * clamp(1 - v / 4) * Math.sin(now * 5.8)
+          : 0
     const rpm = reading.hz + Math.sin(now * 10) * 0.32 + hunt - miss * 4
     const interval = profile.clutch ?? (truck ? 0.38 : small ? 0.16 : 0.24)
-    const clutch = profile === dacia ? 1 : 0.25 + 0.75 * clamp((now - this.shiftedAt) / interval)
+    const clutch = profile === dacia && !hill ? 1 : 0.25 + 0.75 * clamp((now - this.shiftedAt) / interval)
+    // Meet the extra torque demand on a climb without pulling the engine
+    // out of tune with the dashboard. Lifting the pedal removes the boost.
+    const strain = hill ? 1 + 0.132 * clamp(grade * 9) * this.load : 1
     const throttle = running
       ? (0.21 + this.load * 0.135 + v * 0.0019) *
         (1 - 0.53 * miss) *
         clamp((now - this.ignition - 0.25) * 2.3) *
         profile.gain *
+        strain *
         clutch
       : 0
-    for (let i = 0; i < this.motor.length; i++) {
-      const clip = profile.layers[i]
-      if (!clip) {
-        this.motor[i](0)
-        continue
-      }
-      const rate = engineHz[clip]
-      const prev = engineHz[profile.layers[i - 1]],
-        next = engineHz[profile.layers[i + 1]]
-      const power = Math.sqrt(
-        clamp(
-          (!prev || rpm >= rate ? 1 : (rpm - prev) / (rate - prev)) *
-            (!next || rpm <= rate ? 1 : (next - rpm) / (next - rate))
-        )
-      )
-      const pan = (i % 2 ? -1 : 1) * (profile.clutch ? 0.19 : 0.1)
-      this.motor[i](throttle * power, Math.max(0.73, Math.min(1.7, rpm / rate)), pan, 0.055, clip)
-    }
+    this.motor.update(profile, rpm, throttle)
     if (running && damage > 0 && this.knockAt < now) {
       f.shot('bang', now, 0.16 * damage, -0.23, variation(0.18) * 0.39)
       this.knockAt = now + variation(0.48) * (0.44 - v * 0.004)
@@ -344,18 +367,18 @@ export class Foley {
   }
 
   horn(style: number, at: number) {
-    const pitch = fleet[style]?.horn ?? [0.93, 0.87, 1.07, 0.97, 1, 0.96, 0.83][style] ?? 0.93
-    if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.34, -0.08, pitch)
+    const pitch = engineFor(style).horn ?? [0.93, 0.87, 1.07, 0.97, 1, 0.96, 0.83][style] ?? 0.93
+    if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.34, -0.08, pitch, this.room)
     if (style === 14 || style === 19 || style === 21) {
-      this.f.shot('horn', at + 0.024, 0.22, 0.17, style === 14 ? 0.92 : pitch * 1.21)
-      return this.f.shot('horn', at, 0.29, -0.12, pitch)
+      this.f.shot('horn', at + 0.024, 0.22, 0.17, style === 14 ? 0.92 : pitch * 1.21, this.room)
+      return this.f.shot('horn', at, 0.29, -0.12, pitch, this.room)
     }
-    return this.f.shot('horn', at, 0.34, -0.08, pitch)
+    return this.f.shot('horn', at, 0.34, -0.08, pitch, this.room)
   }
 
   ignite(style: number, at: number, repaired = false) {
     this.ignition = this.f.ctx.currentTime
-    const starter = fleet[style]?.starter
+    const starter = engineFor(style).starter
     if (starter) {
       this.ignition += starter.delay
       const gain = { dieselStart: 0.62, tripleStart: 0.81, start: repaired ? 0.47 : 0.57 }
@@ -366,7 +389,7 @@ export class Foley {
 
   shutdown(style: number, at: number, stalled = false) {
     const truck = vehicles[style]?.heavy
-    const pitch = fleet[style]?.stop ?? 1
+    const pitch = engineFor(style).stop ?? 1
     this.f.shot('stop', at, stalled ? 0.52 : 0.39, stalled ? 0.12 : 0.08, pitch * (stalled ? 0.76 : 0.95))
     if (truck || style === 15) this.f.shot('bang', at + 0.42, 0.16, -0.14, 0.6)
   }
@@ -380,21 +403,43 @@ export class Foley {
     stars: number,
     scene?: Surroundings
   ) {
-    this.drive(dt, speed, driving, sliding, scene)
-    this.walk(dt, driving ? 0 : Math.abs(speed), scene)
     const f = this.f,
       now = f.ctx.currentTime
     const damp = scene?.indoors ? 0.24 : driving ? 0.72 : 1
     const cabin = driving && !!scene?.cabin
+    const mouth = underRock(scene?.player)
+    if (mouth || this.mouth) {
+      this.bore ??= new Bore(f, this.cabin.engine)
+      this.bore.update(mouth, cabin)
+    }
+    this.mouth = mouth
+    this.drive(dt, speed, driving, sliding, scene)
+    this.walk(dt, driving ? 0 : Math.abs(speed), scene)
+    const outdoors = damp * (1 - 0.91 * mouth)
     f.outside.frequency.setTargetAtTime(scene?.indoors ? 960 : cabin ? 1240 : driving ? 4950 : 15500, now, 0.18)
     const elapsed = now - this.gustAt
     const storm = clamp(elapsed / 1.25) * Math.exp(-elapsed / 5)
-    this.cabin.update(cabin, time, speed, !!vehicles[scene?.vehicle ?? 0]?.heavy, scene?.integrity ?? 100, storm)
+    const frozen = scene && winter(scene)
+    const rain = clamp(scene?.rain ?? 1) * (1 - mouth)
+    this.cabin.update(
+      cabin,
+      time,
+      speed,
+      !!vehicles[scene?.vehicle ?? 0]?.heavy,
+      scene?.integrity ?? 100,
+      storm,
+      rain
+    )
     const wind = 0.5 + 0.27 * Math.sin(time * 0.31) + 0.23 * Math.cos(time * 0.095)
     const directionOfWind = Math.cos((scene?.yaw ?? 0) + 0.4 * Math.sin(time * 0.16))
-    this.wind((0.055 + 0.057 * wind + 0.068 * storm) * damp, 0.76 + 0.08 * wind, -0.48 * directionOfWind, 0.45)
-    this.gust((0.025 + 0.04 * wind + 0.09 * storm) * damp, 1.04 + 0.13 * storm, 0.73 * directionOfWind, 0.3)
-    this.rain((0.048 + 0.028 * wind + 0.102 * storm) * damp, 0.94 + 0.1 * storm, 0, 0.45)
+    this.wind((0.055 + 0.057 * wind + 0.068 * storm) * outdoors, 0.76 + 0.08 * wind, -0.48 * directionOfWind, 0.45)
+    this.gust((0.025 + 0.04 * wind + 0.09 * storm) * outdoors, 1.04 + 0.13 * storm, 0.73 * directionOfWind, 0.3)
+    this.rain(
+      (frozen ? 0.018 : (0.048 + 0.028 * wind + 0.102 * storm) * rain) * damp,
+      frozen ? 0.46 : 0.94 + 0.1 * storm,
+      0,
+      0.45
+    )
 
     const x = scene?.player.x ?? 0,
       z = scene?.player.z ?? 0
@@ -430,7 +475,7 @@ export class Foley {
         this.strides.set(actor, progress % 1)
         if (progress < 1) continue
         const volume = (1 - d / 10) ** 2 * (driving ? 0.12 : 0.46)
-        const clip = step[Math.floor(Math.random() * step.length)]
+        const clip = (frozen && f.radioReady ? snow : step)[Math.floor(Math.random() * step.length)]
         f.shot(
           clip,
           now,

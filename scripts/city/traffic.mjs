@@ -28,7 +28,16 @@ if (boulevard) {
   assert(g.space.canSpawn(g.hero, corner))
   g.hero.place(corner)
 }
-const { cars, trams } = g.traffic
+// The nine period cars circulate in the boroughs and on the two causeways.
+// In the old city the same 21 drivers must still be in service.
+const { cars: fleet, trams } = g.traffic
+const cars = fleet.slice(0, 21)
+const classics = fleet.slice(21)
+assert.equal(cars.length, 21)
+assert.deepEqual(
+  classics.map(({ actor }) => actor.style),
+  [22, 23, 24, 25, 26, 27, 28, 29, 30]
+)
 const idle = new Set()
 const progress = cars.map(() => ({ x: 0, z: 0, anchorX: 0, anchorZ: 0, last: 0, distance: 0, stopped: false }))
 const tramFrames = trams.map(() => 0)
@@ -50,6 +59,7 @@ let movingFrames = 0,
   stops = 0,
   redEntries = 0,
   moving = 0
+for (const { actor } of classics) assert(!actor.active, 'A borough car entered the central grid')
 for (let frame = 1; frame <= seconds * 60; frame++) {
   g.step(idle, 1 / 60)
   g.events.length = 0
@@ -115,6 +125,9 @@ assert(distance(g.dacia, garage) < 0.05, 'The parked Dacia moved')
 assert(longestWait < 60, 'A driver made no progress for three signal cycles')
 assert.equal(redEntries, 0, 'Driver entered against a settled red light')
 assert.equal(collisions.traffic, 0, 'Hard vehicle collision in undisturbed traffic')
+assert.equal(collisions.props, 0, 'Undisturbed traffic struck street furniture or loose cargo')
+assert.equal(collisions.pedestrians, 0, 'Undisturbed traffic struck a pedestrian')
+assert.equal(collisions.obstacles, 0, 'Undisturbed traffic struck a fixed obstacle')
 if (seconds >= 60) {
   assert(stops > 0 && movingFraction > 0.45, 'Expected both red-light stops and flowing traffic')
   assert(

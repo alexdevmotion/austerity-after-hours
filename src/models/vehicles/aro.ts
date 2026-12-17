@@ -3,6 +3,7 @@ import { contact, glow } from '../forms.ts'
 import { Coach, clamp } from './fabrication.ts'
 import { clean, DamageRig, displace, type VehicleDamage } from './damage.ts'
 import { makeEnamel, roadLight } from './enamel.ts'
+import { Ride } from './ride.ts'
 import { steeringWheel } from './runningGear.ts'
 import { axle, forestryPaint, hinge, mounts, size, wide } from './aro-kit.ts'
 import { assemble } from './aro-body.ts'
@@ -51,6 +52,7 @@ export function makeAro(detailed: boolean) {
   root.add(body)
   const finish = makeEnamel(0, true, axle),
     panes: T.Mesh[] = []
+  finish.lamps.set(mounts(1, false)[0], mounts(1, false)[1], mounts(1, true)[0], mounts(1, true)[1])
   function attach(group: T.Group, label: string, shell: typeof source.shell) {
     for (const key of ['steel', 'glazing', 'transfers'] as const) {
       const skin = key === 'steel' ? finish.mat : key === 'glazing' ? glass.mat : forestryPaint()
@@ -97,8 +99,7 @@ export function makeAro(detailed: boolean) {
       lamps.push(lamp(body, s, false), lamp(body, s, true))
     }
   } else contact(root, size.w * 1.72, size.d * 1.52)
-  let last = 0,
-    velocity = 0
+  const ride = new Ride(body, finish, axle, 'utility', !detailed, 15)
   let damage = clean
   function animate(
     time: number,
@@ -111,31 +112,19 @@ export function makeAro(detailed: boolean) {
   ) {
     rig.update(hit)
     damage = hit
-    const dt = clamp((time - last) * 10) * 0.1
-    last = time
-    const decay = 1 - Math.exp(-dt * 8)
-    const accel = dt ? T.MathUtils.clamp((speed - velocity) / dt, -15, 11) : 0
-    velocity = speed
-    const lean = clamp(Math.abs(speed) / 10) * steer * (detailed ? 0.065 : 0.022)
-    body.rotation.z += (lean - body.rotation.z) * decay
-    body.rotation.x += ((braking ? -Math.sign(speed) * 0.028 : accel * 0.00135) - body.rotation.x) * decay
-    body.position.x = 0.67 * Math.sin(body.rotation.z)
-    body.position.y =
-      clamp(Math.abs(speed) / 15) * Math.sin(time * 16.5) * 0.0046 + Math.abs(body.rotation.z) * 0.22
-    finish.axle.x -= (speed * dt) / axle.y
-    finish.axle.y += (-steer * 0.475 - finish.axle.y) * decay
+    ride.update(time, speed, steer, braking, occupied)
     finish.brake.value = braking ? 1 : 0
     finish.headlights.value = occupied || !detailed ? 1 : 0.13
     if (!helm || !patch) return
-    helm.rotation.z += (-steer * 1.86 - helm.rotation.z) * decay
+    helm.rotation.z = -ride.steer * 1.86
     for (const { s, pivot } of doors) pivot.rotation.y = s * 1.152 * clamp(s * door)
     for (const w of wheels) {
       const s = Math.sign(w.position.x),
         front = w.position.z < 0
       const load = Math.max(s < 0 ? hit.left : hit.right, front ? hit.front : hit.rear)
       const bent = s * clamp((load - 0.37) * 1.5)
-      w.rotation.x = finish.axle.x
-      w.rotation.y = (front ? finish.axle.y : 0) + bent * 0.095
+      ride.wheel(w)
+      w.rotation.y += bent * 0.095
       w.rotation.z = bent * (-0.147 + 0.025 * Math.sin(w.rotation.x))
     }
     for (let i = 0; i < 2; i++) {
@@ -147,10 +136,18 @@ export function makeAro(detailed: boolean) {
     }
   }
   let cabin: ReturnType<typeof driverSeat> | undefined
-  function cockpit(active: boolean, speed: number, steer: number, time: number, load: number) {
+  function cockpit(
+    active: boolean,
+    speed: number,
+    steer: number,
+    time: number,
+    load: number,
+    _portrait?: string,
+    summer = false
+  ) {
     if (!helm || (!active && !cabin)) return
     cabin ??= driverSeat(body, helm, panes, finish.cabin)
-    cabin(active, speed, steer, time, load, damage)
+    cabin(active, speed, steer, time, load, damage, summer)
   }
   return { root, body, helm, animate, cockpit }
 }

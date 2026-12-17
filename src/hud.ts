@@ -1,14 +1,20 @@
+import { passAt } from './carpati/terrain.ts'
+import { groundY } from './render/carpati/grade.ts'
+import { summerEnglish } from './audio/summer-lines.ts'
 import './hud.css'
 import * as T from 'three'
 import { drawMap, floorPlan } from './cartography.ts'
 import { act, acts, beats } from './story.ts'
 import { clamp, distance, district, pathLength, race, sites, type Point } from './world.ts'
-import { navigation } from './trails.ts'
+import { navigation, stageRoute } from './trails.ts'
 import { holdDuration, type Simulation } from './simulation.ts'
-import { cellSize, rechargeTime } from './action.ts'
-import { vehicleFor } from './fleet.ts'
+import { combatReadout, contactView, kitView } from './combat/hud.ts'
 import type { Damage } from './physics.ts'
 import { fileSteps } from './paperwork.ts'
+import { mapStops } from './life/places.ts'
+import { lifeHud, lifeView } from './life/hud.ts'
+import { stationHud, stationView } from './metro/hud.ts'
+import { queueEnglish } from './audio/queue-lines.ts'
 import { FieldBook, mapView } from './plan/book.ts'
 import { Workbench } from './plan/workbench.ts'
 import { papers } from './plan/districts.ts'
@@ -39,13 +45,21 @@ export class Hud {
   private announcement?: { run: Simulation; until: number }
   private ticket?: Simulation['receipt']
   bulletin(text: string, seconds: number, g: Simulation, source: Source = 'Canal 0') {
+    if (g.life.metro) {
+      g.life.metro.announcement = text
+      return
+    }
     this.announcement = text ? { run: g, until: g.time + seconds } : undefined
-    put('newsLine', text)
+    const translation = summerEnglish(text)
+    put('newsLine', translation ? text + '\n' + translation : text)
     $('news').dataset.source = source
     $('newsFlag').innerHTML = source === 'Canal 0' ? 'CANAL <b>0</b>' : source.toUpperCase()
   }
   private lastHelp = ''
   private wanted = -1
+  private readonly combat
+  private readonly daily
+  private readonly subway
   constructor() {
     $('hud').innerHTML = `
       <div id="mission"><div class="caps" id="act"></div><h2 id="objective"></h2><p id="hint"></p></div>
@@ -58,6 +72,7 @@ export class Hud {
       </div>
       <div id="dash">
         <div id="vehicle">
+          <div class="caps" id="siren" hidden><span>Shift H</span> <span>View + RB</span> <b id="sirenState">Siren</b></div>
           <div class="caps" id="model"></div>
           <div class="instruments">
             <svg id="chassis" viewBox="0 0 42 79" fill="none" stroke="#112327" stroke-width="1.5" aria-label="Damage by body panel">
@@ -72,16 +87,22 @@ export class Hud {
           <div id="carHealth" class="gauge"><b></b></div>
           <div id="station" class="caps"></div>
         </div>
-        <div id="cell"><div class="caps" id="tool"></div><b id="ammo"></b><small> / ${cellSize}</small><div class="gauge" id="power"><b></b></div></div>
+        ${kitView}
+        <div id="cell"><div class="caps" id="tool"></div><b id="ammo"></b><small id="capacity"></small><div class="gauge" id="power"><b></b></div></div>
         <div id="help"></div>
       </div>
+      ${contactView}
       <div id="crosshair"><i></i></div><div id="wound"></div>
       <div id="verdict" hidden><div id="caseFile" class="caps"></div><strong id="outcome" lang="ro"></strong><small id="caseTime" class="caps"></small></div>
       <div id="marker"><span></span><i></i></div><div id="toast"></div>
-      <div id="prompt"><kbd></kbd> <span></span></div>
-      <div id="repair"><span class="caps" id="work"></span><div class="gauge" id="tools"><b></b></div></div>
-      <div id="dialogue"><span class="caps" id="speaker"></span><span id="line"></span></div>
-      <div id="news" hidden lang="ro"><div id="newsFlag">CANAL <b>0</b></div><span id="newsLine"></span></div>
+      <div id="oranges" hidden><b>Fructe</b> <span></span></div>
+      <div id="streetCalls">
+        <div id="ringCue" hidden></div>
+        <div id="prompt"><kbd></kbd> <span></span></div>
+        <div id="repair"><span class="caps" id="work"></span><div class="gauge" id="tools"><b></b></div></div>
+        <div id="dialogue"><span class="caps" id="speaker"></span><span id="line"></span><small id="translation"></small></div>
+        <div id="news" hidden lang="ro"><div id="newsFlag">CANAL <b>0</b></div><span id="newsLine"></span></div>
+      </div>
       <aside id="receipt" lang="ro" hidden>
         <div id="issuer"></div><strong id="ticket"></strong>
         <b id="form"></b><p id="fineprint"></p><span id="stamp"></span>
@@ -98,15 +119,34 @@ export class Hud {
         <div id="alignment"><div id="dial-film"><i></i><b></b></div>
           <div class="caps"><kbd>←</kbd><kbd>→</kbd> Tap to centre the signal &nbsp; <kbd>X</kbd> Leave</div>
         </div>
-        <div id="testimony"><span id="speaker" class="caps"></span><p id="witness"></p>
+        <div id="testimony"><span id="witnessName" class="caps"></span><p id="witness"></p>
           <div class="caps"><kbd>E</kbd> Change reel &nbsp; <kbd>X</kbd> Leave</div>
         </div>
       </section>
       <div id="workbench" hidden></div>
+      ${lifeView}
+      ${stationView}
       ${mapView}`
     this.workbench = new Workbench()
+    this.combat = combatReadout()
+    this.daily = lifeHud()
+    this.subway = stationHud()
   }
   update(g: Simulation, camera: T.PerspectiveCamera, pursuers: Point[], station: string) {
+    this.subway(g.life.metro)
+    if (g.life.metro) return
+    this.daily(g, this.map)
+    if (
+      g.life.holiday.active ||
+      g.life.panel ||
+      g.life.moving ||
+      g.life.shift ||
+      g.life.concert ||
+      g.life.audience !== undefined
+    ) {
+      show('map', false)
+      return
+    }
     this.workbench.update(g.plan)
     $('hud').classList.toggle('restoring', !!g.plan.reveal && !this.map)
     const showFilm = g.plan.cinema,
@@ -122,7 +162,7 @@ export class Hud {
         $('dial-film').style.setProperty('--pos', String(50 + showFilm.offset * 7.5) + '%')
         $('dial-film').classList.toggle('synced', showFilm.offset === 0)
       } else {
-        put('speaker', reel.voice)
+        put('witnessName', reel.voice)
         put('witness', reel.transcript)
       }
       return
@@ -131,9 +171,18 @@ export class Hud {
     const s = g.state,
       stage = s.stage,
       p = g.player,
-      goal = g.goal,
+      pickup = this.map ? null : g.pickup,
+      goal = g.life.aquatics.active ? (g.life.aquatics.mark ?? null) : (pickup ?? g.goal),
       action = g.action
-    const path = goal ? navigation(p, goal, g.viewYaw) : []
+    const runPass = g.life.mountain.rally
+    const onFoot = g.life.walkRoute(goal)
+    const path = runPass
+      ? stageRoute(p, runPass.s, runPass.end, this.map)
+      : g.life.aquatics.active
+        ? goal
+          ? [p, goal]
+          : []
+        : (onFoot ?? (goal ? navigation(p, goal, g.viewYaw) : []))
     const pursuit = g.driveMode === 'Pursuit',
       result = g.chaseResult
     const displayResult = result && g.canRetry
@@ -150,7 +199,7 @@ export class Hud {
           : 'C to change view. Esc to change vehicles.'
     const b = g.testDrive
       ? {
-          title: vehicleFor(g.doorCar).name,
+          title: g.vehicleName(g.doorCar),
           hint: g.onGrid
             ? 'Accelerate to start. Hold B to check behind you.'
             : pursuit && !result
@@ -170,11 +219,18 @@ export class Hud {
       racing = g.raceIndex >= 0
     const data = {
       player: p,
+      capital: mapStops,
       car: s.car,
       yaw: g.viewYaw,
       driving: s.driving,
       route: path,
-      goal: g.plan.ride ? null : racing ? goal : g.target,
+      goal: runPass
+        ? passAt(runPass.end)
+        : g.plan.ride || g.night.active || g.night.tracked
+          ? null
+          : racing
+            ? goal
+            : g.target,
       plan: g.plan,
       block: g.roadblock,
       pursuers,
@@ -182,20 +238,25 @@ export class Hud {
       broken: g.space.scenery.broken,
       hacked: s.hacked,
       raceIndex: g.raceIndex,
-      waypoint: g.pin,
+      waypoint: g.life.aquatics.active ? (g.life.aquatics.mark ?? null) : (pickup ?? g.pin),
       file: s.file,
       search: g.searching ? g.traffic?.dispatch.last : undefined,
     }
     show('map', this.map)
     if (this.map) {
       this.book.update(g, b.title + '  /  ' + b.hint)
-      drawMap(canvas('cityMap'), data, true)
+      drawMap(
+        canvas('cityMap'),
+        { ...data, layer: this.book.page === 'capital' && this.book.subway ? 'metro' : this.book.page },
+        true
+      )
       return
     }
     if (s.upstairs) floorPlan(canvas('radar'), data, stage === 'desk')
     else drawMap(canvas('radar'), data, false)
     const aiming = action.aiming
-    show('mission', !aiming)
+    this.combat(g, camera)
+    show('mission', (!aiming || !!g.night.gallery || !!g.night.near) && !g.night.result)
     put(
       'act',
       racing
@@ -224,7 +285,7 @@ export class Hud {
       put('objective', 'Dosar cu șină')
       hint = fileSteps[s.file]
     }
-    const job = g.plan.status
+    const job = g.life.sunday.status ?? g.night.status ?? g.plan.status ?? g.life.status
     if (job && !s.upstairs) {
       put('act', job.label)
       put('objective', job.title)
@@ -261,7 +322,7 @@ export class Hud {
       s.upstairs
         ? '01'
         : goal
-          ? Math.round(distance(p, goal) < 24 ? distance(p, goal) : pathLength(path)) + ' m'
+          ? Math.round(!onFoot && distance(p, goal) < 24 ? distance(p, goal) : pathLength(path)) + ' m'
           : ''
     )
     show('crisis', s.stars > 0 && !s.upstairs)
@@ -293,31 +354,54 @@ export class Hud {
     $('wound').style.opacity = String(Math.min(1, hurt * 1.1 + (g.hero.down > 0 ? g.hero.down * 0.77 : 0)))
     show('vehicle', s.driving)
     if (s.driving) {
-      show('model', !g.testDrive || racing)
-      put('model', vehicleFor(g.car).name)
+      show('siren', g.policeCar && g.car.hp > 0)
+      $('siren').classList.toggle('on', !!g.siren)
+      put('sirenState', g.siren ? 'Siren on' : 'Siren')
+      show('model', !g.testDrive || racing || !!g.night.active || !!g.plan.ride)
+      put('model', g.vehicleName(g.car))
       put('kmh', String(Math.round(Math.abs(g.speed) * 3.6)))
       this.damage(s.damage, s.integrity)
       put('station', 'R   /   ' + station)
     }
-    show('crosshair', aiming || action.hitConfirm > 0)
+    show('crosshair', aiming && !g.night.result)
     $('crosshair').classList.toggle('confirmed', action.hitConfirm > 0)
-    $('crosshair').classList.toggle('charged', action.reload === 0)
+    $('crosshair').classList.toggle('charged', action.reload === 0 && action.ammo > 0)
     $('crosshair').style.setProperty('--spread', 0.57 + action.recoil * 0.84 + 'em')
-    show('cell', !s.driving && !g.transfer && (aiming || action.reload > 0))
+    show('cell', !s.driving && !g.transfer && aiming && !g.night.result)
     if (!$('cell').hidden) {
-      put('tool', action.reload ? 'Recharging' : 'Pulse')
+      put(
+        'tool',
+        action.info.name +
+          (action.reload
+            ? action.signal
+              ? '   /   Loading'
+              : '   /   Recharging'
+            : action.signal && !action.ammo
+              ? '   /   Empty'
+              : '')
+      )
+      put('capacity', ' / ' + action.info.cells)
+      $('power').style.setProperty('--cells', String(action.info.cells))
       put('ammo', String(action.ammo).padStart(2, '0'))
-      fill('power', action.reload ? 1 - action.reload / rechargeTime : action.ammo / cellSize)
+      fill('power', action.reload ? 1 - action.reload / action.info.recharge : action.ammo / action.info.cells)
     }
     show('repair', g.repair > 0)
     if (g.repair > 0) {
-      put('work', 'Repairing ' + g.carName + '   /   ' + Math.floor(g.repair * 100) + '%')
+      put(
+        'work',
+        (g.pocket.hasSpanner ? 'Cheie franceză   /   ' : 'Repairing ') +
+          g.carName +
+          '   /   ' +
+          Math.floor(g.repair * 100) +
+          '%'
+      )
       fill('tools', g.repair)
     }
     this.controls(g)
     const [speaker, line] = g.dialogue.split('|')
     put('speaker', speaker)
     put('line', line || '')
+    put('translation', queueEnglish(g.dialogue) ?? '')
     show('dialogue', g.lineEnd > g.time && g.winEnd <= g.time && g.tuning < 0)
     const news = this.announcement
     show(
@@ -356,20 +440,39 @@ export class Hud {
           : fileSteps[s.file] + (s.file === 3 ? '' : '  [M] Map  /  [G] GPS')
       )
     const [key, verb] = g.prompt().split('|')
-    show('prompt', !reading && !!key && !g.repair && (!aiming || key === 'E'))
+    // Taking a car remains available with a weapon drawn or the guard up.
+    // Dropping this hint left players guessing when the door was in reach.
+    const door = key === 'F' || key === 'T'
+    const nearDoor = door && (aiming || g.action.fighting || !$('ringCue').hidden || !$('flank').hidden)
+    $('prompt').classList.toggle('at-door', nearDoor)
+    show(
+      'prompt',
+      !reading &&
+        !!key &&
+        !g.repair &&
+        !g.night.result &&
+        g.life.queue?.conversation === undefined &&
+        (door || (!g.action.fighting && (!aiming || key === 'E')))
+    )
     if (key) {
       $('prompt').firstElementChild!.textContent = key
       $('prompt').lastElementChild!.textContent = verb
     }
     const verdict = displayResult && g.pursuitTime < result.seconds + 4.1 && !aiming
-    show('verdict', !!verdict)
-    if (verdict) {
+    const event = g.night.result
+    show('verdict', !!verdict || !!event)
+    if (event) {
+      $('verdict').classList.toggle('caught', !event.won)
+      put('caseFile', event.won ? 'After dark   /   Complete' : 'After dark   /   Try again')
+      put('outcome', event.name)
+      put('caseTime', event.detail + (g.night.canRetry ? '   /   Enter to replay' : ''))
+    } else if (verdict) {
       $('verdict').classList.toggle('caught', !result.escaped)
       put('caseFile', result.escaped ? 'Escaped   /   Miliția' : 'Detained   /   Miliția')
       put('outcome', result.escaped ? 'Dosar clasat' : 'Reținut')
       put('caseTime', (result.record ? 'Personal best   /   ' : '') + result.seconds.toFixed(2) + ' s')
     }
-    show('toast', g.time < g.toastEnd && !g.repair && !verdict && !celebrating)
+    show('toast', g.time < g.toastEnd && !g.repair && !verdict && !event && !celebrating)
     put('toast', g.toast)
     show('victory', g.time < g.winEnd)
     $('hud').classList.toggle('celebrate', g.time < g.winEnd)
@@ -379,7 +482,7 @@ export class Hud {
       $('band').firstElementChild!.setAttribute('style', 'left:' + g.frequency[g.tuning] * 100 + '%')
       $('band').lastElementChild!.setAttribute('style', 'left:' + g.dial * 100 + '%')
     }
-    this.mark(goal, g, camera)
+    this.mark(goal, g, camera, onFoot)
   }
   damage(damage: Damage, integrity: number) {
     fill('carHealth', integrity / 100)
@@ -391,6 +494,45 @@ export class Hud {
       locked = !!document.pointerLockElement
     let help = ''
     if (g.transfer || g.tuning >= 0 || g.repair || g.hero.down) help = ''
+    else if (g.life.aquatics.active) {
+      const w = g.life.aquatics
+      help = '<kbd>C</kbd> View &nbsp; <kbd>X</kbd> Return'
+      if (w.trial)
+        help += '<br><kbd>R</kbd> Retry &nbsp; <kbd>E</kbd> ' + (w.auto ? 'Steer by hand' : 'Follow buoys')
+      else help += ' &nbsp; <kbd>P</kbd> Photo'
+    } else if (g.life.mountain.rally) help = '<kbd>T</kbd> Recover +5 s &nbsp; <kbd>X</kbd> End stage'
+    else if (g.life.sunday.phase)
+      help =
+        (g.life.sunday.waiting ? '<kbd>C</kbd> View' : '<kbd>M</kbd> Map') + ' &nbsp; <kbd>X</kbd> End delivery'
+    else if (g.life.queue) {
+      const q = g.life.queue
+      help =
+        '<kbd>E</kbd> ' +
+        (q.ready ? 'Collect parcel' : q.id === 'ration' ? 'Leave bottles' : 'Leave a bag') +
+        ' &nbsp; <kbd>X</kbd> Give up place'
+    } else if (g.life.holding?.returning) help = '<kbd>WASD</kbd> Take over'
+    else if (g.life.holding)
+      help = g.waypoint ? '<kbd>X</kbd> Clear GPS' : '<kbd>E</kbd> Join a queue &nbsp; <kbd>X</kbd> Give up place'
+    else if (g.life.plate >= 0) help = '<kbd>E</kbd> Serve &nbsp; <kbd>X</kbd> Set plate down'
+    else if (g.night.result) help = g.night.canRetry ? '<kbd>Enter</kbd> Replay &nbsp; <kbd>Esc</kbd> Menu' : ''
+    else if (g.action.signal)
+      help = g.action.ammo
+        ? '<kbd>' + (locked ? 'LMB' : 'J') + '</kbd> Flare &nbsp; <kbd>RMB</kbd> Aim &nbsp; <kbd>Q</kbd> Stow'
+        : 'Flares at Tehnometal &nbsp; <kbd>Q</kbd> Stow'
+    else if (g.action.wrench)
+      help = '<kbd>J</kbd> Swing &nbsp; <kbd>V</kbd> Sweep &nbsp; <kbd>G</kbd> Guard &nbsp; <kbd>1</kbd> Stow'
+    else if (g.night.bout || g.action.fighting || (g.night.near === 'fight' && !s.driving && !g.action.aiming)) {
+      help =
+        '<kbd>J</kbd> Combo &nbsp; <kbd>V</kbd> Heavy' +
+        (g.night.bout ? ' &nbsp; ' : '<br>') +
+        '<kbd>G</kbd> Guard &nbsp; <kbd>Z</kbd> Dodge'
+      if (g.night.bout) help += ' &nbsp; <kbd>X</kbd> Leave'
+    } else if (!s.driving && !$('ringCue').hidden) {
+      help = '<kbd>Tab</kbd> Face &nbsp; <kbd>J</kbd> Strike<br><kbd>G</kbd> Guard &nbsp; <kbd>Z</kbd> Dodge'
+    } else if (g.night.heist && !s.driving)
+      help = '<kbd>WASD</kbd> Move &nbsp; <kbd>F</kbd> Take van &nbsp; <kbd>X</kbd> Cancel'
+    else if (g.night.circuit || g.night.heist)
+      help = '<kbd>↑ ↓</kbd> Drive &nbsp; <kbd>← →</kbd> Steer &nbsp; <kbd>X</kbd> Cancel'
     else if (g.plan.ride) help = '<kbd>X</kbd> Abandon run'
     else if (g.plan.tracking && !s.upstairs && !g.action.aiming) help = '<kbd>X</kbd> Clear GPS'
     else if (s.driving) {
@@ -400,34 +542,58 @@ export class Hud {
       else if (g.testDrive && g.time < 12) help = '<kbd>Space</kbd> Handbrake'
     } else if (g.action.aiming) {
       help = '<kbd>' + (locked ? 'LMB' : 'J') + '</kbd> Shoot &nbsp; <kbd>R</kbd> Recharge'
-      if (g.action.tool) help += '<br><kbd>Q</kbd> Holster'
+      if (g.night.gallery) help += '<br>' + (locked ? 'Mouse' : 'Arrows') + ' to aim &nbsp; <kbd>X</kbd> Leave'
+      else if (g.action.tool) help += '<br><kbd>Q</kbd> Holster'
     } else if (g.nearCar && s.integrity < 100) help = '<kbd>T</kbd> Hold to repair'
+    else if (g.life.currentLot || g.life.quick)
+      help =
+        '<kbd>WASD</kbd> Move &nbsp; <kbd>C</kbd> View &nbsp; <kbd>I</kbd> Bag &nbsp; <kbd>B</kbd> Bus &nbsp; <kbd>M</kbd> Map'
     else if (s.stage === 'brief' || g.time < 20) {
       help = '<kbd>WASD</kbd> Move &nbsp; <kbd>Shift</kbd> Sprint<br><kbd>Space</kbd> Jump &nbsp; '
       help += locked
-        ? '<kbd>LMB</kbd> Punch<br><kbd>RMB</kbd> Aim &nbsp; <kbd>Q</kbd> Pulse'
+        ? '<kbd>LMB</kbd> Strike &nbsp; <kbd>RMB</kbd> Aim'
         : g.dragMode
           ? 'Drag to look'
           : '<kbd>Click</kbd> Lock mouse'
+      help += '<br><kbd>C</kbd> View &nbsp; <kbd>L</kbd> ' + (g.strolling ? 'Jog' : 'Walk')
+      if (!locked) help += ' &nbsp; <kbd>Q</kbd> Draw'
     } else if (!s.upstairs && !g.nearCar && distance(g.player, s.car) > 22)
-      help = '<kbd>T</kbd> Call ' + (g.testDrive ? 'vehicle' : 'Dacia')
+      help = '<kbd>T</kbd> Call ' + (g.testDrive || s.hired || s.prize ? 'vehicle' : 'Dacia')
     if (help !== this.lastHelp) {
       this.lastHelp = help
       $('help').innerHTML = help
     }
   }
-  mark(goal: Point | null, g: Simulation, camera: T.PerspectiveCamera) {
+  mark(goal: Point | null, g: Simulation, camera: T.PerspectiveCamera, path?: Point[]) {
+    const fruit = $('oranges')
+    const stand = g.life.fruitLead
+    fruit.hidden = !stand || distance(g.player, stand) < 3.65 || g.action.aiming
+    if (!fruit.hidden && stand) {
+      const v = new T.Vector3(stand.x, 2.38, stand.z).project(camera)
+      const side = v.z > 1 ? (v.x > 0 ? -1 : 1) : v.x
+      const edge = Math.abs(side) > 0.84 || (Math.abs(side) > 0.64 && camera.aspect < 1)
+      fruit.style.left = edge ? '' : 50 + side * 50 + '%'
+      fruit.style.top = edge ? '40%' : clamp(50 - v.y * 50, 36, 55) + '%'
+      fruit.classList.toggle('left', edge && side < 0)
+      fruit.classList.toggle('right', edge && side > 0)
+      fruit.lastElementChild!.textContent = Math.round(distance(g.player, stand)) + ' m'
+    }
     const m = $('marker')
-    m.hidden = g.state.upstairs || !goal || g.tuning >= 0 || distance(g.player, goal) < 2.4 || g.action.aiming
+    const turn = path && path.length > 2
+    m.hidden =
+      g.state.upstairs || !goal || g.tuning >= 0 || (!turn && distance(g.player, goal) < 2.4) || g.action.aiming
     if (m.hidden || !goal) return
-    const d = distance(g.player, goal)
-    const v = new T.Vector3(goal.x, 2.48 + Math.sin(g.time * 3) * 0.075, goal.z).project(camera)
+    const d = path ? pathLength(path) : distance(g.player, goal)
+    const next = turn ? path[1] : goal
+    const y = groundY(next) + (turn ? 1.12 : 2.48)
+    const v = new T.Vector3(next.x, y + Math.sin(g.time * 3) * 0.075, next.z).project(camera)
     const x = v.z > 1 ? (v.x > 0 ? 4 : 96) : clamp(50 + v.x * 50, 4, 96)
+    const pickup = goal === g.pickup
     m.style.left = x + '%'
     m.style.top = (v.z > 1 ? 55 : clamp(50 - v.y * 50, 24, 70)) + '%'
     m.classList.toggle('left', x === 4)
     m.classList.toggle('right', x === 96)
-    m.style.color = g.pin ? 'var(--cyan)' : 'var(--gold)'
-    m.firstElementChild!.textContent = Math.round(d) + ' m'
+    m.style.color = g.pin || pickup ? 'var(--cyan)' : 'var(--gold)'
+    m.firstElementChild!.textContent = (pickup ? 'F · ' : '') + Math.round(d) + ' m'
   }
 }

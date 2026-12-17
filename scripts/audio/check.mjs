@@ -1,13 +1,24 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import './radio.test.mjs'
+import './tricolor.test.mjs'
+import './metro.test.mjs'
+import './peco.test.mjs'
+import './family.test.mjs'
+import './iron.test.mjs'
+import './flare.test.mjs'
+import './wings.test.mjs'
+import './summer.test.mjs'
+import './water.test.mjs'
 import { Announcer, ident } from '../../src/audio/broadcast.ts'
 import { Dispatch } from '../../src/audio/dispatch.ts'
+import { EngineMix } from '../../src/audio/engine-mix.ts'
 import { engineHz, engineReading, fleet } from '../../src/audio/engines.ts'
 import { Receiver, activitySound, dubbed, typewriter } from '../../src/audio/tape.ts'
 import { Turbo } from '../../src/audio/turbo.ts'
 import { tapes, jobs, coda } from '../../src/plan/districts.ts'
-import { vehicles } from '../../src/fleet.ts'
+import { DaciaRally, vehicles } from '../../src/fleet.ts'
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../src/audio/' + name + '.json', import.meta.url)))
 const clips = json('field')
@@ -59,10 +70,12 @@ test('all captions have separate recordings and deterministic context triggers',
 test('the earned receiver switches between walking and driving, preserving the previous preset', () => {
   const radio = new Receiver()
   assert.equal(radio.cycle(0, true), 'Radio oprit')
+  assert.equal(radio.station, 'Radio Plan')
+  assert.equal(radio.mix(true, false), 'plan')
   assert.equal(radio.mix(false, false), 'city')
   assert.deepEqual(
-    [1, 2, 3].map((t) => radio.cycle(t, false)),
-    ['Nocturna 94.7', 'Radio oprit', 'Ce Ne Enervează']
+    [1, 2, 3, 3.5, 3.75].map((t) => radio.cycle(t, false)),
+    ['Ce Ne Enervează', 'Nocturna 94.7', 'Radio oprit', 'Radio Plan', 'Ce Ne Enervează']
   )
   radio.cycle(4, false)
   radio.unlock(5, true, true)
@@ -79,7 +92,9 @@ test('the earned receiver switches between walking and driving, preserving the p
   assert.equal(radio.cycle(10, false), 'Radio 89,9')
   radio.unlock(11, false, false)
   assert.equal(radio.station, 'Radio oprit')
-  assert.equal(radio.cycle(12, false), 'Ce Ne Enervează')
+  assert.equal(radio.cycle(12, false), 'Radio Plan')
+  assert.equal(radio.cycle(13, false), 'Ce Ne Enervează')
+  assert.equal(radio.cycle(14, false, true), 'Radio Plan')
 })
 
 test('eight transmissions, five job tags and the intercepted warnings have playable recordings', () => {
@@ -265,13 +280,41 @@ test('only active patrols can sound, nearest on each side, quieter during search
   for (const calls of channels) assert.ok(Math.abs(calls.at(-1).gain / calls.at(-2).gain - 0.28) < 0.001)
   frame(0)
   for (const calls of channels) assert.equal(calls.at(-1).gain, 0)
+  // The roof speaker has its own centred channel even with zero stars.
+  scene.siren = 'cruiser'
+  frame(0)
+  assert.equal(channels.length, 3)
+  assert.ok(channels[2][0].gain > 0 && !channels[2][0].pan)
+  frame(3)
+  assert.ok(channels[0].at(-1).gain > 0 && channels[1].at(-1).gain > 0)
+  scene.siren = 'van'
+  frame(0)
+  assert.equal(channels[2].at(-1).gain, 0)
+  assert.ok(channels[3][0].gain > 0 && !channels[3][0].pan)
+  scene.siren = false
+  frame(0)
+  assert.equal(channels[3].at(-1).gain, 0)
 })
 
-test('each car has ordered crossfade frequencies and reachable shifts over its speed range', () => {
+function monitorEngine() {
+  const voices = []
+  const mix = new EngineMix((clip) => {
+    const voice = { clip, gain: 0 }
+    voices.push(voice)
+    return (gain, rate, pan, fade, recording) => {
+      voice.gain = gain
+      voice.clip = recording ?? clip
+    }
+  })
+  return { voices, mix }
+}
+
+test('each car has equal-power crossfades and reachable shifts over its speed range', () => {
   assert.equal(fleet.length, vehicles.length)
   for (const [style, profile] of fleet.entries()) {
+    const { voices, mix } = monitorEngine()
     assert.equal(profile.shifts.length + 1, profile.gears.length)
-    assert.ok(profile.layers.length <= 4 && clips[profile.passing])
+    assert.ok(profile.layers.length >= 2 && clips[profile.passing])
     let previous = 0
     for (const key of profile.layers) {
       assert.ok(engineHz[key] > previous && clips[key]?.[1] > 0.9, key)
@@ -281,9 +324,35 @@ test('each car has ordered crossfade frequencies and reachable shifts over its s
     for (let speed = 0; speed < vehicles[style].top; speed += 0.1) {
       const state = engineReading(style, speed, 1, gear)
       assert.ok(state.rpm > 400 && state.rpm < 7000 && state.gear >= gear)
+      mix.update(profile, state.hz, 1)
+      const power = voices.reduce((sum, voice) => sum + voice.gain ** 2, 0)
+      assert.ok(Math.abs(power - 1) < 1e-8, `style ${style} at ${speed} m/s`)
+      assert.ok(voices.filter((voice) => voice.gain > 0).length <= 2)
       gear = state.gear
     }
     assert.equal(gear, profile.shifts.length)
     assert.equal(engineReading(style, -1, 0, gear).gear, 0)
+  }
+})
+
+test('A.C.R. Dacia reaches the fifth high-rev recording and releases it on changing cars', () => {
+  const { voices, mix } = monitorEngine()
+  const rally = fleet[DaciaRally]
+  const top = engineReading(DaciaRally, 42, 1, 4)
+  mix.update(fleet[0], 80, 1)
+  assert.equal(voices.length, 4)
+  assert.equal(rally.layers.length, 5)
+  assert.ok(top.hz > engineHz.sportRun)
+  for (let i = 0; i < 2; i++) {
+    mix.update(rally, top.hz, 0.85)
+    assert.equal(voices.length, 5)
+    assert.equal(voices[4].clip, 'sportRun')
+    assert.deepEqual(
+      voices.map((voice) => voice.gain),
+      [0, 0, 0, 0, 0.85]
+    )
+    mix.update(fleet[0], 100, 1)
+    assert.equal(voices[3].clip, 'high')
+    assert.equal(voices[4].gain, 0)
   }
 })

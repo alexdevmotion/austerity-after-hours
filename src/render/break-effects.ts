@@ -465,7 +465,7 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
       const range = distance(g.player, ev.at)
       if (range < 48 && (ev.part?.floor ?? floor) === floor) strike(ev, g.time, !g.state.driving && range < 2)
     }
-    if (!floor && g.wading > 0 && frame > tick) wake(g, frame)
+    if (!floor && g.wading > 0 && !g.life.aquatics.active && frame > tick) wake(g, frame)
     if (!g.wading) foot = 0.99
     tick = frame
     // Prime the Metal pipeline with the opening frame, before the first

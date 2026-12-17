@@ -1,0 +1,554 @@
+#hud[data-scene='sea'] > :not(#summerGame) {
+  display: none !important;
+}
+#summerGame {
+  --sea-ink: #092838;
+  --sea-paper: #fff2cf;
+  --sea-red: #d54527;
+  --sea-cyan: #61eee6;
+  position: absolute;
+  inset: 3.88% 3.35% 4.26%;
+  pointer-events: none;
+  font: 700 clamp(14px, 2.09vh, 29px)/1.14 var(--big);
+  color: var(--sea-paper);
+  text-shadow: none;
+  text-transform: uppercase;
+}
+#summerGame button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45em;
+  padding: 0.42em 0.68em;
+  touch-action: manipulation;
+  pointer-events: auto;
+  background: #0a2439ef;
+  color: var(--sea-paper);
+  font-size: 1em;
+  line-height: 1;
+}
+#summerGame button:is(:hover, :focus-visible) {
+  background: var(--sea-paper);
+  color: var(--sea-ink);
+}
+#summerGame button:before {
+  display: none;
+}
+#summerGame button kbd {
+  font:
+    800 0.95em/1.2 Barlow,
+    sans-serif;
+  min-width: 1.55em;
+  padding: 0.1em 0.33em;
+  border: 1px solid currentColor;
+  color: inherit;
+  text-align: center;
+}
+.leaveSea {
+  position: absolute !important;
+  right: 0;
+  top: 0;
+  z-index: 2;
+}
+.volleyBoard > div,
+.parkBoard > div,
+.ringBoard > div {
+  width: max-content;
+  max-width: 37%;
+  background: #062537eb;
+  box-shadow: 0.17em 0.2em #0216208c;
+  border-left: 0.29em solid var(--sea-cyan);
+}
+#summerGame small {
+  font:
+    800 0.75em/1.1 Barlow,
+    sans-serif;
+  color: var(--sea-cyan);
+  letter-spacing: 0.108em;
+  display: block;
+}
+.volleyBoard > div {
+  min-width: 12.46em;
+}
+.volleyBoard small {
+  padding: 0.69em 0.83em 0.57em;
+}
+.volleyBoard > div > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.16em;
+  gap: 0.7em;
+  align-items: center;
+  padding-left: 0.57em;
+}
+.volleyBoard > div > div + div {
+  background: #1b3444;
+}
+.volleyBoard strong {
+  width: 1.74em;
+  background: #1facae;
+  color: white;
+  font-size: 1.26em;
+  font-weight: 900;
+  text-align: center;
+  padding: 0.11em;
+}
+.volleyBoard > div > div + div strong {
+  background: var(--sea-red);
+}
+#summerGame aside {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  text-align: center;
+  filter: drop-shadow(0 0.15em 0.16em #03172377);
+}
+.rally {
+  display: block;
+  width: max-content;
+  background: var(--sea-ink);
+  padding: 0.38em 0.97em 0.35em;
+  color: #b8d7dc;
+  text-transform: uppercase;
+  letter-spacing: 0.131em;
+  font-size: 0.81em;
+  margin: auto;
+}
+.playCall {
+  min-width: 9.2em;
+  white-space: pre;
+  padding: 0.22em 0.91em;
+  background: var(--sea-paper);
+  font-size: 1.66em;
+  line-height: 1.05;
+  font-weight: 900;
+  color: var(--sea-ink);
+  transform: skewX(-6deg);
+}
+.tapTime {
+  height: 0.26em;
+  background: var(--sea-ink);
+}
+.tapTime i {
+  display: block;
+  height: 100%;
+  background: #ff993b;
+  transform-origin: left;
+}
+.volleyBoard[data-turn='hit'] :is(.playCall, .tapTime i) {
+  background: #cdff68;
+}
+.volleyBoard[data-turn='point'] .playCall {
+  background: #ffae43;
+}
+.ballBtns {
+  margin-top: 0.36em;
+  display: flex;
+  justify-content: center;
+  gap: 0.31em;
+}
+#summerGame .ballBtns button {
+  font-size: 0.91em;
+  padding: 0.25em 0.6em;
+}
+.parkBoard > div,
+.ringBoard > div {
+  padding: 0.69em 0.91em 0.81em;
+}
+.parkBoard strong,
+.ringBoard strong {
+  display: block;
+  font: 900 1.8em/1.14 var(--big);
+}
+.parkBoard p {
+  font:
+    600 0.96em/1.25 Barlow,
+    sans-serif;
+  text-transform: none;
+  margin: 0.31em 0 0;
+  max-width: 17em;
+}
+.parkBoard aside {
+  display: flex;
+  gap: 0.25em;
+  align-items: stretch;
+}
+.parkBoard .coordinates {
+  display: grid;
+  place-items: center;
+  min-width: 2.9em;
+  padding: 0 0.53em;
+  text-transform: lowercase;
+  white-space: nowrap;
+  background: var(--sea-paper);
+  color: var(--sea-ink);
+  font-size: 1.37em;
+}
+.ringBoard > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 1.82em;
+  border-left-color: #ff8c56;
+}
+.ringBoard > div span {
+  grid-row: 1/3;
+  grid-column: 2;
+  align-self: center;
+  font-size: 2.14em;
+  font-weight: 900;
+  color: #ffb15e;
+}
+#summerGame .ringBoard aside {
+  width: min(43em, 79vw);
+}
+.recordFeed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.49em 0.82em;
+  background: #0a1a2aeb;
+}
+.recordFeed b {
+  color: #ffdc81;
+  font-size: 1.12em;
+}
+#summerGame .recordFeed small {
+  font-size: 0.75em;
+  letter-spacing: 0.042em;
+}
+.noteBelt {
+  height: 3.26em;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, #181d36fa 0 89%, #142139b8);
+  isolation: isolate;
+  border-block: 1px solid #fff3da55;
+}
+.noteBelt:before {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: 1px;
+  background: #fff2;
+}
+.noteBelt i {
+  position: absolute;
+  inset: 5% auto 5% 13%;
+  transform: translateX(-50%);
+  aspect-ratio: 1;
+  border: 0.15em solid #ffe7b0;
+  background: #ffe9ac27;
+}
+.noteBelt span {
+  position: absolute;
+  left: 13%;
+  width: 100%;
+  top: 0;
+  height: 100%;
+  display: grid;
+  place-content: center;
+  font:
+    900 2.45em/1 Arial,
+    sans-serif;
+  text-shadow: 0 2px #092838;
+}
+.noteBelt .now {
+  filter: drop-shadow(0 0 0.11em currentColor);
+}
+.directionKeys {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.23em;
+  margin-top: 0.4em;
+}
+#summerGame .directionKeys button {
+  background: #0d273eef;
+  font:
+    900 1.51em/1 Arial,
+    sans-serif;
+  padding: 0.2em 0.86em;
+  color: var(--ink);
+  border-bottom: 0.12em solid var(--ink);
+}
+#summerGame .directionKeys button:is(:hover, .on) {
+  background: var(--ink);
+  color: var(--sea-ink);
+}
+.ticketSea {
+  display: flex;
+  flex-direction: column;
+  background: #8fc9ce21;
+  border-block: 1px solid #12556566;
+  margin: 0.67em 0;
+  padding: 0.57em 0.8em;
+  gap: 0.6em;
+  color: #0c5a6b;
+}
+.ticketSea > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.ticketSea b {
+  font: 900 2.76em/0.95 var(--big);
+  letter-spacing: -0.043em;
+  font-style: italic;
+  transform: skewX(-5deg);
+}
+.ticketSea > div:first-child > div {
+  text-align: right;
+}
+.ticketSea > div:first-child span {
+  display: block;
+  font: 900 1.46em/1 var(--big);
+}
+.ticketSea small {
+  letter-spacing: 0.067em;
+  font:
+    700 0.83em/1.2 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+}
+.ticketSea > div:last-child span {
+  padding: 0.3em 0.53em;
+  border: 1px dashed #1b384869;
+  color: #17333d94;
+  font: 900 0.96em/1 var(--big);
+}
+.ticketSea > div:last-child span.earned {
+  border: 2px solid;
+  color: #ab331f;
+  transform: rotate(var(--stamp));
+}
+@media (max-aspect-ratio: 6/5) {
+  .volleyBoard > div,
+  .parkBoard > div,
+  .ringBoard > div {
+    max-width: 73%;
+  }
+  #summerGame .ringBoard aside {
+    width: 93vw;
+  }
+  #summerGame .parkBoard aside {
+    font-size: 0.9em;
+  }
+  #summerGame .parkBoard button {
+    font-size: 0.96em;
+    padding: 0.35em;
+  }
+  .ringBoard > div {
+    column-gap: 0.8em;
+  }
+  #summerGame .recordFeed small {
+    max-width: 66%;
+    text-align: right;
+  }
+}
+@media (max-height: 520px) {
+  #summerGame {
+    font-size: 12px;
+  }
+  #summerGame .parkBoard > div {
+    max-width: 23%;
+  }
+  #summerGame .parkBoard p {
+    font-size: 0.9em;
+  }
+  #summerGame .playCall {
+    font-size: 1.42em;
+  }
+  #summerGame .ballBtns {
+    margin-top: 0.2em;
+  }
+  #summerGame .ringBoard aside {
+    font-size: 0.9em;
+  }
+  #summerGame .rally {
+    display: none;
+  }
+}
+.parkBoard .coordinates {
+  text-transform: none;
+}
+@media (max-aspect-ratio: 3/2) and (min-aspect-ratio: 5/6) {
+  #summerGame .parkBoard > div {
+    max-width: 62%;
+    font-size: 0.77em;
+    padding: 0.57em 0.75em;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 0.24em 1.16em;
+  }
+  #summerGame .parkBoard strong {
+    font-size: 1.35em;
+  }
+  #summerGame .parkBoard p {
+    margin: 0;
+    max-width: 34em;
+    grid-row: 2;
+    grid-column: span 2;
+  }
+}
+@media (max-width: 425px) {
+  #summerGame .parkBoard aside {
+    display: grid;
+    grid-template-columns: auto auto auto;
+  }
+  #summerGame .coordinates {
+    margin-inline: auto;
+    padding: 0.22em 0.58em;
+    grid-column: span 3;
+  }
+}
+
+#waterSport {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  --sw: clamp(13px, 1.96vh, 26px);
+  font:
+    800 var(--sw)/1.02 Barlow,
+    sans-serif;
+  color: #fff4d2;
+}
+#hud.onWater :is(#prompt, #wallet, #marker) {
+  display: none !important;
+}
+#nextBuoy,
+.stroke,
+.strokeLog {
+  position: absolute;
+  background: linear-gradient(120deg, #062233f5, #061924c9);
+  box-shadow: 0 0.2em 0.62em #05131e54;
+}
+#nextBuoy {
+  top: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  padding: 0.34em 0.92em 0.34em 0.37em;
+  gap: 0.54em;
+  border-bottom: 0.18em solid #ffc356;
+}
+#nextBuoy:not([hidden]) {
+  display: flex;
+}
+#nextBuoy b {
+  font: 800 1.28em var(--big);
+}
+#nextBuoy i {
+  width: 2em;
+  height: 2em;
+}
+#nextBuoy svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: #ffcc67;
+}
+#waterSport .strokeLog {
+  right: 3.74%;
+  top: 5.11%;
+  padding: 0.4em 0.84em;
+  text-align: right;
+  border-right: 0.19em solid #42e7d4;
+}
+#waterSport .strokeLog b {
+  display: block;
+  font: 800 2.19em/0.97 var(--big);
+  letter-spacing: 0.018em;
+}
+#waterSport .strokeLog small {
+  font-size: 0.77em;
+  text-transform: uppercase;
+  letter-spacing: 0.097em;
+  color: #94e4e6;
+}
+#waterSport .stroke {
+  left: 50%;
+  bottom: 4.7%;
+  transform: translateX(-50%);
+  padding: 0.25em 0.6em 0.38em;
+  min-width: 0;
+  width: min(14em, 34vw);
+  text-align: center;
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  touch-action: manipulation;
+  text-transform: uppercase;
+}
+#waterSport .stroke:before {
+  display: none;
+}
+#waterSport .stroke strong {
+  font: 800 1.24em/0.93 var(--big);
+}
+#waterSport .stroke span {
+  font-size: 0.73em;
+  letter-spacing: 0.057em;
+  color: #b1ccce;
+}
+#waterSport .stroke div {
+  position: relative;
+  margin: 0.41em 0 0.28em;
+  background: #173c54;
+  height: 0.44em;
+}
+#waterSport .stroke i {
+  position: absolute;
+  display: block;
+  left: 39%;
+  top: 0;
+  width: 27%;
+  height: 100%;
+  background: #32c2b8;
+}
+#waterSport .stroke b {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#waterSport .stroke b:before {
+  position: absolute;
+  content: '';
+  top: -0.26em;
+  left: -0.145em;
+  height: 0.96em;
+  width: 0.29em;
+  background: #fff2c6;
+  box-shadow: 0 0 0.21em #000a;
+}
+#waterSport .stroke.catch {
+  color: #8cfff3;
+  border-color: #00ead2;
+}
+#waterSport .stroke.catch i {
+  background: #75ffee;
+}
+#waterSport .stroke.miss {
+  color: #ff9757;
+}
+@media (max-aspect-ratio: 6/5) {
+  #nextBuoy {
+    top: 18%;
+  }
+  #waterSport .stroke {
+    width: min(14em, 50vw);
+    left: 62.5%;
+  }
+}
+@media (max-height: 520px) {
+  #waterSport {
+    --sw: 11px;
+  }
+  #waterSport .stroke span {
+    display: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { viewpoint } from './photo/viewpoints.ts'
 import {
   afi,
   angle,
@@ -18,29 +19,39 @@ import {
 import { beats, destination, next, reports, stages, type Stage } from './story.ts'
 import type { Sound } from './audio.ts'
 import { Physics, panels, type Actor, type Impact, type Damage } from './physics.ts'
-import { Powertrain, Transfer, doorPoint, doorClear, pressed } from './motor.ts'
+import { Powertrain, Transfer, doorPoint, doorClear, hailSpeed, pressed } from './motor.ts'
+import { moveOnFoot } from './locomotion.ts'
 import { Action, type CueEvent, type CueKind } from './action.ts'
 import { contacts, scatterCargo } from './obstacles.ts'
-import { fleetCount, vehicleFor, type DriveMode } from './fleet.ts'
+import { fleetCount, Dacia1310, DaciaRally, vanStyle, vehicleFor, type DriveMode } from './fleet.ts'
 import { AirPatrol } from './aircraft.ts'
-import { Traffic } from './streets/traffic.ts'
+import { Traffic, type PatrolType } from './streets/traffic.ts'
+import { outerParking } from './outer.ts'
 import { PoleField } from './poles.ts'
 import { equipment, type Broken } from './scenery.ts'
-import { perimeterLimit } from './fringe.ts'
+import { holdDuration, validCheckpoint, validPose } from './checkpoint.ts'
 import { waterDepth } from './water.ts'
+import { swimmerAt } from './litoral/waters.ts'
 import { knockOver } from './streets/fall.ts'
 import { counters, queueLife } from './city/queue-life.ts'
 import { atWindow, presentFile, windowPrompt, windows, type Progress, type Receipt } from './paperwork.ts'
 import { Plan } from './plan/activity.ts'
+import { Pocket } from './life/pocket.ts'
+import { peco, pecoLane } from './peco-site.ts'
+import { Life } from './life/life.ts'
+import type { SundayCheckpoint } from './life/sunday.ts'
+import { rentalFee } from './life/hire.ts'
+import { isOuting, lifeStart, stations, type Outing } from './life/places.ts'
+import { Nightlife } from './night/club.ts'
+import { isChallenge, nightStart, type Challenge } from './night/venues.ts'
 import { Archive } from './plan/archive.ts'
 import { rendezvous, type Job } from './plan/districts.ts'
+import type { Feat } from './achievements/profile.ts'
 
 export const barrier: Box = { ...afi(15.42, 26), w: 1.18, d: 4.12, kind: 'gate', height: 3.85 }
-export const holdDuration = 25
+export { holdDuration }
 const pose = (p: Point) => ({ x: p.x, z: p.z, yaw: 0 })
 type Stowed = { pose: Pose; integrity: number; damage: Damage }
-const validPose = (p: Pose) =>
-  !!p && [p.x, p.z, p.yaw].every(Number.isFinite) && Math.max(Math.abs(p.x), Math.abs(p.z)) <= perimeterLimit
 function readDamage(raw: Damage | undefined, hp: number) {
   const damage = panels()
   for (const zone of Object.keys(damage) as (keyof Damage)[]) {
@@ -53,6 +64,9 @@ const fresh = () => ({
   hero: pose(start),
   car: pose(garage),
   style: 0,
+  patrol: false as PatrolType | false,
+  prize: false,
+  hired: false,
   original: null as Stowed | null,
   stage: 'brief' as Stage,
   driving: false,
@@ -66,7 +80,7 @@ const fresh = () => ({
   signal: 0,
   damage: panels(),
 })
-type Save = ReturnType<typeof fresh>
+export type Save = ReturnType<typeof fresh> & { refuel?: SundayCheckpoint }
 type Input = Set<string>
 type Cue = Parameters<Sound['cue']>[0]
 const copyPose = (p: Pose, a: Actor) => {
@@ -78,6 +92,8 @@ const noInput = new Set<string>()
 const inOffice = (p: Point) => p.x > -283 && p.x < -267 && p.z > 215 && p.z < 239
 
 export class Simulation {
+  onFeat?: (feat: Feat) => void
+  onOuting?: (state: Save) => void
   state = fresh()
   testDrive = false
   driveMode: DriveMode = 'Sunset'
@@ -99,6 +115,8 @@ export class Simulation {
     )
   }
   time = 0
+  firstPerson = false
+  strolling = false
   viewYaw = 0.135
   pitch = 0.1
   orbit = 0
@@ -110,6 +128,7 @@ export class Simulation {
   pedestrianCooldown = 0
   toast = ''
   toastEnd = 0
+  private driveTip = false
   dialogue = ''
   lineEnd = 0
   raceIndex = -1
@@ -127,12 +146,29 @@ export class Simulation {
   frequency = [0.22, 0.72, 0.44]
   winEnd = 0
   repair = 0
+  prizeCar?: Actor
   transfer: Transfer | null = null
   space: Physics
   hero: Actor
   car: Actor
   readonly dacia: Actor
   private preferCarUntil = 0
+  private guideCarUntil = 0
+  /** Show the pickup briefly, without replacing the address on the map. */
+  get pickup() {
+    if (
+      this.time >= this.guideCarUntil ||
+      this.state.driving ||
+      this.transfer ||
+      this.state.upstairs ||
+      this.life.active ||
+      this.night.active ||
+      this.plan.ride ||
+      this.nearCar
+    )
+      return null
+    return this.state.car
+  }
   gate: Actor
   server: Actor
   cast: Actor[]
@@ -140,6 +176,8 @@ export class Simulation {
   traffic: Traffic | null
   motor = new Powertrain()
   air = new AirPatrol()
+  readonly night = new Nightlife(this)
+  readonly life = new Life(this)
   action = new Action(this)
   readonly plan: Plan
   events: CueEvent[] = []
@@ -148,7 +186,8 @@ export class Simulation {
     readonly cue: (c: Cue) => void,
     private readonly persist: (data: Save) => void,
     populate = true,
-    archive = new Archive()
+    archive = new Archive(),
+    readonly pocket = new Pocket()
   ) {
     this.plan = new Plan(this, archive)
     this.space = new Physics(blocks)
@@ -166,7 +205,7 @@ export class Simulation {
     })
     this.cast = contacts.map((p, i) => this.space.actor('friend', p, i < 3 ? 0 : 1))
     this.cargo = populate ? scatterCargo(this.space) : []
-    this.traffic = populate ? new Traffic(this.space) : null
+    this.traffic = populate ? new Traffic(this.space, () => this.transfer) : null
   }
   get speed() {
     return this.state.driving ? this.car.longitudinal : this.hero.active ? this.hero.speed : 0
@@ -195,13 +234,17 @@ export class Simulation {
     return destination(s, this.state.car)
   }
   get goal() {
+    if (this.life.sunday.phase) return this.life.sunday.goal
+    if (this.night.active) return this.night.goal ?? null
     if (this.plan.ride) return this.plan.goal
     return this.raceIndex >= 0 ? race[this.raceIndex] : (this.pin ?? this.target)
   }
   get pin() {
+    if (this.life.sunday.phase) return this.life.sunday.goal
+    if (this.night.active) return this.night.goal ?? null
     if (this.plan.ride || this.plan.tracking) return this.plan.goal
     if (this.trackFile && this.state.file < 3) return windows[this.state.file === 1 ? 1 : 0]
-    return this.waypoint
+    return this.waypoint ?? this.life.bagPin
   }
   get window() {
     return this.state.driving || this.state.upstairs ? -1 : atWindow(this.player)
@@ -232,31 +275,66 @@ export class Simulation {
     return this.transfer?.target ?? this.car
   }
   get carName() {
-    return this.car === this.dacia ? 'Dacia' : vehicleFor(this.car).name
+    return this.car === this.dacia ? 'Dacia' : this.vehicleName(this.car)
   }
-  // Keep the story vehicle through the mission that depends on the Last Server.
-  // After that a driver at a standstill can give up a different saloon.
-  get availableCar() {
+  vehicleName(car: Actor) {
+    if (car === this.prizeCar) return 'Dacia 1300 · 1-B-2436'
+    return this.traffic?.patrolType(car) === 'cruiser' ? 'Miliția cruiser' : vehicleFor(car).name
+  }
+  get policeCar() {
+    return !!this.state.patrol
+  }
+  private sounding = false
+  get siren() {
+    return this.sounding && this.state.driving && this.car.hp > 0 && !this.transfer && this.state.patrol
+  }
+  toggleSiren() {
+    if (!this.state.driving || !this.policeCar || this.transfer || !this.car.hp) return
+    this.sounding = !this.sounding
+    this.notice(this.sounding ? 'Siren on   /   Civilian traffic will try to give way' : 'Siren off', 2)
+  }
+  // Measure from the doors, not the centre of a long vehicle. Looking at a
+  // car helps choose it inside a queue, but never requires precise aiming.
+  get availableCar(): Actor | null {
     if (this.state.upstairs || this.state.driving || this.transfer) return null
-    let best: Actor | null = this.nearCar ? this.car : null
-    if (!this.traffic || stages.indexOf(this.state.stage) < 4 || (best && this.preferCarUntil > this.time))
+    const hero = this.hero,
+      aim = forward(this.viewYaw, 1)
+    let best: Actor | null = null,
+      score = Infinity
+    const consider = (car: Actor) => {
+      if (!car.active || (!car.hp && !car.reserved && car !== this.dacia)) return
+      const dx = car.x - hero.x,
+        dz = car.z - hero.z
+      if (dx * dx + dz * dz > 9.5 ** 2 || car.speed > hailSpeed) return
+      const d = Math.hypot(dx, dz)
+      const gap = Math.min(distance(hero, doorPoint(car, -1)), distance(hero, doorPoint(car, 1)))
+      if (gap > 5.85 && d > 5.4) return
+      const face = (dx * aim.x + dz * aim.z) / Math.max(d, 0.1)
+      const value = 0.66 * gap + 0.34 * d + (1 - face) * 0.94 - (car === this.car ? 0.28 : 0)
+      if (value >= score) return
+      const hit = this.space.trace(
+        { x: hero.x, z: hero.z, y: 1.25 + hero.lift },
+        { x: car.x, z: car.z, y: 1.12 },
+        0,
+        (a) => a === car || a.person
+      )
+      if (hit.actor) return
+      best = car
+      score = value
+    }
+    if (this.night.heist && !this.night.heist.seated) {
+      consider(this.night.heist.van)
       return best
-    let gap = best ? distance(this.hero, best) : 4.35
-    const originalGap = distance(this.hero, this.dacia)
-    if (this.car !== this.dacia && originalGap < gap) {
-      best = this.dacia
-      gap = originalGap
     }
-    for (const c of this.traffic.cars) {
-      const car = c.actor
-      if (car === this.car || !car.active || car.speed > 1.8 || (!car.hp && !car.reserved)) continue
-      const d = distance(car, this.hero)
-      const reach = vehicleFor(car).heavy ? 4.33 : 3.86
-      if (d < gap && d < reach) {
-        best = car
-        gap = d
-      }
+    // T and deliveries should win over a closer occupied car for the
+    // normal door reach, including an off-centre truck cab. Still test
+    // speed and line of sight before offering that particular door.
+    if (this.preferCarUntil > this.time) {
+      consider(this.car)
+      if (best) return best
     }
+    consider(this.dacia)
+    if (this.traffic) for (const car of this.traffic.roadVehicles) consider(car)
     return best
   }
   get pursuers() {
@@ -289,13 +367,31 @@ export class Simulation {
   // Every save path, including pagehide, pause, recovery and circuit records,
   // goes through this guard. A garage session never becomes a story checkpoint.
   save(data: Save) {
-    if (!this.testDrive) this.persist(data)
+    if (this.testDrive && !this.life.quick) return
+    if (this.life.aquatics.home) data = { ...data, hero: { ...this.life.aquatics.home } }
+    const mountain = this.life.mountain
+    if (mountain.ride) data = { ...data, hero: mountain.landing(mountain.ride).pose }
+    const refuel = this.life.sunday.checkpoint
+    const checkpoint = refuel
+      ? { ...data, car: this.life.sunday.waiting ? { ...peco.start } : data.car, refuel }
+      : this.night.bout
+        ? { ...data, health: this.night.bout.health }
+        : data
+    if (this.testDrive) this.onOuting?.(checkpoint)
+    else this.persist(checkpoint)
   }
-  driveFromGarage(style: number, mode: DriveMode = 'Sunset', job?: Job) {
+  driveFromGarage(style: number, mode: DriveMode = 'Sunset', job?: Job | Challenge | Outing) {
     if (!this.traffic || !Number.isInteger(style) || style < 0 || style > fleetCount)
       throw Error('Unknown vehicle')
     this.testDrive = true
-    const at = job && mode !== 'Pursuit' ? rendezvous(job) : null
+    const at =
+      job && mode !== 'Pursuit'
+        ? isOuting(job)
+          ? lifeStart(job)
+          : isChallenge(job)
+            ? nightStart(job)
+            : rendezvous(job)
+        : null
     this.startStyle = style
     this.driveMode = mode
     this.launchTime = null
@@ -313,12 +409,19 @@ export class Simulation {
       })
     )
     if (this.onGrid) this.traffic.lineup(this.car)
-    if (at && job) this.plan.track(job)
     this.lineEnd = 0
     this.pitch = 0.16
+    if (at && job) {
+      if (isOuting(job)) this.life.ready(job)
+      else if (isChallenge(job)) this.night.ready(job)
+      else this.plan.track(job)
+    }
     if (this.state.driving) this.cue('enter')
   }
-  load(raw: string | null) {
+  load(raw: string | null, outing?: Outing) {
+    this.sounding = false
+    this.night.reset()
+    this.life.reset()
     this.events.length = 0
     this.waypoint = null
     this.toastEnd = 0
@@ -331,42 +434,30 @@ export class Simulation {
     this.space.water.reset()
     this.tuning = -1
     this.dial = 0
-    let state = fresh()
+    let state: Save = fresh()
     try {
       const s: Save = JSON.parse(raw || 'null')
-      if (
-        s &&
-        stages.includes(s.stage) &&
-        typeof s.driving === 'boolean' &&
-        typeof s.upstairs === 'boolean' &&
-        (!s.upstairs || (!s.driving && (s.stage === 'desk' || s.stage === 'free'))) &&
-        (s.stage !== 'desk' || s.upstairs) &&
-        Array.isArray(s.hacked) &&
-        s.hacked.every((i) => Number.isInteger(i) && i >= 0 && i < kiosks.length) &&
-        Number.isInteger(s.stars) &&
-        s.stars >= 0 &&
-        s.stars <= 5 &&
-        Number.isFinite(s.best) &&
-        Number.isFinite(s.signal) &&
-        s.signal >= 0 &&
-        s.signal <= holdDuration &&
-        Number.isFinite(s.integrity) &&
-        s.integrity >= 0 &&
-        s.integrity <= 100 &&
-        [s.hero, s.car].every(validPose)
-      ) {
+      if (validCheckpoint(s)) {
         state = s
         state.file = [1, 2, 3].includes(s.file) ? s.file : 0
         state.health = Number.isFinite(s.health) ? clamp(s.health, 0, 100) : 100
         if (state.upstairs && !inOffice(state.hero)) state.hero = { ...sites.down, yaw: -Math.PI / 2 }
         state.damage = readDamage(s.damage, s.integrity)
+        // Patrol 1300s use the same proportions and engine as the civilian
+        // 1300. A separate service tag keeps those identities distinct.
+        // Both fleet expansions appended civilian cars before the
+        // service van. Only translate styles explicitly tagged as a van.
+        if (s.patrol === 'van' && (s.style === 22 || s.style === 29 || s.style === 30)) s.style = vanStyle
+        state.patrol =
+          (s.patrol === 'cruiser' && s.style === 8) || (s.patrol === 'van' && s.style === vanStyle)
+            ? s.patrol
+            : false
         const home = s.original
         if (
           this.traffic &&
           Number.isInteger(s.style) &&
           s.style > 0 &&
-          s.style <= fleetCount &&
-          stages.indexOf(s.stage) >= 4 &&
+          (s.style <= fleetCount || state.patrol === 'van') &&
           home &&
           validPose(home.pose) &&
           Number.isFinite(home.integrity) &&
@@ -380,6 +471,7 @@ export class Simulation {
           }
         } else {
           state.style = 0
+          state.patrol = false
           state.original = null
         }
       }
@@ -391,12 +483,17 @@ export class Simulation {
     this.trackFile = false
     this.traffic?.reset(true)
     this.preferCarUntil = 0
+    this.guideCarUntil = 0
     this.syncStory()
     this.hero.reset(state.hero)
     this.hero.hp = state.health
     this.hero.floor = +state.upstairs
     this.hero.active = !state.driving
-    this.car = state.style ? this.traffic!.cars[state.style - 1].actor : this.dacia
+    this.car = state.patrol
+      ? this.traffic!.restorePatrol(state.patrol)
+      : state.style
+        ? this.traffic!.cars[state.style - 1].actor
+        : this.dacia
     if (state.original) {
       const original = state.original
       this.dacia.reset(original.pose)
@@ -405,6 +502,15 @@ export class Simulation {
     }
     this.car.reset(state.car)
     this.car.reserved = !!state.style
+    state.prize = state.prize === true && state.style === 8 && !state.patrol && this.pocket.book.passbook === 4
+    state.hired =
+      state.hired === true &&
+      !state.patrol &&
+      (state.style === 6 ||
+        state.style === DaciaRally ||
+        (state.style === Dacia1310 && this.pocket.book.holiday) ||
+        rentalFee(state.style, 0) !== undefined)
+    this.prizeCar = state.prize ? this.car : undefined
     this.car.damage = state.damage
     this.car.hp = state.integrity
     this.transfer = null
@@ -429,8 +535,16 @@ export class Simulation {
       copyPose(state.hero, this.hero)
       this.hero.lift = this.space.support(this.hero, Infinity, true)
     }
-    this.viewYaw = state.driving ? state.car.yaw : state.hero.yaw + 0.09
+    if (!this.testDrive) this.traffic?.station()
+    // At the AFI gate frame both Mara on the right and the cruiser on
+    // the left. Restored saves away from the gate keep their usual view.
+    const opening = state.stage === 'brief' && this.traffic?.stationed && distance(state.hero, start) < 0.01
+    this.viewYaw = state.driving ? state.car.yaw : state.hero.yaw + (opening ? 0.34 : 0.09)
     this.grace = 6
+    const refuel = state.refuel
+    delete state.refuel
+    if (outing && this.testDrive) this.life.quick = outing
+    if (refuel && state.health && (!this.testDrive || this.life.quick)) this.life.sunday.restore(refuel)
     if (!state.health) this.recover(true)
     else this.line(beats[state.stage].line)
     for (const queue of this.queues) queue.update(this)
@@ -465,6 +579,7 @@ export class Simulation {
     this.lineEnd = this.time + 6.6
   }
   notice(s: string, duration = 2.7) {
+    this.driveTip = false
     this.toast = s
     this.toastEnd = this.time + duration
   }
@@ -495,7 +610,7 @@ export class Simulation {
     s.stage = next(s.stage)
     this.syncStory()
     const b = beats[s.stage]
-    if (b.heat !== undefined) this.heat(b.heat)
+    if (b.heat !== undefined) this.heat(s.stage === 'load' ? Math.max(s.stars, b.heat) : b.heat)
     this.line(b.line)
     this.cue(s.stage === 'free' ? 'win' : 'mission')
     this.pressure = 0
@@ -526,8 +641,10 @@ export class Simulation {
   }
   prompt(): string {
     const s = this.state
-    if (this.plan.panel) return ''
-    if (this.transfer?.approaching) return 'F|Cancel entry'
+    if (this.life.aquatics.active) return this.life.aquatics.hint
+    if (this.life.metro) return this.life.metro.prompt
+    if (this.plan.panel || this.life.busy) return ''
+    if (this.transfer?.approaching) return this.transfer.entering ? 'F|Cancel entry' : 'F|Cancel exit'
     if (this.tuning >= 0 || this.transfer || this.hero.down || this.hero.fall || this.action.airborne) return ''
     const available = this.availableCar
     if (!s.integrity && (s.driving || available === this.car)) return 'T|Hold to repair ' + this.carName
@@ -535,6 +652,10 @@ export class Simulation {
     if (this.onTask && beats[s.stage].verb && !s.driving) return 'E|' + beats[s.stage].verb
     if (this.kiosk >= 0 && !s.driving) return 'E|Pirate state radio'
     if (this.window >= 0) return 'E|' + windowPrompt[this.window][s.file]
+    if (this.life.sunday.phase) return this.life.sunday.prompt
+    if (this.night.active || this.night.near) return this.night.prompt()
+    const atShop = this.life.prompt(!!available)
+    if (atShop) return atShop
     const planPrompt = this.plan.prompt()
     if (planPrompt || this.plan.ride) return planPrompt
     if (s.driving && distance(this.player, race[0]) < 10 && this.raceIndex < 0)
@@ -544,10 +665,12 @@ export class Simulation {
     if (available)
       return available === this.dacia
         ? 'F|Drive the Dacia'
-        : (available.reserved ? 'F|Drive ' : 'F|Take ') + vehicleFor(available).name
+        : (available.reserved ? 'F|Drive ' : 'F|Take ') + this.vehicleName(available)
     return ''
   }
   interact() {
+    if (this.life.metro) return this.life.metro.key('KeyE')
+    if (this.life.sunday.phase) return this.life.sunday.interact()
     if (
       this.transfer ||
       this.hero.down ||
@@ -587,7 +710,9 @@ export class Simulation {
         return
       }
       if (s.stage === 'load') {
-        this.vehicle()
+        // E belongs to the displayed mission marker, even if a passing
+        // vehicle is better aligned with the camera. F still follows aim.
+        this.useDoor(noInput, this.car)
         return
       }
       if (s.stage === 'desk' && !s.upstairs) return
@@ -612,7 +737,7 @@ export class Simulation {
         if (next === 3) this.trackFile = false
         this.save(s)
       }
-    } else if (this.plan.interact()) return
+    } else if (this.night.interact() || this.life.interact() || this.plan.interact()) return
     else if (s.driving && this.raceIndex < 0 && distance(this.player, race[0]) < 10) {
       this.plan.tracking = null
       this.raceIndex = 1
@@ -620,17 +745,21 @@ export class Simulation {
       this.trackFile = false
       this.cue('start')
       this.waypoint = null
-    } else if (!s.driving && this.availableCar) this.vehicle()
+    } else if (!s.driving && this.availableCar === this.car) this.vehicle()
     else if (s.driving && this.onTask) this.notice('Stop and press F to get out')
   }
   private selectCar(car: Actor) {
     if (car === this.car) return
+    this.sounding = false
     const s = this.state
     const d = this.dacia
     this.car = car
     this.motor = new Powertrain()
     this.repair = 0
     s.style = car.style
+    s.patrol = this.traffic?.patrolType(car) ?? false
+    s.prize = car === this.prizeCar
+    s.hired = false
     s.original = car === d ? null : { pose: pose(d), integrity: d.hp, damage: d.damage }
     if (s.original) copyPose(s.original.pose, d)
     copyPose(s.car, car)
@@ -638,7 +767,11 @@ export class Simulation {
     s.integrity = car.hp
   }
   vehicle(keys = noInput) {
+    this.useDoor(keys, this.state.driving ? this.car : this.availableCar)
+  }
+  private useDoor(keys: Input, car: Actor | null) {
     const s = this.state
+    if (this.night.bout || this.night.gallery || this.life.active) return
     if (this.plan.panel || this.plan.cab.busy) return
     if (this.transfer?.approaching) {
       this.cancelApproach()
@@ -653,32 +786,48 @@ export class Simulation {
       s.upstairs
     )
       return
-    const car = s.driving ? this.car : this.availableCar
     if (!car) {
-      this.notice('T  /  Call the ' + (this.testDrive ? this.carName : 'Dacia'))
+      if (this.night.heist) return this.notice('Move closer to the blue van')
+      if (this.pickup)
+        return this.notice(
+          this.carName + '   /   ' + Math.round(distance(this.player, this.car)) + ' m   ·   F by the door'
+        )
+      this.notice('T  /  Call the ' + (this.testDrive || s.hired || s.prize ? this.carName : 'Dacia'))
       return
     }
-    if (car.speed > 1.8) {
+    if (car.speed > (s.driving ? 5.5 : hailSpeed)) {
       this.notice('Slow down to use the door')
       return
     }
     const occupied = car !== this.dacia && !car.reserved
     const right = s.driving && pressed(keys, 'KeyD', 'ArrowRight') && !pressed(keys, 'KeyA', 'ArrowLeft')
-    const policy = occupied ? 'takeover' : this.plan.cab.seated >= 0 ? 'driver' : right ? 'rightFirst' : 'nearest'
-    const transfer = Transfer.plan(this.space, this.hero, car, !s.driving, policy)
+    const policy = occupied
+      ? this.traffic!.patrolType(car)
+        ? 'patrol'
+        : 'takeover'
+      : this.plan.cab.seated >= 0
+        ? 'driver'
+        : right
+          ? 'rightFirst'
+          : 'nearest'
+    const braking = car.speed > 0.38 || !!this.hero.stunned
+    const transfer = braking
+      ? new Transfer(!s.driving, right ? 1 : -1, [], car)
+      : Transfer.plan(this.space, this.hero, car, !s.driving, policy)
     if (!transfer) {
       this.notice(
         occupied || policy === 'driver'
-          ? 'Driver’s side blocked'
+          ? 'Driver’s side blocked  /  Move to a clear door'
           : 'Doors obstructed  /  T to recover your vehicle'
       )
       return
     }
-    if (occupied) this.traffic!.reserveDriver(car)
+    transfer.braking = braking
+    if (occupied) this.traffic!.reserveDriver(car, transfer.side)
     this.transfer = transfer
     this.orbit = 0
     this.action.ground()
-    if (s.driving) {
+    if (s.driving && !braking) {
       this.car.protectDoor(transfer.side)
       this.sound('doorOpen')
     }
@@ -695,6 +844,22 @@ export class Simulation {
     const car = this.doorCar
     const pull = this.traffic?.takeover
     const stopped = car.speed <= 1.8 && !this.hero.down && !this.hero.stunned && !this.hero.fall
+    if (t.braking) {
+      // Another bumper can keep the chassis pivoting after the wheels
+      // stop. Keep the exit request latched briefly, with the door shut.
+      const settling = !t.entering && car.speed <= 0.38 && Math.abs(car.body.getAngularVelocity()) <= 0.45
+      if (
+        t.elapsed > (settling ? 1.7 : 1.2) ||
+        !car.active ||
+        car.speed > hailSpeed + 0.5 ||
+        this.hero.fall ||
+        this.hero.down
+      ) {
+        this.cancelApproach()
+        this.notice('Couldn’t stop safely')
+      }
+      return
+    }
     if (t.approaching) {
       if (!stopped || t.stalled) {
         this.cancelApproach()
@@ -727,6 +892,33 @@ export class Simulation {
       s = this.state,
       car = this.doorCar,
       pull = this.traffic?.takeover
+    if (t.braking) {
+      t.elapsed += dt
+      if (t.entering) this.hero.walk(this.hero.yaw, 0, dt, Math.atan2(this.hero.x - car.x, this.hero.z - car.z))
+      if (car.speed > 0.16 || Math.abs(car.body.getAngularVelocity()) > 0.1 || this.hero.stunned) return
+      const policy = pull
+        ? pull.person.kind === 'inspector'
+          ? 'patrol'
+          : 'takeover'
+        : this.plan.cab.seated >= 0
+          ? 'driver'
+          : t.side > 0
+            ? 'rightFirst'
+            : 'nearest'
+      const stopped = Transfer.plan(this.space, this.hero, car, t.entering, policy)
+      if (!stopped) {
+        this.cancelApproach()
+        this.notice('Doors blocked  /  Try the other side')
+        return
+      }
+      this.transfer = stopped
+      if (pull) pull.side = stopped.side
+      if (!stopped.entering) {
+        car.protectDoor(stopped.side)
+        this.sound('doorOpen')
+      }
+      return
+    }
     if (t.approaching) {
       if (t.detour && this.orbit <= 0) {
         const ease = 1 - Math.exp(-dt * 6)
@@ -737,10 +929,16 @@ export class Simulation {
       }
       t.approach(this.hero, dt)
       if (!t.approaching) {
-        if (
-          !doorClear(this.space, this.hero, car, t.side, { pair: !!pull }) ||
-          distance(this.hero, doorPoint(car, t.side)) > 0.38
-        ) {
+        const door = doorPoint(car, t.side)
+        const ready = doorClear(this.space, this.hero, car, t.side, { pair: !!pull })
+        if (!ready && car.claimed && t.waiting < 0.72) {
+          // Give a pedestrian at the sill time to step clear. Keep both
+          // bodies physical and the door latched until the sweep is free.
+          t.waiting += dt
+          t.path.push(door)
+          return
+        }
+        if (!ready || distance(this.hero, door) > 0.38) {
           this.cancelApproach()
           this.notice('Door blocked')
           return
@@ -749,18 +947,19 @@ export class Simulation {
         this.hero.active = false
         car.protectDoor(t.side, !!pull)
         if (pull) {
-          this.heat(Math.max(2, s.stars))
+          this.heat(Math.max(pull.person.kind === 'inspector' ? 3 : 2, s.stars))
           this.panic(car, 8)
         }
       }
       return
     }
-    const heavy = vehicleFor(car).heavy
-    t.elapsed += dt / (heavy ? 1.64 : 1.16)
+    const heavy = vehicleFor(car).heavy || car.kind === 'van'
+    t.elapsed += dt / (t.takeover ? (heavy ? 1.35 : 0.92) : heavy ? 1.64 : 1.16)
     if (pull && t.elapsed >= 0.31) {
       t.elapsed = 0.31
       const before = pull.phase
-      pull.phase = Math.min(1, before + dt / (heavy ? 1.58 : 1.23))
+      const duration = (heavy ? 1.48 : 1.12) + (t.side > 0 ? 0.24 : 0)
+      pull.phase = Math.min(1, before + dt / duration)
       if (before < 0.18 && pull.phase >= 0.18) this.sound('scuffle', car)
       if (before < 0.71 && pull.phase >= 0.71) this.sound('land', pull.driver())
       if (pull.phase === 1) {
@@ -781,12 +980,29 @@ export class Simulation {
     this.sound('doorShut')
     if (t.entering) {
       this.selectCar(car)
+      this.guideCarUntil = 0
       s.driving = true
+      this.life.family.entered()
       this.hero.active = false
       if (this.orbit <= 0) this.pitch = 0.15
+      if (t.takeover) {
+        this.pressure = 0
+        this.grace = Math.max(this.grace, 2.8)
+        this.onFeat?.(s.patrol ? 'patrol' : 'takeover')
+      }
       this.cue('enter')
+      const signal = t.takeover && s.patrol && this.pocket.findSignal()
       if (s.stage === 'load') this.advance()
-      else this.notice(vehicleFor(this.car).name + '   /   Arrows to drive   /   Space to brake')
+      else {
+        if (signal)
+          this.notice(
+            (this.pocket.book.flares === 4 ? 'Signal pistol found' : 'Spare flare') +
+              '   /   6 on foot   ·   ↑ Drive',
+            4.2
+          )
+        else this.notice(this.vehicleName(this.car) + '   /   Arrows to drive   /   Space to brake')
+        this.driveTip = true
+      }
     } else {
       const p = doorPoint(this.car, t.side)
       if (!this.space.fitsPerson(p, 0, this.hero)) {
@@ -797,6 +1013,8 @@ export class Simulation {
       this.hero.active = true
       copyPose(s.hero, this.hero)
       s.driving = false
+      if (this.driveTip) this.toastEnd = 0
+      this.sounding = false
       this.plan.cancel('Left the vehicle')
       this.cancelRace()
       this.cue('exit')
@@ -808,7 +1026,7 @@ export class Simulation {
       this.notice('Circuit abandoned')
     }
   }
-  private parkingSpot(origin: Point, car: Actor) {
+  private streetParking(origin: Point) {
     const a = street(origin)
     const vertical = a.x % 100 === 0
     const side = (vertical ? origin.x - a.x : origin.z - a.z) < 0 ? -1 : 1
@@ -821,12 +1039,16 @@ export class Simulation {
           yaw: (vertical ? 0 : -Math.PI / 2) + (lane < 0 ? Math.PI : 0),
         }
         if (Math.max(Math.abs(p.x), Math.abs(p.z)) > 408) continue
-        if (this.hero.active && distance(p, this.hero) < 2.65) continue
         choices.push(p)
       }
     }
-    choices.sort((a, b) => distance(a, origin) - distance(b, origin))
+    return choices.sort((a, b) => distance(a, origin) - distance(b, origin))
+  }
+  private parkingSpot(origin: Point, car: Actor) {
+    const choices =
+      Math.max(Math.abs(origin.x), Math.abs(origin.z)) > 450 ? outerParking(origin) : this.streetParking(origin)
     for (const p of choices) {
+      if (this.hero.active && distance(p, this.hero) < 2.65) continue
       if (!this.space.canSpawn(car, p)) continue
       if (![-1, 1].some((sign) => doorClear(this.space, this.hero, car, sign, { pose: p }))) continue
       return p
@@ -858,24 +1080,167 @@ export class Simulation {
   // The protocol registry lends out the actual fleet slot. Keep the current
   // vehicle parked and only release a slot after a legal space has been found.
   order(style: number) {
-    if (!this.canOrder || !Number.isInteger(style) || style < 0 || style > fleetCount) return false
+    return this.canOrder && this.deliverCar(style)
+  }
+  hire(style: number, fee: number) {
+    return (
+      this.life.panel === 'hire' &&
+      this.canReceiveCar &&
+      !this.pocket.refresh() &&
+      rentalFee(style, this.pocket.book.savings) === fee &&
+      this.deliverCar(style, false, fee)
+    )
+  }
+  private get canReceiveCar() {
+    return (
+      !!this.traffic &&
+      !this.state.upstairs &&
+      !this.state.driving &&
+      !this.transfer &&
+      !this.state.stars &&
+      !this.plan.ride &&
+      !this.plan.restricted &&
+      !this.hero.fall &&
+      !this.action.airborne &&
+      !this.hero.down &&
+      !this.night.active &&
+      this.raceIndex < 0 &&
+      !this.wading
+    )
+  }
+  /** A timekeeper between stages may move the registered car to the
+   * closed start. Visiting on foot also qualifies for the club 1310. */
+  startPass(bay: Pose, club: boolean, again = false) {
+    const traffic = this.traffic
+    if (!traffic || this.transfer || this.state.stars || this.wading || this.life.sunday.phase) return false
+    if (
+      again ? !this.life.mountain.rally || !this.state.driving : !this.canReceiveCar || !this.life.mountain.ready
+    )
+      return false
+    const car = club ? traffic.cars[DaciaRally - 1].actor : this.car
+    if (!club && (car.hp < 20 || this.state.patrol)) return false
+    const s = this.state
+    traffic.reset()
+    if (!this.space.canSpawn(car, bay)) return false
+    if (club && !car.reserved) car.reset(bay)
+    else car.place(bay)
+    car.active = true
+    car.reserved = true
+    this.selectCar(car)
+    if (club) {
+      car.hp = 100
+      car.damage = panels()
+      s.hired = true
+    }
+    s.integrity = car.hp
+    s.damage = car.damage
+    s.driving = true
+    this.hero.active = false
+    copyPose(s.car, car)
+    this.action.ground()
+    this.motor = new Powertrain()
+    this.guideCarUntil = this.orbit = this.shake = this.repair = 0
+    this.waypoint = null
+    this.viewYaw = bay.yaw
+    this.pitch = 0.16
+    this.grace = 3.5
+    this.sounding = false
+    this.cue('enter')
+    return true
+  }
+  summerCar() {
+    return (
+      this.canReceiveCar &&
+      !this.pocket.refresh() &&
+      this.pocket.book.holiday &&
+      (this.life.panel === 'holiday' || this.life.panel === 'camp') &&
+      this.deliverCar(Dacia1310, false, 0)
+    )
+  }
+  collectDacia() {
+    if (!this.canReceiveCar || this.pocket.refresh()) return false
+    const desk = this.life.panel === 'cec' && distance(this.hero, stations.bank) <= 3.26
+    const book = this.pocket.book.passbook
+    if (!(desk && book === 3) && !(book === 4 && (desk || this.life.panel === 'passbook'))) return false
+    return this.deliverCar(8, true)
+  }
+  pecoCar(style: number, family = false) {
+    if (
+      !this.canReceiveCar ||
+      this.life.panel !== 'peco' ||
+      distance(this.hero, peco.window) > 3.81 ||
+      this.pocket.refresh()
+    )
+      return false
+    if (family ? style !== 8 || this.pocket.book.passbook !== 4 : ![0, 6, 22].includes(style)) return false
+    const lane = this.life.sunday
+    const fee = style === 6 || style === 22 ? lane.fee(style) : undefined
     const car = style ? this.traffic!.cars[style - 1].actor : this.dacia
-    const spot = this.parkingSpot(this.player, car)
+    if (lane.clearLane(car)) {
+      if (car === this.car && this.state.hired && distance(car, peco.start) < 0.9) return true
+      return this.deliverCar(style, family, fee, peco.start)
+    }
+    // At an exchange the previous pickup moves to a free parking space.
+    // Another driver's vehicle or an obstruction anywhere ahead blocks the sale.
+    const old = this.car
+    if (
+      old === car ||
+      this.state.patrol ||
+      old.speed > 0.25 ||
+      distance(old, peco.start) > 0.9 ||
+      !lane.clearLane(car, old)
+    )
+      return false
+    const spare = [peco.parking, pecoLane(-24), pecoLane(-30)].find((p) => this.space.canSpawn(old, p, car))
+    return !!spare && this.deliverCar(style, family, fee, peco.start, spare)
+  }
+  private deliverCar(style: number, family = false, fee?: number, bay?: Pose, repark?: Pose) {
+    if (!Number.isInteger(style) || style < 0 || style > fleetCount) return false
+    const car = style ? this.traffic!.cars[style - 1].actor : this.dacia
+    const spot = bay ?? this.parkingSpot(this.player, car)
     if (!spot) return false
-    if (car === this.dacia || car.reserved) car.place(spot)
+    // The award is recorded only after a valid parking spot has been
+    // found. Recalls keep any dents sustained since the first delivery.
+    const first = family && this.pocket.book.passbook === 3
+    if (first && !this.pocket.stampPassbook(4)) return false
+    if (fee !== undefined && fee > 0 && !this.pocket.post('Închirieri auto', -fee)) return false
+    if (repark) this.car.place(repark)
+    if (family) this.prizeCar = car
+    if (!first && (car === this.dacia || car.reserved)) car.place(spot)
     else {
       car.reset(spot)
       car.reserved = true
     }
     this.selectCar(car)
+    this.state.prize = car === this.prizeCar
+    this.state.hired = fee !== undefined
+    this.state.integrity = car.hp
+    this.state.damage = car.damage
     copyPose(this.state.car, car)
     this.preferCarUntil = this.time + 6
+    this.guideCarUntil = this.time + 14
     this.cue('horn')
-    this.notice(vehicleFor(car).name + '   /   Protocol car delivered')
+    this.notice(
+      this.vehicleName(car) +
+        '   /   ' +
+        (family
+          ? 'CEC · Mașina tatei'
+          : style === Dacia1310 && fee === 0
+            ? 'B.T.T. · Vacanță'
+            : this.life.panel === 'hire'
+              ? 'Hire car delivered'
+              : 'Protocol car delivered')
+    )
     this.save(this.state)
     return true
   }
   callCar() {
+    if (this.life.mountain.rally) return this.life.mountain.recover()
+    if (this.life.active) return
+    if (this.night.active) {
+      this.notice('X   /   Leave the event to recover a vehicle')
+      return
+    }
     if (
       this.state.upstairs ||
       this.transfer ||
@@ -889,7 +1254,10 @@ export class Simulation {
       this.notice('Stop first to recover the car')
       return
     }
-    if (!this.testDrive && !this.state.driving && !this.nearCar) this.selectCar(this.dacia)
+    // A borrowed traffic car falls back to the crew Dacia at a distance.
+    // Rentals and the family award keep their keys until the player swaps.
+    if (!this.testDrive && !this.state.driving && !this.nearCar && !this.state.hired && !this.state.prize)
+      this.selectCar(this.dacia)
     const blocked = ![-1, 1].some((side) => doorClear(this.space, this.hero, this.car, side))
     if (!this.nearCar || blocked || this.state.integrity === 100) this.recover()
     else this.notice('Hold T to repair', 1.8)
@@ -903,9 +1271,16 @@ export class Simulation {
     this.save(this.state)
   }
   recover(busted = false) {
+    this.life.mountain.abandon(false)
     const s = this.state
     if (this.transfer || s.upstairs) return
-    if (busted) this.plan.cancel()
+    this.sounding = false
+    this.night.cancel()
+    this.life.sunday.stop()
+    if (busted) {
+      this.plan.cancel()
+      this.life.cancel()
+    }
     if (busted && this.traffic) {
       this.traffic.reset()
       this.traffic.regroup = this.time + 5
@@ -915,6 +1290,7 @@ export class Simulation {
       return
     }
     this.preferCarUntil = this.time + 3
+    this.guideCarUntil = busted || s.driving ? 0 : this.time + 14
     if (s.driving) this.viewYaw = s.car.yaw
     this.cancelRace()
     this.plan.cancel('Vehicle recovered')
@@ -935,8 +1311,10 @@ export class Simulation {
     } else {
       this.cue('horn')
       this.notice(
-        (this.car === this.dacia ? 'Dacia' : 'Car') +
-          ' recovered' +
+        this.carName +
+          (s.driving
+            ? ' recovered'
+            : '   /   ' + Math.round(distance(this.hero, this.car)) + ' m   ·   F by the door') +
           (s.integrity < 100 ? '  /  Hold T nearby to repair' : '')
       )
     }
@@ -1075,23 +1453,27 @@ export class Simulation {
     else this.events.push({ type: 'impact', kind: other.material, at, speed })
   }
   walk(keys: Input, dt: number) {
-    const a = this.action,
-      h = this.hero
-    const x = +keys.has('KeyD') - +keys.has('KeyA'),
-      z = +keys.has('KeyW') - +keys.has('KeyS')
-    const yaw = this.viewYaw - Math.atan2(x, z)
-    const face = a.aiming || a.punch ? this.viewYaw : x || z ? yaw : h.yaw
-    const pace =
-      a.aiming || a.punch
-        ? 2.36
-        : this.state.stage === 'load'
-          ? 3.3
-          : keys.has('ShiftLeft') || keys.has('ShiftRight')
-            ? 7.4
-            : 4.1
-    h.walk(yaw, x || z ? pace * (1 - h.immersion * 0.48) : 0, dt, face, !a.airborne)
+    if (this.life.aquatics.step(keys, dt)) return
+    if (this.life.follow(keys, dt)) return
+    moveOnFoot(
+      this.hero,
+      keys,
+      this.action,
+      this.viewYaw,
+      this.state.stage === 'load',
+      dt,
+      this.life.energy > this.time,
+      this.strolling,
+      this.firstPerson
+    )
   }
   step(keys: Input, dt: number) {
+    if (this.life.mountain.cut(dt, keys)) return
+    if (this.life.holiday.active) return this.life.holiday.tick(keys, dt)
+    if (this.life.family.active) return this.life.family.tick(dt)
+    if (this.life.metro) return this.life.metro.step(keys, dt)
+    if (this.life.panel) return this.life.advancePanel(dt)
+    if (this.life.moving) return this.life.transition(dt)
     if (this.plan.panel) {
       this.plan.tickPanel(dt)
       return
@@ -1111,10 +1493,16 @@ export class Simulation {
     this.orbit -= dt
     this.grace -= dt
     if (!s.driving) {
-      const look = +keys.has('ArrowLeft') - +keys.has('ArrowRight')
+      const look = this.life.aquatics.boat ? 0 : +keys.has('ArrowLeft') - +keys.has('ArrowRight')
       if (look) this.viewYaw += look * dt * 2.35
-      const tilt = +keys.has('ArrowDown') - +keys.has('ArrowUp')
-      if (tilt || !this.transfer?.detour) this.pitch = clamp(this.pitch + tilt * dt * 1.5, -0.89, 0.94)
+      const tilt = this.life.aquatics.boat ? 0 : +keys.has('ArrowDown') - +keys.has('ArrowUp')
+      if (look || tilt) this.orbit = 1.65
+      if (tilt || !this.transfer?.detour)
+        this.pitch = clamp(
+          this.pitch + tilt * dt * 1.5,
+          this.firstPerson ? -1.27 : -0.89,
+          this.firstPerson ? 1.31 : 0.94
+        )
     }
     if (
       keys.has('KeyT') &&
@@ -1125,16 +1513,21 @@ export class Simulation {
       this.car.speed < 1.25 &&
       s.integrity < 100
     ) {
-      this.repair += dt / (s.file === 3 ? 1.25 : 2.5)
+      const withTool = this.pocket.hasSpanner
+      if (withTool && !this.repair) this.sound('ironDraw', this.car)
+      this.repair += dt / ((s.file === 3 ? 1.25 : 2.5) * (withTool ? 0.55 : 1))
       if (this.repair >= 1) this.repairCar()
     } else this.repair = 0
     this.action.update(dt)
+    this.action.frameOpponent(keys, dt)
+    this.night.update(dt)
+    this.life.tick(dt)
     if (this.transfer) this.crossing(dt)
     else if (!s.driving) this.walk(keys, dt)
     if (this.dacia !== this.car) this.dacia.seek(0, 0, 16, dt)
     this.motor.step(
       this.car,
-      this.transfer ? noInput : keys,
+      this.transfer || this.life.sunday.waiting ? noInput : keys,
       dt,
       !s.driving || !!this.transfer || !!this.repair || this.plan.cab.busy
     )
@@ -1161,10 +1554,14 @@ export class Simulation {
         s.stars,
         s.stage === 'free',
         (a) => {
-          if (this.grace <= 0 && !this.transfer) this.action.hurt(16, a)
+          if (this.grace <= 0 && !this.transfer) this.action.defend(16, a)
         },
         this.car,
-        this.onGrid
+        this.onGrid,
+        s.driving && !this.transfer && keys.has('KeyB') ? this.car.yaw + Math.PI : this.viewYaw,
+        this.siren ? this.car : undefined,
+        !!this.life.quick,
+        !!this.life.mountain.rally
       ) ?? 0
     if (this.traffic?.dispatch.reacquired && !this.onGrid) this.cue('spotted')
     if (this.traffic?.dispatch.slipped && s.driving && s.stars >= 3 && s.stage !== 'hold' && s.stage !== 'gate') {
@@ -1173,6 +1570,7 @@ export class Simulation {
       this.cue('ping')
     }
     const collisions = this.space.step(dt, this.time)
+    this.life.mountain.drive(dt)
     for (const ev of this.space.water.events) {
       const { actor: a, at, speed } = ev
       const driver = s.driving && this.car === a
@@ -1194,12 +1592,19 @@ export class Simulation {
           const escape =
             slope > 0.6 ? 'Reverse to shore' : slope < -0.6 ? 'Drive forward to shore' : 'Turn toward shore'
           this.notice('Deep water   /   ' + escape, 2.4)
-        } else if (a === this.hero && waterDepth(at.x, at.z) > 0 && Math.max(Math.abs(at.x), Math.abs(at.z)) > 411)
+        } else if (
+          a === this.hero &&
+          !swimmerAt(at) &&
+          waterDepth(at.x, at.z) > 0 &&
+          Math.max(Math.abs(at.x), Math.abs(at.z)) > 411
+        )
           this.notice('Floodplain   /   Turn inland', 2.6)
       } else if (driver || a === this.hero) {
+        this.night.cancel()
         if (driver) {
           this.cancelRace()
           this.plan.cancel('Vehicle recovered')
+          this.life.sunday.stop()
           this.viewYaw = a.yaw
           this.orbit = 0
           this.notice('Towed to dry ground   /   Tractări de stat', 3)
@@ -1231,9 +1636,23 @@ export class Simulation {
     this.respond(dt, pressure, this.pursuers)
     this.plan.update(keys, dt)
     this.air.update(this, dt)
-    if (this.waypoint && !this.plan.cinema.pinned && distance(this.player, this.waypoint) < 12) {
-      this.waypoint = null
-      this.notice('Waypoint reached')
+    if (this.waypoint && !this.plan.cinema.pinned) {
+      const errand = this.life.errand
+      if (
+        distance(this.player, this.waypoint) < (errand ? 2.4 : this.night.tracked ? 4 : 12) &&
+        (!errand ||
+          !this.space.trace(
+            { ...this.player, y: 0.85 },
+            { ...this.waypoint, y: 0.85 },
+            0,
+            (a) => a.kind !== 'wall'
+          ).actor)
+      ) {
+        const view = viewpoint(this.waypoint)
+        this.waypoint = null
+        if (view) this.notice(view.name + '   /   P · Camera   R · Frame')
+        else if (!errand) this.notice('Waypoint reached')
+      }
     }
     if (this.raceIndex >= 0 && distance(this.player, race[this.raceIndex]) < 12) {
       this.cue('ping')

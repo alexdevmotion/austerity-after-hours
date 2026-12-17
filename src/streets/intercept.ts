@@ -1,4 +1,7 @@
 import type { Actor, Physics } from '../physics.ts'
+import { inCapital } from '../outer-capital.ts'
+import { outerTrack } from '../outer.ts'
+import { avenueIntercept } from './capital-patrol.ts'
 import { angle, clamp, distance, forward, local, type Point, type Pose } from '../world.ts'
 import { grid } from './roads.ts'
 
@@ -32,7 +35,11 @@ export class FlyingSquad {
     this.alert = stars >= 4 ? this.alert + dt : 0
     const gate = this.intercept
     if (gate) {
-      if (stars < 3 || time >= this.expires || this.cars.some((a) => !a.active || !a.hp || a.stunned)) {
+      if (
+        stars < 3 ||
+        time >= this.expires ||
+        this.cars.some((a) => !a.active || !a.hp || a.stunned || a.reserved)
+      ) {
         this.intercept = null
         return false
       }
@@ -68,7 +75,11 @@ export class FlyingSquad {
     const speed = horizontal ? v.x : v.y,
       sign = Math.sign(speed)
     const yaw = horizontal ? (-sign * Math.PI) / 2 : sign > 0 ? Math.PI : 0
-    const lane = grid(across)
+    const lead = Math.max(168, Math.abs(speed) * 3.65)
+    const capital = inCapital(sighting)
+    const street = capital && avenueIntercept(sighting, horizontal, sign, lead)
+    if (capital && !street) return false
+    const lane = street ? street.lane : grid(across)
     // Wait for a committed line. Keep the tram corridor and dead ends clear.
     if (
       Math.abs(speed) < 13 ||
@@ -77,9 +88,8 @@ export class FlyingSquad {
       Math.abs(across - lane) > 7.6
     )
       return false
-    const lead = Math.max(168, Math.abs(speed) * 3.65)
-    const junction = sign * Math.ceil((sign * along + lead) / 100) * 100
-    if (Math.abs(junction) >= 400 || (horizontal ? lane : junction) === 100) return false
+    const junction = street ? street.junction : sign * Math.ceil((sign * along + lead) / 100) * 100
+    if (!street && (Math.abs(junction) >= 400 || (horizontal ? lane : junction) === 100)) return false
     const x = horizontal ? junction : lane,
       z = horizontal ? lane : junction
     const right = sign * (horizontal ? 1 : -1)
@@ -96,7 +106,7 @@ export class FlyingSquad {
         const from = starts[i],
           travel = distance(from, marks[i])
         return (
-          Math.max(Math.abs(from.x), Math.abs(from.z)) <= 406 &&
+          (street ? outerTrack(from.x, from.z) < 3.2 : Math.max(Math.abs(from.x), Math.abs(from.z)) <= 406) &&
           space.fits(local(from, 0, -travel / 2), a.w + 0.5, travel + a.d + 0.4, from.yaw, false, 0)
         )
       })

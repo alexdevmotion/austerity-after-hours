@@ -1,4 +1,6 @@
 import { wingMirror } from './mirrors.ts'
+import { Aro10, Maluch, Moskvich, Tourist } from '../../fleet.ts'
+import { classicBand, classicPillar, hardtop, pullHandle } from './classic-trim.ts'
 import type { P } from '../forms.ts'
 import {
   Coach,
@@ -64,7 +66,9 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
     style === Trabant ||
     style === Vfts ||
     style === R5 ||
-    style === M3
+    style === M3 ||
+    style === Aro10 ||
+    style === Maluch
   const sweep = (n: number, profile: (u: number) => [number, number]) => {
     f.grid(
       color,
@@ -85,7 +89,15 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
       sill +
         (radius * 2 + (p.fit ? 0.037 : 0.064) - sill) *
           Math.max(0, Math.sin(a)) **
-            (style === Trabant ? 0.39 : style === Lastun && z > 0 ? 0.29 : hard ? 0.68 : 1),
+            (style === Trabant
+              ? 0.39
+              : style === Lastun && z > 0
+                ? 0.29
+                : style === Aro10
+                  ? 0.36
+                  : hard
+                    ? 0.68
+                    : 1),
     ]
   }
   const n = hi ? 19 : 8
@@ -125,7 +137,7 @@ function arch(p: Profile, f: Coach, s: number, z: number, start: number, stop: n
         f.rod(chrome, [s * hub.x + x, 0.284, flap + 0.017], [s * hub.x + x, 0.284, flap + 0.026], 0.0055, 6, trim)
     }
   }
-  if (style === Logan || style === Volga) {
+  if (style === Logan || style === Volga || style === Aro10 || style === Moskvich) {
     const lip: Surface = (u, v) => {
       const [a, y] = arc(u)
       const t = (a - z) / r
@@ -169,7 +181,8 @@ function trimStrip(
       coat
     )
   }
-  if (p.fit) competitionLivery(p, f, labels, s, z0, z1, door)
+  if (p.classic) classicBand(p, f, s, z0, z1)
+  else if (p.fit) competitionLivery(p, f, labels, s, z0, z1, door)
   else if (style >= Lastun) periodLivery(p, f, labels, s, z0, z1, door)
   else if (style === Club) {
     band(sill + 0.007, 0.178, 0x444846, 0.075)
@@ -204,7 +217,7 @@ function trimStrip(
   const pos = z1 - (p.club ? 0.212 : 0.165),
     y = belt(pos) - 0.074,
     x = side(s, pos, y)[0]
-  if (style === Break || style === Volga || style === Trabant) {
+  if (style === Break || style === Volga || style === Trabant || pullHandle(style)) {
     f.rod(chrome, [x + s * 0.017, y, pos - 0.069], [x + s * 0.017, y, pos + 0.079], 0.0145, 6, trim)
     f.box(black, x + s * 0.002, y, pos, 0.022, 0.031, 0.17, 0.08)
   } else {
@@ -302,7 +315,14 @@ function pane(
   quarter = false
 ) {
   const { style, modern } = p
-  const color = style === Trabant ? ivoryRoof : style === Lastun && s < 0 && z0 < 0 ? replacement : p.color
+  const color =
+    style === Aro10 && quarter
+      ? hardtop
+      : style === Trabant
+        ? ivoryRoof
+        : style === Lastun && s < 0 && z0 < 0
+          ? replacement
+          : p.color
   const hi = f.detailed
   const point: Surface = (u, v) => edge(p, s, mix(z0, z1, u), mix(t0, t1, u), v)
   wind.grid(glass, hi ? 7 : 3, hi ? 5 : 2, point, windowFinish, glassShade)
@@ -321,7 +341,7 @@ function pane(
   for (let i = 1; i < frame.length; i++) {
     const [a, b] = [frame[i - 1], frame[i]]
     mould(black, a, b, i === 3 ? 0.021 : 0.015, hi ? 7 : 4, 0.13)
-    if (hi && (style === Break || style === Liberta || style === Volga || style === Trabant))
+    if (hi && (style === Break || style === Liberta || style === Volga || style === Trabant || pullHandle(style)))
       mould(chrome, [a[0] + s * 0.012, a[1], a[2]], [b[0] + s * 0.012, b[1], b[2]], 0.0048, 4, trim)
   }
   mould(color, point(0, 1), point(1, 1), 0.023, hi ? 7 : 4, 0.24)
@@ -335,7 +355,7 @@ function pane(
   )
   if (!quarter && z0 > 0 && (style === Tico || style === Nova || style === Break))
     f.rod(black, point(0.773, 0), point(0.829, 1), 0.012, 5, 0.13)
-  if (!quarter && z0 < 0 && (style === Trabant || style === Volga)) {
+  if (!quarter && z0 < 0 && (style === Trabant || style === Volga || style === Maluch || pullHandle(style))) {
     const a = point(style === Trabant ? 0.107 : 0.092, 0),
       b = point(0.018, 1)
     mould(chrome, a, b, 0.012, 6, 0.49)
@@ -404,7 +424,8 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       doorEnd +
       (p.fit && p.twoDoor ? -0.055 : style === Lastun ? -0.037 : style === Trabant ? -0.007 : club ? 0.046 : 0.022)
     const rearTop =
-      style === W124
+      p.classic?.rearTop ??
+      (style === W124
         ? 0.59
         : style === Vfts
           ? 0.622
@@ -420,7 +441,7 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
                     ? 0.529
                     : small
                       ? 0.82
-                      : back - 0.11
+                      : back - 0.11)
     for (const front of [true, false]) {
       if (!front && (pickup || p.twoDoor)) continue
       const shell = front ? door : f,
@@ -461,7 +482,7 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
     }
     const aBottom = edge(p, s, p.frontGlass, header, 0),
       aTop = edge(p, s, p.frontGlass, header, 1)
-    const roofPaint = style === Trabant ? ivoryRoof : color
+    const roofPaint = style === Aro10 ? hardtop : style === Trabant ? ivoryRoof : color
     if (style > Lastun)
       tube(
         f,
@@ -484,9 +505,10 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       t0 = p.twoDoor || pickup ? bPillar : rearTop
     let finalBottom = z0,
       finalTop = t0
-    if (!pickup && style !== Nova && style !== Logan) {
+    if (!pickup && style !== Nova && style !== Logan && p.classic?.quarterGlass !== 0) {
       const field =
-        style === Turbo
+        p.classic?.quarterGlass ??
+        (style === Turbo
           ? 0.687
           : style === R5
             ? 0.708
@@ -510,24 +532,27 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
                               ? 0.579
                               : style === Cielo
                                 ? 0.706
-                                : 0.665
+                                : 0.665)
       finalBottom = mix(z0, glass, field)
-      finalTop = p.fit
-        ? mix(t0, back, p.twoDoor ? 0.761 : 0.428)
-        : style === Trabant
-          ? mix(t0, back, 0.809)
-          : style === Lastun
-            ? mix(t0, back, 0.635)
-            : style === Volga
-              ? mix(t0, back, 0.401)
-              : style === Cielo
-                ? t0 + 0.04
-                : mix(t0, back, style === Break ? 0.868 : small ? 0.53 : club ? 0.733 : 0.519)
+      finalTop = p.classic
+        ? mix(t0, back, style === Tourist ? 0.899 : style === Aro10 ? 0.868 : 0.694)
+        : p.fit
+          ? mix(t0, back, p.twoDoor ? 0.761 : 0.428)
+          : style === Trabant
+            ? mix(t0, back, 0.809)
+            : style === Lastun
+              ? mix(t0, back, 0.635)
+              : style === Volga
+                ? mix(t0, back, 0.401)
+                : style === Cielo
+                  ? t0 + 0.04
+                  : mix(t0, back, style === Break ? 0.868 : small ? 0.53 : club ? 0.733 : 0.519)
       pane(p, f, windows, s, z0, finalBottom, t0, finalTop, true)
     }
     const pillar: Surface = (u, v) => edge(p, s, mix(finalBottom, glass, u), mix(finalTop, back, u), v)
     f.grid(pickup ? color : style === Cielo ? 0x2d3031 : roofPaint, hi ? 6 : 3, hi ? 5 : 2, pillar, 0.256)
-    if (p.fit) sportsPillar(p, f, s, pillar)
+    if (p.classic) classicPillar(p, f, s, pillar)
+    else if (p.fit) sportsPillar(p, f, s, pillar)
     else if (style >= Lastun) quarterTrim(p, f, s, pillar)
     if (pickup)
       for (let j = 0; j < 4; j++)
@@ -575,13 +600,13 @@ export function sides(p: Profile, f: Coach, windows: Coach, marks: Markings) {
       0.246
     )
     if (p.fit && s === -1 && style !== R5) fillerDoor(p, f, s)
-    else if (!p.fit && s === -1 && style !== Trabant) {
+    else if (!p.fit && !p.classic && s === -1 && style !== Trabant) {
       const z = hub.rear + (style === Lastun ? -0.044 : small ? -0.059 : pickup ? 0.396 : 0.262)
       const y = pickup ? 0.773 : small ? 0.688 : 0.743
       f.rod(black, side(s, z, y, -0.008), side(s, z, y, 0.013), 0.067, hi ? 14 : 7, 0.12)
       f.rod(pickup ? 0x39362f : color, side(s, z, y, 0.013), side(s, z, y, 0.019), 0.059, hi ? 14 : 7, 0.24)
     }
-    if (!pickup && style !== Break && style !== Trabant && style !== Lastun && style !== Turbo) {
+    if (!p.classic && !pickup && style !== Break && style !== Trabant && style !== Lastun && style !== Turbo) {
       const z = hub.front + 0.181
       f.ball(0xdd7a16, s * (p.half(z, 0.719) + 0.006), 0.719, z, 0.012, 0.02, 0.044, hi ? 7 : 5, 2.4)
     }

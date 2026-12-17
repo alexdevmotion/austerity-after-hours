@@ -1,4 +1,28 @@
+import { passSummer } from './life/weather.ts'
+import { specials } from './render/carpati/special.ts'
+import { buildCabins } from './render/carpati/cabins/index.ts'
+import { buildRange } from './render/carpati/land/index.ts'
+import { clearSlope, followRoad, groundY, sitOnRoad } from './render/carpati/grade.ts'
+import { aquaticCamera } from './render/litoral/view.ts'
+import { atSea } from './litoral.ts'
+import { boardRise } from './render/footing.ts'
+import { waterPosture } from './render/litoral/waterline.ts'
+import { activityCamera, resortScenes } from './render/litoral/resort.ts'
+import { twilight } from './render/sky.ts'
+import { buildLitoral } from './city/litoral/index.ts'
+import { PlayerKeys } from './controller/input.ts'
 import { recordEscape, storage } from './storage.ts'
+import { achievements } from './achievements/index.ts'
+import { PhotoMode } from './photo/finder.ts'
+import { undergroundView } from './metro/view.ts'
+import { Pocket, pocketKey } from './life/pocket.ts'
+import { outingKey, resumeOuting, saveOuting, type Bookmark } from './life/outing.ts'
+import { circusShot } from './city/trapeze.ts'
+import { coldAir } from './render/life/breath.ts'
+import { cityPigeons } from './city/capital/pigeons.ts'
+import { circus } from './outer.ts'
+import { soundPlaces, type Outing } from './life/places.ts'
+import type { Challenge } from './night/venues.ts'
 import * as T from 'three'
 import { createView } from './atmosphere.ts'
 import type { Sound } from './audio.ts'
@@ -13,6 +37,8 @@ import { houseWalls } from './obstacles.ts'
 import { effects } from './effects.ts'
 import { Hud } from './hud.ts'
 import { makeCar, makePerson } from './models.ts'
+import { setCastQuality } from './models/people.ts'
+import { makeCruiser, makePatrolVan, makePrizeCar } from './models/vehicles.ts'
 import { holdDuration, Simulation } from './simulation.ts'
 import { createStreets } from './streets.ts'
 import { angle, clamp, distance, forward, sites } from './world.ts'
@@ -23,12 +49,21 @@ import { impacts } from './render/impacts.ts'
 import { fallingScenery } from './render/scenery.ts'
 import { paceCar } from './render/rally.ts'
 import { passengers } from './render/fares.ts'
+import { districts } from './render/life/districts.ts'
+import { concertShot, concertLobby } from './render/life/concert.ts'
+import { familyScene } from './render/life/homecoming.ts'
+import { conversation } from './render/life/conversation.ts'
+import { afterHours } from './render/venues.ts'
 import { gates } from './render/gates.ts'
 import { rumours } from './render/rumours.ts'
 import { cinema, screeningShot } from './render/cinema.ts'
+import { rainfall, seaAir } from './life/weather.ts'
 import { weather } from './render/weather.ts'
 import { Driver } from './render/driver.ts'
 import { CameraArm } from './render/camera-arm.ts'
+import { PedestrianCamera, atEyeLevel } from './render/on-foot.ts'
+import { footPhase } from './models/footwork.ts'
+import { firstPersonHands } from './models/first-person.ts'
 import { bindControls } from './controls.ts'
 import { roadSound } from './render/pavement.ts'
 import { broadcastLength, type Transmission } from './render/telecast.ts'
@@ -42,7 +77,9 @@ export class Game {
   readonly city
   readonly queues
   readonly underground
+  private station?: ReturnType<typeof undergroundView>
   readonly block
+  readonly pocket = Pocket.open()
   readonly archive = new Archive(storage.getItem(archiveKey), (raw) => storage.setItem(archiveKey, raw))
   private lastBlock = -1
   readonly house
@@ -52,6 +89,16 @@ export class Game {
   private readonly debris = fallingScenery(this.view.scene)
   private pace = paceCar(this.view.scene)
   private fares = passengers(this.view.scene)
+  private readonly venues
+  private readonly litoral
+  private readonly range
+  private readonly cabins
+  private detail = 1
+  private readonly resort
+  private readonly districts
+  private readonly breath = coldAir(this.view.scene, this.view.grain)
+  private readonly pigeons = cityPigeons(this.view.scene)
+  private roadTrials = specials(this.view.scene)
   private checkpoints = gates(this.view.scene)
   private rumours = rumours(this.view.scene)
   private cinema = cinema(this.view.scene)
@@ -65,9 +112,10 @@ export class Game {
   private saloons = new Map<number, ReturnType<typeof makeCar>>()
   sim: Simulation
   private campaign?: { sim: Simulation; opening: number; nextSave: number; driverView: boolean }
-  keys = new Set<string>()
+  keys = new PlayerKeys()
   paused = true
   photo = false
+  readonly club = new PhotoMode()
   private priorView?: Pick<Simulation, 'pitch' | 'viewYaw' | 'orbit'>
   zoom = 1
   last = 0
@@ -75,9 +123,15 @@ export class Game {
   private warned = false
   carry = 0
   private readonly arm: CameraArm
+  private readonly eyes: PedestrianCamera
+  private readonly shoreEye = new T.Vector3()
+  private readonly shoreAim = new T.Quaternion()
+  private hands?: ReturnType<typeof firstPersonHands>
+  private onFootView = false
   sensitivity = Number(storage.getItem('sensitivity') || 1)
-  release: () => void
+  release!: () => void
   climate: ReturnType<typeof weather>
+  private familyScene?: ReturnType<typeof familyScene>
   private readonly hudNode = document.querySelector<HTMLElement>('#hud')!
   constructor(
     readonly audio: Sound,
@@ -86,36 +140,65 @@ export class Game {
     quality: number,
     style?: number,
     mode?: DriveMode,
-    job?: Job
+    job?: Job | Challenge | Outing,
+    bookmark?: Bookmark
   ) {
     this.city = createCity(this.view.scene, quality)
+    this.venues = afterHours(this.view.scene, this.city)
+    this.districts = districts(this.view.scene, this.city, this.view.camera, this.breath)
+    this.litoral = buildLitoral(this.view.scene, this.city.material, this.city.solids, this.city.overhangs)
+    this.range = buildRange(this.view.scene, quality)
+    this.cabins = buildCabins(this.view.scene, quality, this.city.material, makePerson)
+    for (const area of [this.range, this.cabins]) {
+      for (const b of area.solids) this.city.solids.push(b)
+      for (const b of area.overhangs) this.city.overhangs.push(b)
+    }
+    this.resort = resortScenes(this.view.scene, this.city)
+    this.breath.add(this.hero.root, 0)
     this.arm = new CameraArm(this.city.overhangs)
+    this.eyes = new PedestrianCamera(this.city.overhangs)
     this.block = obor(this.view.scene)
     this.queues = createQueues(this.view.scene)
     this.underground = underground(this.view.scene, stands)
     this.city.solids.push(...this.queues.solids, ...officeWalls, projector)
     this.house = createHouse(this.view.scene, this.view.cloud)
     this.quality(quality)
-    this.climate = weather(this.view.scene, this.view.grain, this.city.fires, this.audio)
+    this.climate = weather(this.view.scene, this.view.grain, this.city.fires, this.audio, this.hero)
     this.view.scene.add(this.hero.root, this.dacia.root)
-    this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode, job)
+    this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode, job, bookmark)
     this.streets = createStreets(this.view.scene, this.sim.traffic!)
     this.audio.onNotice = (text, seconds, source) => this.hud.bulletin(text, seconds, this.sim, source)
+  }
+  /** Show the real opening frame behind the card before starting any mission timers. */
+  begin() {
+    this.sim.life.tick(0)
+    this.draw(1 / 60)
     this.release = bindControls(this)
     requestAnimationFrame(this.frame)
-    if (import.meta.env.DEV) Object.assign(window, { game: this })
   }
-  newRun(raw: string | null, style?: number, mode?: DriveMode, job?: Job) {
+  newRun(
+    raw: string | null,
+    style?: number,
+    mode?: DriveMode,
+    job?: Job | Challenge | Outing,
+    bookmark?: Bookmark
+  ) {
     const g: Simulation = new Simulation(
       [...this.city.solids, ...houseWalls],
       (event) => this.audio.cue(event, g.state.style),
       (s) => storage.setItem(this.saveKey, JSON.stringify(s)),
       true,
-      this.archive
+      this.archive,
+      this.pocket
     )
+    g.onFeat = achievements.earn
     g.dragMode = !this.view.renderer.domElement.requestPointerLock
-    if (style === undefined) g.load(raw)
+    if (bookmark) {
+      this.driverView = bookmark.cab === true
+      resumeOuting(g, bookmark)
+    } else if (style === undefined) g.load(raw)
     else g.driveFromGarage(style, mode, job)
+    if (g.life.quick) g.onOuting = saveOuting(g, () => this.driverView)
     this.audio.pirate(this.archive.radio)
     this.lastBlock = -1
     this.establishing = raw || g.testDrive ? 0 : introLength
@@ -124,7 +207,13 @@ export class Game {
     this.arm.reset()
     return g
   }
-  testDrive(style: number, mode: DriveMode | undefined, keepCampaign: boolean, job?: Job) {
+  testDrive(
+    style: number,
+    mode: DriveMode | undefined,
+    keepCampaign: boolean,
+    job?: Job | Challenge | Outing,
+    bookmark?: Bookmark
+  ) {
     if (keepCampaign && !this.sim.testDrive) {
       this.campaign = {
         sim: this.sim,
@@ -134,7 +223,7 @@ export class Game {
       }
     }
     this.driverView = false
-    this.sim = this.newRun(null, style, mode, job)
+    this.sim = this.newRun(null, style, mode, job, bookmark)
   }
   endDrive() {
     if (!this.sim.testDrive) return
@@ -145,12 +234,15 @@ export class Game {
     }
     this.sim = this.campaign.sim
     this.sim.plan.refresh()
+    this.sim.life.refresh()
     this.establishing = this.campaign.opening
     this.nextSave = this.campaign.nextSave
     this.arm.reset()
     this.campaign = undefined
   }
   quality(q: number) {
+    this.detail = q
+    setCastQuality(q)
     this.city.setQuality(q)
     this.view.resize(q)
   }
@@ -190,11 +282,32 @@ export class Game {
     return this.sim.state.driving && !this.sim.transfer && !this.photo && this.keys.has('KeyB')
   }
   get inCabin() {
-    return this.driverView && this.sim.state.driving && !this.sim.transfer && !this.photo && !this.lookingBack
+    return (
+      this.driverView &&
+      !this.sim.life.family.active &&
+      this.sim.life.panel !== 'waybill' &&
+      this.sim.state.driving &&
+      !this.sim.transfer &&
+      !this.photo &&
+      !this.lookingBack
+    )
   }
   changeView() {
     const g = this.sim
-    if (!g.state.driving || g.transfer) return
+    if (g.transfer) return
+    if (!g.state.driving) {
+      g.firstPerson = !g.firstPerson
+      g.action.camera = null
+      this.eyes.reset()
+      this.arm.reset()
+      if (g.night.bout) {
+        const rival = g.night.bout.opponent
+        g.viewYaw = Math.atan2(g.hero.x - rival.x, g.hero.z - rival.z) + (g.firstPerson ? 0 : 1.07)
+        g.pitch = g.firstPerson ? 0.067 : 0.135
+        g.orbit = 0
+      } else if (!g.firstPerson) g.pitch = clamp(g.pitch, -0.89, 0.94)
+      return
+    }
     this.driverView = !this.driverView
     g.viewYaw = g.car.yaw
     g.pitch = 0.155
@@ -209,6 +322,9 @@ export class Game {
       this.priorView = undefined
     }
     this.photo = !this.photo
+    this.keys.clear()
+    if (this.photo) this.club.open(g)
+    else this.club.close()
     this.zoom = 1
     this.arm.reset()
     this.hudNode.hidden = this.photo
@@ -240,17 +356,61 @@ export class Game {
       result.record = recordEscape(this.sim.startStyle, result.seconds)
     this.hud.update(this.sim, this.view.camera, this.sim.pursuers, this.audio.station())
   }
+  private swimView() {
+    const g = this.sim,
+      cam = this.view.camera
+    const weight = g.life.aquatics.dive
+    if (!weight) return
+    if (weight === 1) return aquaticCamera(g, cam, this.hero)
+    const field = cam.fov,
+      near = cam.near
+    this.shoreEye.copy(cam.position)
+    this.shoreAim.copy(cam.quaternion)
+    aquaticCamera(g, cam, this.hero)
+    cam.position.lerp(this.shoreEye, 1 - weight)
+    cam.quaternion.slerp(this.shoreAim, 1 - weight)
+    cam.fov = field + weight * (cam.fov - field)
+    cam.near = near + weight * (cam.near - near)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+  }
   camera(dt: number) {
     const g = this.sim,
       s = g.state,
       act = g.action,
       cam = this.view.camera
+    cam.focus = 0
+    const lift = g.life.mountain.ride
+    if (lift) {
+      this.driver.hide()
+      this.eyes.reset()
+      this.arm.reset()
+      this.onFootView = false
+      this.hero.root.visible = false
+      this.cabins.ride(cam, lift.t, lift.ascending, lift.view, lift.look, lift.pitch)
+      return
+    }
+    if (this.photo) this.club.move(g, this.keys, dt)
+    this.onFootView =
+      !this.photo && this.establishing <= 0 && !g.life.holiday.active && !g.life.aquatics.boat && atEyeLevel(g)
+    if (this.onFootView) {
+      this.driver.hide()
+      this.hero.root.visible = false
+      if (g.life.aquatics.dive < 1) this.eyes.update(cam, g, this.hero.gait)
+      this.swimView()
+      return
+    }
+    this.eyes.reset()
     if (this.inCabin) {
       this.hero.root.visible = false
       this.driver.aim(cam, g, this.ride)
       return
     }
     this.driver.hide()
+    if (g.life.aquatics.dive === 1 && !this.photo) {
+      aquaticCamera(g, cam, this.hero)
+      return
+    }
     cam.near = 0.065
     const boarding = g.transfer && !g.transfer.approaching ? g.transfer : null
     const car = g.doorCar
@@ -273,22 +433,27 @@ export class Game {
       }
     }
     const aim = this.photo ? 0 : act.aim
-    const height = s.upstairs ? 5.1 : 0
+    const fighter = !this.photo && !boarding && !s.driving ? g.night.bout?.opponent : undefined
+    const span = fighter ? distance(position, fighter) : 0
+    const centre = fighter ? Math.min(0.5, 2.45 / Math.max(span, 0.001)) : 0
+    const height = s.upstairs ? 5.1 : groundY(position)
     const crossing = g.transfer?.detour && g.transfer.approaching && g.orbit <= 0
-    const shoulder = this.photo
-      ? 0
-      : (1 - drive) * (0.43 + 0.2 * aim - 0.34 * focus) * (crossing ? Math.cos(pitch) : 1)
+    const shoulder =
+      this.photo || fighter
+        ? 0
+        : (1 - drive) * (0.43 + 0.2 * aim - 0.34 * focus) * (crossing ? Math.cos(pitch) : 1)
     // At road speed keep the sight line above the roof. A photograph
     // orbits the body itself so a close view can still include the wheels.
     const pivot = this.photo ? body.height * 0.49 : body.heavy ? body.height + 0.65 : 2.02
     const onFoot = this.photo ? 1 + g.hero.lift : 1.51 + g.hero.lift - Math.min(1, g.hero.lift) * 0.38
     const anchor =
-      (1 - drive) * (onFoot - 0.64 * g.hero.down) +
+      (1 - drive) * (onFoot + boardRise(g.hero) - 0.64 * g.hero.down) +
       drive * pivot -
       0.07 * act.kick +
       (body.heavy ? 0.14 : -0.43) * focus
     const back =
       (3.41 +
+        (fighter ? 0.16 + Math.max(0, span - 1.6) * 0.52 : 0) +
         drive * (2.96 + boost + (body.d - 4.42) * 0.88 + (body.heavy ? 1.79 : 0)) -
         1.58 * aim -
         (body.heavy ? 0.15 : 0.65) * focus) *
@@ -296,12 +461,12 @@ export class Game {
     const eye = this.arm.resolve(
       g.space,
       {
-        x: position.x,
-        z: position.z,
-        y: anchor,
+        x: position.x + (fighter ? (fighter.x - position.x) * centre : 0),
+        z: position.z + (fighter ? (fighter.z - position.z) * centre : 0),
+        y: fighter ? 1.12 - 0.24 * (fighter.down + g.hero.down) : anchor + (this.photo ? this.club.lift : 0),
         floor: +s.upstairs,
         yaw,
-        pitch,
+        pitch: pitch - (this.photo ? 0 : drive * followRoad(position, yaw)),
         shoulder,
         back,
         vehicle: s.driving || boarding ? car : null,
@@ -309,14 +474,29 @@ export class Game {
       },
       dt
     )
+    clearSlope(position, height, eye)
     cam.position.set(eye.x, height + eye.y, eye.z)
     const roll = g.shake * Math.sin(g.time * 51) * 0.14 - g.steer * boost * 0.029
     cam.rotation.set(-eye.pitch + g.shake * Math.cos(g.time * 37) * 0.13 + act.recoil * 0.016, yaw, roll, 'YXZ')
-    cam.fov += (56 + boost * 13 + drive * 6 - aim * 15 - cam.fov) * (1 - Math.exp(-dt * 12.5))
+    if (g.life.aquatics.active) cam.fov = 56
+    cam.fov += (56 - (fighter ? 6 : 0) + boost * 13 + drive * 6 - aim * 15 - cam.fov) * (1 - Math.exp(-dt * 12.5))
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     act.camera = { x: cam.position.x, y: cam.position.y - height, z: cam.position.z }
-    this.hero.root.visible = back * eye.clearance > 0.67
+    const compressed = !boarding && !s.driving && !this.photo && !fighter
+    this.hero.root.visible = back * eye.clearance > (compressed ? 0.96 : 0.67)
+    if (compressed && !g.life.active) {
+      act.sight.shoulder(g, eye)
+      // When a wall shortens the boom inside Ilie's jacket, show the
+      // same hands and muzzle as the eye-level camera until he clears it.
+      if (!this.hero.root.visible && act.ready && (act.aiming || act.fighting || act.wrench))
+        this.onFootView = true
+    }
+    if (g.life.aquatics.active && !this.photo) return this.swimView()
+    if (this.photo) {
+      this.club.compose(g, cam, this.hero.root)
+      return
+    }
     // The first restoration lights eight storeys that are out of frame at
     // the switchboard. Cut back immediately on movement or a look input.
     const reveal = g.plan.reveal
@@ -344,6 +524,27 @@ export class Game {
         this.hero.root.visible = true
       }
     }
+    if (g.life.audience !== undefined) {
+      const { camera, target, fov } = circusShot(g.life.audience, cam.aspect)
+      cam.position.copy(camera)
+      cam.lookAt(target.x, target.y, target.z)
+      cam.fov = fov
+      cam.updateProjectionMatrix()
+      this.hero.root.visible = true
+    }
+    if (!this.photo && g.life.sunday.phase === 'pump' && !this.lookingBack && g.orbit <= 0) {
+      // Frame the active rollers and attendant together from the window.
+      cam.position.set(-672.54, 1.583, 358.715)
+      cam.lookAt(-674.23, 1.34, 357.26)
+      cam.fov = 45
+      cam.focus = 0
+      cam.updateProjectionMatrix()
+      cam.updateMatrixWorld()
+    }
+    if (!this.photo && (g.life.panel || g.life.shift || g.life.queue)) conversation(g, cam, this.hero.root)
+    if (!this.photo) activityCamera(g, cam, this.hero)
+    if (g.life.concert) concertShot(g.life.concert, cam, this.hero)
+    if (g.life.panel === 'concert' || g.life.panel === 'review') concertLobby(cam, this.hero)
     if (g.plan.cinema.watching) {
       screeningShot(g, cam)
       this.hero.root.visible = true
@@ -368,14 +569,28 @@ export class Game {
       s = g.state,
       t = g.transfer,
       a = g.action
-    const seated = s.driving && !t
+    const seated = s.driving && (!t || t.braking)
     const seat = seated ? 1 : (t?.seat ?? 0)
     // Animate the other character first so the grip can follow the actual
     // shoulder bones, including different builds and the taller truck cab.
     const pull = g.traffic?.takeover
     const nearby = g.availableCar
     const close = pull?.car ?? (nearby && nearby !== g.dacia && !nearby.reserved ? nearby : null)
-    const driver = g.traffic ? this.streets(g.time, g.player, g.traffic, g.cargo, close) : undefined
+    const coast = atSea(g.player)
+    const period = !!g.life.quick || coast || g.life.winter > 0.5
+    this.view.scene.userData.vehicles1989 = !!g.life.quick
+    const driver = g.traffic
+      ? this.streets(
+          g.time,
+          g.player,
+          g.traffic,
+          g.cargo,
+          close,
+          g.life.family.active || g.life.audience !== undefined,
+          period,
+          period && !coast
+        )
+      : undefined
     const car = g.doorCar
     const p =
       t && !t.approaching
@@ -384,26 +599,69 @@ export class Game {
           : t.pose(car)
         : seated
           ? behindWheel(car)
-          : { ...s.hero, y: 0.009 }
+          : { ...s.hero, y: 0.009 + boardRise(s.hero) }
     const sink = (1 - seat) * g.hero.sink + seat * car.sink
-    this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : 0) + p.y + g.hero.lift - sink, p.z)
-    this.hero.root.rotation.set(0, p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
+    this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : groundY(p)) + p.y + g.hero.lift - sink, p.z)
+    this.hero.root.rotation.set(seat * followRoad(p, p.yaw), p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
+    const aquatic = g.life.aquatics.active ? waterPosture(this.hero.root, g) : undefined
+    const fitting = g.life.panel === 'clothes'
     this.hero.animate(
-      g.time,
-      g.hero.active ? g.hero.speed : 0,
-      s.stage === 'free' && s.upstairs && g.speed < 0.08 && !a.aiming,
-      s.stage === 'load' && !seat,
+      g.time + (fitting ? g.life.panelTime : 0),
+      !fitting && g.hero.active ? g.hero.speed : 0,
+      s.stage === 'free' && s.upstairs && g.speed < 0.08 && !a.aiming && !a.wrench,
+      s.stage === 'load' && !seat && (!t || t.approaching) && !a.wrench && !a.signal,
       g.hero.reaction,
       {
         jump: a.hop,
         immersion: (1 - seat) * g.hero.immersion,
         punch: a.punch,
+        fighting: a.fighting,
+        ring: !!g.night.bout,
+        ringTarget: g.night.bout
+          ? {
+              gap: distance(g.hero, g.night.bout.opponent),
+              guard: g.night.bout.guard,
+              seed: [6, 5, 4][g.night.bout.round],
+            }
+          : undefined,
+        task: g.life.task ?? (g.life.queue && g.hero.speed < 0.25 ? 'queue' : undefined),
+        plate: !a.wrench && !a.signal && (g.life.plate >= 0 || (g.life.home.flat && g.pocket.book.packed)),
+        bag:
+          !a.wrench &&
+          !a.signal &&
+          (!!g.life.queue ||
+            (g.life.currentLot === 'line' &&
+              !g.life.home.flat &&
+              !g.life.holding &&
+              (g.pocket.count > 0 || g.pocket.book.empties > 0))),
+        taskPhase: g.life.phase,
+        audience: g.life.audience !== undefined,
+        clapping: (g.life.audience ?? 0) >= circus.duration - 3,
+        hardHat: !!g.life.shift,
+        wardrobe: aquatic ? 'vacanta' : g.life.wardrobe,
+        cargo: g.life.mountain.cargo,
+        ...aquatic,
+        combo: a.combo,
+        heavy: a.heavy,
+        guard: a.guard,
+        wrench: a.wrench,
+        signal: a.signal,
+        signalAim: a.holdAim,
+        signalReload: a.signalReload,
+        riposte: a.riposte,
+        dodge: a.dodge,
+        dodgeSide: -Math.sin(a.dodgeYaw - p.yaw),
+        dodgeForward: Math.cos(a.dodgeYaw - p.yaw),
+        landing: a.kick,
+        weapon: a.weapon,
+        recharge: a.reload / a.info.recharge,
         aim: a.aim,
         fire: a.recoil,
         down: g.hero.down,
         seat,
         side: t?.side ?? -1,
         vehicle: car.style,
+        steer: g.steer,
         takeover: pull,
         driver,
         doorPhase: t && !t.approaching ? t.t : undefined,
@@ -419,28 +677,47 @@ export class Game {
       const occupied = (selected && s.driving) || car === close
       model.root.visible = distance(car, g.player) < 165 && !s.upstairs
       if (!model.root.visible) return
-      model.root.position.set(car.x, -car.sink, car.z)
-      model.root.rotation.y = car.yaw
+      sitOnRoad(model.root, car, -car.sink)
       const door = car === g.doorCar ? (t ?? g.plan.cab.transfer) : null
       model.animate(
         g.time,
         car.longitudinal,
         selected ? g.steer : 0,
-        selected && g.braking && s.driving,
+        (selected && g.braking && s.driving) || (car === close && !!t?.braking),
         car.damage,
         occupied,
         door?.opening ?? 0
       )
-      model.cockpit(selected && this.inCabin, car.longitudinal, g.steer, g.time, g.motor.load)
+      const stage = selected && g.life.mountain.rally
+      model.cockpit(
+        selected && this.inCabin,
+        car.longitudinal,
+        g.steer,
+        g.time,
+        g.motor.load,
+        car === g.prizeCar && g.pocket.book.passbook === 4 ? g.life.family.portrait : undefined,
+        g.life.wardrobe === 'vacanta',
+        stage ? stage.seconds + stage.penalty : 0
+      )
     }
     drawCar(this.dacia, g.dacia)
     for (const model of this.saloons.values()) model.root.visible = false
-    g.traffic?.cars.forEach(({ actor: car }, index) => {
+    g.traffic?.roadVehicles.forEach((car, index) => {
       if ((!car.reserved && car !== close) || !car.active) return
-      let model = this.saloons.get(index)
+      // The awarded 1300 borrows a traffic slot. Keep its rack and
+      // registration on the family car when the slot goes back to work.
+      const key = car === g.prizeCar ? -1 : index
+      let model = this.saloons.get(key)
       if (!model) {
-        model = makeCar('dacia', car.style)
-        this.saloons.set(index, model)
+        model =
+          car === g.prizeCar
+            ? makePrizeCar()
+            : car.kind === 'van'
+              ? makePatrolVan()
+              : g.traffic!.patrolType(car)
+                ? makeCruiser(true)
+                : makeCar('dacia', car.style)
+        this.saloons.set(key, model)
         this.view.scene.add(model.root)
       }
       drawCar(model, car)
@@ -450,6 +727,17 @@ export class Game {
   playAudio(dt: number) {
     const g = this.sim,
       s = g.state
+    const metro = g.life.metro
+    if (metro) {
+      this.audio.update(dt, g.time + metro.time, metro.walk, false, false, 0, false, metro.peek, {
+        player: metro.person,
+        yaw: g.viewYaw,
+        indoors: true,
+        metro: metro.audio,
+        portable: g.life.broadcast,
+      })
+      return
+    }
     const cinema = g.plan.cinema
     if (cinema.audio !== undefined) {
       if (cinema.audio) this.audio.activity('tape', cinema.audio)
@@ -466,14 +754,6 @@ export class Game {
       this.audio.roadblock(wall.side)
       this.lastBlock = wall.started
     }
-    for (const ev of g.events) {
-      if (ev.type === 'beam' || ev.type === 'debris') continue
-      const d = distance(ev.at, g.player)
-      const right = forward(g.viewYaw - Math.PI / 2, 1)
-      const pan = ((ev.at.x - g.player.x) * right.x + (ev.at.z - g.player.z) * right.z) / Math.max(1, d)
-      if (ev.type === 'impact') this.audio.impact(ev.kind, ev.speed, pan, d, ev.broken)
-      else this.audio.action(ev.kind, pan, d)
-    }
     this.audio.update(
       dt,
       g.time,
@@ -485,6 +765,39 @@ export class Game {
       false,
       {
         player: g.player,
+        venue: g.night.active,
+        hacked: s.hacked,
+        places: soundPlaces,
+        feast: g.pocket.book.ignat,
+        flat: g.life.home.flat,
+        tv: g.life.home.power,
+        wireless: g.life.home.listening,
+        atWireless: g.life.panel === 'wireless',
+        tvSignal: g.life.home.signal,
+        tvHour: g.life.hour,
+        blackout: g.life.home.blackout,
+        portable: g.life.broadcast,
+        shift: g.life.shift,
+        concert: g.life.concert,
+        peco: g.life.sunday.sound,
+        family: g.life.family.sound,
+        keyReturned: g.pocket.book.hotelKey === 2,
+        waterSport: g.life.aquatics.audio,
+        mountain: {
+          rally: g.life.mountain.rally,
+          ride: g.life.mountain.ride,
+          grade: g.motor.grade,
+          gear: g.motor.gear,
+          game: g.life.mountain.game,
+        },
+        beach: !!g.life.holiday.match,
+        disc: g.life.holiday.disc,
+        dedication: g.life.holiday.dedication,
+        line: g.lineEnd > g.time ? g.dialogue : undefined,
+        counter: g.life.form?.text,
+        snow: g.life.winter > 0.53,
+        rain: rainfall(g),
+        speaker: g.life.form?.speaker ?? (g.lineEnd > g.time ? g.dialogue.split('|', 1)[0] : undefined),
         yaw: g.viewYaw,
         vehicle: s.style,
         load: g.motor.load,
@@ -493,27 +806,71 @@ export class Game {
         fires: this.city.fires,
         traffic: g.traffic?.engines,
         patrols: g.traffic?.dispatch.units,
+        siren: g.siren,
         searching: g.searching,
         pedestrians: g.space.actors,
         integrity: s.integrity,
-        indoors: s.upstairs || distance(g.player, sites.lift) < 9,
+        indoors: g.life.indoors || s.upstairs || distance(g.player, sites.lift) < 9,
         liberated: s.stage === 'free',
         stage: s.stage,
         airborne: g.action.airborne,
+        gait: footPhase(this.hero.gait),
         intro: this.establishing > 0,
-        dialogue: g.lineEnd > g.time || g.tuning >= 0 || (g.receipt?.until ?? 0) > g.time,
+        dialogue:
+          !!g.life.form?.speaker || g.lineEnd > g.time || g.tuning >= 0 || (g.receipt?.until ?? 0) > g.time,
         aircraft: g.air.active ? g.air : undefined,
       }
     )
   }
-  draw(dt: number) {
+  draw(dt: number, posed = false) {
     const g = this.sim,
       s = g.state
-    this.actors()
-    this.camera(dt)
+    const train = g.life.metro
+    if (train) {
+      this.station ??= undergroundView()
+      if (this.photo) this.club.move(g, this.keys, dt)
+      const scene = this.station.show(train, this.view.camera)
+      if (this.photo) this.club.compose(g, this.view.camera, this.hero.root)
+      else this.drawHud()
+      this.view.interior(scene, train.time, g.hero.hp, this.photo ? this.club.settings : undefined)
+      if (this.photo) this.club.capture(g, this.view.renderer.domElement)
+      this.arm.reset()
+      return
+    }
+    if (!posed) this.actors()
+    const family = g.life.family
+    if (family.active) {
+      this.onFootView = false
+      this.driver.hide()
+      this.eyes.reset()
+      if (!this.familyScene) {
+        this.familyScene = familyScene(this.view.scene, this.hudNode)
+        this.breath.add(this.familyScene.father, 89)
+      }
+      this.familyScene.show(g, this.view.camera, this.hero, this.ride)
+    } else {
+      this.familyScene?.hide()
+      this.camera(dt)
+    }
+    if (this.onFootView) this.hands ??= firstPersonHands(this.view.scene)
+    this.hands?.update(g, this.view.camera, this.onFootView, dt, this.hero.gait)
+    this.city.transit(this.view.camera, g.life.moving)
+    this.city.peco(g.life.sunday.litres)
+    if (g.life.moving?.kind === 'bus') this.hero.root.visible = false
     const live = ['gate', 'lift', 'desk'].includes(s.stage)
-    const dusk = live || g.driveMode !== 'Sunset' ? 1 : s.stage === 'hold' ? s.signal / holdDuration : 0
-    this.view.light(dusk)
+    const hour = family.active ? 16.15 : g.life.hour
+    const summer = Math.max(seaAir(g.player.x, g.player.z), 0.87 * passSummer(g.player.x, g.player.z))
+    const evening = twilight(hour, summer)
+    const dusk = family.active
+      ? 0
+      : live || g.driveMode !== 'Sunset'
+        ? 1
+        : s.stage === 'hold'
+          ? s.signal / holdDuration
+          : g.life.quick || g.life.home.flat
+            ? evening
+            : 0
+    this.view.light(dusk, family.active || g.life.quick || g.life.home.flat ? hour : 16.29, g.life.winter, summer)
     this.city.update(
       g.time,
       s.stage === 'free',
@@ -522,7 +879,9 @@ export class Game {
       this.view.camera,
       this.archive.done.has('press'),
       this.archive.done.has('anexa-zero'),
-      g.space.scenery.broken
+      g.space.scenery.broken,
+      g.life.hour,
+      g.life.audience
     )
     this.underground.update(
       g.time,
@@ -535,21 +894,45 @@ export class Game {
     this.queues.update(g)
     this.fares(g)
     this.pace(g)
+    this.roadTrials(g)
     this.checkpoints(g)
+    this.venues(g)
+    this.districts(g, dusk)
+    this.litoral(this.view.camera, g.time + g.life.holiday.time, dusk)
+    this.range.update(g, this.view.camera, this.detail)
+    this.cabins.update(g, this.view.camera, this.detail)
+    this.resort(g, this.view.camera, this.hero)
+    this.breath.update(g, this.view.camera, this.photo ? 0 : dt)
+    this.pigeons(g, this.view.camera)
     this.rumours(g)
     this.cinema(g)
     this.debris(g.space.scenery, g.time, this.view.camera)
     this.fx(g)
-    this.impacts(g, this.view.camera)
+    this.impacts(g, this.view.camera, this.onFootView ? this.hands?.emitter : undefined)
     const broadcast = this.transmission
     if (this.establishing > 0) document.getElementById('intro')!.classList.toggle('onAir', !!broadcast)
     this.hudNode.classList.toggle('cutaway', !!broadcast?.ending)
     if (!this.photo && this.establishing <= 0 && !broadcast) this.drawHud()
-    this.view.render(g, this.city.fires, this.climate(g), this.inCabin ? this.driver.rear : undefined, broadcast)
+    this.view.render(
+      g,
+      this.city.fires,
+      this.climate(g),
+      this.inCabin ? this.driver.rear : undefined,
+      broadcast,
+      this.photo
+        ? this.club.settings
+        : family.active
+          ? { exposure: 1, stock: family.stock, aperture: 14 }
+          : undefined,
+      this.onFootView && this.hands ? { body: this.hero.root, arms: this.hands.root } : undefined
+    )
+    if (this.photo) this.club.capture(g, this.view.renderer.domElement)
+    if (family.active) this.familyScene?.capture(family, this.view.renderer.domElement)
   }
   frame = (now: number) => {
     requestAnimationFrame(this.frame)
-    const dt = clamp((now - this.last) / 1000, 0, 0.14)
+    const elapsed = Math.max(0, (now - this.last) / 1000)
+    const dt = Math.min(elapsed, 0.14)
     this.last = now
     if (this.paused || this.hud.map) return
     const g = this.sim
@@ -561,6 +944,11 @@ export class Game {
       if (this.establishing <= 0) this.endIntro()
     }
     if (!this.photo) {
+      // Dialogue follows the score even below seven rendered frames per
+      // second. Street physics stays paused for the entire portrait.
+      if (g.life.family.active && elapsed > dt) g.life.family.tick(elapsed - dt)
+      if (g.life.holiday.disc && elapsed > dt) g.life.holiday.tick(this.keys, elapsed - dt)
+      const hadPanel = !!g.life.panel
       this.carry += dt
       while (this.carry >= tick) {
         const yaw = g.car.yaw
@@ -573,20 +961,43 @@ export class Game {
         }
         this.carry -= tick
       }
+      if (!hadPanel && g.life.panel) this.release()
+      if (!g.plan.panel && !g.life.metro) this.actors()
       this.playAudio(dt)
-      if (!g.testDrive && g.time > this.nextSave && this.establishing <= 0 && !g.transfer) {
+      if (this.establishing <= 0) achievements.update(g, dt, this.audio)
+      if ((!g.testDrive || g.life.quick) && g.time > this.nextSave && this.establishing <= 0 && !g.transfer) {
         g.save(g.state)
         this.nextSave = g.time + 3
       }
-      const failed = !storage.saved(this.saveKey) ? 'Story' : !storage.saved(archiveKey) ? 'Street records' : ''
+      const failed =
+        g.life.quick && !storage.saved(outingKey)
+          ? 'Outing'
+          : !storage.saved(this.saveKey)
+            ? 'Story'
+            : !storage.saved(archiveKey)
+              ? 'Street records'
+              : !storage.saved(pocketKey)
+                ? 'Wallet'
+                : ''
       if (failed && !this.warned && !g.plan.panel) {
         this.warned = true
         g.notice(failed + ' saved for this session only', 6)
       } else if (!failed) this.warned = false
     }
     if (g.plan.panel) this.drawHud()
-    else this.draw(dt)
+    else this.draw(dt, !this.photo)
     if (first) this.audio.ident()
+    // The plaza birds can take flight during the camera pass. Dispatch
+    // their wingbeats with the events from this same physics frame.
+    if (!this.photo)
+      for (const ev of g.events) {
+        if (ev.type === 'beam' || ev.type === 'debris') continue
+        const d = distance(ev.at, g.player)
+        const right = forward(g.viewYaw - Math.PI / 2, 1)
+        const pan = ((ev.at.x - g.player.x) * right.x + (ev.at.z - g.player.z) * right.z) / Math.max(1, d)
+        if (ev.type === 'impact') this.audio.impact(ev.kind, ev.speed, pan, d, ev.broken)
+        else this.audio.action(ev.kind, pan, d)
+      }
     g.events.length = 0
   }
 }

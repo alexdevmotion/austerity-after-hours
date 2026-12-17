@@ -22,7 +22,9 @@ import {
 } from './districts.ts'
 
 type Monitor =
-  { kind: 'press'; press: Press } | { kind: 'power'; board: Switchboard } | { kind: 'cache'; tape: Tape }
+  | { kind: 'press'; press: Press }
+  | { kind: 'power'; board: Switchboard }
+  | { kind: 'cache'; tape: Tape }
 type Ride = {
   id: StreetJob
   index: number
@@ -94,6 +96,8 @@ export class Plan {
   get restricted() {
     const g = this.g
     return (
+      !!g.night.active ||
+      !!g.life.sunday.phase ||
       g.state.upstairs ||
       g.raceIndex >= 0 ||
       ['escape', 'evade', 'hold', 'gate', 'desk'].includes(g.state.stage) ||
@@ -280,6 +284,7 @@ export class Plan {
     const reveal = id === 'power' && !this.archive.done.has('power')
     if (reveal) this.reveal = { start: g.time, yaw: g.viewYaw, pitch: g.pitch }
     const best = this.archive.score(id, n, run)
+    g.pocket.post(papers[id].name, { press: 55, power: 80, video: 110, taxi: n, rally: 175 }[id])
     this.result = {
       id,
       best,

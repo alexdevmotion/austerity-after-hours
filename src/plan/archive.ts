@@ -1,6 +1,6 @@
 import { jobs, tapes, type Job } from './districts.ts'
 import { angle, clamp, type Pose } from '../world.ts'
-import { fleetCount } from '../fleet.ts'
+import { vanStyle } from '../fleet.ts'
 import { perimeterLimit } from '../fringe.ts'
 
 export const archiveKey = 'after-hours:plan:v1'
@@ -30,8 +30,7 @@ export class Archive {
         if (this.done.has(id) && finite(n, 1e6)) this.best[id] = n
       }
       const run: Run | undefined = obj.ghost
-      if (!run || !this.best.rally || !Number.isInteger(run.style) || run.style < 0 || run.style > fleetCount)
-        return
+      if (!run || !this.best.rally || !Number.isInteger(run.style) || run.style < 0 || run.style > vanStyle) return
       const { samples, splits } = run
       if (
         !Array.isArray(samples) ||
@@ -49,7 +48,10 @@ export class Archive {
         Math.abs(splits[4] - this.best.rally) > 0.02
       )
         return
-      this.ghost = { style: run.style, samples, splits }
+      // Slot 29 was once reserved for the van. Save its identity rather
+      // than letting an expanded garage repaint an existing rally ghost.
+      const legacyVan = run.style === 29 && obj.serviceStyle === undefined
+      this.ghost = { style: legacyVan || run.style === obj.serviceStyle ? vanStyle : run.style, samples, splits }
     } catch {
       /* A damaged profile does not invalidate the campaign. */
     }
@@ -70,7 +72,9 @@ export class Archive {
     return (this.best.rally ?? Infinity) < 57
   }
   private persist() {
-    this.save?.(JSON.stringify({ done: [...this.done], best: this.best, ghost: this.ghost }))
+    this.save?.(
+      JSON.stringify({ done: [...this.done], best: this.best, ghost: this.ghost, serviceStyle: vanStyle })
+    )
   }
   discover(id: string) {
     if (!eligible.includes(id) || this.done.has(id)) return false

@@ -1,9 +1,22 @@
 import * as T from 'three'
 import { clamp, tau } from './fabrication.ts'
-import { Sport, W124, type Profile } from './profiles.ts'
+import { Sport, Turbo, W124, type Profile } from './profiles.ts'
+import { rallyInk } from './rally-dashboard.ts'
+import {
+  Aro10,
+  Dacia1100,
+  Dacia1310,
+  DaciaRally,
+  Estafette,
+  Maluch,
+  Moskvich,
+  Tourist,
+  Skoda,
+  vanStyle,
+} from '../../fleet.ts'
 
-type Dash = Pick<Profile, 'style'> &
-  Partial<Pick<Profile, 'taxi' | 'modern' | 'small' | 'vintage' | 'club' | 'pickup'>>
+export type Dash = Pick<Profile, 'style'> &
+  Partial<Pick<Profile, 'taxi' | 'modern' | 'small' | 'vintage' | 'club' | 'pickup' | 'fit'>>
 
 const lettering = [
   'DACIA   1300',
@@ -28,6 +41,15 @@ const lettering = [
   '500   E',
   'M   TECHNIK',
   '911   turbo',
+  'DACIA   1100',
+  'D 6   •   P.T.T.R.',
+  'A R O    10.4',
+  'P O L S K I   •   126p',
+  'WARTBURG    353 W',
+  'МОСКВИЧ   412',
+  'ŠKODA   120 L',
+  'DACIA   1310   TX',
+  '1310   •   A.C.R.',
 ]
 const illumination = [
   '#ffe9ae',
@@ -52,6 +74,15 @@ const illumination = [
   '#ffce88',
   '#ff8134',
   '#fff5db',
+  '#f6e8b3',
+  '#ffe89c',
+  '#c6e7ab',
+  '#efdbb4',
+  '#fbecaa',
+  '#b8e3cf',
+  '#dcefbe',
+  '#d5efbe',
+  '#ffdf91',
 ]
 const tile = {
   speed: [0, 0, 320, 320],
@@ -64,24 +95,33 @@ const tile = {
   hazard: [960, 0, 64, 64],
   mot: [960, 64, 64, 64],
   heater: [450, 422, 496, 90],
+  notes: [0, 320, 352, 192],
+  watch: [354, 320, 192, 192],
+  relays: [549, 320, 355, 78],
+  club: [548, 415, 476, 97],
 } as const
 
 const competitionScales = [200, 200, 240, 260, 260, 300]
-export const tachScale = (p: Dash) => (p.style >= Sport && p.style !== W124 ? 8000 : 7000)
+const competition = (p: Dash) => (p.style >= Sport && p.style <= Turbo) || p.style === DaciaRally
+export const tachScale = (p: Dash) => (competition(p) && p.style !== W124 ? 8000 : 7000)
 export const dialScale = (p: Dash) =>
-  p.style >= Sport
-    ? competitionScales[p.style - Sport]
-    : p.style === 11 || p.style === 12
-      ? 120
-      : p.style === 13
-        ? 200
-        : p.taxi
-          ? 220
-          : p.modern
-            ? 180
-            : p.small
-              ? 140
-              : 160
+  p.style === DaciaRally
+    ? 180
+    : competition(p)
+      ? competitionScales[p.style - Sport]
+      : p.style === 11 || p.style === 12 || p.style === Maluch || p.style === Estafette
+        ? 120
+        : p.style === Aro10 || p.style === Tourist
+          ? 140
+          : p.style === 13
+            ? 200
+            : p.taxi
+              ? 220
+              : p.modern
+                ? 180
+                : p.small
+                  ? 140
+                  : 160
 export const dialAngle = (fraction: number) => Math.PI * (1.22 - 1.44 * clamp(fraction))
 
 /** One atlas of printed parts per dashboard. Only the two sprung needles move. */
@@ -91,7 +131,7 @@ function print(p: Dash) {
   sheet.width = 1024
   sheet.height = 512
   const pen = sheet.getContext('2d')!
-  const ink = illumination[p.style],
+  const ink = p.style === vanStyle ? '#d5ebbf' : illumination[p.style],
     ember = p.club ? '#f84d20' : '#ff6238'
   function fill(color: string, x: number, y: number, w: number, h: number) {
     pen.fillStyle = color
@@ -134,15 +174,19 @@ function print(p: Dash) {
     const shade = pen.createRadialGradient(0, -90, 0, 0, -12, 158)
     shade.addColorStop(
       0,
-      p.style === 12
-        ? '#43473b'
-        : p.style === 14
-          ? '#41423e'
-          : p.vintage
-            ? '#454137'
-            : p.club
-              ? '#493324'
-              : '#303e44'
+      p.style === Tourist || p.style === Moskvich
+        ? '#344a40'
+        : p.style === Dacia1100 || p.style === Maluch
+          ? '#4a4236'
+          : p.style === 12
+            ? '#43473b'
+            : p.style === 14
+              ? '#41423e'
+              : p.vintage
+                ? '#454137'
+                : p.club
+                  ? '#493324'
+                  : '#303e44'
     )
     shade.addColorStop(0.9, p.vintage ? '#191915' : '#15191c')
     shade.addColorStop(1, '#080a0b')
@@ -170,7 +214,7 @@ function print(p: Dash) {
       for (let i = 0; i < 4; i++) fill(['#a04534', '#ffbd5c', '#6c8c69', '#486979'][i], -90 + i * 48, -10, 32, 20)
     } else {
       const dash = id === 0 ? dialScale(p) / 20 : tachScale(p) / 1000
-      const limit = p.style >= Sport ? (p.style === W124 ? 6 : 6.75) / dash : 5.5 / 7
+      const limit = competition(p) ? (p.style === W124 ? 6 : 6.75) / dash : 5.5 / 7
       arc(146, 0, 1, ink, p.club ? 6 : 2)
       if (id === 1) arc(142, limit, 1, ember, 15)
       for (let i = 0; i <= dash * 4; i++) {
@@ -187,28 +231,35 @@ function print(p: Dash) {
       }
       text(id === 0 ? 'km/h' : 'x1000', 0, -34, 19)
       if (id === 0) {
+        pen.save()
+        if (p.style === DaciaRally) pen.scale(0.82, 1)
         fill('#070805', -61, 34, 122, 33)
         const digits =
-          p.style >= Sport
-            ? ['221289', '010589', '050500', '000002', '201989', '009309'][p.style - Sport]
-            : p.style === 11
-              ? '005001'
-              : p.style === 12
-                ? '060101'
-                : p.style === 13
-                  ? '481960'
-                  : p.style === 14
-                    ? '124824'
-                    : p.vintage
-                      ? '874261'
-                      : p.taxi
-                        ? '605184'
-                        : '148750'
+          p.style >= Dacia1100 && p.style !== vanStyle
+            ? ['200868', '000642', '001104', '126650', '099287', '150041', '117420', '018588', '002389'][
+                p.style - Dacia1100
+              ]
+            : competition(p)
+              ? ['221289', '010589', '050500', '000002', '201989', '009309'][p.style - Sport]
+              : p.style === 11
+                ? '005001'
+                : p.style === 12
+                  ? '060101'
+                  : p.style === 13
+                    ? '481960'
+                    : p.style === 14
+                      ? '124824'
+                      : p.vintage
+                        ? '874261'
+                        : p.taxi
+                          ? '605184'
+                          : '148750'
         for (let i = 0; i < 6; i++) {
           const x = -50 + i * 20
           fill(i === 5 ? '#cebb94' : '#323331', x - 9, 36, 18, 29)
           text(digits[i], x, 52, 22, i === 5 ? '#25261f' : '#e9dfbc', 'monospace')
         }
+        pen.restore()
         text('km', 0, 85, 15)
       } else {
         text('rpm', 0, 46, 22)
@@ -241,29 +292,48 @@ function print(p: Dash) {
     line('#d4c194', Math.cos(a) * 21, Math.sin(a) * 21, Math.cos(a) * 26, Math.sin(a) * 26, 2)
   }
   text('I T P', 0, -9, 10, '#e1ddc2')
-  text(String(92 + (p.style % 4)), 0, 6, 20, '#ebdfb6')
+  text(p.style === Dacia1310 ? '89' : String(92 + (p.style % 4)), 0, 6, 20, '#ebdfb6')
   pen.restore()
   fill('#231f1c', 0, 320, 450, 72)
   text(
-    lettering[p.style],
+    p.style === vanStyle ? 'MINISTERUL     •     07 / 19' : lettering[p.style],
     224,
     359,
-    p.club ? 49 : 43,
+    p.style === vanStyle ? 29 : p.style >= Dacia1100 ? 34 : p.club ? 49 : 43,
     '#e1d6b7',
     p.vintage ? 'serif' : 'Arial, sans-serif',
     p.club ? 'italic bold' : 'bold'
   )
   fill('#151917', 0, 392, 450, 120)
-  if (p.modern || p.small || p.pickup) {
+  if (p.style === vanStyle) {
+    fill('#132120', 12, 400, 426, 102)
+    text('DISPECERAT', 137, 439, 40, ink, 'monospace')
+    text('BUCUREȘTI', 137, 478, 25, ink, 'monospace')
+    text('07', 363, 451, 82, '#ffc978', 'monospace')
+    for (let i = 0; i < 7; i++) fill(i < 5 ? ink : '#30433b', 266 + i * 6, 482 - i * 8, 4, 9 + i * 8)
+  } else if ((p.modern || p.small || p.pickup) && p.style < Dacia1100) {
     fill('#162822', 15, 402, 420, 100)
     text('FM   98.3', 178, 458, 68, ink, 'monospace')
     text('STEREO', 369, 436, 21)
     for (let i = 0; i < 7; i++) fill(ink, 323 + i * 14, 483 - (i % 4) * 6, 7, 5 + (i % 4) * 6)
   } else {
-    text('RADIO     BUCUREȘTI', 224, 412, 21)
+    text(
+      p.style === Dacia1310
+        ? 'RADIO VACANȚA   •   MAMAIA'
+        : p.style === Tourist
+          ? 'STERN     •     RADIO'
+          : p.style === Skoda
+            ? 'TESLA     •     BRATISLAVA'
+            : p.style === Estafette
+              ? 'RADIO     •     P.T.T.R.'
+              : 'RADIO     BUCUREȘTI',
+      224,
+      412,
+      21
+    )
     for (let j = 0; j <= 60; j++) fill(ink, 16 + j * 6.92, 434, j % 5 === 0 ? 4 : 2, j % 5 === 0 ? 28 : 12)
     for (let i = 0; i <= 10; i++) text(String(88 + 2 * i), 20 + 41 * i, 482, 20)
-    fill('#ee5b34', 213, 400, 5, 106)
+    fill('#ee5b34', p.style === Dacia1310 ? 266 : 213, 400, 5, 106)
   }
   fill('#170f0b', 450, 320, 260, 90)
   text('2.49', 548, 370, 71, '#ff912a', 'monospace')
@@ -285,9 +355,42 @@ function print(p: Dash) {
     19: ['CABINET 2', 'ACCES SPECIAL', '#77272a'],
     20: ['TRANZIȚIA', 'CAPITAL 200 LEI', '#1b395c'],
     21: ['TREIERAT', 'C.A.P. COTROCENI', '#6c4a24'],
+    [Dacia1100]: ['SERIA 001', 'COLIBAȘI • 1968', '#264d43'],
+    [Estafette]: ['AVIZ POȘTAL', 'DESTINATAR LIPSĂ', '#29435e'],
+    [Aro10]: ['PE TEREN', 'MUSCEL • 4 × 4', '#7b3b22'],
+    [Maluch]: ['KRAKÓW', 'DOAR BAGAJ MIC', '#95321b'],
+    [Tourist]: ['MAMAIA 87', 'BILET DE ODIHNĂ', '#1a586b'],
+    [Moskvich]: ['PENTRU EXPORT', 'BENZINĂ  •  90', '#842e23'],
+    [Skoda]: ['TURIST', 'PRAHA — BRAȘOV', '#383e73'],
   }
   const card = cards[p.style]
-  if (card) {
+  if (p.style === Dacia1310) {
+    const paper = '#fff0bd'
+    fill(paper, 710, 320, 314, 102)
+    fill('#e5b35d', 717, 328, 85, 86)
+    pen.fillStyle = '#d4482a'
+    pen.beginPath()
+    pen.arc(781, 350, 16, 0, tau)
+    pen.fill()
+    fill('#165570', 717, 374, 85, 40)
+    fill('#48a5a9', 717, 392, 85, 6)
+    fill('#48a5a9', 717, 401, 85, 2)
+    pen.fillStyle = paper
+    pen.beginPath()
+    pen.moveTo(751, 332)
+    pen.lineTo(751, 379)
+    pen.lineTo(728, 379)
+    pen.fill()
+    pen.beginPath()
+    pen.moveTo(755, 340)
+    pen.lineTo(755, 379)
+    pen.lineTo(779, 379)
+    pen.fill()
+    line(paper, 729, 384, 778, 384, 5)
+    text('COSTINEȘTI', 910, 355, 33, '#164765')
+    text('B.T.T. • 1989', 909, 391, 22, '#ad3a20', 'monospace')
+    line('#d28446', 814, 376, 1006, 376)
+  } else if (card) {
     const [title, subtitle, c] = card
     fill('#e0d2ae', 710, 320, 314, 102)
     fill(c, 717, 327, 300, 51)
@@ -300,6 +403,7 @@ function print(p: Dash) {
   line('#ffe1b5', 970, 50, 1014, 50, 5)
   for (let i = 0; i < 26; i++) fill(i < 13 ? '#5788a8' : '#c34527', 466 + 18 * i, 448, 11, 14)
   text('0       1       2       3       4', 697, 485, 26, '#d7c6a9')
+  if (p.style === DaciaRally) rallyInk(pen)
   const map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4

@@ -6,7 +6,7 @@ import { Switchboard } from '../src/plan/boards.ts'
 import { paceAt, rallySplits } from '../src/plan/pace.ts'
 import { copies, jobs, officeWalls, offices, rally, rendezvous, stops, tapes } from '../src/plan/districts.ts'
 import { angle, distance, local } from '../src/world.ts'
-import { garageOrder } from '../src/fleet.ts'
+import { garageOrder, vanStyle } from '../src/fleet.ts'
 import { doorPoint } from '../src/motor.ts'
 import { windows } from '../src/paperwork.ts'
 
@@ -392,7 +392,7 @@ test('Records compare time and fares in opposite directions and keep the first f
   assert(!archive.score('press', 62))
   assert(archive.score('press', 19.66))
   assert(archive.complete && !archive.radio)
-  assert(!g.order(-2) && !g.order(22))
+  assert(!g.order(-2) && !g.order(vanStyle))
   g.heat(1)
   assert(!g.order(14))
   g.heat(0)

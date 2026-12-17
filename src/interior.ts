@@ -1,3 +1,4 @@
+import { atlasInk } from './render/ink.ts'
 import * as T from 'three'
 import { Batch } from './city/batch'
 import { random } from './city/atlas'
@@ -6,7 +7,7 @@ function flooring(parent: T.Group, upstairs: boolean) {
   const c = document.createElement('canvas')
   c.width = 1024
   c.height = 1536
-  const p = c.getContext('2d')!,
+  const p = atlasInk(c),
     rng = random(211)
   p.fillStyle = '#241c2a'
   p.fillRect(0, 0, c.width, c.height)

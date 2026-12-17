@@ -1,5 +1,9 @@
+import { groundY, sitOnRoad, followRoad } from './render/carpati/grade.ts'
+import { atSea } from './litoral.ts'
 import * as T from 'three'
 import { makeCar, makePerson } from './models.ts'
+import type { Outfit } from './models/people.ts'
+import { Aro10, Estafette } from './fleet.ts'
 import { behindWheel } from './motor.ts'
 import { makeCruiser, makeStreetCars } from './models/vehicles.ts'
 import { cargo as cargoSpecs, type Actor, type Cargo } from './physics.ts'
@@ -8,7 +12,7 @@ import { distance, type Point } from './world.ts'
 import { Batch, surface, type Vec } from './city/batch.ts'
 import { makeWeatheredMaterial } from './city/surfaces.ts'
 
-function cargoMesh(kind: Cargo, scene: T.Scene) {
+function cargoMesh(kind: Cargo, scene: T.Group) {
   const g = new Batch()
   const b = g.box.bind(g)
   const steel = 0x5d5a50
@@ -179,9 +183,34 @@ function diversionPanel(body: T.Group) {
 }
 
 /** Rendering stays outside the fixed physics step, including skeletal animation. */
-export function createStreets(scene: T.Scene, initial: Traffic) {
+export function createStreets(world: T.Scene, initial: Traffic) {
+  const scene = new T.Group()
+  scene.name = 'Street traffic'
+  world.add(scene)
   const cars = makeStreetCars(initial.cars)
   const walkers = Array.from({ length: WALKERS }, (_, i) => makePerson('citizen', i + 10))
+  // Keep the original cast downtown. Dress a subset of the pool on
+  // first sight in a capital district, then reuse it across all four.
+  const outfits: (Outfit | undefined)[] = [
+    'neighbour',
+    'shopper',
+    undefined,
+    'factory',
+    undefined,
+    'shopper',
+    'neighbour',
+    undefined,
+    'farmer',
+    undefined,
+    'factory',
+    'neighbour',
+    undefined,
+    'postman',
+    'shopper',
+    undefined,
+  ]
+  const residents = new Map<number, ReturnType<typeof makePerson>>()
+  const holidayWear = new WeakMap<Actor, boolean>()
   const drivers = new Map<number, ReturnType<typeof makePerson>>()
   const trams = [makeCar('tram'), makeCar('tram', 1)]
   const officers = Array.from({ length: OFFICERS }, (_, i) => makePerson('inspector', i))
@@ -202,12 +231,26 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
   function place(model: { root: T.Object3D }, a: Actor, p: Point, range: number) {
     const show = (model.root.visible = a.active && distance(a, p) < range)
     if (show) {
-      model.root.position.set(a.x, a.lift - a.sink, a.z)
-      model.root.rotation.set(0, a.yaw, a.fall?.roll ?? 0, 'YXZ')
+      if (a.motor) sitOnRoad(model.root, a, a.lift - a.sink, a.fall?.roll)
+      else {
+        model.root.position.set(a.x, groundY(a) + a.lift - a.sink, a.z)
+        model.root.rotation.set(0, a.yaw, a.fall?.roll ?? 0, 'YXZ')
+      }
     }
     return show
   }
-  return (time: number, player: Point, traffic: Traffic, cargo: Actor[], close: Actor | null) => {
+  return (
+    time: number,
+    player: Point,
+    traffic: Traffic,
+    cargo: Actor[],
+    close: Actor | null,
+    hidden = false,
+    period = false,
+    winter = period
+  ) => {
+    scene.visible = !hidden
+    if (hidden) return
     for (const batch of Object.values(groups)) batch.count = 0
     for (const a of cargo) {
       if (!a.active || distance(a, player) > 95) continue
@@ -221,6 +264,7 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
         dummy.rotation.set(0, a.yaw, a.reaction * Math.sin(13 * time) * 0.27, 'YXZ')
         dummy.position.set(a.x, a.reaction * 0.097 - a.immersion * a.height * 0.62, a.z)
       }
+      dummy.position.y += groundY(a)
       dummy.updateMatrix()
       mesh.setMatrixAt(mesh.count++, dummy.matrix)
     }
@@ -228,36 +272,72 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
     let driver: T.Group | undefined
     function walk(
       person: ReturnType<typeof makePerson>,
-      { actor: a, dancing, phase }: Traffic['walkers'][number]
+      { actor: a, dancing, phase, period }: Traffic['walkers'][number]
     ) {
       if (place(person, a, player, 95))
         person.animate(time + phase, a.speed, dancing, false, a.reaction, {
           down: a.down,
+          punch: a.punch,
+          fighting: a.kind === 'inspector' && distance(a, player) < 4.5 && traffic.dispatch.units.includes(a),
+          forward: a.longitudinal,
+          strafe: Math.cos(a.yaw) * a.velocity.x - Math.sin(a.yaw) * a.velocity.y,
           immersion: a.immersion,
+          task: period && a.speed < 0.15 && !a.stunned && distance(a, player) < 1.65 ? 'greet' : undefined,
         })
     }
-    traffic.walkers.forEach((p, i) => walk(walkers[i], p))
+    traffic.walkers.forEach((p, i) => {
+      // A single pedestrian can now walk all the way across a causeway.
+      // Keep the clothes in which we first saw them until out of shot.
+      const visible = p.period && p.actor.active && distance(p.actor, player) < 95
+      const beach = holidayWear.get(p.actor) ?? atSea(p.actor)
+      if (visible) holidayWear.set(p.actor, beach)
+      else holidayWear.delete(p.actor)
+      const outfit = beach ? 'turist' : outfits[i % outfits.length]
+      const key = beach ? WALKERS + i : i
+      const unused = residents.get(beach ? i : WALKERS + i)
+      if (unused) unused.root.visible = false
+      let resident = residents.get(key)
+      if (visible && outfit) {
+        if (!resident) {
+          resident = makePerson('citizen', beach ? i % 8 : i + 10, outfit)
+          residents.set(key, resident)
+          scene.add(resident.root)
+        }
+        walkers[i].root.visible = false
+        walk(resident, p)
+      } else {
+        if (resident) resident.root.visible = false
+        walk(walkers[i], p)
+      }
+    })
     for (const person of drivers.values()) person.root.visible = false
     traffic.cars.forEach(({ actor: car, steer, braking }, i) => {
       if (car.reserved || car === close) cars[i].root.visible = false
       else if (place(cars[i], car, player, 153))
         cars[i].animate(time, car.longitudinal, steer, braking, car.damage, true)
+    })
+    traffic.roadVehicles.forEach((car, i) => {
       const onFoot = traffic.drivers.get(car)
       if (car !== close && !onFoot?.actor.active) return
       let person = drivers.get(i)
       if (!person) {
-        person = makePerson('citizen', car.style + WALKERS)
+        const outfit = car.style === Estafette ? 'postman' : car.style === Aro10 ? 'farmer' : undefined
+        person = traffic.patrolType(car)
+          ? makePerson('inspector', i % OFFICERS)
+          : makePerson('citizen', car.style + WALKERS, outfit)
         drivers.set(i, person)
         scene.add(person.root)
       }
+      person.uniform?.(period, winter)
       if (car === close) {
         const p = traffic.takeover?.driver() ?? behindWheel(car)
         driver = person.root
         person.root.visible = true
-        person.root.position.set(p.x, p.y - p.seat * car.sink, p.z)
-        person.root.rotation.set(0, p.yaw, 0, 'YXZ')
+        person.root.position.set(p.x, groundY(p) + p.y - p.seat * car.sink, p.z)
+        person.root.rotation.set(p.seat * followRoad(p, p.yaw), p.yaw, 0, 'YXZ')
         person.animate(time + car.style * 0.78, 0, false, false, p.reaction, {
           seat: p.seat,
+          side: traffic.takeover?.side,
           vehicle: car.style,
           takeover: traffic.takeover,
         })
@@ -269,28 +349,35 @@ export function createStreets(scene: T.Scene, initial: Traffic) {
     traffic.patrols.forEach((a, i) => {
       if (a.kind === 'car') {
         const m = patrol[i - OFFICERS - VANS]
-        if (place(m, a, player, 155)) {
-          m.beacon(a.hp > 0 && traffic.dispatch.units.includes(a))
+        if (a.reserved || a === close) m.root.visible = false
+        else if (place(m, a, player, 155)) {
+          m.beacon(a.hp > 0 && (traffic.dispatch.units.includes(a) || (traffic.stationed && a === traffic.watch)))
           m.panel?.(time, !!traffic.dispatch.intercept && a.hp > 0)
           m.animate(time, a.longitudinal, a.body.getAngularVelocity(), a.speed < 3, a.damage, true)
         }
       } else if (a.motor) {
         const m = vans[i - OFFICERS]
-        if (place(m, a, player, 155))
+        if (a.reserved || a === close) m.root.visible = false
+        else if (place(m, a, player, 155))
           m.animate(
             time,
             a.longitudinal,
             a.body.getAngularVelocity(),
             a.speed < 3,
             a.damage,
-            a.hp > 0 && traffic.dispatch.units.includes(a)
+            a.hp > 0 && (traffic.dispatch.units.includes(a) || a === traffic.stagedVan)
           )
-      } else if (place(officers[i], a, player, 97))
+      } else if (place(officers[i], a, player, 97)) {
+        officers[i].uniform?.(period, winter)
         officers[i].animate(time + i, a.speed, false, false, a.reaction, {
           down: a.down,
           punch: a.punch,
+          fighting: a.kind === 'inspector' && distance(a, player) < 4.5 && traffic.dispatch.units.includes(a),
+          forward: a.longitudinal,
+          strafe: Math.cos(a.yaw) * a.velocity.x - Math.sin(a.yaw) * a.velocity.y,
           immersion: a.immersion,
         })
+      }
     })
     return driver
   }

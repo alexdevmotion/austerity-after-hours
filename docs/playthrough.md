@@ -10,6 +10,29 @@ The script starts a fresh game with the exported geometry, AFI Park 1 interior, 
 
 The run checks each story checkpoint in order. It enters and leaves the Dacia twice, escapes the pursuit, tunes all three frequencies, shelters behind TVR through the broadcast, returns under five stars, opens the gate on foot, restores power on the first floor and walks back outside. The normal detention and recovery mechanics remain active. The script prints stage, location, health, vehicle integrity, peak pursuer count and detentions. It then reloads each checkpoint in a fresh physics world, compares the full save and checks for overlaps and unexpected movement.
 
+## București ’89
+
+The same export drives the household, transit, combat and police checks.
+
+```sh
+for run in household sunday metrou night night-drive patrol capital-traffic litoral resort-traffic carpati mountain-traffic shot-geometry
+do
+  node --experimental-transform-types "scripts/city/$run.mjs" /tmp/after-hours-solids.json || exit 1
+done
+```
+
+- **household** follows the milk queue through the flat, the television outage, music and shortwave on the Gloria, both factory jobs, the shops, a concert, Ignat, the circus and the family trip. Use `book` as a final argument to start the shorter passbook replay. Use `glass` to leave a bag in line, exchange six empties for a loaf, return to the same queue and collect all twelve carriers on foot and by bus. The final cash receipt is checked against the fares and the remaining glass.
+- **litoral** completes the seaside stay, water races, dance, volleyball, three chess problems and the drive back to Satul Nou.
+- **carpati** drives the pass, takes the cable car both ways, finds the hikers, calls in the rescue and brings a postcard back to Scara B. **resort-traffic** and **mountain-traffic** check the two summer road networks.
+- **shot-geometry** verifies the on-foot line of fire over the bonnet of the car outside AFI.
+- **sunday** takes the two deliveries from the filling station, checks both number plates and accounts for fuel and damage.
+- **metrou** boards trains, changes direction, returns four lost items and checks the balance after fares and rewards.
+- **night** tests how the three boxers respond to an idle player, repeated quick strikes or repeated heavy blows. It also checks a timed guard and counter strategy and all three waves of the sound wall in both camera modes.
+- **night-drive** covers the outer circuit and the Ministry van escape. **patrol** takes both kinds of occupied police vehicles from rest and on the move.
+- **capital-traffic** exercises the outer districts with live traffic and pedestrians.
+
+These are fixed-step simulation checks. The [game gallery](progress/bucuresti-89/) and [build notes](verification.md) describe what was also checked in the browser.
+
 ## Take a car at the AFI lights
 
 ```sh

@@ -46,8 +46,8 @@ export const beats: Record<Stage, Beat> = {
     line: 'Mara|Au sigilat Casa! Ilie, ia serverul de sub scară. Fără el pierdem tot.',
   },
   load: {
-    title: 'Load the Dacia',
-    hint: 'Bring the server to the yellow Dacia.',
+    title: 'Load the server',
+    hint: 'Take the yellow Dacia or grab another vehicle with F.',
     verb: 'Load server & drive',
     line: 'Ilie Bolojan-Agatinei|La naiba, iar o luăm de la capăt.',
     heat: 1,

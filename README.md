@@ -1,14 +1,54 @@
 # Austerity — After Hours
 
-[**Play in your browser**](https://austerity-after-hours.vercel.app) · [Download the standalone game](https://github.com/alexdevmotion/austerity-after-hours/raw/refs/heads/main/play/Austerity.html) · [Canal 0 gameplay reel with ending spoilers](docs/progress/blackout/Canal-Zero.mp4) · [Screenshots and audio](docs/progress/blackout/) · [Play checks](docs/verification.md)
+[**Play the standalone edition**](play/Austerity.html) · [Watch 36 seconds of București ’89 with sound](docs/progress/bucuresti-89/Bucuresti-89.mp4) · [Game gallery](docs/progress/bucuresti-89/) · [Controls](#controls) · [Checks](docs/verification.md)
 
-![Ilie on the boulevard in front of AFI Park 1](docs/progress/blackout/57-cotroceni.png)
+![A December queue on the pavement outside Alimentara](docs/progress/bucuresti-89/milk.webp)
+
+## București ’89
+
+You have **75 lei**, a family ration card and a bag of empty bottles. Start with **București ’89 → Alimentara**. Press **E** to join the line. Press it again to leave your empty bottles, run down to the fruit stand and get back before Doina calls your number. If you have bread, milk and an orange left over, look for Tanti Mioara.
+
+For another way to get bread, collect the blue carriers between the shop doors and beside the stools. Nina takes six empties for a loaf at the **Sticle și borcane** window to the left of the exit. She also pays a leu per pair.
+
+Ilie has a wool overcoat, a knitted scarf and a flat cap for the cold. The original courier jacket is in **I → Dulapul meu**.
+
+Six starting points lead into the same open city. You can take a bus for one leu, follow a lead on foot, ride Magistrala II or get behind the wheel of a Dacia. **I** opens your bag and ledger. **B** opens the bus map. **K** shows the 48 achievements.
+
+| Start | A lead to follow |
+| --- | --- |
+| Alimentara | Look for Scara B next to the fruit counter. Cook at No. 16, call home on the rotary phone and try to catch the Telejurnal before the lights go out. The Gloria radio still works on batteries. |
+| Uzina 23 August | Clock in at Uzina 23 August. Pass or return parts at the inspection bench, then try the mechanical press. The PECO attendant has a Sunday delivery for a driver with the right number plate. |
+| La Universitate | Find the kiosk opposite the Intercontinental. Match the dates on four newspapers, order an amandină or go into Tehnometal to buy a tool. |
+| Ignat în sat | Meet Veta and the neighbours in Satul Nou. You can feed the pig and leave it in the pen, or explicitly choose the traditional Ignat sacrifice and share the meal. The scene cuts away for the slaughter. |
+| Costinești | Ask Nadia for the summer pass. Play volleyball, take a boat out, find the key to room 208 and dance at Disco Ring. |
+| Transfăgărășan | Start a rally in the club Dacia, work the hydroelectric model or ride the cable car to find the missing hikers. |
+
+The non-linear outings share purchases, earnings, keepsakes and progress with the original satirical campaign. Ending an outing restores your story. **New story** resets that campaign, while the household ledger and achievement collection belong to this browser profile. Choices such as Ignat persist. Real sites, memories of the 1980s and encounters from different decades share a fictional map.
+
+On your next visit, open **București ’89 → Continue outing** to pick up where you left off. This remembers a place in line, the parts you inspected and the fuel in a delivery car. Choosing a new starting point replaces the outing checkpoint.
+
+[Coast, mountains and photography](docs/holiday.md) · [Household guide and historical sources](docs/life.md) · [Districts and landmarks](docs/expansion.md) · [The metro](docs/metro.md) · [Radio Plan and the cast](docs/audio.md) · [Artwork](docs/bucuresti-art.md)
+
+## After dark
+
+Choose one of four events from the title, or press **M** then **N** in the street to pin a venue. **E** begins at the venue. **F** also starts Motorcade by taking its van. **X** abandons an event. Quick starts offer a timed **Enter** retry after a result.
+
+| Event | Goal | Win |
+| --- | --- | ---: |
+| The night shift | Box Doru, Vera and Anton at Luna Park. Break a high guard with **V**, then use a quick combo against a braced opponent. | 125 lei |
+| Motorcade | Take the Ministry van at Uzinele Roșii, break contact and keep the vehicle. | 180 lei |
+| Sound check | Light 15 floating speakers at Portul Liber with Pulse, Scatter and Arc. | 72 lei |
+| Outer circuit | Drive the 4.73 km ring from Băneasa through all 32 timing gates. | 210 lei |
+
+| The ring at Luna Park | Approaching the driver’s door |
+| --- | --- |
+| ![First-person boxing](docs/progress/bucuresti-89/box.webp) | ![Ministry van takeover](docs/progress/bucuresti-89/van.webp) |
 
 ## First night in Bucharest
 
 The Ministry of National De-Acceleration has sealed Builders House on the first floor of AFI Park 1, next to AFI Cotroceni. As Ilie Bolojan-Agatinei, you have a battered Dacia 1300, one surviving community server and a narrow window before President George Georgescu's national address.
 
-Choose **New game**. Watch Canal 0 cut from the Ministry’s decree to the occupied tower, or skip with a key or click. Click the street to capture the mouse, walk over to Mara and press **E**. Story checkpoints save automatically. To try the fleet first, choose **Garage**. Every vehicle is available immediately, including the ARO 244, DAC tipper and ROMAN freight truck.
+Choose **New story**. Watch Canal 0 cut from the Ministry’s decree to the occupied tower, or skip with a key or click. Click the street to capture the mouse, walk over to Mara and press **E**. Story checkpoints save automatically. To try the fleet first, choose **Garage**. Every vehicle is available immediately, including the ARO 244, DAC tipper and ROMAN freight truck.
 
 | Borrow a taxi | Lose the Ministry |
 | --- | --- |
@@ -21,6 +61,8 @@ Take the ARO west past the last traffic lights. The boulevard runs out between g
 | Where the road used to end | The same crossing today |
 | --- | --- |
 | ![Old western boundary](docs/progress/fringe/01-west-before.png) | ![Road into the western meadow](docs/progress/fringe/02-west-after.png) |
+
+The new bridges carry the road past the beltway to Casa Scînteii, Sala Palatului, Unirea and the old National Theatre. Look for red I.T.B. shelters, the 060-EA trains and the steelworks lights.
 
 Try pushing through a fence, felling a tree or breaking a bridge railing. A small car loses more speed than a truck on impact. Back out of the shallows before the engine floods. A tow returns the car to shore with its damage and wanted level intact. On foot, Ilie can wade across the river and climb the Palace steps.
 
@@ -61,27 +103,39 @@ After liberation you can revisit the party, return to the streets, pirate six st
 
 ## Controls
 
+Use a keyboard and mouse or a [standard gamepad](docs/gamepad.md). Press **Esc** for the menu. The **Controls** page is available during play. Street controls give way to the instructions on a counter, workbench or train.
+
 | Key | Action |
 | --- | --- |
-| Click, then move the mouse | Capture the pointer and look around. The first click is safe. If capture is unavailable, drag to look. |
-| W A S D · Shift | Walk relative to the camera · Sprint |
-| Arrow keys | Steer, accelerate, brake and reverse. On foot they turn and tilt the camera. |
-| Space | Jump on foot or apply the handbrake in a vehicle |
-| E | Interact, tune a frequency, pirate a relay or start a race |
-| F | Use the nearest clear door of an empty car or pull a stopped driver out on the left. Tap again during the approach to cancel. |
-| F while stopped | Get out. Hold ← or → with F to pick a side. |
-| Right mouse · Q | Hold to aim the fictional Pulse or toggle it on and off |
-| Left mouse or J · V | Punch, or fire while aiming · Punch while equipped |
-| R · H | Recharge the Pulse on foot or change the radio while driving · Honk |
-| C · Hold B | Switch between the driver's seat and chase camera · Look behind |
-| T | Call or recover a vehicle. Hold for 2.5 seconds beside it or while stationary to repair damage. |
-| M | Open the map. Click a road or trail to set GPS, right-click to clear it. Press **G** on the map to follow the side job. |
-| X | Abandon a street job, clear its pin or leave a screening |
-| U · Y | Toggle the portable radio or VHS camera after unlocking them |
-| P | Freeze for a photo. Orbit with the mouse and scroll to zoom. Press again to restore your original view. |
-| Esc | Back or pause. Releases the pointer. |
+| Click, then move the mouse | Capture the pointer and look around. The first click is safe. Drag to look if capture is unavailable. |
+| W A S D · L · Shift | Move relative to the camera · Toggle walk and jog · Sprint |
+| C | First or third person on foot, cabin or chase view in a car, take a free seat on a train |
+| Arrows | Turn and tilt the camera on foot. Steer, accelerate, brake and reverse in a vehicle. |
+| Space | Jump on foot, apply the handbrake, advance a PECO queue or wait for a train |
+| E | Use the displayed interaction, talk, pay, board a train or start an event |
+| F | Take or leave a car. Tap again during the approach to cancel. Hold left or right with **F** to favour that exit side. |
+| 1 · 2 · 3 · 4 · 5 · 6 | Fists · Pulse · Scatter · Arc · Spanner · Signal pistol. The wheel cycles through unlocked weapons. |
+| Left mouse or J | Strike or fire. Hold for a chain of attacks. The signal pistol fires once per press. |
+| V · G · Z or Ctrl | Heavy attack · Hold guard or time the press to parry · Dodge in your movement direction |
+| Right mouse · Q · R | Hold to aim · Draw or stow · Recharge |
+| T | Call or recover your car. Hold while stationary or alongside to repair. Owning the spanner reduces repair time. |
+| R · Shift R · H · Hold B in a car | Radio station · Next Radio Plan track · Horn · Look behind |
+| Shift H in a police vehicle | Toggle the siren. Civilian drivers try to move over when there is a clear lane. |
+| I · K | Open bag and wallet · Inspect achievements |
+| B on foot | Choose a bus stop with the arrows and press **E**. **T** in the timetable shows metro entrances. |
+| H · Shift H on foot | Switch on the portable radio from Unirea · Next track |
+| M | Full map. Click to set GPS, right-click to clear. Scroll to zoom, drag to pan, **Home** to fit. |
+| X | Leave an activity, abandon a job or clear its pin. On the train, request the platform, then use **X** again to return to the street. |
+| U · Y | Toggle the underground station or VHS camera after unlocking them |
+| P | Freeze for a photograph. **R** frames a nearby landmark, **F** changes film, **Space** makes a print, **I** opens the album, **Tab** changes rolls, **G** pins a view and **Enter** exports a PNG. Press **P** again to return. |
 
-After the opening getaway, press **F** beside a stopped car. If someone’s at the wheel, Ilie walks around to the left, pulls the driver out and gets in through the same door. He needs room for two people there. Opening that door draws at least two stars. [Watch the Tico at the AFI lights](docs/progress/doors/AFI-Tico.mp4).
+### Getting away
+
+You can take the occupied Miliția cruiser **from the opening street at AFI**. Look towards it and press **F** when the prompt appears. Ilie will hail a rolling driver up to about 50 km/h, wait for the vehicle to settle and find a clear route to the door. A driver needs space to get out. If a car is wedged against a wall, try another angle. Opening an occupied police car brings a pursuit. Steer around the barrier before accelerating. Slow to about 20 km/h or less to get out.
+
+In a fight, press **G** as the strike comes in. A timed guard opens a short counter. Follow the button shown above the belt. With an emitter drawn and the guard released, **J** still fires and **V** takes the counter. Each emitter has its own charge pack. The spanner costs 54 lei at Tehnometal, or you can earn one with a perfect factory shift.
+
+Take an occupied patrol car to find the **signal pistol** and four flares. Once on foot, press **6**. Each flare briefly dazzles nearby patrols with a clear view of the burst. A shot draws attention even on a quiet street. The pistol loads automatically between shots. Tehnometal sells refills.
 
 Damage changes the way the car accelerates, steers and grips the road.
 
@@ -89,7 +143,7 @@ Damage changes the way the car accelerates, steers and grips the road.
 
 ### The garage
 
-Pick one of [22 vehicles](docs/fleet.md). Press **F** to jump to the six fast cars or **End** to go straight to the 911 Turbo. Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
+Pick one of [31 vehicles](docs/fleet.md). Press **F** for the six fast cars, **C** for the nine classics or **End** for the A.C.R. rally Dacia. The Ministry van can be taken on the street. Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
 
 | Dacia Liberta in the rain | ROMAN 8.135 F on a five-star run |
 | --- | --- |
@@ -97,13 +151,15 @@ Pick one of [22 vehicles](docs/fleet.md). Press **F** to jump to the six fast ca
 
 ### Mac and offline play
 
-Use a current desktop browser with WebGL 2 and a keyboard. For offline play, download [play/Austerity.html](play/Austerity.html) and open the saved file in your browser. The city, character models, artwork, fonts and soundtrack travel together. The website and local file have separate saves. Keep using the same browser and file location. If your browser blocks local file storage, use the website or the local development server.
+Use a current desktop browser with WebGL 2. Open the saved HTML file directly or run the development server from this checkout. For offline play, download [play/Austerity.html](play/Austerity.html) and open the saved file in your browser. The city, character models, artwork, fonts and soundtrack travel together. The [hosted game](https://austerity-after-hours.vercel.app) and the local file have separate saves and may be different revisions. Keep using the same browser and file location. If your browser blocks local file storage, use the website or the local development server.
 
 The default **Balanced** preset limits the main render to 1.9 megapixels and refreshes wet-road reflections every other frame. **Cinema** raises the cap to 3.6 megapixels and updates reflections each frame. **Performance** limits the main render to 0.99 megapixels and simplifies reflections. Switch under **Settings** at the title or pause screen.
 
+On Balanced and Cinema, **Settings → Driving blur** softens passing scenery at speed. It starts off if your system requests reduced motion. The windscreen, gauges and controls stay sharp.
+
 ## Develop
 
-Use Node.js 24 and npm. The web build goes to `dist/`. The standalone build is generated separately. Rebuild it when changing the game.
+Use Node.js 24 and npm. The web build goes to `dist/`. If you change shoreline or track geometry, run `npm run terrain` to update the packed field shared by the road shader and map. The standalone build is generated separately. Rebuild it when changing the game.
 
 ```sh
 npm ci
@@ -115,6 +171,8 @@ npm run portable
 ```
 
 The game uses TypeScript, Three.js, Planck, WebGL 2 and Web Audio. The simulation runs at 60 fixed steps per game second. The renderer shares mesh data, batches the city by block and switches to lower-detail crowds with distance. See the [cast](docs/people.md), [city](docs/city.md), [audio](docs/audio.md) and [input-driven campaign replay](docs/playthrough.md).
+
+[Earlier Canal 0 reel with ending spoilers](docs/progress/blackout/Canal-Zero.mp4) · [Canal 0 screenshots](docs/progress/blackout/) · [AFI Tico takeover](docs/progress/doors/AFI-Tico.mp4)
 
 ## Credits and references
 

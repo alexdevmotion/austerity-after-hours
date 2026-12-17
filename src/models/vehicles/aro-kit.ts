@@ -1,5 +1,8 @@
+import { atlasInk } from '../../render/ink.ts'
 import * as T from 'three'
 import { vehicles } from '../../fleet.ts'
+import { forestryPlate } from '../../plates.ts'
+import { enamelPlate, outingTransfers } from './period-plates.ts'
 import type { P } from '../forms.ts'
 import { Coach, mix, tau, type Surface } from './fabrication.ts'
 
@@ -53,7 +56,7 @@ export function forestryPaint() {
   if (typeof document === 'undefined') return stencil
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
-  const g = canvas.getContext('2d')!
+  const g = atlasInk(canvas)
   const paper = '#efdfae',
     pitch = '#121718',
     pine = '#244439',
@@ -131,7 +134,7 @@ export function forestryPaint() {
   for (let j = 0; j < 12; j++)
     disc(631 + Math.sin((j * tau) / 12) * 16, 36 + Math.cos((j * tau) / 12) * 16, 2.4, ocher)
   text('RO', 632, 80, 40, 26, '#fff')
-  text('IF  44  LEM', 836, 57, 334, 77, pitch)
+  text(forestryPlate.replaceAll(' ', '  '), 836, 57, 334, 77, pitch)
   text('IF  •  0244', 810, 169, 397, 82, paper)
   text('P A R C   A U T O', 810, 224, 391, 31, ocher)
   box(3, 263, 1018, 127, pine)
@@ -188,6 +191,7 @@ export function forestryPaint() {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   stencil.map = map
+  outingTransfers(stencil, g, [enamelPlate(15, [600, 2, 422, 104])])
   return stencil
 }
 

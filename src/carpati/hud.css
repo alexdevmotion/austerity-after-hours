@@ -1,0 +1,376 @@
+#hud[data-scene='alpin'] > :not(#passStrip, #news),
+#hud[data-scene='panou'] > :not(#passStrip),
+#hud[data-scene='probe'] > :is(#mission, #wallet, #marker, #prompt) {
+  display: none !important;
+}
+#passStrip {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: var(--cream);
+}
+#passStrip button {
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+#passStrip button:before {
+  display: none;
+}
+.chronometer,
+.gearStrip,
+.liftTrip,
+.cueSheet {
+  font: 700 1.1em/1.1 var(--big);
+  position: absolute;
+  padding: 0.55em 1.15em 0.64em 0.9em;
+  top: var(--edge);
+  background: linear-gradient(102deg, #081719ee, #0c212acf);
+  box-shadow: 0 0.2em 0.8em #05121729;
+  border-left: 0.21em solid var(--gold);
+}
+.chronometer,
+.liftTrip {
+  left: var(--edge);
+  min-width: min(16em, 40vw);
+}
+.chronometer small,
+.cueSheet small,
+.liftTrip small {
+  display: block;
+  font-size: 0.81em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.chronometer > div:first-of-type {
+  display: flex;
+  align-items: baseline;
+  gap: 1em;
+  justify-content: space-between;
+}
+.chronometer time {
+  font: 700 2.45em/1.16 var(--big);
+  font-variant-numeric: tabular-nums;
+}
+.raceScale,
+.liftScale {
+  position: relative;
+  display: block;
+  height: 0.23em;
+  background: #faf0ce45;
+  margin: 0.22em 0 0.53em;
+}
+.raceScale i,
+.liftScale i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left;
+}
+.stageSplit {
+  white-space: pre;
+  font: 700 0.93em var(--big);
+  color: var(--cyan);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+}
+.stageSplit.slow {
+  color: #ffa082;
+}
+.gearStrip {
+  right: var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 0.62em;
+  font-size: 1.04em;
+  font-variant-numeric: tabular-nums;
+  padding: 0.36em 0.74em 0.36em 0.33em;
+  border: 0;
+}
+.gearStrip b {
+  border: 0.07em solid var(--gold);
+  display: grid;
+  place-items: center;
+  min-width: 1.46em;
+  height: 1.44em;
+  color: var(--gold);
+  font-size: 1.57em;
+}
+.gearStrip span {
+  white-space: pre;
+}
+.cueSheet {
+  display: flex;
+  align-items: center;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 0.72em;
+  max-width: 29vw;
+  border: 0;
+  padding: 0.57em 1.4em 0.57em 0.65em;
+  --arrow: var(--cyan);
+}
+.cueSheet[data-bend='hairpin'] {
+  --arrow: #ff895f;
+}
+.cueSheet[data-bend='tight'] {
+  --arrow: var(--gold);
+}
+.cueSheet svg {
+  height: 3.58em;
+  width: 3.58em;
+  flex-shrink: 0;
+  color: var(--arrow);
+}
+.cueSheet b {
+  font-size: 1.86em;
+  font-variant-numeric: tabular-nums;
+}
+.cueSheet small {
+  margin-top: 0.11em;
+  color: var(--cream);
+  letter-spacing: 0.065em;
+}
+.startClock {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  top: 1.75vh;
+  font: 700 1.08em var(--big);
+  text-transform: uppercase;
+}
+.startClock b {
+  display: block;
+  color: var(--gold);
+  font: 900 5.2em/0.96 var(--big);
+  filter: drop-shadow(0.03em 0.04em #030f14c2);
+}
+.startClock.open b {
+  color: var(--cyan);
+}
+.startClock small {
+  display: block;
+  letter-spacing: 0.08em;
+  background: #051218e6;
+  padding: 0.55em 0.97em;
+  margin-top: 0.32em;
+  white-space: nowrap;
+}
+.liftTrip {
+  font-size: 1.1em;
+  background: linear-gradient(100deg, #06161be6, #091a2299);
+  border-color: #e6593b;
+  min-width: 14.8em;
+  padding-right: 2.6em;
+}
+.liftTrip b {
+  display: block;
+  margin: 0.23em 0 0.58em;
+  font-size: 1.59em;
+  text-transform: uppercase;
+}
+.liftTrip .liftScale:after {
+  content: '';
+  position: absolute;
+  inset: -0.2em 0;
+  background: linear-gradient(
+    90deg,
+    transparent 15.8%,
+    #fff 16%,
+    transparent 16.4% 37.7%,
+    #fff 38%,
+    transparent 38.3% 65.2%,
+    #fff 65.5%,
+    transparent 65.8% 92.4%,
+    #fff 92.6%,
+    transparent 92.9%
+  );
+}
+.liftTrip aside {
+  display: flex;
+  gap: 0.55em;
+  position: fixed;
+  right: var(--edge);
+  top: var(--edge);
+}
+.liftTrip button {
+  background: #0b141fd4;
+  padding: 0.52em 0.85em;
+  white-space: pre;
+}
+#passStrip button:is(:hover, :focus-visible) {
+  color: var(--gold);
+}
+.relay {
+  position: absolute;
+  bottom: 6vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(37em, 92vw);
+  text-shadow: none;
+  color: #18272a;
+  background:
+    radial-gradient(circle at 2% 4%, #777b72 0.24em, #424846 0.28em, transparent 0.31em),
+    radial-gradient(circle at 98% 4%, #777b72 0.24em, #424846 0.28em, transparent 0.31em),
+    linear-gradient(140deg, #d9d8bded, #b4bba7e8), var(--distress), #65716e;
+  box-shadow:
+    inset 0 0 0 0.13em #e0dfd6,
+    inset 0 0 0 0.26em #626f68,
+    0 0.38em #42504c,
+    0 1.1em 4.7em #020e14c9;
+  padding: 0.92em 1.6em 1.35em;
+  border-radius: 0.39em;
+  font: 700 clamp(12px, min(2.56vh, 2.4vw), 22px)/1.13 var(--big);
+}
+.relay header,
+.relay footer,
+.relayWindow,
+.lampRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.relay header {
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-size: 0.9em;
+}
+.relay header strong {
+  font-size: 1.6em;
+  letter-spacing: 0.17em;
+}
+.relayWindow {
+  background: #152222;
+  color: #ffca76;
+  border: solid 0.38em #68716b;
+  box-shadow:
+    inset 0 0.29em 0.53em #030607d0,
+    0 0.11em #e3e1cf;
+  margin: 0.72em 0 0.85em;
+  padding: 0.6em 1em;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.relayWindow strong {
+  font-size: 1.94em;
+  text-shadow: 0 0 0.48em #ffb83955;
+}
+.relayWindow span,
+.relayWindow b {
+  display: block;
+  text-align: right;
+}
+.relayWindow b {
+  color: #e1f3de;
+  font-size: 1.1em;
+  letter-spacing: 0.12em;
+}
+.relayWindow span {
+  font-size: 0.73em;
+  margin-top: 0.25em;
+}
+.lampRow {
+  border-block: 1px solid #5768638a;
+  padding: 0.7em 0 0.6em;
+}
+#passStrip .lampRow button {
+  flex: 1;
+  background: none;
+  color: #203130;
+  display: grid;
+  justify-items: center;
+  position: relative;
+  padding: 0.2em 0;
+}
+#passStrip .lampRow button + button {
+  border-left: 1px solid #57686355;
+}
+.lampRow i,
+.lampRow b {
+  grid-area: 1/1;
+}
+.lampRow i {
+  display: block;
+  width: 3.53em;
+  aspect-ratio: 1;
+  border-radius: 100%;
+  border: 0.29em solid #263130;
+  box-shadow:
+    0 0 0 0.16em #646c63,
+    0 0.22em 0 0.24em #7d8277;
+  background:
+    radial-gradient(ellipse at 38% 25%, #fff8, transparent 26%), radial-gradient(circle, #111d1ebd, #000c 73%),
+    var(--bulb);
+}
+.lampRow b {
+  align-self: center;
+  z-index: 1;
+  font: bold 1.76em/1 sans-serif;
+  color: var(--bulb);
+}
+.lampRow small {
+  font-size: 0.83em;
+  color: #364745;
+  margin-top: 0.7em;
+}
+.lampRow .on i {
+  background: radial-gradient(circle, #fffee6 10%, var(--bulb) 68%);
+  box-shadow:
+    0 0 0.98em 0.17em var(--bulb),
+    inset 0 0.18em 0.37em #fff7;
+}
+.lampRow .on b {
+  color: #1d292e;
+}
+.relayInstruction {
+  padding: 0.75em 0;
+  text-align: center;
+}
+.relay footer button {
+  font-size: 0.83em;
+  background: #2c4144;
+  padding: 0.54em 0.92em;
+  color: #f5eccf !important;
+  white-space: pre;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+@media (max-aspect-ratio: 6/5) {
+  .chronometer,
+  .cueSheet,
+  .liftTrip,
+  .gearStrip {
+    font-size: clamp(10px, 2.48vw, 16px);
+  }
+  .cueSheet {
+    left: auto;
+    right: var(--edge);
+    transform: none;
+    max-width: 41vw;
+  }
+  #hud[data-scene='probe'] .gearStrip {
+    top: calc(var(--edge) + 6.6em);
+  }
+  .startClock {
+    top: 24vh;
+  }
+}
+@media (max-height: 490px) {
+  .relay {
+    bottom: 4vh;
+    font-size: min(3.41vh, 14px);
+  }
+  .chronometer,
+  .cueSheet,
+  .liftTrip,
+  .gearStrip {
+    font-size: 1em;
+  }
+  .startClock {
+    top: 9vh;
+  }
+}

@@ -55,7 +55,12 @@ function course(style, late = false) {
     if (!leg) limit = Math.sqrt(cornerSpeed ** 2 + 31 * (car.z - entry))
     else if (leg === 1 && (car.x > -282 || car.yaw < -1.3))
       limit = Math.min(35, Math.sqrt(cornerSpeed ** 2 + (heavy ? 18 : 31) * (exit - car.x)))
-    else if (leg === 2 && (Math.abs(car.z - 200) > 18 || Math.abs(Math.sin(car.yaw)) < 0.24)) limit = 45
+    else if (leg === 2 && (Math.abs(car.z - 200) > 18 || Math.abs(Math.sin(car.yaw)) < 0.24)) {
+      // Keep the 35 m/s boulevard pace through the last crossings. The
+      // road ends at the Palace, so leave a braking zone before the steps.
+      if (car.z <= -380) return brake
+      limit = Math.min(35, Math.sqrt(30 * (car.z + 380)))
+    }
     if (speed < limit - 0.2) keys.add('ArrowUp')
     else if (speed > limit + 1.6) keys.add('ArrowDown')
     else if (speed > limit + 0.55) keys.add('Space')

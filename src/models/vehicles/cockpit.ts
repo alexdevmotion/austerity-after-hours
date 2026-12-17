@@ -1,13 +1,18 @@
+import { passengerPattern } from './blades.ts'
 import * as T from 'three'
-import { vehicles } from '../../fleet.ts'
+import { vehicles, vehicleFor, vanStyle, Dacia1100, Dacia1310, DaciaRally, Aro10, Tourist } from '../../fleet.ts'
+import { classicWheel, classicCluster, classicDash } from './classic-dashboard.ts'
 import { engineReading } from '../../audio/engines.ts'
 import { Lastun, Trabant, Logan, Volga, W124, Turbo, type Profile } from './profiles.ts'
 import { periodWheel, periodCluster, periodTrim } from './period-dashboard.ts'
 import { sportsWheel, sportsCluster, sportsTrim } from './sport-dashboard.ts'
+import { savingsCharm } from './prize.ts'
+import { seaCharm } from './holiday.ts'
+import { rallyWheel, rallyDashboard } from './rally-dashboard.ts'
 import { edge, sample } from './bodyPanels.ts'
 import { makeEnamel, weathering } from './enamel.ts'
 import { Coach, black, chrome, iron, tau, tube } from './fabrication.ts'
-import { dialAngle, dialScale, tachScale, instruments } from './instruments.ts'
+import { dialAngle, dialScale, tachScale, instruments, type Dash } from './instruments.ts'
 import { rainFilm, sweep } from './rain.ts'
 import { wingGlass } from './mirrors.ts'
 import { driverLegs } from './driver-legs.ts'
@@ -15,12 +20,13 @@ import type { VehicleDamage } from './damage.ts'
 
 /** In chassis coordinates, looking down -Z. Positive pitch faces down. */
 export function cabinEye(style: number) {
-  const size = vehicles[style] ?? vehicles[0]
+  const size = vehicleFor({ style })
   return { x: -size.seatX + 0.018, y: size.seatY + 1.185, z: size.seatZ + 0.052, pitch: 0.181, fov: 67 }
 }
 
 /** Face of the interior mirror in the same frame as the dashboard. */
 export function rearGlass(style: number) {
+  if (style === vanStyle) return { x: -0.175, y: 2.072, z: -1.802, w: 0.255, h: 0.077 }
   const size = vehicles[style]
   if (!size || size.heavy) return
   return { x: -0.092, y: size.seatY + 1.279, z: size.seatZ - 0.377, w: 0.216, h: 0.062 }
@@ -31,6 +37,7 @@ const ink = 0x101214,
   linen = 0xb3a185,
   alloy = 0x9a9280
 const plastic = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+export { plastic as dashboardTrim }
 plastic.onBeforeCompile = (shader) => {
   const vars = 'varying float polish; varying vec3 localPanel;\n'
   shader.vertexShader =
@@ -75,8 +82,7 @@ function mirror(f: Coach, p: Profile) {
   f.bezel(black, x, y - h * 0.5 - 0.011, z - 0.018, 0.04, 0.011, 0.021, 0.005, 0.075)
 }
 
-function ribbon(group: T.Group, body: T.Group) {
-  const f = new Coach()
+function ribbon(f: Coach) {
   // A thread and the three bands of a frayed ribbon on the release tab.
   f.rod(linen, [0, 0, 0], [0.004, -0.052, -0.008], 0.00095, 5)
   f.ball(0x743c1f, 0.004, -0.052, -0.008, 0.0047, 0.006, 0.0047, 8, 0.078)
@@ -93,8 +99,17 @@ function ribbon(group: T.Group, body: T.Group) {
       0.02
     )
   }
+}
+
+function pendant(group: T.Group, body: T.Group, style: number) {
+  const f = new Coach()
+  if (style === 0) ribbon(f)
+  else if (style === Dacia1310) seaCharm(f)
+  else savingsCharm(f)
   const m = new T.Mesh(f.finalize(), plastic),
-    { x, y, z, h } = rearGlass(0)!
+    { x, y, z, h } = rearGlass(style)!
+  m.name = style === 0 ? 'Ribbon' : style === Dacia1310 ? 'Lifebuoy' : 'CEC'
+  if (style !== 0) m.rotation.y = -0.46
   m.position.set(x, y - h * 0.5 - 0.014, z - 0.01)
   group.add(m)
   let velocity = 0,
@@ -229,9 +244,14 @@ class Trim extends Coach {
   }
 }
 
-function wheel(p: Profile) {
+export function dashboardWheel(p: Dash) {
   const f = new Trim(),
     custom = !p.style
+  if (p.style >= Dacia1100 && p.style !== vanStyle) {
+    if (p.style === DaciaRally) rallyWheel(f)
+    else classicWheel(f, p.style)
+    return f.finalize()
+  }
   const pad = p.club ? 0x41444a : p.modern ? 0x323538 : 0x2a2825
   const rim = (color: number, a: number, b: number, r: number, n: number) => {
     f.grid(
@@ -250,7 +270,7 @@ function wheel(p: Profile) {
   const thick =
     p.style === Trabant || p.style === Volga ? 0.0118 : p.style === Lastun ? 0.0132 : p.vintage ? 0.0158 : 0.0178
   rim(p.style === Trabant || p.style === Volga ? 0x191917 : p.vintage ? 0x27221d : 0x28282a, 0, tau, thick, 72)
-  if (p.style >= Lastun) {
+  if (p.style >= Lastun && p.style !== vanStyle) {
     if (p.fit) sportsWheel(f, p.style)
     else periodWheel(f, p.style)
     return f.finalize()
@@ -395,10 +415,9 @@ function fascia(p: Profile, group: T.Group) {
     print = instruments(p)
   // Follow the folded roof corners with the headliner, leaving the dials
   // and rear-view mirror in their calibrated positions.
-  const liner = p.fit ? new Trim() : f
+  const liner = p.fit || p.classic ? new Trim() : f
   trimCabin(liner, p, print)
-  if (p.fit) f.include(p.press(liner.finalize()))
-  driverLegs(f, p.style)
+  if (liner !== f) f.include(p.press(liner.finalize()))
   const { seatX, seatY, seatZ } = p.size
   const x = -seatX,
     y = 0.932 + seatY,
@@ -408,21 +427,26 @@ function fascia(p: Profile, group: T.Group) {
     volga = p.style === Volga,
     mini = p.style === Lastun,
     logan = p.style === Logan
-  const vinyl = volga
-    ? 0x36302a
-    : trabi
-      ? 0x55625e
-      : mini
-        ? 0x514f4c
-        : p.vintage
-          ? 0x39332c
-          : p.club
-            ? 0x414047
-            : p.pickup
-              ? 0x4c4940
-              : p.modern
-                ? 0x363b40
-                : 0x3c3933
+  const rally = p.style === DaciaRally,
+    tx = p.style === Dacia1310
+  const vinyl =
+    tx || rally
+      ? 0x272d32
+      : volga
+        ? 0x36302a
+        : trabi
+          ? 0x55625e
+          : mini
+            ? 0x514f4c
+            : p.vintage
+              ? 0x39332c
+              : p.club
+                ? 0x414047
+                : p.pickup
+                  ? 0x4c4940
+                  : p.modern
+                    ? 0x363b40
+                    : 0x3c3933
   const trim = volga
     ? 0xb5a991
     : trabi
@@ -444,7 +468,8 @@ function fascia(p: Profile, group: T.Group) {
   f.bezel(0x282626, 0, shelf - 0.148, z - 0.006, reach * 2 - 0.034, 0.102, 0.017, 0.024, 0.03)
   f.bezel(vinyl, 0, shelf, fire + 0.016, reach * 2 + 0.01, 0.058, depth - 0.018, 0.02, 0.054)
   f.bezel(trim, 0, shelf - 0.031, z + 0.003, reach * 2, 0.006, 0.009, 0.002, p.vintage ? 0.49 : 0.08)
-  if (p.fit) sportsCluster(f, p.style, x, y, z)
+  if (p.classic || tx || rally) classicCluster(f, p.style, x, y, z)
+  else if (p.fit) sportsCluster(f, p.style, x, y, z)
   else if (period) periodCluster(f, p.style, x, y, z, vinyl)
   else {
     f.bezel(vinyl, x, y - 0.011, z - 0.127, 0.404, 0.18, 0.124, hood, 0.036)
@@ -486,8 +511,9 @@ function fascia(p: Profile, group: T.Group) {
     f.rod(linen, [a, b + r * 0.38, z + 0.062], [a, b + r * 0.87, z + 0.062], 0.0013, 4, 0.03)
   }
   const span = p.small || mini ? 0.091 : 0.105
-  if (p.fit) sportsTrim(f, print, p.style, reach, shelf, z)
-  else if (period) periodTrim(f, print, p.style, reach, shelf, z)
+  if (p.classic || tx) classicDash(f, print, p.style, reach, shelf, z)
+  else if (p.fit) sportsTrim(f, print, p.style, reach, shelf, z)
+  else if (period && !rally) periodTrim(f, print, p.style, reach, shelf, z)
   if (p.fit || !period || mini || trabi)
     for (const s of [-1, 1]) vent(s * (reach - 0.086), shelf - 0.036, 0.112, 0.057)
   if (p.club) {
@@ -524,19 +550,22 @@ function fascia(p: Profile, group: T.Group) {
   if (!p.vintage && !period) {
     for (const s of [-1, 1]) vent(s * (span / 2 + 0.009), shelf + 0.003, span - 0.014, 0.045)
   }
-  const badge = p.vintage || volga ? shelf + 0.005 : shelf - (logan ? 0.061 : 0.046)
-  const badgeX = p.vintage || period ? 0 : 0.023
-  f.bezel(trim, badgeX, badge, z + 0.034, 0.17, 0.03, 0.006, 0.005, 0.4)
-  print.decal('badge', badgeX, badge, z + 0.041, 0.165, 0.027)
-  const tune = badge - 0.054
-  f.bezel(ink, 0, tune, z + 0.035, 0.223, 0.068, 0.009, 0.006, 0.063)
-  print.decal('radio', 0, tune, z + 0.045, 0.137, 0.037)
-  for (const s of [-1, 1]) knob(s * 0.09, tune, 0.0125)
-  for (let i = 0; i < 6; i++)
-    f.bezel(ash, (i - 2.5) * 0.022, tune - 0.026, z + 0.044, 0.019, 0.008, 0.01, 0.002, 0.12)
-  print.decal('heater', 0, tune - 0.061, z + 0.037, 0.171, 0.031)
-  for (let i = 0; i < 2; i++)
-    f.box(black, i ? 0.037 : -0.024, tune - 0.055 - i * 0.013, z + 0.043, 0.016, 0.009, 0.015)
+  const chronograph = rally ? rallyDashboard(f, print, group, plastic, shelf, z) : undefined
+  if (!rally) {
+    const badge = p.vintage || volga ? shelf + 0.005 : shelf - (logan ? 0.061 : 0.046)
+    const badgeX = p.vintage || period ? 0 : 0.023
+    f.bezel(trim, badgeX, badge, z + 0.034, 0.17, 0.03, 0.006, 0.005, 0.4)
+    print.decal('badge', badgeX, badge, z + 0.041, 0.165, 0.027)
+    const tune = badge - 0.054
+    f.bezel(ink, 0, tune, z + 0.035, 0.223, 0.068, 0.009, 0.006, 0.063)
+    print.decal('radio', 0, tune, z + 0.045, 0.137, 0.037)
+    for (const s of [-1, 1]) knob(s * 0.09, tune, 0.0125)
+    for (let i = 0; i < 6; i++)
+      f.bezel(ash, (i - 2.5) * 0.022, tune - 0.026, z + 0.044, 0.019, 0.008, 0.01, 0.002, 0.12)
+    print.decal('heater', 0, tune - 0.061, z + 0.037, 0.171, 0.031)
+    for (let i = 0; i < 2; i++)
+      f.box(black, i ? 0.037 : -0.024, tune - 0.055 - i * 0.013, z + 0.043, 0.016, 0.009, 0.015)
+  }
   const hazardX = mini ? -0.106 : p.small ? -0.114 : -0.146
   f.bezel(black, hazardX, shelf - 0.02, z + 0.017, 0.036, 0.039, 0.037, 0.005, 0.063)
   print.decal('hazard', hazardX, shelf - 0.02, z + 0.055, 0.028, 0.029)
@@ -556,7 +585,15 @@ function fascia(p: Profile, group: T.Group) {
     for (let i = 0; i < 3; i++)
       f.bezel(i === 0 ? 0x883623 : iron, 0.1, top + 0.086 - 0.02 * i, z - 0.021, 0.019, 0.012, 0.007, 0.004, 0.053)
   }
-  const middle = p.vintage || p.small || p.pickup || volga || p.style === W124
+  const middle =
+    p.vintage ||
+    p.small ||
+    p.pickup ||
+    volga ||
+    p.style === W124 ||
+    p.style === Dacia1100 ||
+    p.style === Aro10 ||
+    p.style === Tourist
   const centralTach = p.style === Turbo
   function dial(key: 'speed' | 'tach' | 'fuel', a: number, b: number, r: number) {
     const depth = z + 0.012
@@ -605,13 +642,16 @@ function fascia(p: Profile, group: T.Group) {
     }
   }
   mirror(f, p)
+  const dress = driverLegs(f, p.style)
   const dash = new T.Mesh(f.finalize(), plastic)
   dash.name = 'Dashboard'
   group.add(dash, print.finish())
   const maxKmh = dialScale(p)
   const maxRpm = tachScale(p)
   let gear = 0
-  return (velocity: number, load: number, activating: boolean) => {
+  return (velocity: number, load: number, activating: boolean, summer: boolean, stageSeconds: number) => {
+    chronograph?.(stageSeconds)
+    dress(dash.geometry, summer)
     if (activating) {
       gear = 0
       for (let i = 0; i < 4; i++) gear = engineReading(p.style, velocity, load, gear).gear
@@ -625,20 +665,16 @@ function fascia(p: Profile, group: T.Group) {
 
 function wipers(p: Profile, group: T.Group) {
   const frame = new T.Group()
-  const base = p.belt(p.frontGlass),
-    height = p.eave - base,
-    rake = p.header - p.frontGlass
+  const { base, height, rake, left, right, reach, arc } = passengerPattern(p, p.club || p.style === Lastun)
   frame.position.set(0, base + 0.021, p.frontGlass - (p.vintage ? 0.058 : 0.036))
   frame.rotation.x = Math.atan2(rake, height)
   group.add(frame)
-  const reach = Math.min(p.roofHalf - 0.039, Math.hypot(height, rake) - 0.071)
-  const single = p.club || p.style === Lastun
-  const blades = (single ? [0] : [-reach, 0.007]).map((x) => ({
+  const blades = (left === right ? [left] : [left, right]).map((x) => ({
     x,
     y: 0,
     from: [0.047, 0.042] as const,
     to: [reach, 0.061] as const,
-    arc: single ? 2.838 : 1.425,
+    arc,
   }))
   const wipe = blades.map((b) => {
     const f = new Coach()
@@ -686,7 +722,14 @@ function wipers(p: Profile, group: T.Group) {
 }
 
 let clear: T.MeshLambertMaterial | undefined
-export function makeCabin(p: Profile, body: T.Group, helm: T.Mesh, glazing: T.Mesh[], driver: { value: number }) {
+export function makeCabin(
+  p: Profile,
+  body: T.Group,
+  helm: T.Mesh,
+  glazing: T.Mesh[],
+  driver: { value: number },
+  prize = false
+) {
   const outside = glazing.map((g) => g.material)
   const glass = (clear ??= makeEnamel(0.068, false, undefined, true).mat)
   const group = new T.Group()
@@ -695,8 +738,8 @@ export function makeCabin(p: Profile, body: T.Group, helm: T.Mesh, glazing: T.Me
   body.add(group)
   const simple = helm.geometry,
     paint = helm.material,
-    detailed = wheel(p)
-  const sway = p.style === 0 ? ribbon(group, body) : null
+    detailed = dashboardWheel(p)
+  const sway = p.style === 0 || p.style === Dacia1310 || prize ? pendant(group, body, p.style) : null
   const gauges = fascia(p, group),
     wipe = wipers(p, group),
     reflect = wingGlass(p, body, group)
@@ -706,7 +749,9 @@ export function makeCabin(p: Profile, body: T.Group, helm: T.Mesh, glazing: T.Me
     _steer: number,
     time: number,
     load: number,
-    damage: VehicleDamage
+    damage: VehicleDamage,
+    summer = false,
+    stageSeconds = 0
   ) {
     const switching = group.visible !== active
     if (switching) {
@@ -717,7 +762,7 @@ export function makeCabin(p: Profile, body: T.Group, helm: T.Mesh, glazing: T.Me
       glazing.forEach((g, i) => (g.material = active ? glass : outside[i]))
     }
     if (!active) return
-    gauges(speed, load, switching)
+    gauges(speed, load, switching, summer, stageSeconds)
     wipe(time)
     reflect(damage)
     sway?.(time)

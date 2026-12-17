@@ -307,19 +307,26 @@ export class Score implements Band {
   private cursor = 0
   private next = 0
   private mix: Mix = 'silent'
+  private level = 0
 
   /** Schedule against audio time, skipping elapsed notes after a suspended tab or long frame. */
-  update(now: number, mix: Mix, heat: number) {
+  update(now: number, mix: Mix, heat: number, nearbyMusic = 0) {
     const band = this
     if (mix !== this.mix) {
       this.channel.gain.setTargetAtTime(0, now, 0.045)
       this.channel = this.f.bus(this.f.music, 0)
-      this.channel.gain.setTargetAtTime(mix === 'city' ? 0.82 : 0.86, now, 0.075)
+      this.level = 0
       this.mix = mix
       this.cursor = 0
       this.next = now + 0.06
     }
     if (mix === 'silent') return
+    // Let the carousel or a shop speaker take over from the incidental score.
+    const level = mix === 'city' ? 0.82 * Math.max(0, 1 - 4.5 * nearbyMusic) : 0.86
+    if (level !== this.level) {
+      this.channel.gain.setTargetAtTime(level, now, 0.13)
+      this.level = level
+    }
     const s = 15 / bpm[mix]
     if (this.next < now) {
       const missed = Math.ceil((now - this.next) / s)

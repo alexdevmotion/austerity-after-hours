@@ -3,6 +3,7 @@ import { helicopter } from './models/aircraft.ts'
 import { roadSpray } from './render/spray.ts'
 import { wheelGround } from './render/pavement.ts'
 import { fitment } from './render/fitment.ts'
+import { snowCover } from './life/weather.ts'
 import { distance, local, race, sites, type Point } from './world.ts'
 import type { Simulation } from './simulation.ts'
 
@@ -37,6 +38,7 @@ export function tireMarks(scene: T.Scene) {
     360
   )
   const asphalt = new T.Color(0x151126),
+    slush = new T.Color(0x475861),
     earth = new T.Color(0x30200f),
     gravel = new T.Color(0x59402a)
   mesh.name = 'Tyre tracks'
@@ -81,7 +83,7 @@ export function tireMarks(scene: T.Scene) {
       obj.scale.set((tires.tread > 0.9 ? 0.34 : 0.2) * (dirt ? 1.28 : 1), 1, length + 0.025)
       obj.updateMatrix()
       mesh.setMatrixAt(index, obj.matrix)
-      mesh.setColorAt(index, dirt ? (soil > 0.65 ? earth : gravel) : asphalt)
+      mesh.setColorAt(index, dirt ? (snowCover(p.x, p.z) > 0.55 ? slush : soil > 0.65 ? earth : gravel) : asphalt)
       mesh.count = Math.max(mesh.count, index + 1)
       index = (index + 1) % mesh.instanceMatrix.count
     }
@@ -115,7 +117,7 @@ export function effects(scene: T.Scene, grain: T.Texture) {
       vec4 view=viewMatrix*vec4(p,1.);
       gl_Position=projectionMatrix*view;
       gl_PointSize=clamp(26./(-view.z),1.,5.);
-      intensity=.53*smoothstep(0.,3.,-view.z)*(1.-smoothstep(8.,18.,-view.z));}`,
+      intensity=.233*smoothstep(0.,3.,-view.z)*(1.-smoothstep(8.,18.,-view.z));}`,
       fragmentShader:
         'varying float intensity;void main(){gl_FragColor=vec4(1.,.57,.29,intensity*(1.-smoothstep(.2,.48,length(gl_PointCoord-.5))));}',
     })
@@ -131,7 +133,8 @@ export function effects(scene: T.Scene, grain: T.Texture) {
   return (g: Simulation) => {
     spray(g)
     dust.material.uniforms.time.value = g.time
-    dust.visible = !g.state.upstairs && distance(g.player, sites.lift) > 9
+    dust.visible =
+      !g.state.upstairs && !g.life.indoors && g.life.winter < 0.3 && distance(g.player, sites.lift) > 9
     tracks(g)
     patrol(g)
     const goal = g.goal

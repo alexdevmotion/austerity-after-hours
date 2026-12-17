@@ -7,6 +7,7 @@ import { Physics } from '../../src/physics.ts'
 import { vehicles } from '../../src/fleet.ts'
 import { Powertrain } from '../../src/motor.ts'
 import { perimeterLimit } from '../../src/fringe.ts'
+import { bridgeOffset, beltway } from '../../src/outer.ts'
 import { Simulation } from '../../src/simulation.ts'
 import { waterDepth } from '../../src/water.ts'
 
@@ -130,8 +131,9 @@ for (const boxes of groups.values()) {
   else failed.push(boxes)
 }
 // Leave each boulevard from rest using the right lane. The central northern
-// approach ends on the Palace staircase. Every other road leads to the bog.
-const exits = { towed: 0, palace: 0 }
+// approach ends on the Palace staircase. Eight bridges carry traffic
+// onto the beltway. The remaining exits still lead to the marshes.
+const exits = { towed: 0, palace: 0, bridges: 0 }
 const throttle = new Set(['ArrowUp'])
 for (const [dx, dz] of [
   [0, -1],
@@ -144,6 +146,7 @@ for (const [dx, dz] of [
     const z = dz ? dz * 383 : cross + 2.35 * dx
     const pose = { x, z, yaw: Math.atan2(-dx, -dz) }
     const palace = dz === -1 && cross === 0
+    const bridge = Math.abs(cross) === bridgeOffset
     const p = new Physics(
       solids.filter((b) => {
         const r = Math.max(b.w, b.d)
@@ -159,7 +162,7 @@ for (const [dx, dz] of [
       assert(p.canSpawn(car, pose), label)
       let entered = false,
         finished = false
-      for (let tick = 0; tick < 800; tick++) {
+      for (let tick = 0; tick < (bridge ? 1400 : 800); tick++) {
         motor.step(car, throttle, dt, false)
         const hits = p.step(dt)
         assert.ok(dx * car.x + dz * car.z < perimeterLimit, label)
@@ -169,8 +172,14 @@ for (const [dx, dz] of [
           break
         }
         if (car.immersion > 0) entered = true
+        if (bridge && dx * car.x + dz * car.z >= beltway) {
+          assert(!entered, label)
+          exits.bridges++
+          finished = true
+          break
+        }
         if (p.water.events.some((e) => e.actor === car && e.type === 'rescue')) {
-          assert(!palace && entered && dx * car.x + dz * car.z > 411, label)
+          assert(!palace && !bridge && entered && dx * car.x + dz * car.z > 411, label)
           assert(waterDepth(car.x, car.z) < 0 && p.canSpawn(car, car), label)
           exits.towed++
           finished = true
@@ -182,6 +191,7 @@ for (const [dx, dz] of [
     }
   }
 }
+assert.deepEqual(exits, { palace: vehicles.length, bridges: vehicles.length * 8, towed: vehicles.length * 27 })
 console.log(
   JSON.stringify({ bodies: targets.length, assemblies: groups.size, summary, exits, foot, failed }, null, 2)
 )

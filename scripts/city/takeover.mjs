@@ -43,15 +43,16 @@ for (const right of [false, true]) {
   if (right) assert(g.transfer.detour)
   const { person } = g.traffic.takeover
   assert(!person.active && !g.state.stars && g.transfer.approaching)
-  step(right ? 186 : 105)
+  let time = 0
+  while (time++ < 250 && g.traffic.takeover?.phase < 0.5) step(1)
   assert.equal(g.state.stars, 2)
   assert.equal(g.transfer.opening, -1)
   assert(g.traffic.takeover.phase > 0.4 && g.traffic.takeover.phase < 0.7)
   assert(!person.active && !g.hero.active && g.car === g.dacia)
-  step(60)
+  while (time++ < 295 && g.traffic.takeover) step(1)
   assert(g.car === tico && person.active && person.panic && !g.state.driving)
   assert(distance(person, doorPoint(tico, -1)) > 1)
-  step(25)
+  while (time++ < 345 && g.transfer) step(1)
   assert(g.state.driving && !g.transfer && !g.traffic.takeover)
   assert.deepEqual(
     g.events.filter((e) => e.type === 'action').map((e) => e.kind),

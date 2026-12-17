@@ -1,0 +1,415 @@
+/* A stitched centre fold for the tourism and time books, one slim ticket at the lift. */
+#lifeForm:is([data-page='mountains'], [data-page='rallyResults']) {
+  justify-content: center;
+  background: linear-gradient(180deg, #0a161c54, #030c10ad);
+}
+#lifeForm:is([data-page='mountains'], [data-page='rallyResults']) .docket {
+  width: min(61em, 92vw);
+  grid-template-columns: minmax(0, 0.97fr) minmax(0, 1fr);
+  column-gap: 3.75em;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  background: linear-gradient(
+    90deg,
+    #e1cfa6,
+    #f8edc9 5%,
+    #f7eac3 43%,
+    #ebdab8 48.5%,
+    #cbb98f 49%,
+    #f2e6c2 49.45%,
+    #e3cfa3 49.67%,
+    #f9edca 53%,
+    #f8eaca 96%,
+    #e6d6ad
+  );
+  min-height: min(37em, 91vh);
+  padding: 1.55em 1.8em 1.35em;
+}
+#lifeForm:is([data-page='mountains'], [data-page='rallyResults']) .docket > * {
+  grid-column: 2;
+}
+#lifeForm:is([data-page='mountains'], [data-page='rallyResults']) #formDetails {
+  grid-column: 1;
+  grid-row: 1/6;
+  display: flex;
+  min-height: 0;
+}
+#lifeForm[data-page='mountains'] #goodsList button {
+  padding: 0.405em 0.44em 0.429em 0.35em;
+  font-size: 1.18em;
+}
+.cardLeaf {
+  color: #233b3d;
+  font: 700 1em/1.1 var(--big);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  justify-content: space-between;
+}
+.cardLeaf > strong {
+  display: block;
+  line-height: 0.97;
+  font: 900 3.47em/0.99 var(--big);
+  margin: 0.056em 0;
+  text-transform: uppercase;
+}
+.cardLeaf > strong i {
+  color: #aa3824;
+}
+.travelCut {
+  display: block;
+  width: 100%;
+  max-height: 9.1em;
+  margin: 0.32em 0 0.77em;
+  object-fit: cover;
+  filter: contrast(0.98);
+}
+.fineRule,
+.tornEdge,
+.cardStage,
+.classed,
+.passBibs {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.fineRule {
+  font:
+    800 0.91em/1.12 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  padding-bottom: 0.39em;
+  letter-spacing: 0.075em;
+  border-bottom: 0.17em solid;
+}
+.fineRule b {
+  letter-spacing: 0.04em;
+}
+.passSeals {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.35em;
+  margin: 0.96em 0 1.34em;
+}
+.passSeal {
+  text-align: center;
+  align-self: start;
+  line-height: 1.1;
+}
+.passSeal svg {
+  color: #73684888;
+  overflow: visible;
+  display: block;
+  width: 94%;
+  margin: auto auto 0.33em;
+  stroke-dasharray: 3 2;
+}
+.passSeal text {
+  font: 800 0.48em/1 var(--big);
+  letter-spacing: 0.11em;
+}
+.passSeal b {
+  display: block;
+  font: 800 0.8em/1.16 var(--big);
+  letter-spacing: 0.026em;
+}
+.passSeal.paid svg {
+  color: #2f5c78;
+  stroke-dasharray: none;
+  transform: rotate(var(--spin));
+  opacity: 0.89;
+  mix-blend-mode: multiply;
+}
+.passSeal.paid:nth-child(2n) svg {
+  color: #9e3b2b;
+}
+.passSeal.paid:nth-child(5) svg {
+  color: #355840;
+}
+.cardStage {
+  border-bottom: 1px solid #293d3952;
+  padding: 0.36em 0;
+  gap: 0.6em;
+  font-size: 1.18em;
+}
+.cardStage span {
+  margin-right: auto;
+}
+.cardStage b {
+  font:
+    700 0.79em/1 Barlow,
+    sans-serif;
+  color: #654837;
+}
+.cardStage time,
+.classed time {
+  font-weight: 800;
+  min-width: 3.6em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tornEdge {
+  border-top: 2px dashed #7b654778;
+  color: #683830;
+  padding-top: 0.45em;
+  margin-top: 0.4em;
+  font-size: 1em;
+  letter-spacing: 0.02em;
+}
+.passBibs {
+  font: 900 3em/0.87 var(--big);
+  background: repeating-conic-gradient(#1b2c2d 0 25%, #f3e5c4 0 50%) 0 0/0.62em 0.62em;
+  color: #ffefcf;
+  margin: 0.3em 0;
+  text-transform: uppercase;
+  border-block: 0.03em solid #203238;
+  align-items: center;
+  padding: 0 0.59em;
+}
+.passBibs span,
+.passBibs strong {
+  background: #9e342b;
+  flex: 1;
+  padding: 0.21em 0.27em;
+}
+.passBibs strong {
+  font-size: 1.55em;
+  line-height: 0.96;
+  flex: 0;
+  align-self: stretch;
+}
+.timeHead {
+  font:
+    800 0.92em/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.101em;
+  text-transform: uppercase;
+  margin-top: 1em;
+}
+.splitPaper {
+  display: grid;
+  grid-template-columns: repeat(var(--groups), minmax(0, 1fr));
+  gap: 0.5em;
+  flex: 1;
+  margin: 0.9em 0;
+}
+.passSplit {
+  display: flex;
+  align-items: baseline;
+  gap: 0.24em;
+  font: 700 1.06em/1.96 var(--big);
+  border-top: 1px solid #76634d55;
+  font-variant-numeric: tabular-nums;
+}
+.passSplit i {
+  font-style: normal;
+  color: #815644;
+  line-height: 1.1;
+  font-size: 0.81em;
+}
+.passSplit time {
+  margin-left: auto;
+}
+.passSplit .late {
+  color: #922f25;
+}
+.passSplit .early {
+  color: #204e45;
+}
+.passSplit span {
+  font-size: 0.84em;
+  min-width: 2.79em;
+  text-align: right;
+}
+.classed {
+  font-size: 2.63em;
+  margin-top: 0.34em;
+}
+.classed b {
+  color: #9b3625;
+  transform: rotate(-5deg);
+  border: 0.098em double;
+  padding: 0.02em 0.28em;
+  text-transform: uppercase;
+  font-size: 0.71em;
+}
+.romCable {
+  display: flex;
+  align-items: center;
+  background: repeating-linear-gradient(45deg, #90a5971f, #e7dec400 0.22em, #80a59438 0.31em), #b0c9bd;
+  color: #183e4c;
+  border-block: 0.15em solid;
+  margin: 0.15em 0 0.9em;
+  padding: 0.28em 0.66em;
+}
+.romCable > .passSeal {
+  align-self: center;
+  width: 4.08em;
+  margin-right: 0.72em;
+  --spin: -6deg;
+}
+.romCable > .passSeal svg {
+  margin: 0;
+  color: inherit;
+}
+.romCable small,
+.romCable span,
+.romCable b {
+  display: block;
+}
+.romCable small,
+.romCable span {
+  font:
+    800 0.79em/1.3 Barlow,
+    sans-serif;
+  letter-spacing: 0.126em;
+  text-transform: uppercase;
+}
+.romCable span {
+  color: #87271e;
+}
+.romCable b {
+  font: 800 1.52em/1.2 var(--big);
+}
+.romCable > strong {
+  margin-left: auto;
+  font: 800 1.65em/2.5 var(--big);
+  border-left: 0.069em dashed;
+  padding-left: 0.57em;
+}
+@media (max-aspect-ratio: 1/1), (max-width: 815px) {
+  #lifeForm:is([data-page='mountains'], [data-page='rallyResults']) .docket {
+    width: min(32em, 92vw);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto;
+    background: #f7eac8;
+    overflow: auto;
+    padding: 1em;
+  }
+  #lifeForm:is([data-page='mountains'], [data-page='rallyResults']) .docket > * {
+    grid-column: 1;
+  }
+  #lifeForm:is([data-page='mountains'], [data-page='rallyResults']) #formDetails {
+    grid-row: 3;
+    margin-bottom: 1em;
+  }
+  #lifeForm:is([data-page='mountains'], [data-page='rallyResults']) #goodsList {
+    overflow: visible;
+  }
+  .cardLeaf {
+    font-size: 0.86em;
+  }
+  .cardLeaf > strong,
+  .travelCut {
+    display: none;
+  }
+}
+@media (max-height: 550px) and (min-width: 816px) {
+  #lifeForm:is([data-page='mountains'], [data-page='rallyResults']) {
+    font-size: min(1.43vw, 2.52vh);
+  }
+  .travelCut {
+    max-height: 6.4em;
+  }
+}
+
+.alpineLetter {
+  font:
+    italic 600 1.07em/1.26 Georgia,
+    serif;
+  color: #273d5f;
+  margin: 0.1em 0 0.76em;
+}
+.alpineLetter > div:first-child {
+  position: relative;
+  background: #173c39;
+  display: grid;
+  grid-template-columns: 58% auto;
+  color: #f6e5bb;
+  align-items: center;
+  text-align: center;
+  padding: 0.34em;
+  gap: 0.32em;
+}
+.alpineLetter img {
+  width: 100%;
+  height: auto;
+  max-height: 6.5em;
+  object-fit: cover;
+  outline: 1px solid #f6e5bb52;
+}
+.alpineLetter .travelCut {
+  height: auto;
+  max-height: 4.7em;
+  margin: 0;
+}
+.alpineLetter > div:first-child > b {
+  font:
+    italic bold 1.3em/1.08 Georgia,
+    serif;
+}
+.stampedCard {
+  display: grid;
+  grid-template-columns: 55% 1fr;
+  gap: 0.63em;
+  background: #faf0d5;
+  border: 1px solid #ad8b59;
+  padding: 0.86em 0.93em;
+  margin-bottom: 0.6em;
+}
+.stampedCard p {
+  margin: 0;
+  border-right: 1px solid #857763a1;
+  padding-right: 0.63em;
+  align-self: stretch;
+}
+.stampedCard p i,
+.letterAnswer i {
+  display: block;
+  text-align: right;
+  font-size: 0.95em;
+}
+.stampedCard b {
+  display: block;
+  border-bottom: 1px dotted #847458b3;
+  padding-bottom: 0.06em;
+  margin-bottom: 0.06em;
+}
+.meterPost {
+  display: flex;
+  font: 800 0.69em/1.16 var(--big);
+  text-align: center;
+  align-items: center;
+  justify-content: flex-end;
+  color: #34302a;
+  margin-bottom: 0.12em;
+}
+.meterPost span {
+  border: 3px double;
+  transform: rotate(-8deg) translateX(0.61em);
+  position: relative;
+  border-radius: 100%;
+  padding: 0.83em 0.52em;
+  z-index: 1;
+}
+.meterPost strong {
+  display: block;
+  background: #9c4a32;
+  color: #eadba9;
+  border: 0.16em dashed #f8edc9;
+  padding: 0.41em 0.38em;
+  font: 900 1.24em/0.98 var(--big);
+}
+.letterAnswer {
+  background: repeating-linear-gradient(transparent 0 1.235em, #65829346 1.24em 1.27em);
+  margin: 0.14em 0.27em 0.61em;
+  transform: rotate(-1.4deg);
+}
+@media (max-height: 560px) {
+  .alpineLetter {
+    font-size: 0.92em;
+  }
+  .alpineLetter > div:first-child {
+    display: none;
+  }
+}

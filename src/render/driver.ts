@@ -44,7 +44,7 @@ export class Driver {
     this.rear.attach(model, type)
     if (helm) {
       this.pair ??= driverHands()
-      this.pair.update(helm)
+      this.pair.update(helm, g.life.wardrobe)
     }
   }
 }

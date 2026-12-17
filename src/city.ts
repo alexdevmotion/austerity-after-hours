@@ -7,6 +7,9 @@ import { Batch, pigment } from './city/batch'
 import { campus, glazing } from './city/cotroceni'
 import { block } from './city/blocks'
 import { mast, palace, plaza } from './city/landmarks'
+import { createTransit } from './city/transit.ts'
+import { metroEntrances } from './city/metro/entrances.ts'
+import { pecoStation } from './city/peco/index.ts'
 import { createOutskirts } from './city/outskirts'
 import { riverScene, waterfront } from './city/river'
 import { trafficLights, tree, trolley, verge } from './city/street'
@@ -93,8 +96,11 @@ export function createCity(scene: T.Scene, quality: number) {
         main: g.emit(scene, material, 'Block ' + x + ' / ' + z),
       })
     }
-  const outer = createOutskirts(scene, material, horizon, contacts, solids)
-  contacts.emit(
+  const outer = createOutskirts(scene, material, horizon, contacts, solids, overhangs)
+  const transit = createTransit(scene, material, contacts, solids)
+  const entrances = metroEntrances(scene, material, solids, overhangs)
+  const fuel = pecoStation(scene, material, contacts, overhangs)
+  const shadows = contacts.emit(
     scene,
     new T.MeshBasicMaterial({
       vertexColors: true,
@@ -111,6 +117,7 @@ export function createCity(scene: T.Scene, quality: number) {
   trolley(landmarks)
   const lamps = new Batch()
   const signals = trafficLights(landmarks, lamps)
+  solids.push(...fuel.solids)
   landmarks.emit(scene, material, 'Transport')
   const solidColor = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
   const lights = lamps.emit(scene, solidColor, 'Semafoare').geometry.getAttribute('color')
@@ -130,13 +137,19 @@ export function createCity(scene: T.Scene, quality: number) {
     camera?: T.Camera,
     printed = false,
     screened = false,
-    broken?: ReadonlyMap<string, Broken>
+    broken?: ReadonlyMap<string, Broken>,
+    hour?: number,
+    showSeconds?: number
   ) {
     material.color.copy(day).lerp(evening, dusk)
     windows.color.copy(material.color)
     clutter.color.copy(material.color)
     horizon.color.copy(material.color)
+    const outside = showSeconds === undefined
+    shadows.visible = outside
     if (camera) {
+      entrances(camera, outside)
+      fuel.update(camera, outside, dusk)
       camera.getWorldDirection(heading)
       const far = scene.fog instanceof T.Fog ? scene.fog.far : 260
       for (const { x, z, main, distant, debris } of districts) {
@@ -146,13 +159,13 @@ export function createCity(scene: T.Scene, quality: number) {
         const depth = dx * heading.x + dz * heading.z
         // Use view depth for the skyline so a wide-aspect view keeps side streets.
         const detailed = !distant || depth < far + 18
-        main.visible = detailed
-        if (distant) distant.visible = !detailed
-        debris.visible = rangeSq < 208 * 208
+        main.visible = outside && detailed
+        if (distant) distant.visible = outside && !detailed
+        debris.visible = outside && rangeSq < 208 * 208
       }
     }
     gusts.value = time
-    outer(time, camera, dusk)
+    outer(time, camera, dusk, hour, showSeconds)
     river(time, liberated, broken)
     for (let i = 0; i < fires.length; i++) {
       const fire = fires[i],
@@ -188,5 +201,5 @@ export function createCity(scene: T.Scene, quality: number) {
     if (dirty) lights.needsUpdate = true
   }
   update(0, false, false)
-  return { solids, overhangs, fires, update, setQuality }
+  return { solids, overhangs, fires, material, transit, update, setQuality, peco: fuel.litres }
 }

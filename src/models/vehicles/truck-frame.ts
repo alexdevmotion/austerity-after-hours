@@ -1,4 +1,5 @@
 import { vehicles } from '../../fleet.ts'
+import { truckPlates } from '../../plates.ts'
 import { Coach, black, iron, ivory, paint, trim, tau, rubber, amber, taillight, tube } from './fabrication.ts'
 import { TruckMarks } from './truck-decals.ts'
 
@@ -31,7 +32,7 @@ export function layout(style: Style) {
     cabBack: size.seatZ + 0.667,
     cab: tipper ? 0xc25224 : 0x287a98,
     rail: tipper ? 0x47372d : 0x953322,
-    plate: tipper ? ('B 82 CTB' as const) : ('B 71 PAN' as const),
+    plate: truckPlates[tipper ? 0 : 1],
     lampX: tipper ? 0.92 : 0.875,
     lampY: tipper ? 0.758 : 0.665,
   }

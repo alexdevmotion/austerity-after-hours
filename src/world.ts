@@ -1,3 +1,9 @@
+import { inPass } from './carpati.ts'
+import { passDistrict } from './carpati/district.ts'
+import { atSea } from './litoral.ts'
+import { capitalName, inCapital, landmarks } from './outer-capital.ts'
+import { orbitalRadius, outerStops, sector } from './outer.ts'
+
 export type Point = { x: number; z: number }
 export type Pose = Point & { yaw: number }
 export type PropKind =
@@ -71,6 +77,18 @@ export const race = [
   pos(0, 200),
 ]
 export function district({ x, z }: Point) {
+  if (inPass({ x, z })) return passDistrict(x, z)
+  if (atSea({ x, z }))
+    return x > 1045
+      ? 'Plaja Costinești'
+      : x > 841 && x < 968 && z > 838 && z < 983
+        ? 'Lacul Costinești'
+        : 'Costinești'
+  if (inCapital({ x, z }) && Math.max(Math.abs(x), Math.abs(z)) > 782) {
+    if (z > 982 && x > 198) return landmarks.village.name
+    return capitalName[sector(x, z)]
+  }
+  if (orbitalRadius(x, z) >= 523) return outerStops[sector(x, z)].name
   if (Math.max(Math.abs(x), Math.abs(z)) > 412) {
     if (Math.abs(x) > Math.abs(z))
       return Math.abs(z - 350) < 29 ? 'Gura Dâmboviței' : x < 0 ? 'Termocentrala' : 'Triaj'

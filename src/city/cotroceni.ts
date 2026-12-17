@@ -1,3 +1,4 @@
+import { atlasInk } from '../render/ink.ts'
 import * as T from 'three'
 import { Batch, surface, type Vec } from './batch.ts'
 import { blank, brokenWindow, flag, random, shop, type Tile } from './atlas.ts'
@@ -19,7 +20,7 @@ function campusMap() {
   const c = document.createElement('canvas')
   c.width = 2048
   c.height = 1024
-  const p = c.getContext('2d')!
+  const p = atlasInk(c)
   const rng = random(2012)
   const age = random(2071)
   function rect(x: number, y: number, w: number, h: number, color: string | CanvasGradient) {

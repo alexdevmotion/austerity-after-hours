@@ -1,14 +1,25 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Box3, Vector3, PerspectiveCamera } from 'three'
-import { doorSpace, vehicles } from '../../src/fleet.ts'
+import {
+  doorSpace,
+  vehicles,
+  Dacia1100,
+  Estafette,
+  Aro10,
+  Maluch,
+  Tourist,
+  Moskvich,
+  Skoda,
+  Dacia1310,
+} from '../../src/fleet.ts'
 import { makeCar, makeCruiser } from '../../src/models/vehicles.ts'
 import { cabinEye, rearGlass } from '../../src/models/vehicles/cockpit.ts'
 import { profile } from '../../src/models/vehicles/profiles.ts'
 import { dialAngle, dialScale } from '../../src/models/vehicles/instruments.ts'
 import { clean } from '../../src/models/vehicles/damage.ts'
 
-const styles = [11, 12, 13, 14]
+const styles = [11, 12, 13, 14, Dacia1100, Estafette, Aro10, Maluch, Tourist, Moskvich, Skoda, Dacia1310]
 const mesh = (car, part) => car.body.getObjectByName(car.root.name + ' / ' + part)
 const strike = (car, zone) => car.animate(1, 0, 0, false, zone ? { ...clean, [zone]: 1 } : clean)
 const near = (actual, expected, epsilon = 0.001) =>
@@ -75,7 +86,7 @@ test('Street and driver variants agree on each period vehicle and keep distinct 
   assert.equal(rims.size, styles.length)
 })
 
-test('Each hinge, exterior mirror and municipal decal stays inside the reserved swing', () => {
+test('Each hinge, sliding door, exterior mirror and service decal stays inside the reserved space', () => {
   for (const style of styles) {
     const car = makeCar('dacia', style),
       space = doorSpace({ style }),
@@ -87,14 +98,22 @@ test('Each hinge, exterior mirror and municipal decal stays inside the reserved 
       near(hinge.position.x, sign * (v.w / 2 - 0.048))
       near(hinge.position.z, profile(style).doorStart)
       assert.ok(car.body.getObjectByName(name + 'glazing'))
-      if (style === 13) assert.equal(car.body.getObjectByName(name + 'transfers').parent, steel.parent)
+      if (style === 13 || style === Estafette)
+        assert.ok(car.body.getObjectByName(name + 'transfers').parent === steel.parent)
+      const start = hinge.position.clone()
       const box = new Box3()
       for (let i = 0; i <= 20; i++) {
         car.animate(1, 0, 0, false, clean, true, (sign * i) / 20)
         car.root.updateMatrixWorld(true)
         box.expandByObject(hinge, true)
       }
-      near(hinge.rotation.y, sign * 1.152)
+      if (style === Estafette && sign < 0) {
+        near(hinge.rotation.y, 0)
+        near(hinge.position.x, start.x - 0.145)
+        near(hinge.position.z, start.z + 1.018)
+        car.animate(1, 0, 0, false, clean, true, 0)
+        near(hinge.position.distanceTo(start), 0)
+      } else near(hinge.rotation.y, sign * 1.152)
       assert.ok((sign < 0 ? -box.min.x : box.max.x) <= space.x + space.w / 2, v.name + ' width')
       assert.ok(box.min.z >= space.z - space.d / 2 && box.max.z <= space.z + space.d / 2, v.name + ' depth')
     }

@@ -1,14 +1,24 @@
+import { alpineMirror } from './render/carpati/mirror.ts'
+import { groundY } from './render/carpati/grade.ts'
+import { inPass } from './carpati.ts'
+import { roadBlur } from './render/comfort.ts'
 import * as T from 'three'
+import { rainfall, tunnelCover } from './life/weather.ts'
+import { localLights } from './render/life/lamps.ts'
 import { streetLights } from './render/poles.ts'
 import { fitment } from './render/fitment.ts'
 import { grainPixels, grainSize } from './render/pavement.ts'
 import type { Rearview } from './render/rearview.ts'
-import { film } from './render/film.ts'
+import { skyFragment, sunlight } from './render/sky.ts'
+import { film, type FilmSettings } from './render/film.ts'
 import { telecast, type Transmission } from './render/telecast.ts'
+import { boatFrame } from './render/litoral/rowboat.ts'
 import { ground } from './render/ground.ts'
 import { type Simulation } from './simulation.ts'
 import { distance, sites } from './world.ts'
+import { fightPlaza, portGallery } from './outer.ts'
 import { offices } from './plan/districts.ts'
+import { updateVehicleLight } from './models/vehicles/surroundings.ts'
 import skyUrl from './materials/cloudfront.webp?url'
 
 function noiseMap() {
@@ -22,36 +32,6 @@ function noiseMap() {
 }
 
 export type Fire = { x: number; z: number; size: number }
-const skyFragment = /*glsl*/ `
-  uniform sampler2D clouds,grain;
-  uniform vec3 fogTint;
-  uniform float dusk,time,storm;
-  varying vec3 dir;
-  void main(){
-    vec3 n=normalize(dir);
-    float h=max(.001,n.y);
-    float solar=length(normalize(vec3(-.105,.18,-1.))-n);
-    vec2 uv=vec2(atan(n.x,-n.z)*.15915494+.61, .496+asin(clamp(h*.88,0.,1.))*.31831);
-    vec3 atmosphere=texture2D(clouds,uv).rgb;
-    float brightness=dot(atmosphere,vec3(.29,.57,.14));
-    vec2 v=n.xz/(h+.07);
-    float mist=texture2D(grain, v*.002+vec2(time*.00029,.76)).g;
-    float wisp=texture2D(grain,v*.009+vec2(time*.00064,.22)).b;
-    vec3 c=mix(vec3(.021,.036,.054),vec3(.30,.39,.45),smoothstep(.31,.82,brightness));
-    float glow=smoothstep(.55,.93,brightness);
-    c=mix(c,vec3(1.7,.76,.32)*brightness,glow*(1.-smoothstep(.18,.92,h)));
-    c+=vec3(.54,.235,.055)*exp(-solar*4.9);
-    c*=.81+mist*.29+wisp*.12;
-    c+=vec3(2.6,.98,.31)*exp(-solar*17.);
-    c+=vec3(3.2,2.4,1.34)*(1.-smoothstep(.021,.023,solar));
-    vec3 late=vec3(.013,.029,.052)+vec3(.23,.134,.093)*glow+.076*brightness*brightness;
-    c=mix(c,late,dusk);
-    c+=storm*vec3(.62,.72,.95)*brightness*1.6;
-    c=mix(fogTint,c,smoothstep(.0,.13,h));
-    gl_FragColor=vec4(c,1.);
-    #include <colorspace_fragment>
-  }`
-
 export function createView(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -60,13 +40,17 @@ export function createView(canvas: HTMLCanvasElement) {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.065, 550)
   const pipeline = film(renderer)
+  const lake = alpineMirror(scene)
   const dusk = { value: 0 },
     storm = { value: 0 },
     time = { value: 0 }
-  const fog = (scene.fog = new T.Fog(0xd8ae8a, 18, 224))
+  const fog = (scene.fog = new T.Fog(0xc69d87, 21, 278))
   const cloud = new T.TextureLoader().load(skyUrl)
   cloud.wrapS = T.RepeatWrapping
   const grain = noiseMap()
+  const hemi = new T.HemisphereLight(0xdbecff, 0xa7a0a0, 1.66)
+  const sun = new T.DirectionalLight(0xffcb92, 2.98)
+  const daylight = sunlight(sun, hemi, fog)
   const sky = new T.Mesh(
     new T.SphereGeometry(480, 40, 28),
     new T.ShaderMaterial({
@@ -74,50 +58,54 @@ export function createView(canvas: HTMLCanvasElement) {
       depthWrite: false,
       uniforms: {
         dusk,
+        solarDir: daylight.solarDir,
+        midday: daylight.midday,
+        winter: daylight.winter,
+        summer: daylight.summer,
         time,
         storm,
         clouds: { value: cloud },
         grain: { value: grain },
         fogTint: { value: fog.color },
       },
-      vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);}`,
+      vertexShader: `varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+position,1.);gl_Position.z=gl_Position.w;}`,
       fragmentShader: skyFragment,
     })
   )
   sky.frustumCulled = false
   sky.renderOrder = 10
-  const sun = new T.DirectionalLight(0xffcb92, 2.98)
   sun.castShadow = true
   sun.shadow.bias = -0.00029
   sun.shadow.normalBias = 0.048
   sun.shadow.radius = 1.65
   Object.assign(sun.shadow.camera, { left: -37, right: 37, top: 37, bottom: -37, near: 0.2, far: 245 })
   sun.shadow.camera.updateProjectionMatrix()
-  const hemi = new T.HemisphereLight(0xdbecff, 0xa7a0a0, 1.66)
   const fireLights = Array.from({ length: 3 }, () => new T.PointLight(0xff751e, 0, 13, 1.87))
   const flash = new T.PointLight(0x55eaff, 0, 7)
   const patrol = new T.PointLight(0x4471ff, 0, 12, 1.72)
   scene.add(sky, hemi, sun, sun.target, flash, patrol, ...fireLights)
+  const lightVenues = localLights()
   const { updateLamps, lampMask } = streetLights(scene)
-  const sunset = new T.Color(0xd6ac87),
-    twilight = new T.Color(0x715f63)
   const reflected = camera.clone(),
     mirror = new T.WebGLRenderTarget(640, 360)
   const matrix = new T.Matrix4()
   const road = ground(grain, mirror.texture, matrix, dusk, fog.color, lampMask)
   scene.add(road.mesh)
   const u = road.uniforms
-  function light(amount: number) {
+  u.solarDir.value = daylight.solarDir.value
+  u.shadowRay.value = daylight.shadowRay
+  u.sunColor.value = sun.color
+  function light(amount: number, hour = 16.29, frost = 0, summer = 0) {
     dusk.value = amount
-    fog.color.copy(sunset).lerp(twilight, amount)
-    sun.intensity = 3.1 - amount * 2.35
-    hemi.intensity = 1.68 - amount * 0.56 + storm.value * 1.4
+    daylight.update(hour, amount, frost, storm.value, summer)
+    u.sunLevel.value = sun.intensity
   }
 
   let mode = 1,
     frame = 0
   function resize(quality = mode) {
     mode = quality
+    fog.far = u.fogLimit.value = [242, 278, 297][mode]
     const w = innerWidth,
       h = innerHeight
     const scale = Math.min(devicePixelRatio, Math.sqrt([990000, 1900000, 3600000][mode] / (w * h)))
@@ -141,26 +129,93 @@ export function createView(canvas: HTMLCanvasElement) {
   const fires: Fire[] = []
   const origin = new T.Vector3(),
     ahead = new T.Vector3()
+  const right = new T.Vector3(),
+    vertical = new T.Vector3()
   let tv: ReturnType<typeof telecast> | undefined
-  function render(g: Simulation, sources: Fire[], lightning: number, rear?: Rearview, broadcast?: Transmission) {
+  function render(
+    g: Simulation,
+    sources: Fire[],
+    lightning: number,
+    rear?: Rearview,
+    broadcast?: Transmission,
+    photo?: FilmSettings,
+    actor?: { body: T.Object3D; arms: T.Object3D }
+  ) {
     const { car, driving, upstairs } = g.state
+    const upland = inPass(camera.position)
+      ? Math.min(1, (-480 - Math.max(camera.position.x, camera.position.z)) / 185)
+      : 0
+    const limit = 550 + 1950 * upland
+    if (camera.far !== limit) {
+      camera.far = limit
+      camera.updateProjectionMatrix()
+    }
+    fog.far = u.fogLimit.value + upland * ([1180, 1510, 1720][mode] - rainfall(g) * 530)
+
     updateLamps(camera, g)
+    road.sea(camera)
+    if (g.life.aquatics.boat) {
+      const f = boatFrame(g)
+      u.boatInverse.value.makeRotationFromEuler(f.rotation).setPosition(f.x, f.y, f.z).invert()
+    } else u.boatInverse.value.elements[15] = 0
     const inside = upstairs || distance(g.player, sites.lift) < 9
-    time.value = u.time.value = g.time
-    storm.value = u.storm.value = inside ? 0 : lightning
+    time.value = u.time.value = g.time + g.life.holiday.time
+    const shelter = inside || g.life.indoors
+    storm.value = u.storm.value = shelter ? 0 : lightning
+    const rain = rainfall(g)
+    u.rain.value = shelter ? 0 : rain
+    updateVehicleLight(
+      g.space,
+      g.player,
+      cloud,
+      g.time,
+      dusk.value,
+      storm.value,
+      g.life.winter,
+      driving ? g.state.style : -1,
+      rain,
+      daylight
+    )
+    const range = camera.far
+    // Past the hall, the apartment has opaque walls and a frosted window.
+    // Keep the full street visible from the vestibule and in photographs.
+    const shortView =
+      g.life.home.inside &&
+      !photo &&
+      camera.position.z > 1.34 &&
+      camera.position.x > 590.3 &&
+      camera.position.x < 601.62 &&
+      camera.position.z < 15.15 &&
+      camera.position.y > 0 &&
+      camera.position.y < 3.25
+    if (shortView) {
+      camera.far = 31
+      camera.updateProjectionMatrix()
+    }
+    if (g.life.home.flat) {
+      hemi.intensity = g.life.home.blackout ? 0.238 : 1.324
+      sun.intensity = 0
+    }
     u.car.value.set(car.x, car.z, car.yaw)
     const v = fitment[g.state.style]
     u.lights.value.set(v.bulb, v.nose)
-    u.lamps.value = driving ? 1 - g.state.damage.front * 0.81 : 0
-    u.wet.value = mode ? 1 : 0
+    const tunnelLight = tunnelCover(g.player)
+    const ambient = (0.18 + 0.82 * daylight.midday.value) * (1 - dusk.value)
+    const roadBeam = Math.max(tunnelLight, (1 - ambient) ** 2 + 0.066 * ambient)
+    u.lamps.value = driving ? (1 - g.state.damage.front * 0.81) * roadBeam : 0
+    u.wet.value = mode && !shelter && upland < 0.77 ? 1 : 0
     const t = g.time
     fires.length = 0
     if (!inside) for (const f of sources) if (distance(f, g.player) < 39) fires.push(f)
     fires.sort((a, b) => distance(g.player, a) - distance(g.player, b))
+    const arena = distance(g.player, fightPlaza) < 28,
+      quay = distance(g.player, portGallery) < 31
+    const localCount = lightVenues(g.player, fireLights, t + g.life.panelTime, g.life)
     fireLights.forEach((lamp, i) => {
       const f = fires[i],
         v = u.fire.value[i]
-      if (inside) {
+      if (i < localCount) v.z = 0
+      else if (inside) {
         // Reuse the outside light budget. The red emergency supply gives way
         // to warm work lights and the cool spill from the server racks.
         const live = g.state.stage === 'free',
@@ -174,6 +229,21 @@ export function createView(canvas: HTMLCanvasElement) {
           lamp.position.set(-300 + [27.4, 23.5, 23.7][i], 5.1 + [2.12, 3, 3.1][i], 200 + [26, 22.6, 29.4][i])
           lamp.color.setHex((live ? [0xffdd9b, 0x4dcffd, 0xff5d3b] : [0xff5420, 0x619ddd, 0xff7643])[i])
           lamp.intensity = live ? [14, 39, 33][i] : [12 * pulse, 12, 8][i]
+        }
+      } else if (arena || quay) {
+        v.z = 0
+        if (arena) {
+          lamp.position.set(
+            fightPlaza.x + [-4.6, 4.3, 0.8][i],
+            [4, 3.7, 5.7][i],
+            fightPlaza.z + [2.4, -3.7, 1.9][i]
+          )
+          lamp.color.setHex([0x66ceff, 0xff4631, 0xffe5b0][i])
+          lamp.intensity = [59, 82, 73][i]
+        } else {
+          lamp.position.set(portGallery.x + [-4, 4, 0][i], [2.4, 3.7, 3.9][i], portGallery.z + [10, 10, 1.6][i])
+          lamp.color.setHex([0x37edff, 0xff489b, 0x9878ff][i])
+          lamp.intensity = [54, 58, 32][i] * (1 + 0.17 * Math.sin(t * 5.2 + i))
         }
       } else if (g.air.active && i === 2 && !g.air.occluded) {
         v.z = 0
@@ -196,16 +266,35 @@ export function createView(canvas: HTMLCanvasElement) {
         v.z = 0
       }
     })
-    flash.position.set(g.hero.x, 1.47 + g.hero.lift + (upstairs ? 5.1 : 0), g.hero.z)
-    flash.intensity = 145 * g.action.flash
-    let van
+    flash.position.set(g.hero.x, 1.47 + g.hero.lift + (upstairs ? 5.1 : groundY(g.hero)), g.hero.z)
+    flash.color.setHex(g.action.info.color)
+    flash.distance = 7
+    flash.intensity = 82 * g.action.flash
+    // Reuse the muzzle light for the projectile's flight, then the burst.
+    // Keep shader light counts constant even in an empty street.
+    const round = g.action.launcher.shots.at(-1)
+    u.signal.value.w = 0
+    if (round && round.floor === Number(upstairs) && !(g.action.flash && !g.action.signal)) {
+      const { x, y, z } = round.at
+      const age = round.burst === undefined ? 0 : round.time - round.burst
+      const burst = round.burst === undefined ? 0 : Math.exp(-age * 3.1)
+      const intensity =
+        (round.burst === undefined ? 21 : 110 * burst + 24 * Math.max(0, 1 - age * 0.74)) *
+        (0.95 + 0.05 * Math.sin(t * 37))
+      flash.position.set(x, groundY({ x, z }) + Math.max(0.5, y) + round.floor * 5.1, z)
+      flash.color.setRGB(1, 0.058 + burst * 0.085, 0.011)
+      flash.intensity = intensity
+      flash.distance = 14
+      if (!upstairs) u.signal.value.set(x, Math.max(y, 0.38), z, intensity)
+    }
+    let van = g.siren ? g.car : undefined
     for (const a of g.traffic?.patrols ?? []) {
       if (!a.motor || !a.active || !a.hp || (!g.onGrid && !g.traffic?.dispatch.units.includes(a))) continue
       if (distance(g.player, a) < (van ? distance(g.player, van) : 24)) van = a
     }
     if (van) {
       const red = van.kind === 'van' && Math.floor(t * 8) % 2
-      patrol.position.set(van.x, van.height + 0.24, van.z)
+      patrol.position.set(van.x, groundY(van) + van.height + 0.24, van.z)
       patrol.color.setHex(red ? 0xff1a0e : 0x295bff)
       patrol.intensity = van.kind === 'van' ? 34 : 12 + Math.max(0, Math.sin(t * 12)) ** 3 * 44
       u.patrol.value.set(van.x, van.z, 2.5, +red)
@@ -216,15 +305,32 @@ export function createView(canvas: HTMLCanvasElement) {
     // A compact moving shadow frustum maintains pavement detail. Reflections
     // and the main camera share the same directional map each frame.
     camera.getWorldDirection(ahead)
-    origin.copy(camera.position).addScaledVector(ahead, 11)
-    origin.y = upstairs ? 6 : 1
-    const step = 74 / sun.shadow.mapSize.x
-    origin.x = Math.round(origin.x / step) * step
-    origin.z = Math.round(origin.z / step) * step
+    const tight = g.life.family.active || !!(g.life.panel && !g.life.moving) || !!g.life.shift
+    const radius = tight ? 12 : driving ? 39 : 31
+    const span = radius * 2
+    const shadow = sun.shadow
+    if (shadow.camera.right !== radius) {
+      Object.assign(shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius })
+      shadow.camera.updateProjectionMatrix()
+      shadow.normalBias = tight ? 0.017 : 0.039
+      shadow.bias = tight ? -0.000093 : -0.000217
+    }
+    origin.copy(camera.position).addScaledVector(ahead, tight ? 3.5 : driving ? 15 : 9)
+    origin.y = upstairs ? 6 : groundY(origin) + 1
+    // Snap in the light's image plane. Snapping world X/Z left every
+    // diagonal boulevard with a crawling fringe along kerbs and lettering.
+    const step = span / sun.shadow.mapSize.x
+    const ray = daylight.shadowRay
+    right.set(ray.z, 0, -ray.x).normalize()
+    vertical.crossVectors(ray, right)
+    const x = origin.dot(right),
+      y = origin.dot(vertical)
+    origin.addScaledVector(right, Math.round(x / step) * step - x)
+    origin.addScaledVector(vertical, Math.round(y / step) * step - y)
     sun.target.position.copy(origin)
-    sun.position.set(-49, 59, -98).add(origin)
-    renderer.shadowMap.needsUpdate = mode !== 0 || frame % 3 === 0
-    if (mode && !inside && (mode === 2 || frame % 2 === 0)) {
+    sun.position.copy(origin).addScaledVector(ray, 133)
+    renderer.shadowMap.needsUpdate = sun.intensity > 0 && (mode !== 0 || frame % 3 === 0)
+    if (mode && !shelter && upland < 0.77 && (mode === 2 || frame % 2 === 0)) {
       road.mesh.visible = false
       // Use the distant character mesh in the small puddle texture. The real
       // projection is copied below, zoom only influences the LOD selector.
@@ -238,13 +344,25 @@ export function createView(canvas: HTMLCanvasElement) {
       reflected.updateMatrixWorld()
       matrix.multiplyMatrices(reflected.projectionMatrix, reflected.matrixWorldInverse)
       renderer.setRenderTarget(mirror)
+      // The pavement sees Ilie's full silhouette. Foreground hands only
+      // belong in the projection made from his eyes.
+      const raised = actor?.arms.visible
+      if (actor) {
+        actor.body.visible = true
+        actor.arms.visible = false
+      }
       renderer.render(scene, reflected)
+      if (actor) {
+        actor.body.visible = false
+        actor.arms.visible = !!raised
+      }
       road.mesh.visible = true
     }
+    lake(renderer, camera, mode, road.mesh, actor?.arms)
     if (rear) {
       u.wet.value = 0
       rear.render(g, renderer, scene, mode)
-      u.wet.value = mode ? 1 : 0
+      u.wet.value = mode && !shelter && upland < 0.77 ? 1 : 0
     }
     renderer.setRenderTarget(pipeline.screen)
     renderer.render(scene, camera)
@@ -257,9 +375,38 @@ export function createView(canvas: HTMLCanvasElement) {
         tv = undefined
       }
       const scuff = 1 - T.MathUtils.smoothstep(t - g.plan.videoHit, 0, 0.46)
-      pipeline.show(t, g.hero.hp, g.hero.reaction, inside, camera.near, g.plan.vhs ? 1 : scuff)
+      const beam = (1 - dusk.value) * (1 - 0.66 * g.life.winter) * (1 - 0.67 * daylight.midday.value)
+      if (mode && !shelter) pipeline.lamps.update(g, camera, mode, dusk.value, rain)
+      else pipeline.lamps.beams.value = 0
+      pipeline.shutter.update(
+        roadBlur.enabled && driving && !shelter && !g.transfer && !photo && !g.life.busy ? g.car : undefined,
+        camera,
+        mode
+      )
+      pipeline.show(
+        t,
+        g.hero.hp,
+        g.hero.reaction,
+        shelter,
+        camera,
+        daylight.solarDir.value,
+        beam,
+        g.plan.vhs ? 1 : scuff,
+        photo
+      )
+    }
+    if (shortView) {
+      camera.far = range
+      camera.updateProjectionMatrix()
     }
     frame++
   }
-  return { scene, camera, renderer, render, resize, light, grain, cloud }
+  function interior(room: T.Scene, time: number, hp: number, photo?: FilmSettings) {
+    pipeline.shutter.update(undefined, camera, mode)
+    pipeline.lamps.beams.value = 0
+    renderer.setRenderTarget(pipeline.screen)
+    renderer.render(room, camera)
+    pipeline.show(time, hp, 0, true, camera, daylight.solarDir.value, 0, 0, photo)
+  }
+  return { scene, camera, renderer, render, resize, light, grain, cloud, interior }
 }

@@ -1,3 +1,4 @@
+import { atlasInk } from '../render/ink.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
 export function random(seed: number) {
@@ -30,7 +31,7 @@ function texture(size: number, height = size) {
   const map = new CanvasTexture(canvas)
   map.colorSpace = SRGBColorSpace
   map.anisotropy = 4
-  return { map, g: canvas.getContext('2d')! }
+  return { map, g: atlasInk(canvas) }
 }
 
 function inside(g: Context, [x, y, w, h]: Tile, draw: () => void) {

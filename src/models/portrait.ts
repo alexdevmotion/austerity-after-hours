@@ -1,0 +1,196 @@
+import * as T from 'three'
+
+const anchors = new WeakMap<T.BufferGeometry, T.Vector3>()
+
+export function eyeAnchor(mesh: T.SkinnedMesh) {
+  const g = mesh.geometry
+  const cached = anchors.get(g)
+  if (cached) return cached
+  const { bones, boneInverses } = mesh.skeleton
+  const head = boneInverses[bones.findIndex((b) => b.name === 'Head')]
+  const { position, uv1 } = g.attributes
+  const v = new T.Vector3(),
+    bounds = new T.Box3()
+  for (let i = 0; i < position.count; i++) {
+    if (uv1.getX(i) > 0.06) continue
+    v.fromBufferAttribute(position, i).applyMatrix4(head)
+    v.x = Math.abs(v.x)
+    bounds.expandByPoint(v)
+  }
+  const eye = bounds.getCenter(new T.Vector3())
+  if (!bounds.isEmpty()) eye.z = bounds.max.z - (bounds.max.x - bounds.min.x) * 0.5
+  anchors.set(g, eye)
+  return eye
+}
+
+/** Reshape the same baked head around the temples, cheek fat, nose and
+ * jawline. This operates before skinning so the lips and eyes keep their
+ * expression targets. Inputs are in the head bone's local frame. */
+export function ageHead(v: T.Vector3, older: boolean) {
+  if (v.y < -0.126 || v.y > 0.106 || v.z < 0.004) return
+  const x = Math.abs(v.x),
+    y = v.y
+  const soft = (n: number, s: number) => Math.exp(-((n / s) ** 2))
+  const cheek = soft(x - 0.043, 0.026) * soft(y + 0.013, 0.039)
+  const jaw = soft(y + 0.047, 0.028)
+  const chin = soft(x, 0.028) * soft(y + 0.065, 0.021)
+  const nose = soft(x, 0.013) * soft(y + 0.006, 0.016)
+  const side = Math.sign(v.x)
+  v.x +=
+    side * ((older ? 0.007 : 0.004) * cheek + 0.004 * jaw - 0.002 * soft(y - 0.05, 0.026) * soft(x - 0.065, 0.019))
+  v.y -= (older ? 0.009 : 0.005) * cheek + 0.003 * jaw + 0.0025 * nose
+  v.z += 0.003 * cheek + (older ? 0.003 : -0.002) * chin + 0.003 * nose
+}
+
+/** Use the rest pose so colour stays attached to the cheeks and eyelids as
+ * they move. Pixel derivatives soften fine creases outside portrait range. */
+export const portraitFunctions = `
+  float foldLine(float q,float width) {
+    float blur = clamp(fwidth(q)*.59,.00021,.006);
+    return 1.-smoothstep(max(.00001,width-blur),width+blur,abs(q));
+  }
+  float flushAt(vec2 p,vec2 origin,vec2 size) {
+    vec2 d=(p-origin)/size;
+    return exp(-dot(d,d));
+  }
+`
+export const portraitColour = `
+  float glint=0.;
+  float hair=step(.075,vFabric.x)*(1.-step(.149,vFabric.x));
+  if (eyes>.5&&uEye.z>.01) {
+    vec2 iris=vec2(abs(vHead.x)-uEye.x,vHead.y-uEye.y+.00137);
+    iris*=.957-.05*uIlie;
+    float d=length(iris);
+    float edge=clamp(fwidth(d),.00024,.0014);
+    vec3 sclera=vec3(.582,.539,.494)*(1.-.47*smoothstep(.003,.008,abs(iris.y)));
+    float fibre=.75+.52*texture2D(uWeave,iris*5.31).r;
+    vec3 dye=uDye*fibre*(1.-.37*smoothstep(-.003,.003,iris.y));
+    dye*=1.-.77*smoothstep(.0044,.0059,d);
+    if(uTailored>.5&&closeUp>0.) {
+      float lid=smoothstep(.0008,.0048,iris.y);
+      sclera*=1.-closeUp*(.32*lid+.14*smoothstep(.006,.011,d));
+      dye*=1.+closeUp*(.34-.57*lid);
+    }
+    dye=mix(vec3(.006,.004,.004),dye,smoothstep(.00282-edge,.00282+edge,d));
+    vec3 eye=mix(dye,sclera,smoothstep(.00586-edge,.00586+edge,d));
+    diffuseColor.rgb=mix(diffuseColor.rgb,eye,.94);
+    vec2 lamp=vec2(.00152*sign(vHead.x),.00156);
+    glint=1.-smoothstep(.00042,.00119+edge,length(iris-lamp));
+    glint+=.28*(1.-smoothstep(.00018,.00082+edge,length(iris+.93*lamp)));
+  }
+  if(skin>.5&&uTailored>.5&&closeUp>0.) {
+    float x=abs(vHead.x);
+    if(x>.3){
+      // These rigid hands hang below the shoulder in the bind pose.
+      // Colour stays on the knuckles when either arm is raised.
+      float fingers=smoothstep(.461,.574,-vHead.y);
+      diffuseColor.rgb*=1.+closeUp*(vec3(-.052,-.11,-.118)+vec3(.039,-.093,-.064)*fingers
+                                  +.093*(thread.r-.5)+.113*(stain-.5));
+    }else{
+      float throat=smoothstep(.057,.099,-vHead.y)*(1.-smoothstep(.105,.191,-vHead.y));
+      float ear=smoothstep(.064,.078,x)*(1.-smoothstep(.033,.077,vHead.z));
+      diffuseColor.rgb*=1.+closeUp*(vec3(.091,-.097,-.101)*ear-.39*throat);
+      softEdge*=1.-.76*closeUp*throat;
+    }
+  }
+  if (skin>.5&&vHead.z>.014&&abs(vHead.x)<.093&&abs(vHead.y)<.105) {
+    vec2 p=vec2(abs(vHead.x),vHead.y);
+    p.y-=clamp(uEye.y-.0315,0.,.01)*smoothstep(-.006,.035,p.y);
+    float cheek=flushAt(p,vec2(.042,.001),vec2(.021,.017));
+    float orbit=flushAt(p,vec2(.031,.029),vec2(.024,.012));
+    float lip=flushAt(p,vec2(.004,-.03),vec2(.017,.0065));
+    float sides=flushAt(p,vec2(.017,-.008),vec2(.007,.009));
+    vec2 skinUV=vHead.xy+vHead.z*vec2(.51,-.39);
+    vec2 pores=texture2D(uWeave,skinUV*1.49).rg;
+    float tone=mix(pores.g,pores.r,uTailored*closeUp);
+    float warmth=texture2D(uWeave,skinUV*.241).r;
+    float tilt=1.-smoothstep(.043,.082,p.x);
+    float nose=flushAt(p,vec2(.004,-.006),vec2(.014,.009));
+    float lift=flushAt(p,vec2(.026,.046),vec2(.028,.0046));
+    float blush=(.68+.46*warmth)*cheek+.37*nose;
+    diffuseColor.rgb *= 1.-.14*orbit-.117*sides+.063*lift;
+    diffuseColor.rgb *= 1.+vec3(.205,-.088,-.054)*blush+vec3(.115,-.242,-.183)*lip;
+    diffuseColor.rgb *= 1.+.164*(tone-.5)+.058*(warmth-.5);
+    // Keep detail on the near cheek and chin in bright shop windows.
+    diffuseColor.rgb *= 1.-.123*smoothstep(.41,.78,diffuseColor.r);
+    if(uTailored>.5) {
+      float mouth=flushAt(p,vec2(.002,-.031),vec2(.019,.007));
+      float inner=1.-smoothstep(.02,.025,vHead.z-uEye.z);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.044,.009,.008),mouth*inner);
+      if(closeUp>0.) {
+        float bridge=flushAt(p,vec2(.004,.016),vec2(.006,.018));
+        float wing=flushAt(p,vec2(.01,-.011),vec2(.007,.0036));
+        float jaw=flushAt(p,vec2(.048,-.034),vec2(.024,.022));
+        float cheekbone=flushAt(p,vec2(.043,.008),vec2(.023,.009));
+        float crease=flushAt(p,vec2(.03,.037),vec2(.023,.005));
+        float chin=flushAt(p,vec2(.009,-.043),vec2(.018,.0047));
+        float relief=.115*bridge+.089*cheekbone-.23*wing-.185*jaw-.156*crease-.24*chin;
+        vec3 cold=vec3(.122,-.077,-.046)*(cheek+.65*nose+.51*lip);
+        diffuseColor.rgb*=1.+closeUp*(relief+cold+vec3(-.083,-.048,.019)*orbit);
+      }
+    }
+    if(uAge>.0) {
+      float under=p.x-.031;
+      float tear=p.y-.017-13.*under*under;
+      float smile=p.x-(.018+.396*clamp(-p.y-.006,0.,.04));
+      float side=1.-smoothstep(.017,.024,abs(p.y+.025));
+      float wing=p.x-.042;
+      float crows=foldLine(p.y-.029+.68*wing,.00053)+foldLine(p.y-.029+.28*wing,.00048);
+      float creases=side*.208*foldLine(smile,.00122)
+        +.196*foldLine(tear,.001)* (1.-smoothstep(.011,.021,abs(under)))
+        +.18*crows*smoothstep(0.,.007,wing)*(1.-smoothstep(.009,.027,wing))
+        +.163*foldLine(p.y-.055-.0022*sin(p.x*117.),.0008)*tilt;
+      float ridge=side*.085*foldLine(smile-.0023,.0013);
+      float speck=texture2D(uWeave,p*.43+vHead.z*.28).r;
+      float spot=smoothstep(.82,.962,speck)*(.22+.78*cheek);
+      diffuseColor.rgb *= vec3(1.,.959,.913) *
+        (1.+uAge*(ridge-creases-.118*orbit-.066*side*tilt-.225*spot+.122*(tone-.5)));
+    }
+    if(uIlie>.5) {
+      // Stubble thins between the jaw and the cheekbones. Preserve the
+      // cheek scar and the lips while easing the edge of the baked beard.
+      float jaw=p.y-.91*p.x+.043;
+      float beard=1.-smoothstep(-.039,.021,jaw);
+      float brow=flushAt(p,vec2(.024,.043),vec2(.017,.004));
+      float darkness=1.-smoothstep(.09,.47,diffuseColor.r);
+      float fade=1.-smoothstep(.009,.037,abs(jaw));
+      float cheekFade=fade*smoothstep(.019,.032,p.x)*(1.-smoothstep(.064,.077,p.x));
+      float grain=texture2D(uWeave,(p+vec2(-.49,.13)*vHead.z+vHead.x*.13)*4.91).r;
+      vec3 stubble=mix(vec3(.544,.232,.109),vec3(.329,.147,.077),beard);
+      stubble *= 1.+(.17+.37*beard)*(grain-.5)+.174*(warmth-.5);
+      float dy=vHead.y-uEye.y;
+      float scar=foldLine(vHead.x-.036+.44*dy+.0007*sin(450.*dy),.00104)
+        *smoothstep(-.05,-.037,dy)*(1.-smoothstep(-.022,-.008,dy));
+      diffuseColor.rgb=mix(diffuseColor.rgb,stubble,
+        ((.18+.16*darkness)*beard+.694*cheekFade)*(1.-lip)*smoothstep(.008,.041,vHead.z));
+      diffuseColor.rgb *= 1.+vec3(.17,-.193,-.117)*scar;
+      diffuseColor.rgb *= 1.+.081*brow;
+    }
+  }
+  if(hair>.5&&uEye.z>.01) {
+    float arch=smoothstep(.036,.054,vHead.z)*(1.-smoothstep(.053,.063,abs(vHead.x)))
+      *smoothstep(.023,.036,vHead.y)*(1.-smoothstep(.053,.067,vHead.y));
+    float shade=dot(diffuseColor.rgb,vec3(.22,.71,.07));
+    vec2 cut=vec2(vHead.x+.38*vHead.z+vHead.y*.41,vHead.y+.146*vHead.z);
+    float strand=texture2D(uWeave,cut*vec2(2.94,.37)).r;
+    vec3 fibre=diffuseColor.rgb;
+    if(uIlie>.5) {
+      float whisker=(1.-smoothstep(.001,.006,vHead.y))*smoothstep(.081,.099,vHead.z);
+      vec3 silver=vec3(.057,.033,.021)*(.51+1.01*strand);
+      fibre=mix(fibre,silver,.827*whisker);
+    }else if(uTailored>.5){
+      vec3 dye=uHair*clamp(.394+1.065*sqrt(shade),.37,1.26);
+      float beard=1.-smoothstep(.009,.032,vHead.y);
+      fibre=mix(fibre,dye,.46+.17*beard);
+      if(uAge>.5)fibre=mix(fibre,dye+.013,.796);
+    }
+    float grey=.012*uAge;
+    fibre=mix(fibre,vec3(.036,.021,.014)+grey,arch*.674);
+    if(uTailored>.5&&closeUp>0.) {
+      float nap=texture2D(uWeave,cut*vec2(6.78,.77)).r;
+      float light=smoothstep(.003,.128,vHead.y);
+      fibre*=1.+closeUp*(.449*(nap-.5)+.126*light-.196*(1.-light));
+    }
+    diffuseColor.rgb=fibre*(.839+.322*strand);
+  }
+`

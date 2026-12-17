@@ -1,4 +1,4 @@
-import { vehicles } from '../fleet.ts'
+import { vanStyle, vehicles } from '../fleet.ts'
 
 // Pulse rates measured in the sound bank. Overlapping recordings track the same
 // target frequency through a shift, even if their source engines differ.
@@ -243,7 +243,131 @@ export const fleet: Engine[] & { length: typeof vehicles.length } = [
     rpmPerHz: 20,
     clutch: 0.135,
   }, // 911 Turbo
+  {
+    ...dacia,
+    idle: 28.1,
+    shifts: [6.5, 13.4, 21.1],
+    gears: [11.1, 6.27, 4.18, 2.96],
+    layers: ['idle', 'low', 'mid', 'sportPull'],
+    gain: 0.91,
+    horn: 1.168,
+    stop: 1.087,
+    starter: { clip: 'start', rate: 1.07, delay: 0.084 },
+  }, // Dacia 1100
+  {
+    ...dacia,
+    idle: 24.83,
+    shifts: [5.3, 10.7, 17.1],
+    gears: [11.66, 6.9, 4.67, 3.54],
+    layers: ['idle', 'volgaLow', 'mid', 'high'],
+    passing: 'low',
+    gain: 1.034,
+    horn: 0.847,
+    stop: 0.86,
+    starter: { clip: 'start', rate: 0.922, delay: 0.178 },
+  }, // D6, geared for deliveries
+  {
+    ...dacia,
+    idle: 28.8,
+    shifts: [5.2, 11.1, 18.86],
+    gears: [13.4, 7.53, 4.73, 3.49],
+    layers: ['idle', 'low', 'aroPull', 'sportPull'],
+    passing: 'aroPull',
+    gain: 1.031,
+    horn: 0.891,
+    stop: 0.937,
+    starter: { clip: 'start', rate: 0.967, delay: 0.119 },
+  }, // ARO 10.4
+  {
+    idle: 14.34,
+    shifts: [5.56, 11.8, 18.2],
+    gears: [7.55, 4.33, 2.91, 2.246],
+    layers: ['lastunIdle', 'lastunPull', 'lastunRun'],
+    passing: 'lastunPull',
+    gain: 0.876,
+    starter: { clip: 'tripleStart', rate: 1.12, delay: 0.31 },
+    horn: 1.372,
+    stop: 1.246,
+    rpmPerHz: 60,
+    clutch: 0.171,
+  }, // 126p, air-cooled twin
+  {
+    idle: 39.4,
+    shifts: [6.14, 12.9, 21.1],
+    gears: [16.4, 9.21, 6.24, 4.32],
+    layers: ['trabantIdle', 'trabantPull', 'trabantRun'],
+    passing: 'trabantRun',
+    gain: 0.869,
+    starter: { clip: 'tripleStart', rate: 1.053, delay: 0.284 },
+    horn: 1.045,
+    stop: 0.978,
+    rpmPerHz: 20,
+    clutch: 0.212,
+  }, // Tourist, three two-stroke cylinders
+  {
+    ...dacia,
+    idle: 24.9,
+    shifts: [7.61, 15.77, 25.9],
+    gears: [10.8, 5.95, 4.14, 3.15],
+    layers: ['idle', 'volgaLow', 'loganIntake', 'vftsPull'],
+    passing: 'volgaLow',
+    gain: 1.02,
+    horn: 0.822,
+    stop: 0.887,
+    starter: { clip: 'start', rate: 0.829, delay: 0.173 },
+  }, // Moskvich
+  {
+    ...dacia,
+    idle: 30.3,
+    shifts: [7.92, 16.3, 25.3],
+    gears: [10.41, 5.86, 4.053, 2.854],
+    layers: ['idle', 'low', 'loganIntake', 'high'],
+    passing: 'high',
+    gain: 0.938,
+    horn: 1.106,
+    stop: 1.01,
+    starter: { clip: 'start', rate: 1.11, delay: 0.081 },
+  }, // Škoda
+  {
+    ...dacia,
+    idle: 26.4,
+    shifts: [7.28, 14.96, 24.36],
+    gears: [10.33, 5.79, 3.92, 3.02],
+    layers: ['idle', 'low', 'loganIntake', 'sportPull'],
+    gain: 0.962,
+    clutch: 0.178,
+    horn: 0.976,
+    stop: 0.956,
+    starter: { clip: 'start', rate: 0.949, delay: 0.136 },
+  }, // 1310 TX, carburetted four, four-speed transaxle
+  {
+    ...dacia,
+    idle: 33.65,
+    shifts: [9.18, 16.8, 24.36, 33.28],
+    gears: [19.25, 10.72, 7.61, 5.57, 4.23],
+    layers: ['idle', 'low', 'loganIntake', 'sportPull', 'sportRun'],
+    passing: 'sportPull',
+    gain: 0.934,
+    clutch: 0.116,
+    horn: 1.067,
+    stop: 1.037,
+    starter: { clip: 'start', rate: 1.081, delay: 0.062 },
+  }, // A.C.R. 1310, short ratios for the climb
 ]
+
+const service: Engine = {
+  idle: 28.63,
+  shifts: [5.35, 11.47, 18.6, 24.8],
+  gears: [9.6, 5.44, 3.78, 2.85, 2.27],
+  layers: ['dieselIdle', 'dieselPull', 'aroPull'],
+  passing: 'dieselPull',
+  gain: 1.097,
+  horn: 0.764,
+  stop: 0.786,
+  starter: { clip: 'dieselStart', rate: 1.12, delay: 0.539 },
+  rpmPerHz: 20,
+}
+export const engineFor = (style: number) => (style === vanStyle ? service : (fleet[style] ?? dacia))
 
 export function nextGear(engine: Engine, gear: number, speed: number) {
   // Hysteresis prevents double shifts when balancing just on a gear boundary.
@@ -258,7 +382,7 @@ export function nextGear(engine: Engine, gear: number, speed: number) {
  * The Lăstun twin fires once per revolution, the two-stroke Trabant twice.
  * The Tico and the trucks fire three and six times per two revolutions. */
 export function engineReading(style: number, speed: number, load: number, previousGear = 0, running = true) {
-  const profile = fleet[style] ?? dacia
+  const profile = engineFor(style)
   const gear = !running || speed < 0 ? 0 : nextGear(profile, Math.min(previousGear, profile.shifts.length), speed)
   const truck = vehicles[style]?.heavy
   const loadHz = profile.rpmPerHz

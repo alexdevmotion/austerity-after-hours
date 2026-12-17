@@ -161,3 +161,29 @@ test('A Cielo pinned side-on under a shop awning keeps the chase camera above th
     assert.equal(view.z, 0)
   }
 })
+
+test('A wall behind a pedestrian does not line up their backpack with the lens or swing the camera through a corner', () => {
+  const space = new Physics()
+  const arm = new CameraArm()
+  space.wall({ x: 0, z: 1.55, w: 5, d: 0.3, height: 6 })
+  const view = {
+    x: 0,
+    y: 1.51,
+    z: 0,
+    floor: 0,
+    back: 3.41,
+    shoulder: 0.43,
+    yaw: 0,
+    pitch: 0.16,
+    vehicle: null,
+    follow: false,
+  }
+  const squeezed = arm.resolve(space, view, dt)
+  assert.ok(squeezed.x > 0.4)
+  assert.ok(squeezed.z < 1.23 && squeezed.z > 1.1)
+  space.wall({ x: 0.515, z: 1.17, w: 0.21, d: 1.64, height: 4 })
+  const blocked = arm.resolve(space, view, dt)
+  assert.ok(blocked.x < 0.245)
+  assert.equal(space.trace(view, blocked, 0, () => false, 0.17).actor, null)
+  assert.equal(blocked.pitch, view.pitch)
+})

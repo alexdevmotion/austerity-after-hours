@@ -1,6 +1,6 @@
 # Bucharest street geometry
 
-`createCity(scene, quality)` builds the districts and returns collision boxes, fire positions and a frame update. Call `update(time, liberated, broadcast, dusk, camera, printed, screened, broken)` before rendering. The camera controls distant building silhouettes and nearby street detail. Physical contacts are independent of camera culling.
+`createCity(scene, quality)` builds the districts and returns collision boxes, fire positions and a frame update. Call `update(time, liberated, broadcast, dusk, camera, printed, screened, broken, hour, showSeconds)` before rendering. The camera controls distant building silhouettes and nearby street detail. Physical contacts are independent of camera culling.
 
 The facade atlas uses a 4096-unit layout. Performance, Balanced and Cinema paint it at 2048, 3072 and 4096 pixels per side. Use `setQuality(level)` when the preset changes. Keep tile coordinates inside the sheet because normalised 16-bit UVs encode only the range from 0 to 1.
 
@@ -12,7 +12,7 @@ The contact solver checks closing speed along the surface normal and the mass of
 
 ## Leaving town
 
-The last boulevards run at ±400 m. Beyond the asphalt, `src/fringe.ts` supplies the waterline and gravel tracks to the renderer, vehicle handling and route planner. The side channels open beyond the two outer bridges. New roads and scenery should keep the track clear. Press **M** and click a patch of open land to snap a pin to a trail.
+The original grid ends at ±400 m. Beyond the asphalt, `src/fringe.ts` supplies the waterline and gravel tracks to the renderer, vehicle handling and route planner. The side channels open beyond the two outer bridges. New roads and scenery should keep the track clear. Press **M** and click a patch of open land to snap a pin to a trail.
 
 The water is traversable. `src/water.ts` slows vehicles and pedestrians, tracks the last dry spot and finds room to return a stranded vehicle or walker. The inner channel can be crossed on foot. A checkpoint inside it restores Ilie's wading depth if the position is still clear. Deep water outside the city returns him to the bank.
 
@@ -50,8 +50,11 @@ The survey combines the exported geometry with the fixed obstacles from the chec
 
 ## Surface imagery
 
-The three 1024 px diffuse maps in `src/city/textures` are [Poly Haven CC0 assets](https://polyhaven.com/license). The game and garage share WebP files in the web build. The portable game embeds them in its HTML.
+The seven 1024 px diffuse maps in `src/city/textures` are [Poly Haven CC0 assets](https://polyhaven.com/license). The game and garage share WebP files in the web build. The portable game embeds them in its HTML.
 
 - [Cracked Concrete Wall](https://polyhaven.com/a/cracked_concrete_wall) by Dimitrios Savva with guidance from Rico Cilliers
 - [Broken Brick Wall](https://polyhaven.com/a/broken_brick_wall) by Amal Kumar
 - [Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet) by Amal Kumar
+- [Wooden Planks](https://polyhaven.com/a/wooden_planks) by Charlotte Baglioni and Dario Barresi
+- [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) and [Snow 01](https://polyhaven.com/a/snow_01) by Rob Tuytel
+- [Snow Floor](https://polyhaven.com/a/snow_floor) by eye-candy.xyz

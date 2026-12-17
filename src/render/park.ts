@@ -1,3 +1,4 @@
+import { atlasInk } from './ink.ts'
 import * as T from 'three'
 import { Batch } from '../city/batch.ts'
 import { brokenWindow, random } from '../city/atlas.ts'
@@ -8,7 +9,7 @@ function officeAtlas() {
   const c = document.createElement('canvas')
   c.width = 1024
   c.height = 1536
-  const p = c.getContext('2d')!,
+  const p = atlasInk(c),
     rng = random(1990)
   for (let i = 0; i < 16; i++) {
     const x = (i % 4) * 256,
@@ -111,7 +112,7 @@ function standard() {
   const c = document.createElement('canvas')
   c.width = 384
   c.height = 1024
-  const p = c.getContext('2d')!,
+  const p = atlasInk(c),
     rng = random(1989)
   p.fillStyle = '#9e211c'
   p.fillRect(0, 0, 384, 1024)

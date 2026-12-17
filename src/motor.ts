@@ -1,3 +1,5 @@
+import { direction } from './controller/input.ts'
+import { cornerRate, HillDrive } from './carpati/motoring/drive.ts'
 import { doorSpace, vehicleFor } from './fleet.ts'
 import { looseGround } from './fringe.ts'
 import { type Actor, type Physics } from './physics.ts'
@@ -6,8 +8,18 @@ import { angle, clamp, distance, forward, local, type Point, type Pose } from '.
 const damp = (v: number, d: number) => Math.sign(v) * Math.max(0, Math.abs(v) - d)
 const blend = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt))
 export const pressed = (keys: Set<string>, ...codes: string[]) => codes.some((key) => keys.has(key))
+// A hail commits the driver to braking. The door itself stays shut until
+// the wheels have settled and a path to the *actual* resting place exists.
+export const hailSpeed = 13.9
 
 export class Powertrain {
+  private readonly hill = new HillDrive()
+  get gear() {
+    return this.hill.gear
+  }
+  get grade() {
+    return this.hill.grade
+  }
   steer = 0
   braking = false
   skid = false
@@ -20,16 +32,18 @@ export class Powertrain {
     const forwardSpeed = car.longitudinal,
       lateral = v.y * n.x - v.x * n.z
     const speed = Math.abs(forwardSpeed)
+    this.hill.engage(car, parked, forwardSpeed, dt)
     const powered = car.hp > 0 && !parked
-    const throttle = powered ? +pressed(keys, 'KeyW', 'ArrowUp') - +pressed(keys, 'KeyS', 'ArrowDown') : 0
-    const turn = parked ? 0 : +pressed(keys, 'KeyD', 'ArrowRight') - +pressed(keys, 'KeyA', 'ArrowLeft')
+    const input = direction(keys, true)
+    const throttle = powered ? input.z : 0
+    const turn = parked ? 0 : input.x
     const handbrake = parked || keys.has('Space')
     this.braking = handbrake || throttle * forwardSpeed < 0
     this.steer = blend(this.steer, turn, turn ? 8 : 11, dt)
     this.load = blend(this.load, Math.abs(throttle), 9, dt)
     const broken = car.damage
     const torque = clamp(0.54 + car.hp * 0.0046 - broken.front * 0.31, 0.28, 1)
-    const top = vehicle.top * Math.sqrt(torque)
+    const top = vehicle.top * Math.sqrt(torque) * (1 - 0.63 * Math.min(0, this.grade))
     const braking = throttle * forwardSpeed < 0
     // On the two turbo cars a fraction of the available thrust arrives as
     // revs build. Lifting for a bend costs boost until the throttle is loaded.
@@ -48,18 +62,23 @@ export class Powertrain {
           ? 0.79 + (tune?.drag ?? 0.0062) * speed ** 2
           : 2.6 + speed * 0.038
     const loose = looseGround(car.x, car.z)
-    let along = damp(forwardSpeed + drive * dt, dt * (drag + loose * (0.48 + 0.092 * speed)))
+    const force = this.hill.road ? this.hill.force(drive, braking) : drive
+    let along = damp(forwardSpeed + force * dt, dt * (drag + loose * (0.48 + 0.092 * speed)))
     // Keep an impact's momentum even when it pushes the vehicle past its engine limit.
     if (along > top) along = Math.max(top, along - 9 * dt)
     if (along < -11) along = Math.min(-11, along + 8 * dt)
     const pull = (broken.left - broken.right) * clamp(speed / 14, 0, 1) * 0.064
     const steering = this.steer + pull
-    const rate =
+    const requested =
       ((steering * 2.52) / vehicle.wheelbase) *
       Math.min(speed / 4.7, 1) *
       Math.max(0.68, 1.96 - 0.032 * speed) *
       (handbrake ? (vehicle.heavy ? 1.23 : 1.64) : 1) *
       Math.sign(along)
+    const rate =
+      this.hill.road && !handbrake
+        ? cornerRate(requested, speed, vehicle.grip - 1.6 * broken.rear, braking, loose)
+        : requested
     const grip = parked ? 19 : handbrake ? (vehicle.heavy ? 2.45 : 1.55) : vehicle.grip - 1.6 * broken.rear
     const cross = lateral * Math.exp(-dt * grip * (1 - 0.37 * loose))
     this.slip = Math.atan2(-cross * Math.sign(along), Math.max(speed, 2))
@@ -83,15 +102,35 @@ export function doorClear(
   hero: Actor,
   car: Actor,
   side: number,
-  { pose = car, occupied = false, pair = false }: { pose?: Pose; occupied?: boolean; pair?: boolean } = {}
+  {
+    pose = car,
+    occupied = false,
+    pair = false,
+    yielding = [],
+  }: {
+    pose?: Pose
+    occupied?: boolean
+    pair?: boolean
+    yielding?: Actor[]
+  } = {}
 ) {
   // Reserve the entire swing of the door as well as standing room by the sill.
   const b = doorSpace(car, pair),
     clearance = occupied ? 0.11 : 0
-  return space.fits(local(pose, side * b.x, b.z), b.w - clearance, b.d - clearance, pose.yaw, false, 0, hero, car)
+  return space.fits(
+    local(pose, side * b.x, b.z),
+    b.w - clearance,
+    b.d - clearance,
+    pose.yaw,
+    false,
+    0,
+    hero,
+    car,
+    ...yielding
+  )
 }
 
-function pathToDoor(space: Physics, hero: Actor, car: Actor, side: number) {
+function pathToDoor(space: Physics, hero: Actor, car: Actor, side: number, yielding: Actor[]) {
   const end = doorPoint(car, side)
   const paths = [[end]]
   // Round the nearer bumper when both the player and the clear door are on opposite sides.
@@ -103,7 +142,7 @@ function pathToDoor(space: Physics, hero: Actor, car: Actor, side: number) {
   }
   let best: Point[] | undefined,
     score = Infinity
-  for (const path of paths) {
+  const consider = (path: Point[]) => {
     let last: Point = hero,
       total = 0
     for (const point of path) {
@@ -112,13 +151,20 @@ function pathToDoor(space: Physics, hero: Actor, car: Actor, side: number) {
       const len = distance(last, point)
       const mid = { x: (last.x + point.x) * 0.5, z: (last.z + point.z) * 0.5 }
       if (
-        !space.fits(point, 0.7, 0.7, 0, true, 0, hero) ||
+        !space.fits(point, 0.7, 0.7, 0, true, 0, hero, ...yielding) ||
         (len > 0.01 &&
-          !space.fits(mid, 0.679, len, Math.atan2(last.x - point.x, last.z - point.z), false, 0, hero))
-      ) {
-        total = Infinity
-        break
-      }
+          !space.fits(
+            mid,
+            0.679,
+            len,
+            Math.atan2(last.x - point.x, last.z - point.z),
+            false,
+            0,
+            hero,
+            ...yielding
+          ))
+      )
+        return
       total += len
       last = point
     }
@@ -126,6 +172,18 @@ function pathToDoor(space: Physics, hero: Actor, car: Actor, side: number) {
       score = total
       best = path
     }
+  }
+  for (const path of paths) consider(path)
+  if (!best) {
+    // A barrier can cut across the diagonal and both bumper approaches.
+    // Try each right-angle turn in the car's frame with the same swept clearance.
+    const door = { ...end, yaw: car.yaw }
+    const dx = hero.x - end.x,
+      dz = hero.z - end.z
+    const c = Math.cos(car.yaw),
+      s = Math.sin(car.yaw)
+    consider([local(door, dx * c - dz * s, 0), end])
+    consider([local(door, 0, dx * s + dz * c), end])
   }
   return { path: best, score }
 }
@@ -139,7 +197,11 @@ const smooth = (a: number, b: number, x: number) => {
  * motion through the open doorway is relative to the moving chassis. */
 export class Transfer {
   elapsed = 0
+  waiting = 0
+  braking = false
+  takeover = false
   readonly detour: boolean
+  private pace = 3.75
   private closest = Infinity
   private sinceProgress = 0
   constructor(
@@ -155,24 +217,58 @@ export class Transfer {
     hero: Actor,
     car: Actor,
     entering: boolean,
-    policy: 'nearest' | 'passenger' | 'driver' | 'takeover' | 'rightFirst' = 'nearest'
+    policy: 'nearest' | 'passenger' | 'driver' | 'takeover' | 'patrol' | 'rightFirst' = 'nearest'
   ) {
     let transfer: Transfer | undefined,
       shortest = Infinity
-    const sides = { nearest: [-1, 1], passenger: [1], driver: [-1], takeover: [-1], rightFirst: [1, -1] }
+    const sides = {
+      nearest: [-1, 1],
+      passenger: [1],
+      driver: [-1],
+      takeover: [-1, 1],
+      patrol: [-1, 1],
+      rightFirst: [1, -1],
+    }
+    const occupied = policy === 'takeover' || policy === 'patrol'
+    // Let mobile pedestrians back away before the swing, but never ignore
+    // them on the final clearance check or in the contact solver.
+    // Taxi fares do not own the player's door reservation. A passenger
+    // waits for a clear pavement before leaving the stand.
+    const yielding =
+      occupied || (entering && policy !== 'passenger' && car.claimed)
+        ? space.actors.filter(
+            (a) =>
+              (a.kind === 'inspector' || a.kind === 'walker') &&
+              a.active &&
+              !a.down &&
+              !a.fall &&
+              distance(a, car) < car.d * 0.5 + 2.5
+          )
+        : []
     for (const side of sides[policy]) {
-      if (!doorClear(space, hero, car, side, { pair: policy === 'takeover' })) continue
+      if (!doorClear(space, hero, car, side, { pair: occupied, yielding })) continue
       if (!entering) return new Transfer(false, side, [], car)
-      const { path, score } = pathToDoor(space, hero, car, side)
+      const { path, score } = pathToDoor(space, hero, car, side, yielding)
       if (path && score < shortest) {
         transfer = new Transfer(true, side, path, car)
+        // Prefer a direct pull. When the left door is blocked the driver
+        // slides across the bench and leaves through the other opening.
+        if (occupied) {
+          transfer.takeover = true
+          // In a narrow queue let the camera rise over the next vehicle
+          // before the runner turns the corner underneath it.
+          if (!transfer.detour || transfer.approachPitch(space, car) < 0.42) transfer.pace = 5.85
+          // In a pursuit avoid looping around the front of a patrol
+          // when its passenger door is directly accessible.
+          if (policy !== 'patrol' || !transfer.detour) return transfer
+        }
         shortest = score
       }
     }
     return transfer
   }
   get approaching() {
-    return this.path.length > 0
+    return this.braking || this.path.length > 0
   }
   get stalled() {
     return this.sinceProgress > 1.65
@@ -207,7 +303,7 @@ export class Transfer {
       this.sinceProgress = 0
     } else this.sinceProgress += dt
     const yaw = Math.atan2(hero.x - p.x, hero.z - p.z)
-    hero.walk(yaw, Math.min(3.75, Math.max(d * 11, 0.7)), dt)
+    hero.walk(yaw, Math.min(this.pace, Math.max(d * 11, 0.7)), dt)
     if (d < 0.115) {
       this.path.shift()
       this.closest = Infinity
@@ -215,6 +311,7 @@ export class Transfer {
     }
   }
   get t() {
+    if (this.braking) return this.entering ? 0 : 1
     return this.entering ? this.elapsed : 1 - this.elapsed
   }
   get opening() {

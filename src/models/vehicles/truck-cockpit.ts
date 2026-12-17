@@ -289,8 +289,9 @@ function cabinTrim(parent: T.Group, l: Layout) {
     )
   }
   wingMirror(f, l, -1)
-  driverLegs(f, tipper ? 9 : 10)
-  cast(parent, f, 'Cab trim and switchgear')
+  const dress = driverLegs(f, tipper ? 9 : 10)
+  const trim = cast(parent, f, 'Cab trim and switchgear')
+  return (summer: boolean) => dress(trim.geometry, summer)
 }
 
 function rim(tipper: boolean) {
@@ -402,9 +403,16 @@ export function truckCabin(
       arc: -1.368,
     }))
   )
-  cabinTrim(group, l)
+  const dress = cabinTrim(group, l)
   let gear = 0
-  return function cockpit(active: boolean, speed: number, _steer: number, time: number, load: number) {
+  return function cockpit(
+    active: boolean,
+    speed: number,
+    _steer: number,
+    time: number,
+    load: number,
+    summer = false
+  ) {
     if (active !== group.visible) {
       group.visible = badge.visible = active
       gate.value = active ? 1 : 0
@@ -416,6 +424,7 @@ export function truckCabin(
       if (active) for (let i = 0; i < 4; i++) gear = engineReading(style, speed, load, gear).gear
     }
     if (!active) return
+    dress(summer)
     const engine = engineReading(style, speed, load, gear)
     gear = engine.gear
     meters.speed.rotation.z = -dialAngle(clamp((Math.abs(speed) * 3.6) / 120))

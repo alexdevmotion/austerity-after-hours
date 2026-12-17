@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { makeCar } from '../models.ts'
+import { vanStyle } from '../fleet.ts'
 import type { Simulation } from '../simulation.ts'
 import { distance } from '../world.ts'
 import { rallySplits } from '../plan/pace.ts'
@@ -46,7 +47,7 @@ export function paceCar(scene: T.Scene) {
       car = run?.style ?? 16
     if (!root || car !== style) {
       if (root) scene.remove(root)
-      root = makeCar(car === 0 ? 'dacia' : 'traffic', car ? car - 1 : 0).root
+      root = car === vanStyle ? makeCar('van').root : makeCar(car ? 'traffic' : 'dacia', car ? car - 1 : 0).root
       root.traverse((obj) => {
         if (obj instanceof T.Sprite) obj.visible = false
         if (obj instanceof T.Mesh) {

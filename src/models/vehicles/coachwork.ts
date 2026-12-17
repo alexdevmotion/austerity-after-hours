@@ -1,10 +1,14 @@
+import { exteriorBlades, passengerPattern } from './blades.ts'
 import type { P } from '../forms.ts'
+import { Aro10, Estafette, Maluch } from '../../fleet.ts'
+import { estafette } from './estafette.ts'
+import { classicDeck, classicDetails, hardtop } from './classic-trim.ts'
 import {
-  parked,
   Coach,
   black,
   iron,
   chrome,
+  smooth,
   paint,
   glass,
   windowFinish,
@@ -33,36 +37,55 @@ import { sample, sides, edge } from './bodyPanels.ts'
 import { commuter, interior } from './runningGear.ts'
 import { ends } from './fascias.ts'
 
-function cabin(p: Profile, f: Coach) {
+export function seats(p: Profile, f: Coach) {
   const seat = p.size
   const dx = seat.seatX / 0.37,
     dy = seat.seatY + 0.02,
     dz = seat.seatZ + 0.1
   const room = new Coach(f.detailed)
   if (f.detailed)
-    interior(
-      room,
-      p.eave - dy,
-      p.header - dz,
-      p.back - dz,
-      p.taxi,
-      p.pickup || p.style === R5 || p.style === Turbo,
-      false
-    )
+    interior(room, p.eave - dy, p.header - dz, p.back - dz, {
+      taxi: p.taxi,
+      single: p.pickup || p.style === R5 || p.style === Turbo,
+      lining: false,
+    })
   else commuter(room, p.style - 1)
-  f.include(room, (x, y, z) => [
-    x * dx,
-    y + dy,
-    z +
-      dz -
-      (p.style === Lastun
-        ? Math.max(0, z - 0.273) * 0.487
-        : p.style === Trabant
-          ? Math.max(0, z - 0.45) * 0.26
-          : p.small
-            ? Math.max(0, z - 0.36) * 0.24
-            : 0),
-  ])
+  // Keep the seat and steering column fixed while tucking the dashboard
+  // under the windscreen, including the much shorter Tico and Lăstun.
+  const cowl = Math.min(1, (-p.frontGlass + dz - 0.398) / 0.758)
+  const fitFront = (z: number) => z + dz + Math.max(0, -z - 0.36) * (1 - cowl)
+  if (p.classic) {
+    // Fit the rear bench, parcel shelf and estate load floor to the bottom
+    // of this body's rear window. Keep the driver's seat at its hard point.
+    const cargoEnd = p.back - dz > 1 ? 1.912 : 1.343
+    const rear = Math.min(1, (p.glass - dz - 0.057 - 0.32) / (cargoEnd - 0.32))
+    const drop = Math.max(0, (0.931 + dy - p.belt(p.glass) + 0.015) / 0.57)
+    f.include(
+      room,
+      (x, y, z) => [
+        x * dx,
+        y + dy - Math.max(0, y - 0.36) * drop * smooth((z - 0.35) / 0.31),
+        fitFront(z) - Math.max(0, z - 0.32) * (1 - rear),
+      ],
+      f.detailed ? undefined : 'commuter'
+    )
+  } else
+    f.include(room, (x, y, z) => [
+      x * dx,
+      y + dy,
+      fitFront(z) -
+        (p.style === Lastun
+          ? Math.max(0, z - 0.273) * 0.487
+          : p.style === Trabant
+            ? Math.max(0, z - 0.45) * 0.26
+            : p.small
+              ? Math.max(0, z - 0.36) * 0.24
+              : 0),
+    ])
+}
+
+function cabin(p: Profile, f: Coach) {
+  seats(p, f)
   f.box(0x171719, 0, p.sill + 0.011, 0, p.wide * 1.41, 0.112, 2 * p.end - 0.195)
   if (p.pickup) {
     // Steel cab bulkhead and curved corners behind the two front seats.
@@ -204,7 +227,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
     half,
   } = p
   const hi = f.detailed
-  const roofPaint = style === Trabant ? ivoryRoof : style === Sport ? 0xfff6df : color
+  const roofPaint = style === Aro10 ? hardtop : style === Trabant ? ivoryRoof : style === Sport ? 0xfff6df : color
   const roof: Surface = (u, v) => {
     const x = u * 2 - 1,
       z = v * 2 - 1
@@ -287,7 +310,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
     for (const s of [-1, 1])
       marks.print('TAXI', (u, v) => [s * (u - 0.5) * 0.352, y + 0.017 + 0.109 * v, z + s * (0.097 - 0.015 * v)])
   }
-  if (style === Nova || p.club || p.small || style === Liberta) {
+  if (style === Nova || p.club || (p.small && style !== Maluch) || style === Liberta) {
     const [x, y, z] = roof(0.5, 0.137)
     f.ball(black, x, y, z, 0.027, 0.02, 0.026, 7)
     f.rod(iron, [x, y, z], [x + 0.013, y + 0.297, z + 0.377], 0.0042, 6, 0.35, 0.002)
@@ -382,26 +405,22 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
           0.076,
           4
         )
-    if (nose || (!pickup && !p.taxi && style < Lastun)) {
-      const blades = nose && !p.club && style !== Lastun ? 2 : 1
-      for (let j = 0; j < blades; j++) {
-        const start = blades === 1 ? 0.312 : 0.071 + j * 0.441
-        const base = blades === 1 ? 0.51 : start + 0.049
-        const wiper = (u: number, v: number): P => {
-          const [x, y, z] = section(u, v)
-          return [x, y + 0.008, z + s * 0.012]
-        }
-        f.rod(iron, wiper(base, 0.005), wiper(start + 0.211, 0.123), 0.011, hi ? 6 : 4, nose ? parked(0.22) : 0.22)
-        tube(
-          f,
-          black,
-          sample(hi ? 7 : 3, (u) => wiper(start + 0.392 * u, 0.073 + 0.088 * u)),
-          0.008,
-          nose ? parked(0.076) : 0.076,
-          5
-        )
-        if (hi) f.rod(black, wiper(base, 0.006), wiper(base, 0.047), 0.021, 7, nose ? parked(0.16) : 0.16)
+    if (nose) exteriorBlades(f, style, section, passengerPattern(p, p.club || style === Lastun))
+    else if (!pickup && !p.taxi && style < Lastun) {
+      const wiper = (u: number, v: number): P => {
+        const [x, y, z] = section(u, v)
+        return [x, y + 0.008, z + s * 0.012]
       }
+      f.rod(iron, wiper(0.51, 0.005), wiper(0.523, 0.123), 0.011, hi ? 6 : 4, 0.22)
+      tube(
+        f,
+        black,
+        sample(hi ? 7 : 3, (u) => wiper(0.312 + 0.392 * u, 0.073 + 0.088 * u)),
+        0.008,
+        0.076,
+        5
+      )
+      if (hi) f.rod(black, wiper(0.51, 0.006), wiper(0.51, 0.047), 0.021, 7, 0.16)
     }
     if (!nose && pickup) continue
     const lid: Surface = (u, v) => {
@@ -414,7 +433,8 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
       return [x * half(z, base), base + (1 - x ** 4) * raised + crease, z]
     }
     f.grid(color, hi ? 20 : 9, hi ? 13 : 5, lid, 0.284)
-    if (p.fit) sportsDeck(p, f, lid, nose)
+    if (p.classic) classicDeck(p, f, lid, nose)
+    else if (p.fit) sportsDeck(p, f, lid, nose)
     else if (style >= Lastun) hoodDetails(p, f, lid, nose)
     for (const line of [0.063, 0.937])
       tube(
@@ -425,7 +445,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
         0.095,
         4
       )
-    if (nose && hi) {
+    if (nose && hi && !p.classic) {
       const first = p.club ? 0.588 : 0.229
       for (let i = 0; i < (p.club ? 20 : 14); i++) {
         const u = first + i * 0.011
@@ -459,6 +479,7 @@ function greenhouse(p: Profile, f: Coach, panes: Coach, marks: Markings) {
 }
 
 export function coachwork(p: Profile, detailed: boolean) {
+  if (p.style === Estafette) return estafette(p, detailed)
   const f = new Coach(detailed),
     panes = new Coach(detailed),
     marks = new Markings()
@@ -469,6 +490,7 @@ export function coachwork(p: Profile, detailed: boolean) {
   if (p.style === Logan) municipalCar(p, f, marks)
   if (p.style === Volga) stateCar(p, f)
   if (p.fit) sportsCab(p, f, marks)
+  if (p.classic) classicDetails(p, f, marks)
   ends(p, f, marks)
   return { f, panes, marks, doors }
 }

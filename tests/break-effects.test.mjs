@@ -26,6 +26,7 @@ function fixture() {
     state: { driving: true, upstairs: false },
     time: 0,
     wading: 0,
+    life: { aquatics: { active: false } },
     player: { x: -3, z: 4 },
     car: { x: -3, z: 4, speed: 7, velocity: { x: 7, y: 0 }, w: 1.75, d: 4.19 },
     hero: { x: -3, z: 4, speed: 2, velocity: { x: 2, y: 0 }, w: 0.72, d: 0.72 },
@@ -144,6 +145,19 @@ test('Wading alternates foot contacts while moving and settles when the player s
   g.hero.speed = 0
   draw(2.4)
   assert.equal(mesh.visible, false)
+})
+
+test('A swimmer uses the stroke wake, then returns to the ordinary foot rings on dry approach', () => {
+  const { g, draw, slots } = fixture()
+  g.state.driving = false
+  g.wading = 1
+  g.life.aquatics.active = true
+  draw(0)
+  for (let i = 1; i <= 20; i++) draw(i / 20)
+  assert.equal(slots('RING').length, 0)
+  g.life.aquatics.active = false
+  for (let i = 21; i <= 30; i++) draw(i / 20)
+  assert.ok(slots('RING').length > 0)
 })
 
 test('A drive through a tree and river railing emits one impact per break and a water entry in travel order', () => {

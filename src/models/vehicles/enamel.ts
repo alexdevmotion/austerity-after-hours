@@ -1,5 +1,9 @@
 import * as T from 'three'
 import { clamp, mix, smooth, tau } from './fabrication.ts'
+import { waterBeads } from './beading.ts'
+import { bladePose, bladeFilm } from './blades.ts'
+import { reflections } from './reflections.ts'
+import { vehicleLight } from './surroundings.ts'
 
 /** One shared tile. Red is oxidation, green is grime and rain streaks, blue is
  * chipped paint, alpha is a branching star fracture for window panes. */
@@ -92,11 +96,14 @@ function patina() {
 
 const varyings = /* glsl */ `
 varying vec3 panel;
+varying vec3 worldPanel;
 varying vec2 surface;
 varying vec3 paneNormal;
 `
 const treatment = /* glsl */ `
 float coat = surface.x;
+bool spokes = coat>7.5;
+if(spokes)coat-=8.;
 float dent = surface.y;
 vec3 local = panel;
 vec2 coord = vec2(local.x+.79*local.z,local.y+.22*local.x);
@@ -110,21 +117,49 @@ float road = 1.-smoothstep(.20,.94,local.y);
 float mud = clamp(.72*road+dust*.53+.33*wear.r-.47,0.,.95);
 vec3 eye = normalize(vViewPosition);
 bool glazed = coat>.69 && coat<.93;
+float closeUp = 1.-smoothstep(7.,17.,length(vViewPosition));
 vec3 n = normalize(normal + vec3(fine.r-.5, fine.g-.5, wear.g-.5)*((glazed?.0026:.014)+dent*.27));
-vec3 ray = inverseTransformDirection(reflect(-eye,n),viewMatrix);
 float grazing = pow(1.-clamp(dot(n,eye),0.,1.),4.);
-float horizon = 1.-smoothstep(.01,.27,abs(ray.y-.07));
-float az = atan(ray.x,ray.z)*6.3662;
-float tower = fract(sin(floor(az)*31.64+2.7)*4357.26);
-float sky = smoothstep(.01,.05,ray.y-tower*.48);
-vec2 unit = floor(vec2(az*9.,ray.y*41.));
-float office = fract(sin(dot(unit,vec2(7.5,22.17)))*412.375);
-float lit = step(.44,fract(az*9.))*step(.57,fract(ray.y*41.))*step(.75,office);
-vec3 reflected = mix(vec3(.016,.022,.026),vec3(.118,.135,.145),tower)+vec3(.185,.103,.057)*lit;
-vec3 haze = mix(vec3(.74,.37,.185),vec3(.166,.241,.287),smoothstep(.02,.4,ray.y));
-reflected = mix(reflected,haze,sky)*smoothstep(-.4,.02,ray.y);
-reflected += vec3(.38,.178,.055)*horizon*.33;
-reflected += vec3(1.,.51,.19)*pow(max(dot(ray,normalize(vec3(-.5,.6,-1.))),0.),110.)*2.;
+vec3 reflected = vec3(0.);
+float bead = 0., flow = 0.;
+if(coat>.126 && !(glazed && cabin>.5)) {
+  #ifndef FOG_EXP2
+    if(closeUp>0.) {
+      // Do not blend XZ and XY coordinates. On a raked windscreen the
+      // coordinates can cancel, stretching a single drop across the glass.
+      vec3 axis = abs(paneNormal);
+      vec2 uv = axis.x > axis.z ? local.zy : local.xy;
+      if(axis.y>max(axis.x,axis.z))uv = local.xz;
+      vec3 drops = texture2D(beads,uv*1.397).rgb;
+      float wet = closeUp*(1.-weather.w*.84)*rainfall;
+      if(glazed && local.z<0. && axis.z>.42 && length(worldPanel.xz-streetOrigin)<5.)
+        wet *= remainingWater(local);
+      vec2 stream = vec2(uv.x*1.32+.51,uv.y*.76+weather.x*.071);
+      flow = texture2D(beads,stream).a*(1.-lid)*wet;
+      vec2 tilt = (drops.xy-vec2(.502))*wet;
+      n = normalize(n+vec3(tilt.x,tilt.y+flow*.39,.0)*(glazed?.29:.143));
+      bead = drops.b*wet;
+    }
+  #endif
+  vec3 bounced = reflect(-eye,n);
+  vec3 ray = inverseTransformDirection(bounced,viewMatrix);
+  reflected = surroundings(worldPanel,ray);
+  #if NUM_POINT_LIGHTS > 0 && !defined(FOG_EXP2)
+    if(closeUp>0.) {
+      // The beacon, burning barricades and shop lights share the scene's
+      // physical sources. Only nearby clear coat needs the sharp lobe.
+      for(int i=0;i<NUM_POINT_LIGHTS;i++) {
+        vec3 lamp = pointLights[i].position+vViewPosition;
+        float dst = dot(lamp,lamp);
+        if(dst<168.) {
+          float glint = pow(max(0.,dot(bounced,normalize(lamp))),58.);
+          reflected += pointLights[i].color*(glint*closeUp*.92/(1.3+dst));
+        }
+      }
+    }
+  #endif
+  reflected += vec3(.79,.907,1.)*(bead*.694+flow*.21);
+}
 if(glazed) {
   vec2 pane = vec2(abs(paneNormal.x)>.7 ? local.z+.91 : local.x*.68+.51,(local.y-.84)*1.91);
   if(density<.01||axle.z>.5)pane=vec2(abs(paneNormal.x)>.7 ? local.z*.54+.309 : local.x*.54+.46, (local.y-1.22)*.86);
@@ -137,20 +172,18 @@ if(glazed) {
   float missing = (.117+.028*sin(7.*bearing)+.024*cos(11.*bearing))*smoothstep(.72,.975,dent);
   if(density>0. && missing>0. && chip<missing)discard;
   cracked = max(cracked,(1.-smoothstep(missing,missing+.013,chip))*step(.02,missing));
-  float rain = smoothstep(.68,.9,dirt.g)*.42+smoothstep(.84,1.,fine.g)*.16;
+  float rain = flow*.28 + bead*.118;
   float edge = 1.-smoothstep(.86,1.04,local.y);
-  float reflectance = .31+grazing*.49+rain*.24;
-  float sheen = smoothstep(.1,.79,ray.y)*.45;
-  reflected = mix(reflected,vec3(.067,.097,.113),sheen);
-  outgoingLight = mix(vec3(.008,.025,.031),reflected,reflectance);
+  float reflectance = .346+grazing*.523+rain*.24;
+  outgoingLight = mix(vec3(.006,.018,.024),reflected,reflectance);
   outgoingLight += vec3(.087,.084,.076)*(rain+edge*.28);
   outgoingLight = mix(outgoingLight,vec3(.55,.651,.663),cracked);
-  diffuseColor.a = clamp(density+grazing*.67+edge*.28+rain*.39+cracked*.91+dent*.12,.2,1.);
+  diffuseColor.a = clamp(density*.92+grazing*.59+edge*.21+rain*.39+cracked*.91+dent*.12+bead*.34,.2,1.);
   if(cabin>.5){
-    // Through the windscreen, retain the fractures and a hint of rain.
-    // The skyline reflection belongs only on the outside of the car.
+    // Inside, the film mesh carries the drops swept by the actual blades.
+    // Keep fractures in the glass and the skyline outside the cabin.
     outgoingLight=mix(vec3(.069,.103,.119),vec3(.39,.49,.5),cracked);
-    diffuseColor.a=min(.91,density+rain*.17+cracked*.76+dent*.027);
+    diffuseColor.a=min(.91,density+cracked*.76+dent*.027);
   }
 } else {
   float enamel = step(.13,coat)*(1.-step(.46,coat));
@@ -160,16 +193,61 @@ if(glazed) {
   worn *= age;
   float scars = smoothstep(.308,.706,wear.r*.53+fine.r*.36+chalk*.27)*smoothstep(.05,.889,dent)*.84;
   float grime = clamp(mud*(.49+.35*age)+dent*.1,0.,.8)*(.44+.56*step(.12,coat));
-  vec3 reflectedPaint = reflected*(enamel*(.084+(1.-age)*.064+.44*grazing)+metal*(.72+.45*grazing));
-  outgoingLight = outgoingLight*(.68+dust*.47+wear.r*.12)+reflectedPaint*(1.-grime);
+  float clearcoat = enamel*(.146+(1.-age)*.089+.47*grazing);
+  #ifndef FOG_EXP2
+    clearcoat *= .61+.39*rainfall;
+  #endif
+  float polished = metal*(.736+.38*grazing);
+  float base = 1.-clearcoat*.71-metal*.52;
+  outgoingLight *= base*(.668+dust*.42+wear.r*.11);
+  outgoingLight += reflected*(clearcoat+polished)*(1.-grime);
   outgoingLight = mix(outgoingLight,vec3(.055,.042,.026)+dust*.048,grime*.72);
   outgoingLight = mix(outgoingLight,mix(vec3(.043,.023,.013),vec3(.26,.083,.024),fine.r),worn);
   outgoingLight = mix(outgoingLight,vec3(.012,.009,.009)+fine.g*.025,scars);
-  if(coat>1.3) {
+  if(spokes) {
+    // At speed a pixel integrates the alloy and darker rotor behind it.
+    // Suppress only the angular detail, preserving the radial bevels.
+    float r=length(local.yz);
+    float spin=rotor.w*smoothstep(.058,.093,r);
+    float coverage=.753-.342*smoothstep(.077,.191,r)+.019*cos(369.*r);
+    vec3 incoming=(reflectedLight.indirectDiffuse+reflectedLight.directDiffuse)/max(vec3(.001),diffuseColor.rgb);
+    vec3 mean=mix(vec3(.038,.041,.045),rotor.rgb,coverage);
+    float height=(worldPanel.y-hub.y)/max(.049,r);
+    float sheen=1.-smoothstep(.0,.54,abs(height-.39));
+    mean *= mix(vec3(.865-.534*weather.y),incoming,.086)*(.746+.226*sheen);
+    mean += vec3(.038,.045,.049)*(sheen*sheen)*(1.-weather.y*.73);
+    outgoingLight=mix(outgoingLight,mean,spin*.965);
+  } else if(coat>3.7) {
+    // Moulded police light bar with two counter-rotating silver reflectors.
+    float pulse = local.x<0.?warning.x:warning.y;
+    vec2 uv = vec2((abs(local.x)-.362)*3.25,(local.y-2.479)*15.9);
+    uv.x -= sign(local.x)*warning.z*.57;
+    float beam = exp(-dot(uv,uv)*3.81)*pulse;
+    float prism = cos(local.y*337.)*.14+cos(local.x*198.)*.21+.86;
+    outgoingLight = diffuseColor.rgb*((.78+pulse*2.83)*prism+beam*3.18);
+    outgoingLight += reflected*(.116+.26*grazing)+beam*vec3(.76,.79,.92);
+  } else if(coat>1.3) {
     float blackout = smoothstep(.32,.54,dent+sign(local.x)*.105+wear.r*.08);
-    float ribs = .68+.32*smoothstep(-.55,.47,sin(local.x*354.)*sin(local.y*330.));
-    float glow = coat>2.7?1.55*ignition:coat>2.15?.27*ignition:.41*ignition+stopLight*3.;
-    outgoingLight = mix(outgoingLight*.37 + diffuseColor.rgb*glow*ribs, vec3(.021,.016,.014)+chalk*.079, blackout);
+    vec2 lens = vec2(abs(paneNormal.x)>.68 ? local.z : local.x,local.y);
+    float detail = 1.-smoothstep(.004,.023,length(fwidth(lens)));
+    float flute = cos(lens.x*392.);
+    float prism = cos((lens.x+lens.y)*246.)*cos((lens.x-lens.y)*246.);
+    vec2 bulb = (vec2(abs(local.x),local.y)-(local.z<0.?optics.xy:optics.zw))*vec2(8.7,14.2);
+    float hotspot = exp(-dot(bulb,bulb)*1.8);
+    float rib = mix(.717,.624+.194*flute+.241*prism,detail);
+    float bright = coat>2.7 ? 1.31*ignition : coat>2.15 ? .238*ignition :
+                   local.z<0. ? .33*ignition : .44*ignition+stopLight*2.99;
+    vec3 shine = reflected*(.146+.24*grazing+.139*detail*flute);
+    vec3 filament = diffuseColor.rgb*bright*(.14+rib+.77*hotspot);
+    filament += vec3(1.,.51,.19)*bright*hotspot*(coat>2.7?.81:.07);
+    vec3 optical = outgoingLight*(.18+rib*.42)+shine+filament;
+    outgoingLight = mix(optical,vec3(.021,.016,.014)+chalk*.079,blackout);
+  } else if(warning.x+warning.y>0.) {
+    vec3 rack = mix(vec3(-.154,1.653,-.094),vec3(.362*sign(local.x),2.483,-1.117),axle.z);
+    vec3 gap = rack-local;
+    float flux = smoothstep(.027,.121,gap.y)*(1.-smoothstep(.45,1.28,gap.y));
+    vec3 spill = vec3(1.,.017,.012)*warning.x+vec3(.021,.179,1.)*warning.y;
+    outgoingLight += spill*(flux*.064/(dot(gap,gap)+.069));
   }
 }
 `
@@ -178,6 +256,7 @@ if(glazed) {
 // in the same draw as the car. Parked accessories use smaller negative values.
 const axlePose = /* glsl */ `
 uniform vec3 axle;
+uniform mat4 unsprung;
 uniform float cabin;
 uniform vec4 hub;
 uniform float bogie;
@@ -196,14 +275,18 @@ paneNormal=normal;
 if(finish< -1.5){
   vec3 center = vec3(sign(position.x)*hub.x,hub.y,position.z<0.?hub.z:hub.w);
   if(abs(position.z-bogie)<abs(position.z-center.z))center.z=bogie;
-  transformed=center+wheelPose(position-center,position.z<0.?axle.y:0.);
+  transformed=(unsprung*vec4(center+wheelPose(position-center,position.z<0.?axle.y:0.),1.)).xyz;
   surface.x=-finish-2.;
+} else if(finish<-.95){
+  transformed=cabin>.5 ? vec3(0.) : swingBlade(position);
+  surface.x=.074;
 } else if(finish<0.){
-  // The cheap dashboard and parked blades are baked into the body batch.
+  // The cheap dashboard and mirrors are baked into the body batch.
   // Collapse their triangles only while the instrumented parts are visible.
   surface.x=-(finish+.5)*4.;
   if(cabin>.5)transformed=vec3(0.);
 }
+worldPanel=(modelMatrix*vec4(transformed,1.)).xyz;
 `
 let tile: T.DataTexture | undefined
 export const weathering = () => (tile ??= patina())
@@ -218,17 +301,33 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
     forceSinglePass: true,
   })
   const cabin = { value: interior ? 1 : 0 },
+    unsprung = { value: new T.Matrix4() },
+    shafts = { value: new T.Vector4() },
+    bladeRotation = { value: new T.Vector4(1, 0, 1, 0) },
+    curve = { value: new T.Vector3() },
+    signal = { value: new T.Vector3() },
+    lens = { value: new T.Vector4(0.55, 0.603, 0.536, 0.616) },
+    rotor = { value: new T.Vector4() },
     brake = { value: 0 },
     headlights = { value: 1 },
     axle = { value: new T.Vector3(0, 0, van ? 1 : 0) }
   mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, vehicleLight)
+    shader.uniforms.beads = { value: waterBeads() }
     shader.uniforms.oxide = { value: weathering() }
     shader.uniforms.age = { value: age }
     shader.uniforms.cabin = cabin
+    shader.uniforms.warning = signal
+    shader.uniforms.optics = lens
+    shader.uniforms.rotor = rotor
     shader.uniforms.stopLight = brake
     shader.uniforms.density = { value: density }
     shader.uniforms.ignition = headlights
     shader.uniforms.axle = axle
+    shader.uniforms.unsprung = unsprung
+    shader.uniforms.shafts = shafts
+    shader.uniforms.bladeRotation = bladeRotation
+    shader.uniforms.curve = curve
     shader.uniforms.bogie = { value: wheels?.rear2 ?? 100.0 }
     shader.uniforms.hub = {
       value: wheels
@@ -241,18 +340,34 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
       'attribute float finish; attribute float strike;\n' +
       varyings +
       axlePose +
+      bladePose +
       shader.vertexShader
         .replace(
           '#include <beginnormal_vertex>',
-          '#include <beginnormal_vertex>\n if(finish< -1.5)objectNormal=wheelPose(objectNormal,position.z<0.?axle.y:0.);'
+          '#include <beginnormal_vertex>\n if(finish< -1.5)objectNormal=mat3(unsprung)*wheelPose(objectNormal,position.z<0.?axle.y:0.);'
         )
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + mount)
     shader.fragmentShader =
-      'uniform sampler2D oxide; uniform vec3 axle; uniform float stopLight,density,ignition,cabin,age;\n' +
+      'uniform sampler2D oxide,beads; uniform vec3 axle,warning; uniform vec4 optics,rotor,hub; uniform float stopLight,density,ignition,cabin,age,rainfall;\n' +
       varyings +
+      reflections +
+      bladeFilm +
       shader.fragmentShader.replace('#include <opaque_fragment>', treatment + '\n#include <opaque_fragment>')
   }
-  return { mat, brake, headlights, cabin, axle: axle.value }
+  return {
+    mat,
+    brake,
+    headlights,
+    cabin,
+    axle: axle.value,
+    lamps: lens.value,
+    unsprung: unsprung.value,
+    signal: signal.value,
+    rotor: rotor.value,
+    shafts: shafts.value,
+    rotation: bladeRotation.value,
+    curve: curve.value,
+  }
 }
 
 let groundPatch: T.PlaneGeometry | undefined, freightPatch: T.PlaneGeometry | undefined

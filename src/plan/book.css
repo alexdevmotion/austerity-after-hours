@@ -493,3 +493,143 @@
     width: min(91vw, 54vh);
   }
 }
+#ledger #tabs button {
+  padding: 0.8em 0.55em;
+  font: 700 1.02em var(--big);
+  white-space: nowrap;
+  letter-spacing: 0.028em;
+}
+#ledger #tabs kbd {
+  font-size: 0.79em;
+  margin-right: 0.07em;
+}
+#ledger #tabs {
+  flex-wrap: wrap;
+}
+#pages[data-page='night'] .entry {
+  padding: 0.94em 0.52em 0.94em 0.22em;
+}
+#pages[data-page='night'] .entry:not([aria-pressed='true']) .tag {
+  background: var(--red);
+}
+#tabs button {
+  padding-inline: 0.62em;
+  white-space: nowrap;
+}
+#busStops {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid #8cc6c739;
+}
+#busStops button {
+  display: flex;
+  gap: 0.75em;
+  align-items: center;
+  font: 700 1.14em/1.05 var(--big);
+  letter-spacing: 0.011em;
+  padding: 0.5em 0.22em;
+  border-bottom: 1px solid #8cc6c730;
+}
+#busStops b {
+  font:
+    800 0.66em/1 Barlow,
+    sans-serif;
+  color: var(--gold);
+  border: 1px solid currentColor;
+  padding: 0.33em 0.29em;
+}
+#busStops small {
+  display: block;
+  font:
+    600 0.65em Barlow,
+    sans-serif;
+  letter-spacing: 0.03em;
+  color: #b7c8c0;
+  margin-top: 0.18em;
+}
+#busStops button[aria-pressed='true'] :is(b, small) {
+  color: var(--ink);
+}
+#busRide {
+  font-size: 0.92em !important;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  width: 100%;
+  color: var(--gold);
+  padding: 0.8em 0.42em;
+  border-bottom: 1px solid #8cc6c730;
+}
+#busRide span {
+  margin-left: auto;
+  font-size: 0.86em;
+}
+#tabs {
+  flex-wrap: wrap;
+}
+#pages[data-page='capital'] #book-detail {
+  padding-top: 0.64em;
+}
+#pages[data-page='capital'] .book-count {
+  padding: 0.79em 0 0.58em;
+}
+#ledger:has(#pages[data-page='capital']) header {
+  padding-bottom: 0.49em;
+}
+#ledger:has(#pages[data-page='capital']) h2 {
+  font-size: min(4.6vw, 7.35vh);
+}
+#ledger:has(#pages[data-page='capital']) #task-line {
+  padding-top: 0.62em;
+  margin-top: 0.62em;
+}
+@media (min-aspect-ratio: 1/1) {
+  #pages[data-page='capital'] #busStops button {
+    padding: 0.235em 0.22em;
+  }
+}
+#pages #swapRide {
+  padding: 0.28em 0.58em;
+  color: #98c8fc;
+  border: 1px solid #98c8fc80;
+  font-size: 1em;
+}
+#pages #swapRide:is(:hover, :focus-visible) {
+  background: #98c8fc;
+  color: var(--ink);
+}
+#swapRide kbd {
+  color: inherit;
+  border-color: currentColor;
+  font-size: 1em;
+  margin-right: 0.4em;
+}
+#metroStops button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 1.04em;
+  padding: 0.94em 0.54em;
+  border-bottom: 1px solid #8cc6c730;
+}
+#metroStops button kbd {
+  border-color: currentColor;
+  color: inherit;
+}
+#metroStops button span {
+  font: 700 1.3em/1.03 var(--big);
+}
+#metroStops button small {
+  display: block;
+  font: 600 0.64em/1.35 Barlow;
+  opacity: 0.82;
+  letter-spacing: 0.03em;
+}
+#metroStops button b {
+  margin-left: auto;
+  font-size: 0.86em;
+}
+#legend .metro {
+  color: #89baff;
+}

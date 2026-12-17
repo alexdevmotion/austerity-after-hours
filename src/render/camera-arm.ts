@@ -69,8 +69,8 @@ export class CameraArm {
         nearby.push(box)
       }
     }
-    const sweep = (angle: number) => {
-      const target = local(view, shoulder, back * Math.cos(angle))
+    const sweep = (angle: number, offset = shoulder) => {
+      const target = local(view, offset, back * Math.cos(angle))
       const y = clamp(view.y + Math.sin(angle) * back, 0.44, floor ? 4.44 : 42)
       const hit = space.trace(view, { ...target, y }, floor, skip, padding)
       let limit = hit.t
@@ -89,6 +89,13 @@ export class CameraArm {
 
     let pitch = view.pitch
     let end = sweep(pitch)
+    // Near a wall, reducing both the boom and its shoulder offset would
+    // put the lens directly behind the backpack. Preserve the lateral
+    // clearance if the new ray is also clear of the wall's corner.
+    if (!vehicle && shoulder && end.limit < 0.89) {
+      const widened = sweep(pitch, shoulder * Math.min(3.12, 1 / Math.max(0.15, end.limit)))
+      if (widened.limit >= end.limit * 0.94) end = widened
+    }
     // Keep a following van from pushing the lens into the roof rack. Measure
     // the angle to its near edge, then sweep the raised path for other traffic,
     // a wall or a hanging sign. Mouse orbit and photo mode own their pitch.

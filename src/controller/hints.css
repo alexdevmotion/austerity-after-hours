@@ -1,0 +1,450 @@
+/* Only the input that was used most recently should leave a mark on the HUD.
+   Keyboard labels stay in place for the application's own DOM updates. */
+#padHelp,
+#padShortcuts,
+#padFinder,
+#padTrain,
+#padAtlas,
+#panel.controls .pad-topic {
+  display: none;
+}
+
+html[data-pad] {
+  --pad-size: clamp(11px, 1.58vh, 19px);
+  --pad-ink: #102129;
+}
+html[data-pad] kbd[data-pad-key] {
+  font-size: 0 !important;
+  height: auto !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  background: none !important;
+  vertical-align: middle;
+  letter-spacing: 0;
+}
+html[data-pad] kbd[data-pad-key]::before {
+  content: attr(data-pad-key);
+}
+html[data-pad] kbd[data-pad-key]::before,
+html[data-pad] :is(#padHelp, #padShortcuts, #padFinder, #padAtlas, #padTrain) kbd {
+  display: inline-grid;
+  place-items: center;
+  height: 1.55em;
+  min-width: 1.8em;
+  border-radius: 0.3em;
+  padding: 0 0.36em;
+  border: 0;
+  white-space: nowrap;
+  font:
+    800 var(--pad-size)/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.015em;
+  box-sizing: border-box;
+  background: var(--pad-bg, #efe9d7);
+  color: var(--pad-ink);
+  text-transform: none;
+  text-shadow: none;
+  box-shadow:
+    inset 0 -0.13em #0d21232b,
+    0 1px 3px #020b1066;
+  margin: 0 0.16em;
+}
+html[data-pad] :is([data-pad-key='A'], [data-button='A']) {
+  --pad-bg: #99edbc;
+}
+html[data-pad] :is([data-pad-key='B'], [data-button='B']) {
+  --pad-bg: #ff937b;
+}
+html[data-pad] :is([data-pad-key='X'], [data-button='X']) {
+  --pad-bg: #94cdff;
+}
+html[data-pad] :is([data-pad-key='Y'], [data-button='Y']) {
+  --pad-bg: #ffcf71;
+}
+html[data-pad] kbd:is([data-pad-key='A'], [data-pad-key='B'], [data-pad-key='X'], [data-pad-key='Y'])::before,
+html[data-pad]
+  :is(#padHelp, #padShortcuts, #padFinder, #padAtlas, #padTrain)
+  kbd:is([data-button='A'], [data-button='B'], [data-button='X'], [data-button='Y']) {
+  border-radius: 50%;
+  min-width: 1.55em;
+  width: 1.55em;
+  padding: 0;
+}
+html[data-pad] kbd[data-pad-key=''],
+html[data-pad] :is(#help, #fastFleet kbd, #classicFleet kbd, #tabs kbd, #pages .cinema-pin kbd, #metroStops kbd),
+html[data-pad] #meritToast kbd {
+  display: none !important;
+}
+html[data-pad] #prompt,
+html[data-pad] .rail-prompt {
+  --pad-size: clamp(13px, 1.96vh, 23px);
+}
+html[data-pad] #prompt kbd[data-pad-key]::before {
+  margin-right: 0.46em;
+}
+
+/* Keep the dashboard and its shortcuts in a single corner. A held View
+   replaces the short row, so it cannot cover the target or the subtitles. */
+html[data-pad] #padHelp,
+html[data-pad] #padFinder {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.48em 0.86em;
+  font-size: clamp(11px, 1.72vh, 21px);
+  font-weight: 800;
+  line-height: 1.08;
+}
+html[data-pad] #padHelp {
+  margin: 0.76em 0 0 auto;
+  max-width: min(25em, 29vw);
+}
+html[data-pad] #padHelp:empty,
+html[data-pad][data-shortcuts='open'] #padHelp {
+  display: none;
+}
+html[data-pad] :is(#padHelp, #padShortcuts, #padFinder, #padAtlas, #padTrain) span {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  gap: 0.25em;
+}
+html[data-pad] #hud.wrist #padHelp {
+  justify-content: start;
+  margin-left: 0;
+}
+html[data-pad] #hud.inRing #padHelp {
+  max-width: 90vw;
+  justify-content: center;
+}
+html[data-pad] #belt b {
+  display: none;
+}
+html[data-pad] #belt svg {
+  margin-left: 0;
+}
+html[data-pad] #belt::before,
+html[data-pad] #belt::after {
+  content: '‹';
+  font: 900 1.7em/1 var(--big);
+  align-self: center;
+  color: var(--gold);
+}
+html[data-pad] #belt::after {
+  content: '›';
+}
+html[data-pad][data-shortcuts='open'] #padShortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  margin: 0.7em 0 0 auto;
+  gap: 0.72em 1.1em;
+  width: max-content;
+  max-width: 94vw;
+  padding: 0.85em 1.02em 0.96em;
+  border-top: 2px solid var(--gold);
+  color: var(--cream);
+  background: linear-gradient(112deg, #102128f7, #08161bf2);
+  font:
+    800 clamp(11px, 1.72vh, 21px)/1.08 Barlow,
+    sans-serif;
+  box-shadow: 0 0.4em 1.4em #020d162e;
+}
+html[data-pad] #padShortcuts strong {
+  grid-column: 1/-1;
+  text-align: left;
+  color: var(--gold);
+  font-size: 0.86em;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+html[data-pad] #padShortcuts i {
+  margin-inline: 0.2em;
+  color: #d4cbad91;
+}
+html[data-pad] #padShortcuts span:last-child:nth-child(even) {
+  grid-column: 1/-1;
+}
+html[data-pad] #ringCue[data-pad-key] {
+  color: transparent;
+  min-width: 7.3em;
+}
+html[data-pad] #ringCue[data-pad-key]::before {
+  content: attr(data-pad-key);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+  padding-bottom: 0.06em;
+}
+html[data-pad] #ringCue.alarm[data-pad-key]::before {
+  color: white;
+}
+html[data-pad] [data-pad-copy] {
+  font-size: 0 !important;
+  line-height: 0;
+  letter-spacing: 0;
+}
+html[data-pad] [data-pad-copy]::before {
+  content: attr(data-pad-copy);
+  font:
+    600 clamp(12px, 1.8vh, 22px)/1.33 Barlow,
+    sans-serif;
+  letter-spacing: 0.006em;
+}
+html[data-pad] #arrival p[data-pad-copy] {
+  max-width: 100%;
+}
+html[data-pad] #arrival p[data-pad-copy]::before {
+  display: block;
+  max-width: 23em;
+  font-size: clamp(14px, min(2.34vh, 1.6vw), 36px);
+}
+html[data-pad] #finder .proof p[data-pad-copy] {
+  max-width: 88%;
+}
+html[data-pad] #finder .proof p[data-pad-copy]::before {
+  font:
+    italic clamp(15px, 2.4vh, 30px)/1.34 Georgia,
+    serif;
+}
+html[data-pad] #finder .caption[data-pad-copy],
+html[data-pad] #toast[data-pad-copy] {
+  padding: 0.37rem 0.78rem;
+}
+html[data-pad] #formHeading p[data-pad-copy] {
+  margin-bottom: 0.75rem;
+}
+html[data-pad] #goodsList small[data-pad-copy]::before {
+  font-size: var(--pad-size);
+}
+html[data-pad] #marker span[data-pad-copy]::before {
+  padding: 0.08em 0.38em;
+  font-weight: 800;
+}
+html[data-pad] #station[data-pad-copy]::before,
+html[data-pad] #caseTime[data-pad-copy]::before {
+  font:
+    800 var(--pad-size)/1.14 Barlow,
+    sans-serif;
+  letter-spacing: 0.1em;
+}
+
+/* The controller guide shares Controls' scroll container, including the
+   narrow portrait layout. Never add another focusable item to a menu. */
+html[data-pad] #panel.controls section > :not(.pad-topic) {
+  display: none;
+}
+html[data-pad] #panel.controls .pad-topic {
+  display: block;
+}
+html[data-pad] #menu > footer span {
+  white-space: nowrap;
+}
+html[data-pad] #menu:has(#panel:not([hidden])) > footer span:last-child::after,
+html[data-pad] #menu.paused > footer span:last-child::after {
+  content: 'B  Back';
+  margin-left: 1.55em;
+  color: #ffa18b;
+}
+html[data-pad] #intro > b,
+html[data-pad] #inspection > span,
+html[data-pad] #jobs footer > span:first-of-type,
+html[data-pad] #driveNow b,
+html[data-pad] .begin-job b,
+html[data-pad] .typed-hint,
+html[data-pad] .videokeys > span {
+  font-size: 0;
+  letter-spacing: 0;
+}
+html[data-pad] #intro > b::after,
+html[data-pad] #inspection > span::after,
+html[data-pad] #jobs footer > span:first-of-type::after,
+html[data-pad] #driveNow b::after,
+html[data-pad] .begin-job b::after,
+html[data-pad] .typed-hint::after,
+html[data-pad] .videokeys > span::after {
+  font:
+    800 var(--pad-size)/1.24 Barlow,
+    sans-serif;
+  letter-spacing: 0.05em;
+}
+html[data-pad] #intro > b::after {
+  content: 'A   /   Skip';
+}
+html[data-pad] #inspection > span svg {
+  display: none;
+}
+html[data-pad] #inspection > span::after {
+  content: '← →   Rotate';
+}
+html[data-pad] #driveNow b::after,
+html[data-pad] .begin-job b::after {
+  content: '  A';
+}
+html[data-pad] #conditions::before {
+  content: 'LB / RB';
+  color: var(--gold);
+  font: 800 var(--pad-size) Barlow;
+  align-self: center;
+  white-space: nowrap;
+}
+html[data-pad] #jobs footer > span:first-of-type::after {
+  content: 'D-pad   Select     ·     A   Start';
+}
+html[data-pad] #jobs footer > span:first-of-type kbd {
+  display: none;
+}
+html[data-pad] #pressDesk .typed-hint::after {
+  content: 'D-pad   Choose letter     ·     A   Type';
+}
+html[data-pad] #powerDesk .typed-hint {
+  display: none;
+}
+html[data-pad] .videokeys > span::after {
+  content: 'View   Map     ·     LB / RB   Tapes';
+}
+html[data-pad] #pressDesk .key-row button:focus {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+html[data-pad] #finder .negative footer > span,
+html[data-pad] #task-line > span {
+  display: none;
+}
+html[data-pad] #padFinder {
+  justify-content: center;
+  gap: 0.45em 1.35em;
+  width: 100%;
+}
+html[data-pad] #padAtlas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 0.55em;
+  font: 700 0.95em var(--big);
+}
+html[data-pad] #tabs button {
+  flex-grow: 1;
+}
+
+html[data-pad] #concertStrip .playKeys button {
+  position: relative;
+}
+html[data-pad] #concertStrip :is(.mallet b, .playKeys button)[data-pad-key] {
+  color: transparent;
+  text-shadow: none;
+}
+html[data-pad] #concertStrip :is(.mallet b, .playKeys button)[data-pad-key]::before {
+  content: attr(data-pad-key);
+  color: var(--dark);
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+}
+html[data-pad] #concertStrip .playKeys button:not(.strike)[data-pad-key]::before {
+  color: var(--key);
+}
+html[data-pad] #concertStrip .jury button {
+  font-size: 0;
+  padding: 0;
+}
+html[data-pad] #concertStrip .jury button::after {
+  content: 'B   Leave';
+  display: block;
+  padding: 0.42em 0.65em;
+  font:
+    800 calc(0.99 * var(--type))/1.18 Barlow,
+    sans-serif;
+}
+html[data-pad] .family-frame footer[data-pad-copy]::before {
+  font-size: clamp(11px, 1.78vh, 19px);
+}
+html[data-pad] #goodsList button kbd {
+  visibility: hidden;
+  font-size: 0;
+  flex: 0 0 calc(1.7 * var(--pad-size));
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+html[data-pad] #goodsList button[aria-pressed='true'] kbd {
+  visibility: visible;
+}
+html[data-pad] #goodsList button[aria-pressed='true'] kbd::before {
+  content: 'A';
+  font:
+    800 var(--pad-size)/1 Barlow,
+    sans-serif;
+  display: inline-grid;
+  place-items: center;
+  color: var(--pad-ink);
+  background: #99edbc;
+  border-radius: 50%;
+  width: 1.55em;
+  height: 1.55em;
+}
+html[data-pad][data-shortcuts='open'] #underpass .rail-details > div:first-of-type {
+  display: none;
+}
+html[data-pad][data-shortcuts='open'] #underpass #padTrain {
+  display: flex;
+}
+
+@media (max-aspect-ratio: 4/3) {
+  html[data-pad] #padHelp {
+    max-width: 43vw;
+  }
+  html[data-pad] #padFinder {
+    gap: 0.55em 0.7em;
+  }
+}
+@media (max-height: 510px), (max-width: 620px) {
+  html[data-pad] #padHelp {
+    font-size: 11px;
+    gap: 0.33em 0.6em;
+  }
+  html[data-pad] #padShortcuts {
+    gap: 0.55em 0.76em;
+  }
+  html[data-pad] #menu > footer {
+    gap: 0.88em;
+  }
+  html[data-pad] #hud:not(.inRing) #padHelp span:nth-child(n + 5) {
+    display: none;
+  }
+  html[data-pad] #dash {
+    --pad-size: 10px;
+  }
+  html[data-pad] #padAtlas {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    font-size: 11px;
+    gap: 0.45em 0.88em;
+  }
+  html[data-pad] #pages[data-page='capital'] #busStops button {
+    padding-block: 0.27em;
+  }
+  html[data-pad] #busRide {
+    padding-block: 0.57em;
+  }
+}
+html:not([data-pad][data-shortcuts='open']) #underpass #padTrain {
+  display: none;
+}
+html[data-pad] #underpass #padTrain {
+  gap: 0.62em;
+}
+html[data-pad] #underpass .rail-lookup p[data-pad-copy] {
+  max-width: none;
+  margin-block: 1rem;
+}
+html[data-pad] #underpass .rail-lookup p[data-pad-copy]::before {
+  font-size: clamp(12px, 1.76vh, 20px);
+}

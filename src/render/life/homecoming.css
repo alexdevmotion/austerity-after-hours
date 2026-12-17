@@ -1,0 +1,167 @@
+#hud.in-village > :not(.family-frame) {
+  display: none !important;
+}
+#hud .family-frame {
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 7vh #0b1115,
+    inset 0 -7vh #0b1115;
+  font:
+    700 clamp(12px, 1.8vh, 19px) Barlow,
+    sans-serif;
+  color: #fff9dd;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 5px #000b;
+}
+.family-frame header,
+.family-frame footer,
+.family-frame p {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  white-space: pre-wrap;
+  text-wrap: balance;
+}
+.family-frame header {
+  height: 7vh;
+  left: 3vw;
+  gap: 1.3em;
+  font-weight: 500;
+  color: #d5c9b9;
+}
+.family-frame header span {
+  font: 800 1.1em 'Barlow Condensed';
+  text-transform: uppercase;
+  color: #efba63;
+  letter-spacing: 0.14em;
+}
+.family-frame footer {
+  bottom: 0;
+  min-height: 7vh;
+  left: 2vw;
+  right: 2vw;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.4;
+}
+.family-frame p {
+  left: 50%;
+  bottom: 10vh;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 86vw;
+  padding: 0.42em 0.86em 0.5em;
+  background: #0b0e11d9;
+  letter-spacing: 0;
+  font: 600 clamp(16px, 2.85vh, 34px)/1.15 Barlow;
+  text-align: center;
+}
+.family-frame.camera-ready:not(.exposed):after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 12% 6%;
+  --mark: linear-gradient(#fff9ddd9 0 0) no-repeat;
+  background:
+    var(--mark) left top/2vw 2px,
+    var(--mark) left top/2px 2vw,
+    var(--mark) right top/2vw 2px,
+    var(--mark) right top/2px 2vw,
+    var(--mark) left bottom/2vw 2px,
+    var(--mark) left bottom/2px 2vw,
+    var(--mark) right bottom/2vw 2px,
+    var(--mark) right bottom/2px 2vw;
+}
+.family-frame.exposed {
+  background: #0c141bb0;
+  backdrop-filter: blur(8px);
+  animation: family-flash 0.42s ease-out;
+}
+@keyframes family-flash {
+  from {
+    background: #fffde8;
+  }
+  to {
+    background: #0c141bb0;
+  }
+}
+.family-frame figure {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-2.2deg);
+  margin: 0;
+  padding: clamp(7px, 1.6vh, 24px);
+  background: #f4edd7;
+  box-shadow: 0 20px 60px #06070699;
+}
+.family-frame img {
+  display: block;
+  max-height: 65vh;
+  max-width: 84vw;
+  width: auto;
+  height: auto;
+}
+.family-frame figcaption,
+.family-keepsake figcaption {
+  color: #273647;
+  font:
+    italic 600 clamp(13px, 2.63vh, 28px)/1.4 Georgia,
+    serif;
+  text-shadow: none;
+}
+.family-frame figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.54em 0.41em 0;
+  letter-spacing: -0.02em;
+}
+.family-frame figcaption em {
+  font-weight: 500;
+}
+.family-keepsake {
+  display: flex;
+  align-items: center;
+  gap: 1.3em;
+  margin: 8px 0;
+  padding: 4px 3px;
+}
+.family-keepsake img {
+  display: block;
+  object-fit: contain;
+  max-height: 14vh;
+  max-width: 42%;
+  border: 5px solid #fff9e7;
+  transform: rotate(-3deg);
+  box-shadow: 2px 2px 4px #432f214d;
+}
+.family-keepsake figcaption {
+  font-size: clamp(12px, 2vh, 17px);
+}
+@media (max-width: 680px), (max-height: 490px) {
+  .family-frame footer {
+    letter-spacing: 0.01em;
+    white-space: normal;
+    word-spacing: 0.2em;
+    min-height: 11vh;
+  }
+  #hud .family-frame {
+    box-shadow:
+      inset 0 7vh #0b1115,
+      inset 0 -11vh #0b1115;
+  }
+  .family-frame p {
+    bottom: 13vh;
+  }
+  .family-frame figure img {
+    max-height: 56vh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .family-frame.exposed {
+    animation: none;
+  }
+}

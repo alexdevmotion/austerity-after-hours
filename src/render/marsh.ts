@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { perimeterLimit } from '../fringe.ts'
 import { random } from '../city/atlas.ts'
 import type { Vec } from '../city/batch.ts'
 
@@ -94,6 +95,14 @@ function birds() {
     [461, 343],
     [180, 465],
     [-216, 460],
+    [78, -771],
+    [-126, 766],
+    [764, 95],
+    [-771, -93],
+    [111, -1235],
+    [-1240, -315],
+    [1248, -161],
+    [385, 1214],
   ]) {
     for (let i = 0; i < 11; i++) {
       const anchor = [x + rng() * 23, z + rng() * 19, 6 + rng() * 6, rng() * 6.28]
@@ -351,6 +360,35 @@ function vapour(vents: Vec[], uniforms: Record<string, T.IUniform>) {
   return m
 }
 
+// A 118 m patch of visible reeds touches at most nine neighbouring
+// cells. Sort the roots once and size both instance buffers to the
+// busiest neighbourhood instead of carrying two copies of the world.
+function patches(plots: number[]) {
+  const edge = 128,
+    size = Math.ceil((perimeterLimit * 2) / edge) + 2
+  const cell = (x: number) => 1 + Math.floor((x + perimeterLimit) / edge)
+  const bin = (k: number) => cell(plots[k]) + size * cell(plots[k + 1])
+  const ends = new Uint32Array(size * size + 1)
+  for (let k = 0; k < plots.length; k += 4) ends[bin(k) + 1] += 4
+  for (let i = 1; i < ends.length; i++) ends[i] += ends[i - 1]
+  const at = ends.slice()
+  const stems = new Float32Array(plots.length)
+  for (let i = 0; i < plots.length; i += 4) {
+    const j = bin(i)
+    for (let n = 0; n < 4; n++) stems[at[j]++] = plots[i + n]
+  }
+  let capacity = 0
+  for (let z = 1; z < size - 1; z++)
+    for (let x = 1; x < size - 1; x++) {
+      let count = 0
+      for (let k = z - 1; k <= z + 1; k++) count += ends[k * size + x + 2] - ends[k * size + x - 1]
+      capacity = Math.max(capacity, count)
+    }
+  const index = (x: number, z: number) =>
+    Math.max(1, Math.min(size - 2, cell(x))) + size * Math.max(1, Math.min(size - 2, cell(z)))
+  return { stems, ends, capacity, size, index }
+}
+
 export function marsh(scene: T.Scene, plots: number[], vents: Vec[]) {
   const uniforms = {
     seconds: { value: 0 },
@@ -366,10 +404,10 @@ export function marsh(scene: T.Scene, plots: number[], vents: Vec[]) {
     return m
   }
   const g = blades()
-  const stems = Float32Array.from(plots)
-  const roots = new T.InstancedBufferAttribute(new Float32Array(stems.length), 4).setUsage(T.DynamicDrawUsage)
+  const { stems, ends, capacity, size, index } = patches(plots)
+  const roots = new T.InstancedBufferAttribute(new Float32Array(capacity), 4).setUsage(T.DynamicDrawUsage)
   const turf = meadow(scene, uniforms, roots)
-  const tips = new T.InstancedBufferAttribute(new Float32Array(stems.length), 4).setUsage(T.DynamicDrawUsage)
+  const tips = new T.InstancedBufferAttribute(new Float32Array(capacity), 4).setUsage(T.DynamicDrawUsage)
   g.setAttribute('root', tips)
   g.instanceCount = 0
   const grass = mesh(g, growth, 'Papură')
@@ -390,11 +428,14 @@ export function marsh(scene: T.Scene, plots: number[], vents: Vec[]) {
     let n = 0,
       heads = 0
     if (Math.max(Math.abs(x), Math.abs(z)) > 285) {
-      for (let k = 0; k < stems.length; k += 4) {
-        const dist = (stems[k] - x) ** 2 + (stems[k + 1] - z) ** 2
-        if (dist < 47 ** 2 && (stems[k + 2] > 0.82 ? stems[k + 3] > 2.5 : stems[k + 3] < 1.5))
-          tips.setXYZW(heads++, stems[k], stems[k + 1], stems[k + 2], stems[k + 3])
-        if (dist < 118 ** 2) roots.setXYZW(n++, stems[k], stems[k + 1], stems[k + 2], stems[k + 3])
+      const middle = index(x, z)
+      for (let j = middle - size; j <= middle + size; j += size) {
+        for (let k = ends[j - 1]; k < ends[j + 2]; k += 4) {
+          const dist = (stems[k] - x) ** 2 + (stems[k + 1] - z) ** 2
+          if (dist < 47 ** 2 && (stems[k + 2] > 0.82 ? stems[k + 3] > 2.5 : stems[k + 3] < 1.5))
+            tips.setXYZW(heads++, stems[k], stems[k + 1], stems[k + 2], stems[k + 3])
+          if (dist < 118 ** 2) roots.setXYZW(n++, stems[k], stems[k + 1], stems[k + 2], stems[k + 3])
+        }
       }
     }
     g.instanceCount = heads

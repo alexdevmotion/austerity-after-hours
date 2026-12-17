@@ -305,13 +305,14 @@ function dash(parent: T.Group) {
     true,
     Math.atan2(wind.end - wind.start, roof - wind.low)
   )
-  driverLegs(f, 15)
+  const dress = driverLegs(f, 15)
   const dashboard = new T.Mesh(f.finalize(), plastic)
   dashboard.name = 'Dashboard'
   parent.add(dashboard, faces.finish(), paper)
   const max = dialScale(profile)
   let gear = 0
-  return (v: number, load: number, reset: boolean) => {
+  return (v: number, load: number, reset: boolean, summer: boolean) => {
+    dress(dashboard.geometry, summer)
     if (reset) {
       gear = 0
       for (let i = 0; i < 3; i++) gear = engineReading(15, v, load, gear).gear
@@ -383,7 +384,15 @@ export function driverSeat(body: T.Group, helm: T.Mesh, panes: T.Mesh[], gate: {
   const crest = new T.Mesh(label.geometry(), forestryPaint())
   crest.name = 'ARO crest'
   helm.add(crest)
-  return (active: boolean, speed: number, steer: number, time: number, load: number, damage: VehicleDamage) => {
+  return (
+    active: boolean,
+    speed: number,
+    steer: number,
+    time: number,
+    load: number,
+    damage: VehicleDamage,
+    summer = false
+  ) => {
     const change = active !== group.visible
     if (change) {
       group.visible = crest.visible = active
@@ -393,7 +402,7 @@ export function driverSeat(body: T.Group, helm: T.Mesh, panes: T.Mesh[], gate: {
       for (let i = 0; i < panes.length; i++) panes[i].material = active ? glazing : outer[i]
     }
     if (!active) return
-    gauges(speed, load, change)
+    gauges(speed, load, change, summer)
     sway(time, steer, speed)
     wipe(time)
     reflect(damage)

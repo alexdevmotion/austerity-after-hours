@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { registration, truckPlates } from '../../plates.ts'
+import { outingTransfers } from './period-plates.ts'
 import { tau } from './fabrication.ts'
 import type { P } from '../forms.ts'
 
@@ -16,7 +18,8 @@ export const invoice: Tile = [0, 768, 512, 256],
   instructions: Tile = [512, 768, 512, 256]
 
 function faces(tipper: boolean) {
-  if (typeof document === 'undefined') return null
+  const material = new T.MeshBasicMaterial({ side: T.DoubleSide })
+  if (typeof document === 'undefined') return material
   const sheet = document.createElement('canvas')
   sheet.width = sheet.height = 1024
   const g = sheet.getContext('2d')!
@@ -109,21 +112,24 @@ function faces(tipper: boolean) {
   text('U K W    •    MHz', 687, 744, 23, dim)
   rect(red, 839, 638, 6, 118)
   text('S T E R E O', 931, 744, 21, warm, 125)
-  rect(paper, ...invoice)
-  rect('#813222', 13, 780, 485, 6)
-  text(tipper ? 'AVIZ DE ÎNSOȚIRE' : 'FOAIE DE PARCURS', 217, 823, 46, ink, 396, 900)
-  text(tipper ? 'T.R.U.C.  •  BUCUREȘTI' : 'I.C.R.A.  •  BUCUREȘTI', 212, 865, 28, ink, 388)
-  for (const y of [891, 936, 981]) rect('#807457', 14, y, 479, 2)
-  text(tipper ? 'B 82 CTB    /    ȘANTIER  06' : 'B 71 PAN    /    COTROCENI', 198, 917, 28, ink)
-  text(tipper ? 'B U C U R E Ș T I   →   M I L I T A R I' : 'D E P O Z I T    →   P Â I N E', 202, 963, 22, ink)
-  g.save()
-  g.translate(428, 910)
-  g.rotate(-0.27)
-  arc('#80311f', 65, 0, tau, 5)
-  arc('#80311f', 58, 0, tau, 2)
-  text('VIZAT', 0, -2, 31, '#80311f', 103)
-  text(tipper ? '08' : '11', 0, 26, 21, '#80311f', 89)
-  g.restore()
+  function waybill(plate: string) {
+    rect(paper, ...invoice)
+    rect('#813222', 13, 780, 485, 6)
+    text(tipper ? 'AVIZ DE ÎNSOȚIRE' : 'FOAIE DE PARCURS', 217, 823, 46, ink, 396, 900)
+    text(tipper ? 'T.R.U.C.  •  BUCUREȘTI' : 'I.C.R.A.  •  BUCUREȘTI', 212, 865, 28, ink, 388)
+    for (const y of [891, 936, 981]) rect('#807457', 14, y, 479, 2)
+    text(plate + (tipper ? '    /    ȘANTIER  06' : '    /    COTROCENI'), 198, 917, 28, ink)
+    text(tipper ? 'B U C U R E Ș T I   →   M I L I T A R I' : 'D E P O Z I T    →   P Â I N E', 202, 963, 22, ink)
+    g.save()
+    g.translate(428, 910)
+    g.rotate(-0.27)
+    arc('#80311f', 65, 0, tau, 5)
+    arc('#80311f', 58, 0, tau, 2)
+    text('VIZAT', 0, -2, 31, '#80311f', 103)
+    text(tipper ? '08' : '11', 0, 26, 21, '#80311f', 89)
+    g.restore()
+  }
+  waybill(truckPlates[tipper ? 0 : 1])
   rect('#2a2920', ...instructions)
   for (let row = 0; row < 4; row++) {
     const y = 779 + 62 * row
@@ -143,12 +149,23 @@ function faces(tipper: boolean) {
   const map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
-  return map
+  material.map = map
+  outingTransfers(material, g, [
+    [
+      invoice,
+      () => {
+        g.scale(1, 0.5)
+        g.translate(0, -invoice[1])
+        waybill(registration(tipper ? 9 : 10, false, true))
+      },
+    ],
+  ])
+  return material
 }
 
 const paint = new Map<boolean, T.MeshBasicMaterial>()
 export function instruments(tipper: boolean) {
-  if (!paint.has(tipper)) paint.set(tipper, new T.MeshBasicMaterial({ map: faces(tipper), side: T.DoubleSide }))
+  if (!paint.has(tipper)) paint.set(tipper, faces(tipper))
   return paint.get(tipper)!
 }
 

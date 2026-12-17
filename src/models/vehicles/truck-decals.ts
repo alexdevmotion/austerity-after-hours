@@ -1,12 +1,14 @@
+import { atlasInk } from '../../render/ink.ts'
 import * as T from 'three'
+import { truckPlates } from '../../plates.ts'
+import { enamelPlate, outingTransfers } from './period-plates.ts'
 import type { P } from '../forms.ts'
 import type { Surface } from './fabrication.ts'
 
 // Two columns of 512 x 128 cells. The stencils are cut once for both lorries.
 // Rows 6 and 7 are weathering laid onto the hopper and its hinged tailboard.
 const lettering = [
-  'B 82 CTB',
-  'B 71 PAN',
+  ...truckPlates,
   'DAC',
   'R O M A N',
   '6 TURBO',
@@ -31,7 +33,7 @@ export function truckStencil() {
   if (typeof document === 'undefined') return material
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
-  const c = canvas.getContext('2d')!
+  const c = atlasInk(canvas)
   let seed = 12647
   const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   lettering.forEach((title, i) => {
@@ -147,6 +149,7 @@ export function truckStencil() {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   material.map = map
+  outingTransfers(material, c, [enamelPlate(9, [6, 5, 500, 118]), enamelPlate(10, [518, 5, 500, 118])])
   return material
 }
 

@@ -1,10 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Physics } from '../src/physics.ts'
+import { scatterCargo } from '../src/obstacles.ts'
 import { Powertrain, Transfer } from '../src/motor.ts'
 import { distance } from '../src/world.ts'
 const pose = (x, z, yaw = 0) => ({ x, z, yaw })
 const dt = 1 / 60
+
+test('Both items in every pair of cones and drums start outside the kerb lane on either side of the road', () => {
+  const cargo = scatterCargo(new Physics()).filter((a) => a.round)
+  assert.ok(cargo.length > 80)
+  for (const a of cargo) {
+    const gap = (n) => Math.abs(n - 100 * Math.round(n / 100))
+    const edge = Math.min(gap(a.x), gap(a.z)) - a.w * 0.5
+    assert.ok(edge >= 7, `${a.kind} at ${a.x},${a.z} extends into traffic`)
+  }
+})
 
 test('People cannot cross even under sustained opposing pressure', () => {
   const p = new Physics(),

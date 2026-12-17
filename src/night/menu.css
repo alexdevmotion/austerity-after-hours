@@ -1,0 +1,282 @@
+#nightMenu {
+  color: var(--red);
+  font-weight: 900;
+}
+#afterDark {
+  --tone: #ff6948;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: 5vh 6vw 3.8vh;
+  margin: 0;
+  background: radial-gradient(ellipse at 70% 31%, #263637, transparent 70%), #081316;
+  color: var(--cream);
+  font-size: clamp(13px, min(1.23vw, 2.2vh), 26px);
+  display: grid;
+  grid-template-rows: auto minmax(13em, 1fr) auto auto;
+  gap: 2.5vh;
+}
+#afterDark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--distress);
+  opacity: 0.031;
+  pointer-events: none;
+}
+#afterDark header,
+#afterDark footer,
+#venueGuide,
+#afterDark .stamp {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8em;
+}
+#afterDark small,
+#afterDark .stamp,
+#afterDark footer,
+#afterDark .reel,
+#venueGuide div {
+  font:
+    800 0.78em/1.3 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+}
+#afterDark header small {
+  color: #b6c7bd;
+  letter-spacing: 0.23em;
+}
+#afterDark h2 {
+  margin: 0 0 0.04em -0.028em;
+  font: 900 min(8.7vw, 13.8vh)/0.95 var(--big);
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  mask-image: linear-gradient(#000c, #000b), var(--distress);
+}
+#afterDark em {
+  font-style: normal;
+  color: var(--tone);
+}
+#afterDark kbd {
+  font:
+    800 1em Barlow,
+    sans-serif;
+  padding: 0.18em 0.42em;
+  color: inherit;
+  background: #e8f5ed10;
+  border: 1px solid #e8f5ed80;
+  border-radius: 2px;
+  letter-spacing: 0.03em;
+}
+#afterDark header button {
+  font:
+    800 0.88em Barlow,
+    sans-serif;
+  padding: 0.8em;
+}
+#afterDark section {
+  display: flex;
+  gap: 0.72em;
+  min-height: 0;
+}
+#afterDark section button {
+  position: relative;
+  overflow: hidden;
+  padding: 1.15em;
+  background: #25343c;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 1em;
+  color: var(--cream);
+  transition: flex 0.28s ease-out;
+}
+#afterDark [data-event='heist'] {
+  --tone: #ffc465;
+}
+#afterDark [data-event='gallery'] {
+  --tone: #c9abff;
+}
+#afterDark [data-event='circuit'] {
+  --tone: #88f2db;
+}
+#afterDark section button::before,
+#afterDark section img,
+#afterDark section button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+#afterDark section img {
+  z-index: -3;
+  object-fit: cover;
+  filter: saturate(0.58) brightness(0.77);
+  transition:
+    filter 0.2s,
+    transform 0.6s;
+}
+#afterDark section button::before {
+  clip-path: none;
+  z-index: -2;
+  background: linear-gradient(#02151de0 0, transparent 24%, transparent 42%, #041117dd 79%, #030c12 100%);
+}
+#afterDark section button::after {
+  z-index: -1;
+  background: var(--distress);
+  opacity: 0.05;
+}
+#afterDark section button.picked {
+  flex-grow: 1.32;
+  box-shadow: inset 0 0 0 0.17em var(--tone);
+}
+#afterDark section .picked img {
+  filter: none;
+  transform: scale(1.035);
+}
+#afterDark .reel {
+  display: flex;
+  align-items: center;
+  gap: 0.85em;
+  margin-bottom: auto;
+  line-height: 1;
+  text-shadow: 0 1px 5px #000a;
+}
+#afterDark .reel b {
+  font: 900 1.44em var(--big);
+  color: var(--ink);
+  background: var(--tone);
+  padding: 0.18em 0.36em;
+  transform: rotate(-4deg);
+  text-shadow: none;
+}
+#afterDark .bill small {
+  color: var(--tone);
+  text-shadow: 1px 2px 6px #000;
+}
+#afterDark strong {
+  display: block;
+  font: 900 min(3.45vw, 6.35vh)/0.94 var(--big);
+  letter-spacing: -0.022em;
+  margin: 0.15em 0 0.48em -0.016em;
+  text-wrap: balance;
+  mask-image: linear-gradient(#000e, #000b), var(--distress);
+}
+#afterDark .stamp {
+  align-self: stretch;
+  padding: 0.7em 0 0;
+  border-top: 1px solid #eaf6ff55;
+}
+#afterDark .stamp b {
+  font-size: 1.6em;
+  color: var(--tone);
+}
+#afterDark .picked .stamp {
+  color: var(--tone);
+}
+#venueGuide {
+  min-height: 2.65em;
+  color: var(--cream);
+}
+#venueGuide p {
+  font-size: 1.15em;
+  line-height: 1.2;
+}
+#venueGuide div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em 1.4em;
+  letter-spacing: 0.055em;
+  justify-content: flex-end;
+}
+#venueGuide div span {
+  white-space: nowrap;
+}
+#venueGuide kbd {
+  color: var(--gold);
+  margin-right: 0.25em;
+}
+#afterDark footer {
+  padding-top: 1.6em;
+  border-top: 1px solid #eaf6ff33;
+  color: #b7c9c4;
+}
+@media (max-aspect-ratio: 1/1) {
+  #afterDark {
+    padding: 3vh 5vw;
+    gap: 1.7vh;
+    grid-template-rows: auto minmax(25em, 1fr) auto auto;
+  }
+  #afterDark h2 {
+    font-size: min(13.5vw, 10vh);
+  }
+  #afterDark header small {
+    font-size: 0.64em;
+  }
+  #afterDark section {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  #afterDark section button {
+    padding: 0.82em;
+  }
+  #afterDark strong {
+    font-size: min(6.6vw, 4.1vh);
+  }
+  #afterDark .stamp,
+  #afterDark .bill small,
+  #afterDark .reel {
+    font-size: 0.7em;
+  }
+  #afterDark footer,
+  #venueGuide {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  #venueGuide div {
+    justify-content: flex-start;
+    gap: 0.68em;
+  }
+  #afterDark footer {
+    padding-top: 0.9em;
+    font-size: 0.7em;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #afterDark {
+    padding: 3vh 4vw;
+    gap: 1.75vh;
+    grid-template-rows: auto minmax(11em, 1fr) auto;
+  }
+  #afterDark footer,
+  #afterDark header small {
+    display: none;
+  }
+  #afterDark section button {
+    padding: 0.76em;
+  }
+  #afterDark .reel,
+  #afterDark .bill small,
+  #afterDark .stamp {
+    font-size: 0.65em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #afterDark section button,
+  #afterDark section img {
+    transition: none;
+  }
+}
+
+#nightMenu:is(:hover, :focus-visible) {
+  color: var(--ink);
+}

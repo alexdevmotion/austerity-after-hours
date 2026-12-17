@@ -1,6 +1,54 @@
 # Build and play checks
 
-## At the AFI lights
+## București ’89
+
+The local build used Node 24.21.0 and Chromium with WebGL 2 on Linux. TypeScript, 759 automated tests, 12 character rig checks, the production build and the standalone build passed. Vite reports two JavaScript chunks above its 500 kB advisory threshold. The [single HTML file](../play/Austerity.html) includes the artwork, geometry and audio and is about 56.4 MB.
+
+### Playing through the city
+
+These [input replays](playthrough.md#bucurești-89) use 60 physics steps per simulated second, the geometry exported by the browser and the normal traffic, pedestrian and pursuit systems. Times are examples for the routes the controllers drove.
+
+| Route | Result |
+| --- | --- |
+| Alimentara to Satul Nou | 23,290 steps including the queue, the blackout and the battery radio, two shifts, four shops, 60 concert notes, Ignat, the circus and the passbook draw. The last drive covered 1,745 m in the prize Dacia. The family photograph completed at 100 health with 242 lei. |
+| Costinești | 26,940 steps, 32 buoys, five holiday stamps, 323 lei, 100 health and 100% car integrity at Satul Nou. |
+| Transfăgărășan | 54,474 steps, 12,126 metres driven, 1,038 metres on foot, four cable crossings, rescue, food, a postcard and Anica’s reply. 429 lei, 100 health and 100% car integrity. |
+| PECO | Both deliveries reached their stops at 100% integrity. The net fees were 115 and 130 lei after fuel. |
+| Magistrala II | Six train segments, four returned objects, one bus fare and one metro fare. The wallet went from 75 to 205 lei. |
+| Boxing | Repeated light strikes and repeated heavy strikes both lost. The winning run in each camera view used three guard breaks and five parries and paid 125 lei. |
+| Portul Liber | Nine shots across three different emitters lit 15 speakers in each camera view. |
+| Police vehicles | The opening cruiser took 2.87 seconds from one **F** to driver control. The Ministry van took 3.83 seconds. The moving approaches started at 12 and 30 km/h. |
+| Circuit | The M3, 1100 and Estafette each reached all 32 gates at 100% integrity with 28 moving cars. |
+| Campaign | 18,972 steps, zero detentions, 13 checkpoints restored in fresh physics worlds and a return to the street after liberation. |
+
+The five-star replay still requires a clean pass, a search, a working car and an escape. On the final approach its driver holds the same 35 m/s ceiling used on the first boulevard and brakes before the Palace steps. Moving a cone out of the kerb lane exposed a patrol that repeatedly ran under the DAC’s tailgate. It now brakes behind a fast lorry and can approach again. A stationary truck is still vulnerable.
+
+| Vehicle | Escaped | Detained after stopping |
+| --- | ---: | ---: |
+| Daewoo Tico | 25.02 s | 15.48 s |
+| ARO 244 | 29.43 s | 15.72 s |
+| DAC 26.280 | 40.75 s | 14.27 s |
+| Porsche 911 Turbo | 25.83 s | 18.77 s |
+
+The missed turn also ended in detention. A separate [camera replay](playthrough.md#check-the-chase-camera) checked 54,485 frames in 62 runs against 1,818 overhangs. The automatic lift kept the camera above the test’s minimum distance in all 62 runs.
+
+### Street and browser checks
+
+- The [city survey](city.md#check-the-routes) covered 12,475 city boxes and 906 interior and fixed obstacles. It cleared 115,909 lane probes, 155 direct starts and 124 passenger stops. The scenery test exercised 7,360 breakable assemblies.
+- Three simulated minutes each at AFI and the tram crossing produced 129 and 132 traffic-light stops, with no settled-red entries or hard collisions in either run. These checks cover undisturbed traffic. With the player at the wheel, crashes, knockdowns and damage remain possible.
+- The [game gallery](progress/bucuresti-89/) includes frames from the standalone file with HTTP and HTTPS blocked. The queue, the nine-lei receipt, the cruiser and the Ministry van each ran with zero HTTP resources. The driving checks include the dashboard view and the siren on both stolen vehicles.
+- In the offline build, the sixth starting point led to the A.C.R. clerk and timed rally start. Opening the fifth then reached Nadia’s working B.T.T. counter. Both ran with the network disabled and no WebGL errors.
+- Local development checks covered both camera views, the apartment blackout, both sets of eight photo prints, rotation of the four personal frames and a mailed print that survives a retake, plate-based delivery routes, all four metro interiors, a train journey, the costume preview and the family photograph. Some checks set up the player or the clock directly. Others used keys, pointer input and simulated controller reports. Timed browser checks advanced frames explicitly.
+- A Web Audio analyser picked up all five music settings and the shortwave bulletin on the Gloria in apartment 16. The seventh button silenced it. Captions advanced on mute and held their place on pause. The 20:39 power cut left the radio running.
+- A [virtual standard controller](gamepad.md) exercised the menus, map, food, shopping, driving, first-person combat, photo mode, the workbench and the concert. Pausing and disconnecting during work and music preserved progress. Reconnection required neutral controls before resuming.
+
+The browser used software rendering. The fixed-step replays and [edited reel](progress/bucuresti-89/Bucuresti-89.mp4) do not measure interactive frame rate on a gaming PC or Mac. Physical controller feel, hardware vibration and native-speaker review of the synthetic performances remain unverified. These checks cover local files. The hosted version has its own release history.
+
+## Previous builds
+
+The counts, hardware measurements and captures below describe earlier maps and fleets.
+
+### At the AFI lights
 
 - The [two-sided replay](playthrough.md#take-a-car-at-the-afi-lights) starts in the Builders 1300, walks to a red light and takes a Daewoo Tico. Both approaches ended at 48 km/h with two stars and three pursuers. The [15-second clip](progress/doors/) shows the passenger-side approach.
 - The door tests cover 44 empty-car approaches across 22 vehicles. They block the closer door, follow the route to the other side, then block both doors. A separate set checks the left-side pull from both sides of all 21 occupied models, including rotated trucks.
@@ -113,6 +161,6 @@ The estimate tracks buffer, texture and renderbuffer calls across both WebGL con
 
 ## Limits
 
-The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation, loose debris and knockdown poses are approximations. Broken poles and ambient damage reset when a fresh game world loads. The story checkpoint, current car damage and approved forms persist in campaign saves. A partial street job restarts after reloading. The playable interior covers the lobby and first-floor workspace. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
+The world uses rigid-body contacts on the street plane, with separate elevation tests for jumping, projectiles, line of sight and the office floor. Deformation, loose debris and knockdown poses are approximations. Broken poles and ambient damage reset when a fresh game world loads. The story checkpoint, current car damage and approved forms persist in campaign saves. A partial street job restarts after reloading. The [outing checkpoint](life.md) is separate. Walkable interiors include the office, shops, factory, apartment, circus and metro. Many other buildings have only exterior detail. Paper, glass fragments and other small dressing are decorative. The compressed street grid and vehicle specifications are tuned for this game.
 
 [Rebuild captures and audio](progress/blackout/) · [Earlier prototype](progress/)

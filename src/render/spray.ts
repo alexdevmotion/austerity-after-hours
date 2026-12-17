@@ -1,3 +1,4 @@
+import { sandy } from '../litoral.ts'
 import * as T from 'three'
 import type { Actor } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
@@ -5,11 +6,13 @@ import { clamp, local } from '../world.ts'
 import { fitment } from './fitment.ts'
 import { surfaceWater, wheelGround } from './pavement.ts'
 import { Trabant } from '../models/vehicles/profiles.ts'
+import { snowCover } from '../life/weather.ts'
 
 // Each instance remembers the contact point and the velocity at release. The wind
 // carries fine mist while larger drops fall back to the road under gravity.
 // launch.w combines a random fraction with the material. Negative is ballistic,
-// positive is suspended. Magnitudes 2–3 are exhaust, 4–5 gravel and 5–6 grass.
+// positive is suspended. 2–3 is smoke, 3–4 is steam, 4–5 gravel, 5–6 grass,
+// 6–7 snow, 7–8 sand. Keeping the surface at emission lets old spray settle naturally.
 const vertex = /*glsl*/ `
   uniform float seconds;
   attribute vec4 contact, launch;
@@ -75,12 +78,17 @@ const fragment = /*glsl*/ `
       if(salt>=4.){
         light=mix(vec3(.105,.068,.035),vec3(.46,.31,.16),curl);
         if(salt<5.)light=mix(light,vec3(.36,.3,.22),.43);
+        if(salt>=6.)light=mix(vec3(.33,.41,.5),vec3(.87,.93,1.),curl);
+        if(salt>=7.)light=mix(vec3(.32,.204,.107),vec3(.88,.661,.402),curl);
       }else{
-        light=salt>2. ? mix(vec3(.11,.18,.27),vec3(.54,.69,.8),curl)
+        light=salt>=3. ? mix(vec3(.31,.38,.46),vec3(.88,.9,.95),curl)
+             :salt>2. ? mix(vec3(.11,.18,.27),vec3(.54,.69,.8),curl)
                       : mix(vec3(.18,.19,.21),vec3(.54,.56,.58),curl);
       }
     }else if(salt<=-4.){
       light=mix(vec3(.041,.022,.009),salt<=-5. ? vec3(.51,.36,.078) : vec3(.36,.31,.26),pow(fract(-salt),3.));
+      if(salt<=-6.)light=mix(vec3(.44,.55,.63),vec3(.98),fract(-salt));
+      if(salt<=-7.)light=mix(vec3(.223,.14,.089),vec3(.74,.621,.374),fract(-salt));
       fade=smoothstep(.02,.5,edge);
     }
     gl_FragColor=vec4(light,opacity*fade);
@@ -126,7 +134,8 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
   function track(car: Actor, time: number, age: number, player: boolean, drift: boolean) {
     const speed = car.speed
     if (!car.active) return
-    const exhaust = car.style === Trabant && car.hp > 0 && (player || !car.reserved)
+    const cold = snowCover(car.x, car.z) > 0.55
+    const exhaust = (car.style === Trabant || cold) && car.hp > 0 && (player || !car.reserved)
     if (speed < 3.2 && !exhaust) return
     const v = car.velocity
     const cosine = Math.cos(car.yaw),
@@ -144,7 +153,7 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
         v.x * 0.46 + sine * jet,
         0.48 + random() * 0.72,
         v.y * 0.46 + cosine * jet,
-        2.1 + random()
+        (car.style === Trabant ? 2 : 3) + random()
       )
       index = (index + 1) % capacity
       geo.instanceCount = Math.min(capacity, geo.instanceCount + 1)
@@ -161,7 +170,9 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
         z = pt.z - age * v.y
       const soil = wheelGround(x, z)
       if (soil < 0) continue
-      const water = surfaceWater(x, z, soil)
+      const snow = soil > 0 && snowCover(x, z) > 0.55
+      const sand = soil > 0 && sandy(x, z)
+      const water = snow ? 0.038 : surfaceWater(x, z, soil)
       const dirt = soil > 0.08
       if (!rear && !dirt && water < 0.1) continue
       const force =
@@ -183,7 +194,7 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
           v.x * carry + cosine * outward,
           rise,
           v.y * carry - sine * outward,
-          ((dirt ? (soil > 0.65 ? 5 : 4) : 0.1) + random()) * (j ? -1 : 1)
+          ((sand ? 7 : snow ? 6 : dirt ? (soil > 0.65 ? 5 : 4) : 0.1) + random()) * (j ? -1 : 1)
         )
         index = (index + 1) % capacity
         geo.instanceCount = Math.min(capacity, geo.instanceCount + 1)

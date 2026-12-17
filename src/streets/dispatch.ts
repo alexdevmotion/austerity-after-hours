@@ -1,7 +1,14 @@
 import type { Actor, Physics } from '../physics.ts'
+import { doorSpace, vehicleFor } from '../fleet.ts'
+import { inCapital } from '../outer-capital.ts'
+import { perimeterLimit } from '../fringe.ts'
+import { guardAvenue, patrolSpeed } from './capital-patrol.ts'
 import { angle, clamp, distance, forward, local, pos, type Point, type Pose } from '../world.ts'
+import { outside, searchOuter } from './orbital.ts'
 import { grid } from './roads.ts'
 import { FlyingSquad } from './intercept.ts'
+import { onApproach, passVisible } from '../carpati/motoring/course.ts'
+import { leavePassScene, searchPass } from './pass-patrol.ts'
 
 type Manoeuvre = {
   stopped: number
@@ -86,6 +93,7 @@ export class Dispatch {
       const facing = -Math.sin(unit.yaw) * (p.x - unit.x) - Math.cos(unit.yaw) * (p.z - unit.z)
       const lookout = this.intercept && this.reserves.cars.includes(unit)
       if (!lookout && d > 11 && facing < d * (unit.motor ? 0.08 : -0.3)) continue
+      if ((onApproach(unit) || onApproach(p)) && !passVisible(unit, p)) continue
       const from = { x: unit.x, z: unit.z, y: unit.motor ? unit.height * 0.78 : 1.55 }
       const to = { x: p.x, z: p.z, y: p.lift + (p.motor ? 0.77 * p.height : 1.46) }
       this.spotted = !this.space.trace(from, to, 0, (a) => a === unit || a === p || a.person).actor
@@ -105,10 +113,12 @@ export class Dispatch {
 
   target(unit: Actor, player: Actor, slot: number): Pose {
     if (this.spotted) return player
+    if (onApproach(this.last)) return searchPass(this.last, this.vx, this.vz, this.since, unit, slot)
     const t = Math.min(0.57, this.since)
+    const limit = inCapital(this.last) ? perimeterLimit : outside(this.last) ? 724 : 402
     const goal = {
-      x: clamp(this.last.x + this.vx * t, -402, 402),
-      z: clamp(this.last.z + this.vz * t, -402, 402),
+      x: clamp(this.last.x + this.vx * t, -limit, limit),
+      z: clamp(this.last.z + this.vz * t, -limit, limit),
       yaw: this.last.yaw,
     }
     if (!this.searching || this.since < 3.1) return goal
@@ -119,6 +129,7 @@ export class Dispatch {
       z = grid(goal.z)
     const side = sector % 2 ? 1 : -1
     const radius = unit.motor ? 32 : 11
+    if (outside(goal)) return searchOuter(goal, radius, side, unit.motor)
     if (sector <= 2) {
       goal.z = clamp(goal.z + side * radius, -397, 397)
       goal.x = x + side * (unit.motor ? 2.45 : 10)
@@ -137,6 +148,7 @@ export class Dispatch {
       a.seek(0, 0, 9, dt)
       return
     }
+    if (onApproach(a)) return leavePassScene(this.space, a, dt)
     const x = grid(a.x),
       z = grid(a.z)
     const alongX = Math.abs(a.x - x),
@@ -145,7 +157,14 @@ export class Dispatch {
     const sign = (horizontal ? -Math.sin(a.yaw) : -Math.cos(a.yaw)) < 0 ? -1 : 1
     const toX = horizontal ? sign * 16 : x - sign * 2.35 - a.x
     const toZ = horizontal ? z + sign * 2.35 - a.z : sign * 16
-    const delta = angle(Math.atan2(-toX, -toZ) - a.yaw)
+    const hint = outside(a) ? searchOuter(a, 16, 1, true) : null
+    const lane =
+      hint && hint !== a
+        ? (hint.x - a.x) * Math.sin(a.yaw) + (hint.z - a.z) * Math.cos(a.yaw) < 0
+          ? hint
+          : searchOuter(a, 16, -1, true)
+        : null
+    const delta = angle((lane ? Math.atan2(a.x - lane.x, a.z - lane.z) : Math.atan2(-toX, -toZ)) - a.yaw)
     const span = a.d * 0.5 + 7
     const end = local(a, 0, -span)
     const hit = this.space.trace({ x: a.x, z: a.z, y: 0.44 }, { ...end, y: 0.44 }, 0, (o) => o === a, a.w * 0.49)
@@ -221,6 +240,33 @@ export class Dispatch {
     return aim
   }
 
+  /** While inspectors close in on foot, leave room for a stopped unit's
+   * driver to get out. Waiting until a door is claimed is too late when
+   * another van is already braking into the space beside the sill. */
+  doorApproach(a: Actor, player: Actor, speed: number, boarding: boolean) {
+    // A unit leaves this.units immediately when its driver is claimed.
+    let queue = boarding
+    for (const car of this.units) {
+      if (car === a || !car.motor || car.speed > 3.6 || distance(car, player) > 5.4) continue
+      queue = true
+      const b = doorSpace(car, true)
+      const centre = local(car, 0, b.z)
+      const along = forwardDot(a, centre)
+      if (along <= 0) continue
+      // Project both door swings into the approaching unit's frame.
+      const across = Math.abs((a.x - centre.x) * Math.cos(a.yaw) - (a.z - centre.z) * Math.sin(a.yaw))
+      const c = Math.abs(Math.cos(a.yaw - car.yaw)),
+        s = Math.abs(Math.sin(a.yaw - car.yaw))
+      const width = b.x + b.w * 0.5
+      if (across > a.w * 0.5 + width * c + b.d * 0.5 * s + 0.25) continue
+      const gap = along - a.d * 0.5 - width * s - b.d * 0.5 * c
+      speed = Math.min(speed, Math.sqrt(15 * Math.max(0, gap - 0.8)))
+    }
+    // The following van needs stopping distance too. Otherwise it can
+    // push a braking unit through the same door from behind.
+    return queue && !outside(a) ? patrolSpeed(this.space, a, speed, player) : speed
+  }
+
   steer(
     a: Actor,
     goal: { x: number; z: number; yaw?: number },
@@ -243,9 +289,20 @@ export class Dispatch {
     move.regroup = Math.max(0, move.regroup - dt)
     if (urgent && direct?.motor && this.spotted) {
       const reach = (a.d + direct.d) * 0.5
-      if (!move.regroup && direct.speed > 9 && d < reach + 0.18 && forwardDot(a, goal) > d * 0.64)
-        move.regroup = 2.45 + (slot % 3) * 0.42
-      if (move.regroup && direct.speed > 7) speed = Math.min(speed, Math.max(5, direct.speed - (cruiser ? 10 : 8)))
+      // Pull out of a tail chase one car length before running under a
+      // moving lorry. The flanking units can still intercept at the corner.
+      const behindTruck = vehicleFor(direct).heavy && direct.speed > 10 && forwardDot(direct, a) < -d * 0.6
+      if (
+        !move.regroup &&
+        direct.speed > 9 &&
+        d < reach + (behindTruck ? 4 : 0.18) &&
+        forwardDot(a, goal) > d * 0.64
+      )
+        move.regroup = (behindTruck ? 4 : 2.45) + (slot % 3) * 0.42
+      if (move.regroup && direct.speed > 7) {
+        const drop = behindTruck ? 12 : cruiser ? 10 : 8
+        speed = Math.min(speed, Math.max(5, direct.speed - drop))
+      }
       if (direct.speed < 3.6 && d < reach + 1.5) speed = Math.min(speed, Math.max(0, d - reach - 0.15) * 3.2)
     }
     let aim = direct ? this.pursuitAim(a, direct, slot, d, urgent) : goal
@@ -265,6 +322,18 @@ export class Dispatch {
     } else {
       move.pass = null
       move.probe = 0
+    }
+    if (outside(a)) {
+      if (direct?.person && inCapital(a)) {
+        const post = guardAvenue(a, direct, slot)
+        if (post) {
+          aim = post
+          const gap = distance(a, post)
+          speed = Math.min(speed, Math.sqrt(Math.max(0, gap - 0.68) * 15))
+          if (gap < 4) move.reverse = 0
+        }
+      }
+      speed = patrolSpeed(this.space, a, speed, direct)
     }
     const diff = angle(Math.atan2(a.x - aim.x, a.z - aim.z) - a.yaw)
     move.stopped = speed > 3 && a.speed < 1.6 && d > (urgent ? 5 : 8) ? move.stopped + dt : 0

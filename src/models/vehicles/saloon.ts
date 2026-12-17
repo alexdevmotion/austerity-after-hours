@@ -1,3 +1,4 @@
+import { exteriorBlades, passengerPattern } from './blades.ts'
 import { wingMirror } from './mirrors.ts'
 import type { Profile } from './profiles.ts'
 import type { P } from '../forms.ts'
@@ -12,7 +13,6 @@ import {
   ivory,
   mix,
   paint,
-  parked,
   rubber,
   smooth,
   taillight,
@@ -25,9 +25,16 @@ import {
   type Surface,
 } from './fabrication.ts'
 import { roofRack } from './expedition.ts'
+import { familyRack } from './prize.ts'
+import { rallyStripe, rallyLid, rallyBanner, rallyEquipment } from './rally.ts'
+import { beachRack } from './holiday.ts'
 import { policeKit, policePanel, stationWhite, militiaBlue } from './cruiser.ts'
 import { commuter, interior, wheel } from './runningGear.ts'
 import { Markings } from './markings.ts'
+import { cruiserPlate, prizePlate } from '../../plates.ts'
+import { Dacia1310, DaciaRally } from '../../fleet.ts'
+import { tooling } from './period-fascias.ts'
+import { txFace, txTail, txLouvres } from './dacia1310.ts'
 
 const end = 2.063
 const frontAxle = -1.273,
@@ -49,12 +56,18 @@ const doorStart = -0.856,
   doorEnd = 0.092,
   rearEnd = 0.84
 
+export type Edition = 'patrol' | 'prize'
+
 /** A raised waist, dished boot lid and a curved rear quarter around the wheel arch. */
-export function saloon(detailed: boolean, profile: Profile, patrol = false) {
+export function saloon(detailed: boolean, profile: Profile, edition?: Edition) {
   // The rescue 1300 and its civilian sibling use the same pressed body.
   const registration = profile.style
-  const custom = registration === 0
-  const color = patrol ? stationWhite : custom ? yellow : 0x7bb5ab
+  const custom = registration === 0,
+    patrol = edition === 'patrol',
+    prize = edition === 'prize'
+  const rally = registration === DaciaRally
+  const tx = registration === Dacia1310 || rally
+  const color = patrol ? stationWhite : prize ? 0xdf3020 : custom ? yellow : tx ? profile.color : 0x7bb5ab
   const height = 1.381,
     roofFront = -0.438,
     roofBack = 0.655
@@ -79,21 +92,21 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
   }
   const glassShade = (_u: number, v: number) => 0.45 + 0.53 * Math.sin(Math.PI * v)
   f.box(0x171719, 0, 0.292, 0, 1.18, 0.117, 3.45)
-  if (detailed) interior(f, height, roofFront, roofBack, false)
+  if (detailed) interior(f, height, roofFront, roofBack, { prize, tx: tx && !rally, rally })
   else commuter(f, registration - 1)
   for (const s of [-1, 1]) {
     const door = detailed ? new Coach() : f,
       wind = detailed ? new Coach() : panes,
-      wrap = custom ? new Markings() : null
+      wrap = custom || ((patrol || rally) && detailed) ? new Markings() : null
     if (detailed) doors.push({ s, shell: door, glass: wind, labels: wrap })
     const frontPaint = custom && s > 0 ? violet : color
     const rearPaint = custom && s < 0 ? violet : color
-    for (const axle of [frontAxle, rearAxle]) {
+    for (const axle of [frontAxle, tx ? profile.hub.rear : rearAxle]) {
       const front = axle < 0,
         coat = front ? frontPaint : rearPaint
       const start = front ? -end : rearEnd,
         stop = front ? doorStart : end
-      const arches = detailed ? 22 : patrol ? 14 : 8
+      const arches = detailed ? 22 : patrol || rally ? 14 : 8
       const sweep = (n: number, curve: (u: number) => [number, number]) => {
         outer(
           f,
@@ -111,9 +124,10 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
       }
       const a = axle - 0.363,
         b = axle + 0.363
-      sweep(detailed ? 7 : 2, (u) => [mix(start, a, u), 0.295])
+      sweep(detailed ? 7 : rally ? 5 : 2, (u) => [mix(start, a, u), 0.295])
       sweep(arches, (u) => [axle - 0.363 * Math.cos(Math.PI * u), 0.295 + 0.373 * Math.sin(Math.PI * u)])
-      sweep(detailed ? 7 : 2, (u) => [mix(b, stop, u), 0.295])
+      sweep(detailed ? 7 : rally ? 5 : 2, (u) => [mix(b, stop, u), 0.295])
+      if (rally) rallyStripe(f, marks, s, start, stop, bodySide)
       const arch = sample(arches, (u) =>
         bodySide(s, axle - 0.363 * Math.cos(Math.PI * u), 0.295 + 0.373 * Math.sin(Math.PI * u), 0.005)
       )
@@ -128,9 +142,9 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
         },
         0
       )
+      const flapZ = axle + 0.361
+      if (detailed || rally) f.box(rally ? 0xc92215 : rubber, s * 0.719, 0.209, flapZ, 0.182, 0.238, 0.027)
       if (detailed) {
-        const flapZ = axle + 0.361
-        f.box(rubber, s * 0.719, 0.209, flapZ, 0.182, 0.238, 0.027)
         f.box(0x49443a, s * 0.718, 0.291, flapZ + 0.017, 0.167, 0.029, 0.008, 0.12)
         for (const dx of [-0.055, 0.055])
           f.rod(
@@ -141,7 +155,19 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
             5,
             trim
           )
-      } else wheel(f, s, 0.733, 0.31, axle, 0.309, false, true, 'classic', patrol ? 20 : 12)
+      } else
+        wheel(
+          f,
+          s,
+          0.733,
+          0.31,
+          axle,
+          0.309,
+          false,
+          true,
+          rally ? 'acr' : tx ? '1310' : 'classic',
+          patrol ? 20 : 12
+        )
     }
     const sideWindow = (z0: number, z1: number, t0: number, t1: number, u: number, v: number): P => {
       const z = mix(z0, z1, u)
@@ -164,6 +190,7 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
         return bodySide(s, z, y)
       }
       outer(shell, color, detailed ? 12 : patrol ? 6 : 3, detailed ? 12 : 5, doorPanel, paint, sideShade)
+      if (rally) rallyStripe(shell, front && wrap ? wrap : marks, s, z0, z1, bodySide)
       shell.grid(black, detailed ? 12 : 3, 1, (u, v) => [s * (0.68 + v * 0.097), 0.311, mix(z0, z1, u)])
       if (detailed) {
         for (const z of [z0, z1]) {
@@ -262,7 +289,8 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
       )
     }
     if (patrol) {
-      marks.print(
+      const front = wrap ?? marks
+      front.print(
         'MILIȚIA',
         (u, v) => bodySide(s, mix(-0.812, -0.272, s < 0 ? u : 1 - u), 0.674 + 0.129 * v, 0.012),
         9,
@@ -284,7 +312,7 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
         f.rod(color, bodySide(s, z, y, out - 0.005), bodySide(s, z, y, out), r, 10, 0.281)
       }
     }
-    if (wrap) {
+    if (custom && wrap) {
       // A replacement rear quarter and a hand-lettered rescue door.
       door.grid(
         violet,
@@ -333,7 +361,8 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
         },
         0.22
       )
-      if (detailed) {
+      if (tx) txLouvres(f, s, pillar)
+      else if (detailed) {
         for (let j = 0; j < 4; j++) {
           const slot = (u: number): P => {
             const [x, y, z] = pillar(u, 0.24 + j * 0.083)
@@ -345,21 +374,17 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
     }
   }
   // Roll the roof over the header rails rather than closing it with a flat slab.
-  f.grid(
-    color,
-    detailed ? 18 : 6,
-    detailed ? 14 : 5,
-    (u, v) => {
-      const x = 2 * u - 1,
-        z = 2 * v - 1
-      return [
-        0.613 * x,
-        height + 0.067 - 0.043 * x ** 4 - 0.026 * z ** 4,
-        mix(roofFront, roofBack, v) + 0.031 * z * (1 - x * x),
-      ]
-    },
-    0.33
-  )
+  const roof: Surface = (u, v) => {
+    const x = 2 * u - 1,
+      z = 2 * v - 1
+    return [
+      0.613 * x,
+      height + 0.067 - 0.043 * x ** 4 - 0.026 * z ** 4,
+      mix(roofFront, roofBack, v) + 0.031 * z * (1 - x * x),
+    ]
+  }
+  f.grid(color, detailed ? 18 : 6, detailed ? 14 : 5, roof, 0.33)
+  if (rally) rallyLid(f, marks, roof, 'roof')
   for (const s of [-1, 1]) {
     f.rod(color, [s * 0.607, height, 0.11], [s * 0.608, height, roofBack], 0.022, 7, 0.24)
     f.rod(trimColor, [s * 0.616, height + 0.014, roofFront], [s * 0.616, height + 0.014, roofBack], 0.008, 5, trim)
@@ -379,6 +404,7 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
           sign * 0.021 * Math.sin(v * Math.PI) * bulge,
       ]
     }
+    if (rally && nose) rallyBanner(f, marks, section)
     panes.grid(glass, detailed ? 13 : 5, detailed ? 7 : 3, section, windowFinish, glassShade)
     for (const edge of [0, 1]) {
       tube(
@@ -407,48 +433,33 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
         5
       )
     }
-    if (detailed || patrol) {
-      if (!nose) {
-        for (let j = 1; j <= 7; j++)
-          tube(
-            f,
-            0x6e5132,
-            sample(10, (u) => {
-              const [x, y, z] = section(0.035 + u * 0.93, 0.117 * j)
-              return [x, y, z + 0.003]
-            }),
-            0.0016,
-            0.09,
-            4
-          )
-        if (custom)
-          marks.print('FĂRĂ FRICĂ', (u, v) => {
-            const [x, y, z] = section(0.047 + 0.241 * u, 0.14 + 0.151 * v)
-            return [x, y + 0.003, z + 0.007]
-          })
-      } else
-        for (const s of [0, 1]) {
-          const lo = 0.052 + s * 0.437
-          tube(
-            f,
-            black,
-            sample(8, (u) => {
-              const [x, y, z] = section(lo + 0.389 * u, 0.068 + 0.059 * u)
-              return [x, y + 0.012, z - 0.011]
-            }),
-            0.008,
-            parked(0.09),
-            5
-          )
-          f.rod(iron, section(lo + 0.062, 0.01), section(lo + 0.238, 0.103), 0.012, 6, parked(0.33))
-        }
+    if (!nose && (detailed || patrol)) {
+      for (let j = 1; j <= 7; j++)
+        tube(
+          f,
+          0x6e5132,
+          sample(10, (u) => {
+            const [x, y, z] = section(0.035 + u * 0.93, 0.117 * j)
+            return [x, y, z + 0.003]
+          }),
+          0.0016,
+          0.09,
+          4
+        )
+      if (custom)
+        marks.print('FĂRĂ FRICĂ', (u, v) => {
+          const [x, y, z] = section(0.047 + 0.241 * u, 0.14 + 0.151 * v)
+          return [x, y + 0.003, z + 0.007]
+        })
     }
+    if (nose) exteriorBlades(f, registration, section, passengerPattern(profile, false))
     const lid: Surface = (u, v) => {
       const x = u * 2 - 1
       const z = mix(a, end * sign, v)
       return [x * half(z, belt(z)), belt(z) + (0.023 + 0.009 * Math.sin(v * Math.PI)) * (1 - x ** 4), z]
     }
     f.grid(color, detailed ? 19 : 6, detailed ? 14 : 5, lid, 0.284)
+    if (rally) rallyLid(f, marks, lid, nose ? 'bonnet' : 'boot')
     for (const edge of [0.055, 0.945]) {
       tube(
         f,
@@ -488,14 +499,17 @@ export function saloon(detailed: boolean, profile: Profile, patrol = false) {
     f.rod(iron, [0.61, 0.905, 1.453], [0.664, 1.935, 1.729], 0.004, 6, trim, 0.002)
     f.ball(black, 0.664, 1.935, 1.729, 0.009, 0.009, 0.009)
   }
+  if (prize) familyRack(f)
+  if (tx && !rally) beachRack(f, marks)
+  if (rally) rallyEquipment(f, marks)
   if (patrol) policeKit(f, marks)
-  face(f, marks, registration, patrol ? militiaBlue : color, patrol ? '4-B-4712' : registration)
+  face(f, marks, profile, patrol ? militiaBlue : color, patrol ? cruiserPlate : prize ? prizePlate : registration)
   return { f, panes, marks, doors }
 }
 
-function face(f: Coach, marks: Markings, registration: number, color: number, plate: number | string) {
+function face(f: Coach, marks: Markings, profile: Profile, color: number, plate: number | string) {
   const detailed = f.detailed,
-    custom = registration === 0
+    custom = profile.style === 0
   for (const s of [-1, 1]) {
     const front = s < 0
     f.grid(
@@ -510,6 +524,12 @@ function face(f: Coach, marks: Markings, registration: number, color: number, pl
       0.22,
       (_u, v) => 0.44 + 0.56 * smooth(v / 0.66)
     )
+    if (profile.style === Dacia1310 || profile.style === DaciaRally) {
+      const fit = tooling(profile, f, marks, s)
+      if (front) txFace(fit)
+      else txTail(fit)
+      continue
+    }
     const strip = (y: number, offset: number, width = 0.707) =>
       sample(detailed ? 16 : 6, (u) => [width * (u * 2 - 1), y, s * (end + offset)])
     if (front) {

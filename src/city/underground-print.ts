@@ -1,3 +1,4 @@
+import { atlasInk } from '../render/ink.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { random, type Tile } from './atlas.ts'
 
@@ -59,7 +60,7 @@ export function concessionSheet(labels: string[]) {
   const panel = document.createElement('canvas')
   panel.width = 2048
   panel.height = 1024
-  const g = panel.getContext('2d')!
+  const g = atlasInk(panel)
   const rng = random(890505)
   const mono = '"Courier New",monospace',
     head = '"Barlow Condensed","Arial Narrow",sans-serif',

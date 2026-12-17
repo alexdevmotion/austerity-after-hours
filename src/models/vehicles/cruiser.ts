@@ -76,6 +76,8 @@ export function policeKit(f: Coach, marks: Markings) {
   f.rod(black, [-0.511, 0.837, 1.394], [-0.511, 0.921, 1.394], 0.018, 7, 0.117)
   f.rod(iron, [-0.511, 0.919, 1.394], [-0.57, 1.811, 1.687], 0.0042, 5, 0.264, 0.002)
   marks.flat('MILIȚIA', [0.402, 0.768, 2.07], 0.344, 0.062)
+  // The detailed cab has a real, animated inspector who can leave it.
+  if (f.detailed) return
   // Visible through the windscreen, the navy cap and brass insignia.
   f.loft(
     0x1d2b37,
@@ -119,7 +121,7 @@ function beaconLens() {
 
 /** Light spill is baked into additive sprites, avoiding another scene light
  * or a change to the city's shadow passes as a pursuit starts or ends. */
-export function patrolBeacon(body: T.Group) {
+export function patrolBeacon(body: T.Group, signal: T.Vector3) {
   const dome = new T.Mesh(
     beaconLens(),
     new T.MeshBasicMaterial({
@@ -143,12 +145,16 @@ export function patrolBeacon(body: T.Group) {
   function beacon(active: boolean) {
     on = active
     halo.visible = flash.visible = active
-    if (!on) dome.material.color.setScalar(0.247)
+    if (!on) {
+      dome.material.color.setScalar(0.247)
+      signal.setScalar(0)
+    }
   }
   function update(time: number) {
     if (!on) return
     const phase = time * tau * 1.713
     const pulse = 0.049 + 0.951 * (0.5 + 0.5 * Math.cos(phase)) ** 3
+    signal.y = pulse
     dome.rotation.y = phase
     dome.material.color.setRGB(0.91 + 9.75 * pulse, 0.91 + 3.46 * pulse, 1.38 + 2.91 * pulse)
     halo.material.opacity = 0.092 + 0.86 * pulse

@@ -73,6 +73,23 @@ function session(t, support = 'capture') {
   return { world, doc, win, game, g, saves, sounds, button, up, move, down, release, step }
 }
 
+test('A hidden map cannot replace a GPS point while a tape is playing', (t) => {
+  const { doc, game, g } = session(t)
+  const map = doc.querySelector('#cityMap')
+  game.hud.map = true
+  const pin = { x: 23, z: 89 }
+  g.waypoint = pin
+  for (const [width, height] of [
+    [0, 0],
+    [0, 400],
+    [600, 0],
+  ]) {
+    map.getBoundingClientRect = () => ({ left: 0, top: 0, width, height })
+    map.onclick({ clientX: 0, clientY: 0 })
+    assert.equal(g.waypoint, pin)
+  }
+})
+
 test('F exits on the requested side with arrows or WASD, falling back when that door is blocked', (t) => {
   const { g, down, release, step } = session(t)
   for (const [key, side] of [
@@ -351,4 +368,83 @@ test('Projector controls do not move the player or trigger combat and release on
   release('KeyW')
   assert(!c.watching)
   assert(g.hero.z < at.z)
+})
+
+test('Tab-focused map buttons keep native activation while unfocused Enter runs the current map action', (t) => {
+  const { game, doc, down } = session(t)
+  game.hud.map = true
+  let orders = 0
+  game.hud.book = {
+    key() {
+      orders++
+      return false
+    },
+  }
+  doc.activeElement = {
+    matches: (selector) => selector === '#hud button',
+    blur() {
+      doc.activeElement = undefined
+    },
+  }
+  for (const key of ['Enter', 'NumpadEnter', 'Space']) assert.ok(down(key))
+  assert.equal(orders, 0)
+  assert.ok(!down('Enter', true))
+  assert.equal(orders, 0)
+  down('KeyE')
+  assert.equal(orders, 1)
+  down('ArrowRight')
+  assert.equal(doc.activeElement, undefined)
+  down('Enter')
+  assert.equal(orders, 3)
+})
+
+test('E cannot accidentally start a police car takeover from the opening street', (t) => {
+  const { g, step, down, release } = session(t)
+  step(240)
+  assert.match(g.prompt(), /^F\|Take Miliția cruiser/)
+  down('KeyE')
+  step(6)
+  release('KeyE')
+  assert.ok(!g.transfer && !g.state.stars)
+  down('KeyF')
+  step(192)
+  assert.ok(g.policeCar && g.state.driving)
+})
+
+test('Digit 5 and Numpad 5 equip an earned spanner, Q stows it, and an empty slot gives directions', (t) => {
+  const { g, down, release } = session(t)
+  down('Digit5')
+  release('Digit5')
+  assert.match(g.toast, /Tehnometal/)
+  assert.equal(g.action.slot, 0)
+  assert.ok(g.pocket.work('Press', 98, true))
+  for (const key of ['Digit5', 'Numpad5']) {
+    down(key)
+    release(key)
+    assert.ok(g.action.wrench)
+    down('KeyQ')
+    release('KeyQ')
+    assert.equal(g.action.slot, 0)
+  }
+})
+
+test('L changes walking pace on foot and never conflicts with the L map tab or driving', (t) => {
+  const { g, game, down, release, step } = session(t)
+  down('KeyL')
+  down('KeyL', true)
+  assert.ok(g.strolling)
+  assert.ok(!game.keys.has('KeyL'))
+  release('KeyL')
+  game.hud.map = true
+  down('KeyL')
+  assert.ok(g.strolling)
+  game.hud.map = false
+  g.state.driving = true
+  down('KeyL')
+  assert.ok(g.strolling)
+  release('KeyL')
+  g.state.driving = false
+  down('KeyL')
+  assert.ok(!g.strolling)
+  step(3)
 })

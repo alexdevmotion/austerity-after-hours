@@ -69,6 +69,25 @@ export class Forms {
     for (let i = 2; i < points.length; i++) this.elements.push(start, start + i - 1, start + i)
   }
 
+  /** Smooth open cloth. Sample a shared grid so a fold can continue across
+   * many quads without a crease or a closing face across the hem. */
+  patch(
+    c: number,
+    columns: number,
+    rows: number,
+    at: (i: number, j: number) => P,
+    shine = 0,
+    light?: (i: number, j: number) => number
+  ) {
+    const stride = columns + 1
+    for (let j = 0; j <= rows; j++) {
+      for (let i = 0; i <= columns; i++) {
+        const n = this.point(at(i, j), c, shine, light?.(i, j) ?? 1)
+        if (i && j) this.elements.push(n - stride - 1, n - stride, n, n - stride - 1, n, n - 1)
+      }
+    }
+  }
+
   /** A closed garment or hull with optional squared shoulders. */
   loft(c: number, x: number, bands: Band[], n = 10, exponent = 1, shine = 0, horizontal = false) {
     const start = this.finish.length
@@ -215,6 +234,7 @@ export function contact(root: T.Object3D, w: number, d: number) {
   mesh.scale.set(w, 1, d)
   mesh.position.y = 0.042
   root.add(mesh)
+  return mesh
 }
 export function glow(
   parent: T.Object3D,

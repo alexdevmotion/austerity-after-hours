@@ -1,3 +1,4 @@
+import { atlasInk } from '../render/ink.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { random, type Tile } from './atlas.ts'
 
@@ -32,7 +33,7 @@ export const prints = {
 export function printAtlas() {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 2048
-  const c = canvas.getContext('2d')!
+  const c = atlasInk(canvas)
   const rnd = random(6140)
   const red = '#9e251d',
     black = '#201e1a',

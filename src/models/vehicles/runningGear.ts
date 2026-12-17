@@ -2,6 +2,11 @@ import { Coach, black, rubber, chrome, iron, trim, tau, tube } from './fabricati
 import type { P } from '../forms.ts'
 import { competitionWheel, sportRims, type SportRim } from './sport-rims.ts'
 import { Sport } from './profiles.ts'
+import { Dacia1100 } from '../../fleet.ts'
+import { classicHub, classicRims, type ClassicRim } from './classic-rims.ts'
+import { familySeat, savingsCharm } from './prize.ts'
+import { seaCharm, sunhat } from './holiday.ts'
+import { rallyCabin } from './rally.ts'
 
 export type Rim =
   | 'classic'
@@ -15,28 +20,31 @@ export type Rim =
   | 'service'
   | 'mini'
   | SportRim
+  | ClassicRim
 export const rimFor = (style: number): Rim =>
-  style >= Sport
-    ? sportRims[style - Sport]
-    : style === 11
-      ? 'mini'
-      : style === 12
-        ? 'duroplast'
-        : style === 13
-          ? 'service'
-          : style === 14
-            ? 'state'
-            : style === 1 || style === 6
-              ? 'work'
-              : style === 2
-                ? 'disc'
-                : style === 3
-                  ? 'petal'
-                  : style === 4
-                    ? 'sport'
-                    : style === 7
-                      ? 'compact'
-                      : 'classic'
+  style >= Dacia1100
+    ? classicRims[style - Dacia1100]
+    : style >= Sport
+      ? sportRims[style - Sport]
+      : style === 11
+        ? 'mini'
+        : style === 12
+          ? 'duroplast'
+          : style === 13
+            ? 'service'
+            : style === 14
+              ? 'state'
+              : style === 1 || style === 6
+                ? 'work'
+                : style === 2
+                  ? 'disc'
+                  : style === 3
+                    ? 'petal'
+                    : style === 4
+                      ? 'sport'
+                      : style === 7
+                        ? 'compact'
+                        : 'classic'
 
 export function wheel(
   f: Coach,
@@ -97,9 +105,13 @@ export function wheel(
     )
   }
   function hubcap() {
+    if (classicRims.includes(rim as ClassicRim)) {
+      classicHub(f, rim as ClassicRim, s, offset, y, z, size, detail, motorized, whirl)
+      return true
+    }
     if (rim !== 'duroplast' && rim !== 'state') return false
     const official = rim === 'state'
-    const size = official ? 0.129 : 0.117
+    const capRadius = official ? 0.129 : 0.117
     // Chalk-white sidewall and the large domed, pressed-steel centre.
     if (official)
       whirl(
@@ -126,8 +138,8 @@ export function wheel(
     whirl(
       iron,
       [
-        [0.09, size + 0.018],
-        [0.095, size + 0.007],
+        [0.09, capRadius + 0.018],
+        [0.095, capRadius + 0.007],
         [0.095, 0],
       ],
       0.136
@@ -135,10 +147,10 @@ export function wheel(
     whirl(
       chrome,
       [
-        [0.093, size + 0.006],
-        [0.112, size],
-        [0.124, size * 0.841],
-        [0.133, size * 0.617],
+        [0.093, capRadius + 0.006],
+        [0.112, capRadius],
+        [0.124, capRadius * 0.841],
+        [0.133, capRadius * 0.617],
         [0.136, 0],
       ],
       trim
@@ -471,14 +483,19 @@ export function interior(
   height: number,
   header: number,
   rear: number,
-  taxi: boolean,
-  single = false,
-  lining = true
+  {
+    taxi,
+    single,
+    lining = true,
+    prize,
+    tx,
+    rally,
+  }: { taxi?: boolean; single?: boolean; lining?: boolean; prize?: boolean; tx?: boolean; rally?: boolean }
 ) {
   const wagon = rear > 1,
     sport = height < 1.32
-  const tan = wagon ? 0x474d45 : sport ? 0x333536 : taxi ? 0x423e31 : 0x594637,
-    brown = wagon ? 0x2b322c : sport ? 0x242728 : 0x332b24,
+  const tan = tx ? 0x607a85 : wagon ? 0x474d45 : sport ? 0x333536 : taxi ? 0x423e31 : 0x594637,
+    brown = tx ? 0x2d4556 : wagon ? 0x2b322c : sport ? 0x242728 : 0x332b24,
     vinyl = 0x262525
   f.box(0x171718, 0, 0.305, single ? -0.361 : -0.02, 1.238, 0.066, single ? 1.516 : 2.24)
   f.box(black, 0, 0.47, -0.91, 1.45, 0.15, 0.4)
@@ -502,19 +519,33 @@ export function interior(
   dash.rod(black, [0, y + 0.12, z + 0.069], [0, y, z], 0.014, 6, 0.12)
   dash.box(black, 0, y, z, 0.236, 0.078, 0.038)
   dash.box(0x83837b, 0, y + 0.001, z + 0.024, 0.216, 0.063, 0.01, trim)
-  dash.rod(0xbaa17b, [0, y - 0.007, z + 0.029], [0.007, y - 0.128, z + 0.017], 0.0025, 4)
-  dash.panel(0x677645, [
-    [0.008, y - 0.119, z + 0.016],
-    [-0.041, y - 0.212, z + 0.018],
-    [0.047, y - 0.213, z + 0.018],
-  ])
+  if (prize || tx) {
+    const charm = new Coach()
+    if (tx) seaCharm(charm)
+    else savingsCharm(charm)
+    dash.include(charm, (a, b, c) => [a, y - 0.037 + b, z + 0.013 + c])
+  } else if (rally) {
+    dash.bezel(0x201e18, 0.157, 0.806, -0.626, 0.235, 0.213, 0.082, 0.017)
+    dash.box(0xe2d2ae, 0.157, 0.811, -0.539, 0.205, 0.186, 0.014, 0.026)
+    for (let i = 0; i < 5; i++) dash.box(0x556683, 0.157, 0.855 - 0.024 * i, -0.53, 0.176, 0.003, 0.004, 0.067)
+    dash.rod(chrome, [-0.067, 0.893, -0.603], [-0.067, 0.893, -0.541], 0.058, 16, trim)
+    dash.rod(0x262525, [-0.067, 0.893, -0.541], [-0.067, 0.893, -0.535], 0.054, 16, 0.049)
+  } else {
+    dash.rod(0xbaa17b, [0, y - 0.007, z + 0.029], [0.007, y - 0.128, z + 0.017], 0.0025, 4)
+    dash.panel(0x677645, [
+      [0.008, y - 0.119, z + 0.016],
+      [-0.041, y - 0.212, z + 0.018],
+      [0.047, y - 0.213, z + 0.018],
+    ])
+  }
   if (taxi) {
     dash.box(black, 0.086, 0.906, -0.753, 0.203, 0.107, 0.116, 0.08)
     dash.box(0x182223, 0.086, 0.912, -0.692, 0.167, 0.062, 0.015, 0.1)
     for (let i = 0; i < 5; i++) dash.box(0xf8962d, 0.024 + 0.031 * i, 0.908, -0.682, 0.019, 0.027, 0.004, 1.53)
     dash.rod(iron, [0.163, 0.856, -0.725], [0.228, 0.607, -0.606], 0.008, 5, 0.24)
   }
-  f.include(dash, (x, y, z) => [x, y, z], true)
+  f.include(dash, (x, y, z) => [x, y, z], 'dashboard')
+  if (rally) return rallyCabin(f)
   for (const s of [-1, 1]) {
     const x = s * 0.367
     f.box(vinyl, x, 0.391, -0.111, 0.498, 0.121, 0.485)
@@ -542,30 +573,33 @@ export function interior(
       16,
       0.38
     )
-    for (let i = 0; i < 6; i++)
-      f.rod(
-        brown,
-        [x - 0.15, 0.599 + i * 0.054, 0.031 + i * 0.013],
-        [x + 0.15, 0.599 + i * 0.054, 0.031 + i * 0.013],
-        0.005,
-        5
-      )
+    if (prize) familySeat(f, x)
+    else
+      for (let i = 0; i < 6; i++)
+        f.rod(
+          brown,
+          [x - 0.15, 0.599 + i * 0.054, 0.031 + i * 0.013],
+          [x + 0.15, 0.599 + i * 0.054, 0.031 + i * 0.013],
+          0.005,
+          5
+        )
     for (const delta of [-0.081, 0.081])
       f.rod(chrome, [x + delta, 0.934, 0.174], [x + delta, 1.056, 0.198], 0.009, 6, trim)
-    f.loft(
-      brown,
-      x,
-      [
-        [1.015, 0.13, 0.055, 0.195],
-        [1.046, 0.151, 0.059, 0.199],
-        [1.158, 0.147, 0.058, 0.208],
-        [1.177, 0.107, 0.041, 0.219],
-      ],
-      16,
-      0.48
-    )
+    if (!prize)
+      f.loft(
+        brown,
+        x,
+        [
+          [1.015, 0.13, 0.055, 0.195],
+          [1.046, 0.151, 0.059, 0.199],
+          [1.158, 0.147, 0.058, 0.208],
+          [1.177, 0.107, 0.041, 0.219],
+        ],
+        16,
+        0.48
+      )
     if (!single) f.grid(0x201c1a, 10, 7, (u, v) => [s * 0.617, 0.375 + 0.471 * v, 0.111 + 0.741 * u], 0)
-    f.rod(0x221f1b, [s * 0.649, 1.179, 0.122], [s * 0.238, 0.524, 0.043], 0.015, 5)
+    if (!prize) f.rod(0x221f1b, [s * 0.649, 1.179, 0.122], [s * 0.238, 0.524, 0.043], 0.015, 5)
   }
   if (single) return
   f.box(tan, 0, 0.508, 0.776, 1.32, 0.194, 0.509)
@@ -586,6 +620,7 @@ export function interior(
     for (let i = -3; i <= 3; i++)
       f.rod(iron, [s * 0.416 + i * 0.021, 0.907, 1.079], [s * 0.416 + i * 0.021, 0.908, 1.224], 0.003, 4)
   }
+  if (tx) sunhat(f)
   if (wagon) {
     f.box(0x312f29, 0, 0.761, 1.509, 1.318, 0.067, 0.806, 0.08)
     for (let i = -5; i <= 5; i++) f.box(iron, i * 0.099, 0.798, 1.56, 0.014, 0.009, 0.656, 0.25)

@@ -6,7 +6,7 @@ import { roadSpray } from '../src/render/spray.ts'
 import { tireMarks } from '../src/effects.ts'
 import { riverZ } from '../src/city/riverPath.ts'
 import { fitment } from '../src/render/fitment.ts'
-import { vehicles } from '../src/fleet.ts'
+import { vanStyle, vehicles } from '../src/fleet.ts'
 
 function drive() {
   const car = { style: 7, x: -298, z: 219, yaw: 0, speed: 20, active: true, velocity: { x: 0, y: -20 } }
@@ -22,7 +22,8 @@ test('Contacts match the reflective stretch on the AFI run and pan toward the we
   car.z = 184
   assert.ok(roadSound(car, 7, true).pan > 0.2)
   assert.equal(roadSound(car, 7, false).water, puddle(car.x, car.z))
-  assert.equal(fitment.length, vehicles.length)
+  assert.equal(fitment.length, vehicles.length + 1)
+  assert.equal(fitment[vanStyle].tread, 0.982)
   for (const [style, tire] of fitment.entries()) {
     assert.ok(tire.rear > 0 && tire.front < 0 && tire.tread > 0)
     for (let i = 0; i < 80; i++) {
@@ -164,4 +165,25 @@ test('A mixed shore samples both sides independently and an open channel emits n
   spray(river)
   assert.equal(mist.geometry.instanceCount, 0)
   assert.equal(marks.count, 0)
+})
+
+test('A warm engine in the snow produces pale exhaust and displaced powder instead of soil', () => {
+  const scene = new T.Scene(),
+    spray = roadSpray(scene, new T.Texture()),
+    g = drive()
+  g.motor = { load: 0.63 }
+  Object.assign(g.car, { x: 300, z: 1085, d: 4.3, hp: 100 })
+  spray(g)
+  const geo = scene.children[0].geometry
+  const types = Array.from({ length: geo.instanceCount }, (_, i) => geo.getAttribute('launch').getW(i))
+  assert.ok(types[0] >= 3 && types[0] < 4)
+  assert.ok(types.some((t) => t < -6) && types.some((t) => t > 6))
+  assert.ok(types.slice(1).every((t) => Math.abs(t) >= 6 && Math.abs(t) < 7))
+  const tracks = tireMarks(scene)
+  tracks(g)
+  g.car.z -= 0.46
+  tracks(g)
+  const mark = scene.getObjectByName('Tyre tracks')
+  assert.equal(mark.count, 2)
+  assert.ok(mark.instanceColor.getX(0) < mark.instanceColor.getZ(0))
 })

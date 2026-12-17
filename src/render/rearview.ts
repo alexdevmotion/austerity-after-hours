@@ -1,3 +1,4 @@
+import { groundY } from './carpati/grade.ts'
 import * as T from 'three'
 import { local } from '../world.ts'
 import type { Simulation } from '../simulation.ts'
@@ -71,8 +72,13 @@ export class Rearview {
       cam = this.view
     const truck = car.height > 2.65
     const position = local(car, truck ? -car.w * 0.5 - 0.16 : 0, truck ? -car.d * 0.26 : car.d * 0.342)
-    cam.position.set(position.x, truck ? 2.45 : 1.174, position.z)
-    cam.rotation.set(truck ? -0.19 : -0.055, car.yaw + Math.PI + (truck ? -0.124 : 0), 0, 'YXZ')
+    cam.position.set(position.x, groundY(position) + (truck ? 2.45 : 1.174), position.z)
+    cam.rotation.set(
+      (truck ? -0.19 : -0.055) - this.model.root.rotation.x,
+      car.yaw + Math.PI + (truck ? -0.124 : 0),
+      0,
+      'YXZ'
+    )
     cam.updateMatrixWorld()
     const pending = renderer.shadowMap.needsUpdate
     renderer.shadowMap.needsUpdate = false

@@ -108,8 +108,13 @@ export function scatterCargo(space: Physics) {
         const kind = kinds[Math.floor(rng() * kinds.length)]
         const yaw = (i === 0 ? Math.PI / 2 : 0) + rng() * 0.9 - 0.45
         put(kind, i === 0 ? r : s, i === 0 ? s : r, yaw)
-        if (kind === 'cone' || kind === 'drum')
-          put(kind, (i === 0 ? r : s) + 0.87, (i === 0 ? s : r) + 1.24, yaw * 0.84)
+        if (kind === 'cone' || kind === 'drum') {
+          // On the north and west kerbs the stagger points into traffic.
+          // Preserve the gap along the road and cap only the inward offset.
+          const across = r + (i === 0 ? 0.87 : 1.24)
+          const paired = r < x ? Math.min(x - 7.5, across) : across
+          put(kind, i === 0 ? paired : s + 0.87, i === 0 ? s + 1.24 : paired, yaw * 0.84)
+        }
       }
     }
   return list

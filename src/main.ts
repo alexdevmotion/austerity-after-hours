@@ -1,8 +1,26 @@
+import { preloadRoads } from './trails.ts'
+import { vibrations } from './controller/haptics.ts'
+import { roadBlur } from './render/comfort.ts'
+import { watchController } from './controller/watch.ts'
 import { storage } from './storage.ts'
 import './base.css'
+import './achievements/menu.css'
 import { Sound } from './audio.ts'
+import { arrival, painted } from './arrival.ts'
+import { preloadTerrain } from './fringe.ts'
+import { preloadRelief } from './carpati/sheet.ts'
+import relief from './carpati/relief.bin?url'
+import survey from './city/survey.bin?url'
+import { achievements } from './achievements/index.ts'
 import type { DriveMode } from './fleet.ts'
+import { openCity } from './life/menu.ts'
+import type { Bookmark } from './life/outing.ts'
+import { Pocket } from './life/pocket.ts'
+import { routes, type Outing } from './life/places.ts'
+import { Archive, archiveKey } from './plan/archive.ts'
 import type { Job } from './plan/districts.ts'
+import { afterDark } from './night/menu.ts'
+import { venues, type Challenge } from './night/venues.ts'
 import type { Assignment } from './plan/briefing.ts'
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const menu = $('menu'),
@@ -10,9 +28,22 @@ const menu = $('menu'),
   panel = $('panel'),
   loading = $('loading'),
   start = $<HTMLButtonElement>('start'),
-  fresh = $('new')
+  fresh = $('new'),
+  december = $('lifeMenu'),
+  choices = menu.querySelector('nav')!
 const sound = new Sound()
+const soundPrompt = $<HTMLButtonElement>('soundPrompt')
+sound.onGestureNeeded = (blocked) => {
+  soundPrompt.hidden = !blocked
+}
+const unlockAudio = (event: Event) => {
+  if (!soundPrompt.hidden && event.isTrusted) sound.enable()
+}
+window.addEventListener('keydown', unlockAudio, true)
+window.addEventListener('pointerdown', unlockAudio, true)
+soundPrompt.addEventListener('click', unlockAudio)
 const saveKey = 'after-hours:story:v1'
+achievements.restore(saveKey)
 let game: import('./game.ts').Game | undefined
 let garage: import('./garage.ts').Garage | undefined
 let jobs: import('./plan/briefing.ts').Briefing | undefined
@@ -31,25 +62,53 @@ for (let i = 0; i < 32; i++) {
   spark.style.animationDelay = -20 * Math.random() + 's'
   $('embers').appendChild(spark)
 }
-function home(focus = start as HTMLElement) {
+function poster(button: HTMLElement) {
+  const winter = button === december
+  menu.classList.toggle('decembrie', winter)
+  $('chapter').textContent = winter ? '20 decembrie 1989   /   Free roam' : 'Take back Builders House'
+}
+choices.addEventListener('focusin', (event) => {
+  if (event.target instanceof HTMLButtonElement) poster(event.target)
+})
+function home(focus?: HTMLElement) {
   const driving = game?.sim.testDrive ?? false
+  const event = game?.sim.night.quick
+  const outing = game?.sim.life.quick
+  $('endDrive').textContent = outing ? 'End outing' : event ? 'End event' : 'End test drive'
   menu.hidden = false
   menu.classList.toggle('paused', campaignStarted || driving)
   front.hidden = false
   panel.hidden = loading.hidden = true
   start.textContent = driving
-    ? 'Resume drive'
+    ? outing
+      ? 'Resume outing'
+      : event
+        ? 'Resume event'
+        : 'Resume drive'
     : campaignStarted
       ? 'Resume'
       : storage.getItem(saveKey)
         ? 'Continue'
-        : 'New game'
+        : 'New story'
   fresh.hidden = driving || (!campaignStarted && !storage.getItem(saveKey))
   $('endDrive').hidden = !driving
-  focus.focus()
+  const welcome = !driving && !campaignStarted && !storage.getItem(saveKey)
+  // Keep the first Tab and arrow-key choices in the same order as the page.
+  if (welcome) choices.prepend(december)
+  else fresh.after(december)
+  start.classList.toggle('primary', !welcome)
+  december.classList.toggle('primary', welcome)
+  const first = focus ?? (welcome ? december : start)
+  poster(first)
+  first.focus()
 }
 function pause() {
   home()
+}
+choices.onpointermove = (event) => {
+  const choice = event.target
+  if (event.pointerType === 'mouse' && choice instanceof HTMLButtonElement && choice !== document.activeElement)
+    choice.focus({ preventScroll: true })
 }
 let previous: HTMLElement
 function show(title: string, html: string) {
@@ -63,22 +122,38 @@ function show(title: string, html: string) {
   panel.querySelector('button')!.focus({ preventScroll: true })
   panel.scrollTop = 0
 }
-async function play(reset = false, style?: number, mode?: DriveMode, job?: Job) {
+async function play(
+  reset = false,
+  style?: number,
+  mode?: DriveMode,
+  job?: Job | Challenge | Outing,
+  bookmark?: Bookmark
+) {
   if (!loading.hidden) return
-  sound.start()
   sound.mute(muted)
+  sound.start()
   if (!game) {
     front.hidden = panel.hidden = true
     loading.hidden = false
-    const status = loading.querySelector('p')!
-    status.textContent = 'Tuning in to Cotroceni'
+    const card = arrival(style, mode, job, bookmark)
     try {
-      const [{ Game }, { preloadPeople }] = await Promise.all([import('./game.ts'), import('./models/people.ts')])
-      status.textContent = 'Finding the crew'
+      const [{ Game }, { preloadPeople }] = await Promise.all([
+        import('./game.ts'),
+        import('./models/people.ts'),
+        preloadTerrain(survey),
+        preloadRelief(relief),
+      ])
+      card.stage(1)
       await preloadPeople()
-      status.textContent = 'Opening the district'
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      game = new Game(sound, pause, saveKey, quality, style, mode, job)
+      preloadRoads()
+      card.stage(2)
+      await painted()
+      const city = new Game(sound, pause, saveKey, quality, style, mode, job, bookmark)
+      card.stage(3)
+      await painted()
+      city.begin()
+      await painted()
+      game = city
     } catch (e) {
       console.error(e)
       show(
@@ -87,16 +162,56 @@ async function play(reset = false, style?: number, mode?: DriveMode, job?: Job) 
       )
       return
     } finally {
+      card.close()
       loading.hidden = true
     }
-  } else if (style !== undefined) game.testDrive(style, mode, campaignStarted, job)
+  } else if (style !== undefined) game.testDrive(style, mode, campaignStarted, job, bookmark)
   if (!game.sim.testDrive) campaignStarted = true
   game.resume(reset)
   menu.hidden = true
+  if (import.meta.env.DEV) Object.assign(window, { game })
+}
+function prepareCrew() {
+  // The launch itself handles errors and can retry a failed prefetch.
+  if (game) return
+  void preloadTerrain(survey)
+  void preloadRelief(relief)
+  void import('./models/people.ts').then(({ preloadPeople }) => preloadPeople()).catch(() => {})
 }
 start.onclick = () => play()
+$('achievements').onclick = () => openAchievements(false)
+function openAchievements(resume: boolean) {
+  if (resume) game!.pause()
+  menu.hidden = true
+  achievements.open(() => (resume ? void play() : home($('achievements'))))
+}
 $('garage').onclick = () => depot()
 $('streetJobs').onclick = () => openJobs()
+$('lifeMenu').onclick = () => {
+  prepareCrew()
+  menu.hidden = true
+  openCity(
+    game?.pocket ?? Pocket.open(),
+    () => home($('lifeMenu')),
+    (id, bookmark) => {
+      menu.hidden = false
+      void play(false, routes[id].style, 'Sunset', id, bookmark)
+    },
+    game?.sim.life.quick
+  )
+}
+$('nightMenu').onclick = () => {
+  prepareCrew()
+  menu.hidden = true
+  afterDark(
+    () => home($('nightMenu')),
+    (id) => {
+      menu.hidden = false
+      void play(false, venues[id].style, id === 'fight' || id === 'gallery' ? 'Night' : 'Sunset', id)
+    },
+    game?.sim.night.quick
+  )
+}
 async function openJobs() {
   if (!loading.hidden) return
   menu.hidden = false
@@ -104,10 +219,7 @@ async function openJobs() {
   loading.hidden = false
   loading.querySelector('p')!.textContent = 'Opening the archives'
   try {
-    const [{ Briefing }, { Archive, archiveKey }] = await Promise.all([
-      import('./plan/briefing.ts'),
-      import('./plan/archive.ts'),
-    ])
+    const { Briefing } = await import('./plan/briefing.ts')
     jobs ??= new Briefing(
       $('jobs'),
       () => home($('streetJobs')),
@@ -167,45 +279,97 @@ fresh.onclick = () => {
 }
 $('back').onclick = () => home(previous)
 $('controls').onclick = () => {
-  const keys = [
-    ['W A S D', 'Move'],
-    ['Click + mouse', 'Lock & look'],
-    ['Shift', 'Sprint'],
-    ['Right mouse', 'Aim pulse'],
-    ['Space', 'Jump'],
-    ['Left mouse / J', 'Punch or shoot'],
-    ['E', 'Interact / tune'],
-    ['Q / V', 'Toggle pulse / punch'],
-    ['F', 'Enter / exit / take car'],
-    ['R', 'Recharge pulse'],
-    ['↑ ← ↓ →', 'Drive / look on foot'],
-    ['C / Hold B', 'Driver view / look back'],
-    ['← or → + F', 'Choose exit side'],
-    ['H / R', 'Horn / radio'],
-    ['Space', 'Handbrake'],
-    ['T', 'Call car / hold to repair'],
-    ['M', 'Map & street jobs'],
-    ['P', 'Photo mode'],
-    ['Esc', 'Pause / back'],
-    ['Scroll', 'Photo zoom'],
-    ['G on map', 'Track Dosar cu șină'],
-    ['L / V on map', 'Jobs / tape archive'],
-    ['O / 0 on map', 'City / earned fleet'],
-    ['I on map', 'Cinema after a tape'],
-    ['X', 'Cancel job or GPS'],
-    ['U', 'Portable radio when earned'],
-    ['Y', 'VHS camera when earned'],
-  ]
-  show('Controls', keys.map(([key, label]) => '<div><kbd>' + key + '</kbd>' + label + '</div>').join(''))
+  const keys = {
+    'On foot': [
+      ['B / I', 'Bus stops / bag and wallet'],
+      ['H / Shift H', 'Unirea radio / next song'],
+      ['W A S D', 'Move'],
+      ['L / C', 'Walk or jog / first-person view'],
+      ['Shift / Space', 'Sprint / jump'],
+      ['Click + mouse', 'Lock and look around'],
+      ['↑ ← ↓ →', 'Turn and tilt the camera'],
+      ['E', 'Interact or tune'],
+      ['F', 'Take a car or police van'],
+      ['K', 'Achievements'],
+      ['Esc', 'Pause or go back'],
+    ],
+    Combat: [
+      ['Click / J', 'Strike or fire · hold to chain'],
+      ['V', 'Heavy strike · break a guard'],
+      ['G', 'Hold to guard · time it to parry'],
+      ['Tab / Middle click', 'Face inspector · look or sprint to release'],
+      ['Z / Ctrl', 'Dodge in the direction of travel'],
+      ['1 2 3 4', 'Fists / Pulse / Scatter / Arc'],
+      ['5', 'Spanner · Tehnometal or a perfect shift'],
+      ['6', 'Signal pistol · Take a patrol car or buy a kit'],
+      ['Wheel', 'Cycle weapons'],
+      ['Right mouse', 'Hold to aim'],
+      ['Q / R', 'Draw or holster / recharge'],
+    ],
+    Vehicles: [
+      ['↑ ← ↓ →', 'Drive, brake and reverse'],
+      ['Space', 'Handbrake'],
+      ['F', 'Exit or cancel an approach'],
+      ['← or → + F', 'Choose exit side'],
+      ['C / Hold B', 'Switch view / look back'],
+      ['H / R', 'Horn / radio'],
+      ['Shift H', 'Siren in a patrol vehicle'],
+      ['Shift R', 'Next song on Radio Plan'],
+      ['T', 'Call car · hold to repair'],
+      ['Enter', 'Retry from event results'],
+    ],
+    'Map & extras': [
+      ['M / N on map', 'Open map / After Dark'],
+      ['Click / right click', 'Set or clear GPS'],
+      ['L / V / O', 'Jobs / tapes / city'],
+      ['G / 0', 'Dosar cu șină / earned fleet'],
+      ['I on map', 'Cinema after finding a tape'],
+      ['P / Wheel', 'Photo mode · zoom the lens'],
+      ['Space / Enter', 'Photo · print / save PNG'],
+      ['I / R', 'Photo · album / frame landmark'],
+      ['C / W S', 'Photo · view / elevation'],
+      ['U / Y', 'Portable radio / VHS when earned'],
+      ['X', 'Cancel event, job or GPS'],
+    ],
+  }
+  show(
+    'Controls',
+    Object.entries(keys)
+      .map(
+        ([group, entries]) =>
+          '<article><h3>' +
+          group +
+          '</h3>' +
+          entries.map(([key, label]) => '<div><kbd>' + key + '</kbd><span>' + label + '</span></div>').join('') +
+          '</article>'
+      )
+      .join('')
+  )
+  panel.querySelector('section')!.scrollTop = 0
+}
+panel.onkeydown = (event) => {
+  if (!panel.classList.contains('controls')) return
+  const body = panel.querySelector('section')!
+  const k = event.key
+  if (k === 'ArrowDown' || k === 'ArrowUp') body.scrollTop += k === 'ArrowDown' ? 60 : -60
+  else if (k === 'PageDown' || k === 'PageUp')
+    body.scrollTop += (k === 'PageDown' ? 0.9 : -0.9) * body.clientHeight
+  else if (k === 'Home' || k === 'End') body.scrollTop = k === 'End' ? body.scrollHeight : 0
+  else return
+  event.preventDefault()
+  event.stopPropagation()
 }
 $('settings').onclick = () => {
   show(
     'Settings',
-    '<button id="quality"></button><button id="sensitivity"></button><button id="audio"></button><button id="full">Toggle fullscreen</button><p id="preset"></p>'
+    '<button id="quality"></button><button id="motion"></button><button id="sensitivity"></button><button id="audio"></button><button id="rumble"></button><button id="full">Toggle fullscreen</button><p id="preset"></p>'
   )
   function update() {
     $('quality').textContent = 'Graphics  /  ' + labels[quality]
-    $('sensitivity').textContent = 'Mouse speed  /  ' + Math.round(sensitivity * 100) + '%'
+    $('motion').textContent = 'Driving blur  /  ' + (quality && roadBlur.enabled ? 'Subtle' : 'Off')
+    $<HTMLButtonElement>('motion').hidden = !quality
+    $('sensitivity').textContent = 'Look speed  /  ' + Math.round(sensitivity * 100) + '%'
+    $('rumble').textContent = 'Controller vibration  /  ' + (vibrations.on ? 'On' : 'Off')
     $('audio').textContent = 'Sound  /  ' + (muted ? 'Off' : 'On')
     $('preset').textContent = [
       'Lower resolution with simplified reflections.',
@@ -225,9 +389,18 @@ $('settings').onclick = () => {
     if (game) game.sensitivity = sensitivity
     update()
   }
+  $('motion').onclick = () => {
+    roadBlur.toggle()
+    update()
+  }
+  $('rumble').onclick = () => {
+    vibrations.toggle()
+    update()
+  }
   $('audio').onclick = () => {
     muted = !muted
     sound.mute(muted)
+    if (!muted) sound.enable()
     storage.setItem('muted', String(muted))
     update()
   }
@@ -242,6 +415,32 @@ $('settings').onclick = () => {
   update()
 }
 window.addEventListener('keydown', (e) => {
+  if (
+    (e.code === 'KeyK' || e.key.toLowerCase() === 'k') &&
+    !e.repeat &&
+    !e.defaultPrevented &&
+    !e.altKey &&
+    !e.metaKey &&
+    !e.ctrlKey &&
+    loading.hidden
+  ) {
+    const active =
+      game &&
+      !game.paused &&
+      !game.photo &&
+      !game.hud.map &&
+      game.establishing <= 0 &&
+      !game.sim.plan.panel &&
+      !game.sim.life.active &&
+      !game.sim.plan.cinema.watching &&
+      game.sim.tuning < 0 &&
+      !game.transmission
+    if (active || (!menu.hidden && !front.hidden)) {
+      e.preventDefault()
+      openAchievements(!!active)
+      return
+    }
+  }
   if (menu.hidden || e.repeat || !loading.hidden) return
   if (e.key === 'Escape') {
     e.preventDefault()
@@ -256,3 +455,5 @@ window.addEventListener('keydown', (e) => {
   }
 })
 home()
+
+watchController(() => game)

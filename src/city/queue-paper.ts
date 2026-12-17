@@ -1,3 +1,4 @@
+import { atlasInk } from '../render/ink.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { random, type Tile } from './atlas.ts'
 
@@ -28,7 +29,7 @@ export function printQueueSheet() {
   const panel = document.createElement('canvas')
   panel.width = 2048
   panel.height = 1024
-  const g = panel.getContext('2d')!
+  const g = atlasInk(panel)
   const randomUnit = random(198912)
   const blue = '#123d71',
     white = '#fff4da',

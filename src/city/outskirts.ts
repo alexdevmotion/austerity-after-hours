@@ -1,11 +1,13 @@
 import * as T from 'three'
 import { shoreDepth, trackDistance } from '../fringe.ts'
+import { roadEdge } from '../outer.ts'
 import { marsh } from '../render/marsh.ts'
 import type { Box } from '../world.ts'
 import { blank, flag, foliage, notice, random } from './atlas.ts'
 import { Batch, surface, type Vec } from './batch.ts'
 import { tree } from './street.ts'
 import { estuary } from './estuary.ts'
+import { beltwayScene } from './beltway.ts'
 import { riverZ } from './riverPath.ts'
 
 type Random = () => number
@@ -130,7 +132,8 @@ export function createOutskirts(
   material: T.Material,
   horizon: T.Material,
   contacts: Batch,
-  solids: Box[]
+  solids: Box[],
+  overhangs?: T.Box3[]
 ) {
   const parcels: T.Mesh[] = []
   const homes: { x: number; z: number }[] = []
@@ -152,7 +155,7 @@ export function createOutskirts(
       function land(u: number, m: number) {
         const x = u * tangent - m * normal,
           z = -m * tangent - u * normal
-        if (Math.abs(u) > m || !clear(x, z)) return null
+        if (Math.abs(u) > m || !clear(x, z) || roadEdge(x, z) < 3.9) return null
         if (Math.abs(x) > 403 && Math.abs(x) < 423 && Math.abs(z - riverZ(x)) < 20.5) return null
         const depth = shoreDepth(x, z)
         return { x, z, depth, track: trackDistance(x, z, depth) }
@@ -207,17 +210,22 @@ export function createOutskirts(
       if (g.count) parcels.push(g.emit(scene, material, 'Grădini ' + side + ' / ' + block))
     }
   }
-  const beyond = estuary(scene, horizon, parcels)
+  const beyond = estuary(scene, material, horizon, parcels, solids, overhangs)
+  const beltway = beltwayScene(scene, material, contacts, solids, plots, beyond.vents, overhangs)
   const reeds = marsh(scene, plots, beyond.vents)
-  return (time: number, camera?: T.Camera, dusk = 0) => {
+  return (time: number, camera?: T.Camera, dusk = 0, hour?: number, showSeconds?: number) => {
     if (!camera) return
-    beyond.update(time, camera)
+    beyond.update(time, camera, showSeconds === undefined)
+    beltway(time, camera, dusk, hour, showSeconds)
     reeds(time, camera, dusk)
+    const reach = scene.fog instanceof T.Fog ? scene.fog.far : 278
     for (const mesh of parcels) {
       const { center, radius } = mesh.geometry.boundingSphere!
       const dx = center.x - camera.position.x,
         dz = center.z - camera.position.z
-      mesh.visible = dx * dx + dz * dz < (275 + radius) ** 2
+      // Estuary meshes use a thinner bank of fog than the gardens.
+      const range = mesh.material === material ? reach : reach / 0.82
+      mesh.visible = showSeconds === undefined && dx * dx + dz * dz < (range + radius) ** 2
     }
   }
 }

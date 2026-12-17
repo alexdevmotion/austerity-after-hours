@@ -1,3 +1,4 @@
+import { atlasInk } from './render/ink.ts'
 import * as T from 'three'
 import { joinery, workstation } from './render/workspace.ts'
 import { headquarters } from './render/park.ts'
@@ -32,7 +33,7 @@ function sign(
   const c = document.createElement('canvas')
   c.width = h > w ? 320 : 1024
   c.height = Math.round((c.width * h) / w)
-  const ctx = c.getContext('2d')!
+  const ctx = atlasInk(c)
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, c.width, c.height)
   ctx.strokeStyle = fg

@@ -4,6 +4,7 @@ import { houseWalls } from '../../src/obstacles.ts'
 import { holdDuration, Simulation } from '../../src/simulation.ts'
 import { stages } from '../../src/story.ts'
 import { distance, garage, pos, sites, start } from '../../src/world.ts'
+import { driver } from './driver.mjs'
 
 const path = process.argv[2]
 const verbose = process.argv.includes('--trace')
@@ -85,8 +86,15 @@ function interact(next) {
 function park() {
   trace('handbrake')
   until(() => g.car.speed < 0.8, 5, brake)
-  g.vehicle()
-  until(() => !s.driving, 4)
+  // A rear impact can interrupt an exit. Stop again before retrying F.
+  for (let i = 0; i < 4 * 60 && s.driving; i++) {
+    if (i % 15 === 0 && !g.transfer && g.car.speed < 0.8) {
+      trace('parked / F')
+      g.vehicle()
+    }
+    tick(g.transfer ? idle : brake)
+  }
+  assert(!s.driving && !g.transfer, status() + '  ' + g.prompt())
   trace('exited car')
 }
 
@@ -131,7 +139,15 @@ for (let attempts = 0; attempts < 4 && !s.driving; attempts++) {
   if (!s.driving) for (let j = 0; j < 20; j++) tick()
 }
 assert(s.driving, status() + '  ' + g.prompt())
-for (let i = 0; i < 9 * 60 && g.car.z > -251; i++) tick(drive)
+// Pull clear of the patrol beside Nicu before merging. Correct for a
+// glancing hit by following the boulevard toward the first walking waypoint.
+const steer = driver(g, pos(104, -305))
+let input = drive
+for (let i = 0; i < 9 * 60 && g.car.z > -251; i++) {
+  if (g.car.z < sites.nicu.z - 10 && i % 6 === 0) input = steer()
+  tick(input)
+}
+assert(s.driving && g.car.z <= -251, 'Missed the escape turn  ' + status())
 park()
 // Leave the boulevard and duck through the passage into a service yard.
 // Running in front of the cars in a straight line leaves us in plain sight.

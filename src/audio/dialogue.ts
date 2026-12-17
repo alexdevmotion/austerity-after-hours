@@ -1,0 +1,121 @@
+import type { SoundScene } from '../audio.ts'
+import type { Clip, Field } from './field.ts'
+import { Take } from './program.ts'
+import shoppers from './shoppers-lines.json' with { type: 'json' }
+import nina from './nina-lines.json' with { type: 'json' }
+
+const side: Record<string, number> = { 'Tanti Mioara': -0.21, Rodica: 0.19, Nae: -0.26, Viorica: 0.22 }
+
+/** These lines already have subtitles in the shop window or queue.
+ * Match the complete text and speaker. An edited line remains silent
+ * until it has a new recording, and a menu never speaks for someone else. */
+export class Neighbours {
+  private readings = new Map<string, Clip>()
+  private heard = new Map<Clip, number>()
+  private take: Take
+  private pan: StereoPannerNode
+  private cue?: Clip
+  private done = false
+  private speaking = false
+  private requested?: 'shoppers' | 'nina'
+  private latestStart = 0
+  private ring?: { end: number; gain: AudioParam }
+
+  constructor(
+    private f: Field,
+    scripts: Record<string, string>
+  ) {
+    for (const [clip, line] of Object.entries({ ...scripts, ...shoppers, ...nina })) {
+      if (line.includes('|')) this.readings.set(line, clip as Clip)
+    }
+    this.pan = f.ctx.createStereoPanner()
+    this.pan.connect(f.voice)
+    this.take = new Take(f, f.bus(this.pan, 0.73), 0.004)
+  }
+
+  dial(ring: { end: number; gain: AudioParam }) {
+    this.hangUp()
+    this.cradle(true)
+    this.ring = ring
+  }
+
+  private hangUp() {
+    this.ring?.gain.setTargetAtTime(0, this.f.ctx.currentTime, 0.009)
+    this.ring = undefined
+  }
+
+  pause(keepRing = false) {
+    if (!keepRing) this.hangUp()
+    if (!this.speaking) return
+    const now = this.f.ctx.currentTime
+    if (this.take.ended) {
+      this.done = true
+      if (this.cue) this.heard.set(this.cue, now + 5.2)
+    }
+    this.take.stop()
+    this.speaking = false
+    const queued = this.cue?.startsWith('line') || this.cue?.startsWith('milk')
+    this.f.background.gain.setTargetAtTime(1, now, queued ? 0.57 : 0.19)
+  }
+
+  private cradle(lift: boolean) {
+    const f = this.f,
+      now = f.ctx.currentTime
+    f.shot('unlatch', now, 0.24, -0.24, lift ? 1.64 : 1.21, f.space, 0.11)
+    f.burst(now + 0.04, lift ? 1827 : 824, 0.103, 0.116, -0.2, f.space, 0.002)
+    if (lift) f.note('sine', now + 0.06, 421, 0.098, 0.05, -0.21, 1, 0.001)
+    else f.shot('frame', now + 0.038, 0.15, -0.23, 1.27, f.space, 0.127)
+  }
+
+  update(scene: SoundScene | undefined, blocked: boolean) {
+    const words = scene?.counter === undefined ? scene?.line : scene.speaker && scene.speaker + '|' + scene.counter
+    const cue = words ? this.readings.get(words) : undefined
+    const now = this.f.ctx.currentTime
+    const shopper = !!cue && cue in shoppers
+    // Load under Mioara's greeting. Don't keep retrying every frame on a
+    // bad connection or squeeze a late download into the next reply.
+    const atReturns = cue === 'shopReturns'
+    if (!atReturns && !shopper && !cue?.startsWith('line')) this.requested = undefined
+    if (!blocked && this.requested !== 'nina' && atReturns && !this.f.ninaReady) {
+      this.requested = 'nina'
+      void this.f.prepareNina()
+    }
+    if (!blocked && this.requested !== 'shoppers' && (cue === 'line0' || shopper) && !this.f.shoppersReady) {
+      this.requested = 'shoppers'
+      void this.f.prepareShoppers()
+    }
+    if (cue !== this.cue) {
+      if (this.cue?.startsWith('phone')) this.cradle(false)
+      if (cue?.startsWith('phone') && !this.ring) this.cradle(true)
+      this.pause(!!cue?.startsWith('phone'))
+      this.take.stop(true)
+      this.cue = cue
+      this.latestStart = now + (atReturns ? 1.2 : 0.19)
+      this.done = !!cue && !this.ring && now < (this.heard.get(cue) ?? 0)
+    }
+    if (this.ring && cue?.startsWith('phone')) {
+      if (now < this.ring.end) return true
+      this.ring = undefined
+    }
+    const ready = atReturns ? this.f.ninaReady : shopper ? this.f.shoppersReady : this.f.radioReady
+    if (!cue || blocked || this.done || this.take.ended || !ready) {
+      this.pause()
+      return false
+    }
+    if (!this.speaking) {
+      if ((shopper || atReturns) && !this.take.elapsed && now > this.latestStart) return false
+      const position = side[scene?.speaker ?? ''] ?? 0
+      this.pan.pan.setTargetAtTime(
+        cue.startsWith('phone') ? -0.21 : scene?.counter === undefined ? position : 0,
+        now,
+        0.022
+      )
+      // The line moves as the reply starts. Keep boots and bottles
+      // below the consonants and let the street return between turns.
+      this.f.background.gain.setTargetAtTime(shopper || cue.startsWith('line') ? 0.29 : 0.52, now, 0.046)
+      this.take.play(cue)
+      this.speaking = true
+    }
+    return true
+  }
+}

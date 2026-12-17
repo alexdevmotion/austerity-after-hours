@@ -3,7 +3,15 @@ import type { Mix } from './score.ts'
 import type scripts from './airwaves.json'
 import type { Job } from '../plan/districts.ts'
 
-const stations = ['Ce Ne Enervează', 'Nocturna 94.7', 'Radio oprit', 'Radio 89,9']
+const stations = {
+  plan: 'Radio Plan',
+  avenue: 'Ce Ne Enervează',
+  nocturne: 'Nocturna 94.7',
+  silent: 'Radio oprit',
+  pirate: 'Radio 89,9',
+}
+type Preset = keyof typeof stations
+const dial = Object.keys(stations) as Preset[]
 export const dubbed = ['vhs1', 'vhs2', 'vhs3', 'vhs4', 'vhs5', 'vhs6', 'vhs7', 'vhs8', 'vhs9'] as const
 const program = ['balcony', 'digits', 'orbit', 'future', 'jammer', 'moon', 'lift', 'wedding'] as const
 export type Activity = Job | 'tape'
@@ -11,26 +19,26 @@ export type Activity = Job | 'tape'
 /** The last tape unlocks a portable receiver. It shares the car's tuning
  * but can be switched off on foot without losing the previous preset. */
 export class Receiver {
-  private channel = 0
-  private previous = 0
+  private channel: Preset = 'plan'
+  private previous: Preset = 'plan'
   private unlocked = false
   private cursor = 0
   private next = 0
   private pending?: { job: Job; at: number }
 
   get listening() {
-    return this.channel === 3
+    return this.channel === 'pirate'
   }
 
   get station() {
     return stations[this.channel]
   }
 
-  mix(driving: boolean, party: boolean): Mix {
+  mix(driving: boolean, party: boolean, portable = false): Mix | 'plan' {
     if (party) return 'hora'
     if (this.listening) return 'pirate'
-    if (!driving) return 'city'
-    return this.channel === 2 ? 'silent' : this.channel === 0 ? 'avenue' : 'nocturne'
+    if (!driving) return portable ? 'plan' : 'city'
+    return this.channel
   }
 
   unlock(now: number, earned: boolean, tune: boolean) {
@@ -40,24 +48,27 @@ export class Receiver {
       this.cursor = 0
     } else if (tune) {
       if (!this.listening) this.previous = this.channel
-      this.channel = 3
+      this.channel = 'pirate'
       this.cursor = 0
       this.next = now + 0.94
     }
   }
 
-  cycle(now: number, onFoot: boolean) {
+  cycle(now: number, onFoot: boolean, plan = false) {
     if (onFoot) {
-      if (!this.unlocked) return stations[2]
+      if (!this.unlocked) return stations.silent
       if (this.listening) {
         this.channel = this.previous
-        return stations[2]
+        return stations.silent
       }
       this.previous = this.channel
-      this.channel = 3
+      this.channel = 'pirate'
+    } else if (plan) {
+      this.channel = 'plan'
     } else {
       if (!this.listening) this.previous = this.channel
-      this.channel = (this.channel + 1) % (this.unlocked ? 4 : 3)
+      const count = this.unlocked ? dial.length : dial.length - 1
+      this.channel = dial[(dial.indexOf(this.channel) + 1) % count]
     }
     if (this.listening) this.next = now + 0.63
     return this.station

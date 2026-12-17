@@ -30,7 +30,7 @@ const html = (await readFile('index.html', 'utf8'))
       notices.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
       '</template></body>'
   )
-  .replace('<link rel="preload" href="/src/materials/blackout.webp" as="image">', '')
+  .replace('<link rel="preload" href="/src/materials/capital/decembrie.webp" as="image">', '')
   .replace('/star.svg', 'data:image/svg+xml;base64,' + icon)
   .replace('</head>', () => '<style>' + css + '</style></head>')
   .replace(

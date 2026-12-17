@@ -1,9 +1,20 @@
+import { dryWell, seaSurface } from './sea.ts'
+import { passMask } from '../carpati/terrain.ts'
 import * as T from 'three'
 import asphalt from '../materials/asphalt_04_diff.webp?url'
 import paving from '../materials/concrete_pavement_02_diff.webp?url'
 import asphaltBump from '../materials/asphalt_04_nor_gl.webp?url'
 import pavingBump from '../materials/concrete_pavement_02_nor_gl.webp?url'
+import snow from '../city/textures/snow_01.webp?url'
+import snowBump from '../city/textures/snow_floor.webp?url'
 import { terrainFields, terrainSize } from '../fringe.ts'
+import { beltway, bridgeOffset, corner, serviceRoad } from '../outer.ts'
+import { gardenFields, gardenWidth, gardenDepth, gardenFront } from '../outer-gardens.ts'
+import { capitalWidth } from '../outer-capital.ts'
+import sandColour from '../city/textures/sand_02.webp?url'
+import sandNormal from '../city/textures/sand_02_nor_gl.webp?url'
+import { resortRoads, shoreMaterial, promenadeMaterial } from './seashore.ts'
+import { metroHoles } from '../metro-stops.ts'
 
 const fragmentShader = /*glsl*/ `
 #include <common>
@@ -14,21 +25,40 @@ const fragmentShader = /*glsl*/ `
 varying vec3 world;
 varying vec4 proj;
 uniform sampler2D grain, mirror, asphalt, paving, asphaltBump, pavingBump, lampMask;
-uniform sampler2D terrain;
-uniform float wet,dusk,time,storm;
+uniform sampler2D terrain, gardens;
+uniform sampler2D snow, snowBump, sandColour, sandNormal;
+uniform float wet,dusk,time,storm,fogLimit,sunLevel,rain;
+uniform vec3 solarDir,shadowRay,sunColor;
 uniform vec3 car,fogTint;
+${dryWell}
+${passMask}
 uniform vec2 lights;
 uniform float lamps;
-uniform vec4 fire[3],patrol;
+uniform vec4 fire[3],patrol,signal;
 float stripe(float d,float w){float f=min(.35,fwidth(d)*.55); return 1.-smoothstep(w-f,w+f+.005,abs(d));}
 float noise(vec2 p){return texture2D(grain,p/512.).g;}
 float square(float x){return x*x;}
+vec2 raindrop(vec2 uv) {
+  vec3 seed=texture2D(grain,(floor(uv)+.5)/512.).rgb;
+  vec2 hit=fract(uv)-(.242+.516*seed.rg);
+  float seconds=fract(time*(1.09+.38*seed.r)+seed.b*7.);
+  float r=length(hit);
+  float ring=(r-seconds*.21)*78.;
+  float slope=sin(ring)*exp2(-ring*ring*.18);
+  return hit/max(.005,r)*slope*(1.-seconds);
+}
+float tread(vec2 p,vec2 a,vec2 b){
+  vec2 v=b-a;
+  return length((p-a)-v*clamp(dot(p-a,v)/dot(v,v),0.,1.));
+}
 vec3 pool(vec2 p,vec2 origin,float scale,vec3 color){
   float d=distance(p,origin);
   return color*scale/(1.+d*d*.74);
 }
 void main(){
   vec2 p=world.xz;
+  if(well(world)||inRange(p))discard;
+  ${metroHoles}
   vec2 axis=abs(mod(p+50.,100.)-50.);
   float r=min(axis.x,axis.y), s=max(axis.x,axis.y);
   vec3 eye=cameraPosition-world;
@@ -45,7 +75,8 @@ void main(){
   float fine=noise(p*13.8);
   float flecks=noise(p*98.);
   float below=noise(p*.24)*.79+mid*.15+fine*.06;
-  float puddle=smoothstep(.57,.635,below+.24*(broad-.5));
+  float summerAir=smoothstep(0.,104.,min(min(p.x,p.y)-456.,p.x+p.y-1321.));
+  float puddle=smoothstep(.57,.635,below+.24*(broad-.5))*(1.-summerAir);
   float wear=smoothstep(.17,.95,mid*.42+flecks*.66+fine*.14);
   float shade=.58+.44*broad+.21*mid;
   float curb=stripe(r-7.83,.56);
@@ -69,7 +100,7 @@ void main(){
   base=mix(base,vec3(.21,.175,.152),tracks);
   vec2 swell=texture2D(grain,p*.014+time*vec2(.007,-.002)).rg-.5;
   vec2 bump=grit*(1.12-.93*puddle)+swell*(.019+.061*puddle);
-  float lake=0.;
+  float lake=0.,powder=0.;
   if(radius>408.){
     // Physics and the water shader use the same metre grid. A much smaller
     // wave runs up and down the mud without moving that collision contour.
@@ -118,19 +149,138 @@ void main(){
     float glaze=mix(.16*puddle,.61*puddle+.21*rut,beaten);
     glaze=mix(glaze,puddle,court);
     glaze=mix(glaze,.24+.53*puddle,mud);
+    // The circuit and its service road share tangent-continuous
+    // corners. On the old approaches the asphalt crosses the bog.
+    vec2 overflow=max(abs(p)-${corner}.,0.);
+    float ring=max(radius,${corner}.+length(overflow));
+    float crossStreet=min(abs(p.x),abs(p.y));
+    float bridge=abs(crossStreet-${bridgeOffset}.);
+    float join=min(min(bridge,crossStreet),abs(crossStreet-400.));
+    float spine=abs(ring-${beltway}.),outer=abs(ring-${serviceRoad}.);
+    float drive=min(spine-8.,outer-5.);
+    float ramp=min(max(bridge-8.,radius-${beltway}.),
+      max(join-5.,max(${beltway}.-radius,radius-${serviceRoad}.)));
+    // North has the central approach under the arch. The other three
+    // islands connect only at ±200. Same metric as capitalTrack().
+    float crossLane=max(crossStreet-400.,min(abs(radius-832.),min(abs(radius-984.),abs(radius-1192.))));
+    float axial=min(max(bridge,max(704.-radius,radius-1192.)),
+      min(max(abs(crossStreet-400.),max(832.-radius,radius-1192.)),
+        max(crossStreet,max((p.y< -666.?704.:832.)-radius,radius-984.))));
+    float capital=min(crossLane,axial)-${capitalWidth};
+    float edge=min(capital,min(drive,ramp));
+    ${resortRoads}
+    float apron=(1.-smoothstep(418.,421.,crossStreet))*smoothstep(555.,557.,radius)
+      *(1.-smoothstep(712.,715.,radius-(p.y< -440.?11.:(p.y>440.?27.:0.))));
+    float square=(1.-smoothstep(419.,423.,crossStreet))*smoothstep(809.,811.,radius)*(1.-smoothstep(1212.,1216.,radius));
+    vec2 yard=abs(p-vec2(300.,1088.))-vec2(90.,94.);
+    float farm=1.-smoothstep(-2.,1.,max(yard.x,yard.y)+.38*chipped);
+    if(square>.0) {
+      float side=abs(p.x)>abs(p.y)?(p.x<0.?1.:3.):(p.y<0.?0.:2.);
+      float u=abs(p.x)>abs(p.y)?sign(p.x)*p.y:-sign(p.y)*p.x;
+      vec2 atlas=vec2(u+${gardenWidth / 2}.,radius-${gardenFront}.+side*${gardenDepth}.)/vec2(${gardenWidth}.,${4 * gardenDepth}.);
+      float bed=texture2D(gardens,atlas).r;
+      float lawn=smoothstep(.35,.65,bed+.071*chipped);
+      float curb=1.-smoothstep(.056,.16,abs(bed-.5));
+      vec3 grass=mix(vec3(.029,.058,.031),vec3(.132,.129,.054),clump);
+      meadow=mix(meadow,grass*(.67+.55*mid+.32*grit.y+.24*thatch),lawn);
+      meadow=mix(meadow,vec3(.29,.26,.17)*(.41+.71*mid),curb*.7);
+      apron=max(apron,square*(1.-farm)*(1.-lawn));
+      if(farm>0.){
+        float lane=abs(p.y-1127.+.97*sin(p.x*.081));
+        float ruts=1.-smoothstep(.05,.46,abs(lane-.86)+.068*chipped);
+        float path=1.-smoothstep(2.04,3.98,lane+.84*chipped);
+        meadow=mix(meadow,vec3(.196,.128,.071)*(.49+.58*mid+.19*chipped),path*(.63+.32*ruts));
+        glaze=mix(glaze,.35+.53*puddle,ruts);
+        // Trodden lanes converge at the sweep well. Retain the old cart
+        // ruts at the back and a patch of straw inside the pig enclosure.
+        vec2 q=vec2(302.-p.x,p.y-998.);
+        float toGate=tread(q,vec2(-3.5,-4.),vec2(-3.9,14.7));
+        float toHouse=tread(q,vec2(-3.9,14.7),vec2(.6,33.));
+        float toMeal=tread(q,vec2(-3.9,14.7),vec2(5.,19.8));
+        float toPen=tread(q,vec2(-3.9,14.7),vec2(-11.,17.3));
+        float toWell=tread(q,vec2(-1.,26.),vec2(14.,29.));
+        float toChurch=tread(q,vec2(14.,29.),vec2(35.,56.));
+        float stepPath=min(min(toGate,toHouse),min(min(toMeal,toPen),min(toWell,toChurch)));
+        float walk=1.-smoothstep(.42,1.76,stepPath+.44*chipped);
+        float pen=1.-smoothstep(-.31,.4,max(abs(q.x+11.8)-4.5,abs(q.y-22.8)-4.1)+.275*chipped);
+        float track=max(max(.73*path,ruts),max(.77*walk,pen));
+        float flake=texture2D(snow,p*.216).g-.718;
+        vec2 crystals=texture2D(snowBump,p*.214).rg-.5;
+        float dust=smoothstep(.22,.67,.67+chipped*.14+(.5-track)*.55-.38*track-.089*grit.y+flake*1.52);
+        float frost=noise(p*37.);
+        vec3 ice=vec3(.59,.691,.776)*(.795+.18*frost+.11*fine+.081*chipped+.52*crystals.y+1.97*flake);
+        vec3 earth=meadow*vec3(.98,.81,.76)*(.55+frost*.69);
+        earth=mix(earth,vec3(.39,.228,.088)*(.68+thatch*.46+.19*chipped),pen*.82);
+        meadow=mix(meadow,mix(earth,ice,dust),farm);
+        glaze=mix(glaze,glaze*(1.-dust)*.53,farm);
+        powder=dust*farm;
+        grit=mix(grit,crystals*1.4,powder);
+      }
+    }
+    ${shoreMaterial}
+    float pavement=(1.-smoothstep(1.72,2.38,edge-.16*chipped));
+    float runway=max(abs(p.y+${serviceRoad}.)-12.,abs(p.x)-386.);
+    float paved=1.-smoothstep(-.05,.08,min(runway,edge)+.036*chipped);
+    float airfield=1.-smoothstep(0.,.07,runway);
+    float shoulders=max(max(apron,pavement),airfield)*(1.-lake);
+    float sideRoad=step(outer,spine);
+    float width=mix(mix(8.,5.,sideRoad),radius<${beltway}.?8.:5.,step(ramp,drive));
+    float inner=step(capital,min(drive,ramp));
+    width=mix(width,${capitalWidth},inner);
+    width=mix(width,6.,resort);
+    float lanePos=edge+width;
+    float around=crossStreet;
+    if(crossStreet>${corner}.) around=${corner}.+${beltway - corner}.*atan(min(overflow.x,overflow.y),max(overflow.x,overflow.y));
+    float run=mix(around,radius,step(ramp,drive));
+    float dash=smoothstep(.03,.12,mod(run,6.)-2.95);
+    float markings=max(stripe(edge+.33,.09),stripe(lanePos-4.,.09)*step(7.,width)*dash);
+    float junction=smoothstep(3.,6.,abs(ramp-drive));
+    float meeting=max(crossLane,axial);
+    junction=mix(junction,smoothstep(7.,10.,meeting),inner);
+    float reflectors=stripe(lanePos-.155,.074)*junction;
+    markings*=junction;
+    // Raised kerbs, zebra crossings and stop lines around the public squares.
+    float crossing=max(stripe(meeting-10.35,1.32)*step(.46,mod(lanePos,.95)),stripe(meeting-13.25,.126));
+    markings=max(markings,crossing*step(lanePos,6.12)*inner);
+    // A crossing between the two kerbs at the food shop, park and works.
+    float passage=p.x>0.?min(min(abs(p.y+78.),abs(p.y-17.)),abs(p.y-132.)):min(abs(p.y-293.),abs(p.y+150.));
+    float crosswalk=step(abs(abs(p.x)-632.),7.45);
+    float bands=stripe(passage,1.98)*step(.422,mod(abs(p.x)-.27,1.012));
+    markings=max(markings,max(bands,stripe(passage-4.1,.145))*crosswalk);
+    float bars=step(.51,mod(abs(p.x),1.31))*stripe(abs(p.x)-366.,5.8)*stripe(outer-5.3,4.2);
+    float runwayPaint=max(bars,max(stripe(runway+.6,.18),stripe(outer,.19)*step(9.,mod(abs(p.x),18.))));
+    markings=mix(markings,runwayPaint,airfield);
+    reflectors*=1.-airfield;
+    vec3 surface=mix(stone*stone*.51,tar*tar*.47,paved);
+    surface*=shade*(1.-.52*puddle)*(1.-.43*stripe(edge-.16,.21));
+    surface*=1.-.12*stripe(abs(lanePos-2.1)-.77,.27)*junction;
+    vec2 slab=abs(fract(p*vec2(.304,.362))-.5);
+    float seam=1.-smoothstep(.012,.036,min(slab.x,slab.y));
+    surface*=1.-.26*seam*(1.-paved)*square;
+    surface=mix(surface,vec3(.69,.64,.49),markings*wear);
+    surface=mix(surface,vec3(.8,.43,.075),reflectors*wear);
+    ${promenadeMaterial}
+    meadow=mix(meadow,surface,shoulders);
+    glaze=mix(glaze,puddle,shoulders);
     puddle=mix(puddle,mix(glaze,.92,lake),wild);
-    road=mix(road,mix(.07,.31,beaten),wild);
+    road=mix(road,mix(mix(.07,.31,beaten),paved,shoulders),wild);
     base=mix(base,meadow,wild);
     vec2 waterNormal=vec2(wave*.044+ripple*.036,ripple*.051+wave*.108);
     bump=mix(bump,grit*1.1*(1.-.85*puddle),wild);
+    vec2 roadGrain=texture2D(asphaltBump,uv0).rg-.5;
+    bump=mix(bump,roadGrain*(1.12-.93*puddle)+swell*(.019+.061*puddle),paved*shoulders);
     bump=mix(bump,waterNormal,lake);
+  }
+  if(rain>.01 && range<15. && puddle>.05 && powder<.6) {
+    vec2 wave=raindrop(p*2.7)+raindrop(p.yx*2.195+13.17).yx;
+    bump+=wave*.167*rain*puddle*(1.-smoothstep(4.,15.,range));
   }
   vec3 normal=normalize(vec3(bump.x,1.,bump.y));
   float fres=pow(1.-clamp(dot(normal,eye),0.,1.),2.);
   float occlusion=getShadowMask();
-  float sun=saturate(dot(normal,normalize(vec3(-.5,.6,-1.))))*occlusion;
-  vec3 irradiance=vec3(.42,.52,.62)+vec3(1.,.53,.237)*sun*1.35;
-  irradiance=mix(irradiance,vec3(.175,.245,.37)+sun*vec3(.29,.17,.126),dusk);
+  float sun=saturate(dot(normal,shadowRay))*occlusion;
+  vec3 irradiance=vec3(.422,.524,.63)+sunColor*sun*sunLevel*.485;
+  irradiance=mix(irradiance,vec3(.147,.219,.345)+sun*vec3(.127,.181,.306),dusk);
   base*=irradiance+vec3(.66,.79,1.)*storm;
   vec2 uv=proj.xy/max(proj.w,.001)*.5+.5;
   float spread=(.003+.013*(1.-puddle))*(1.-smoothstep(16.,110.,range));
@@ -139,10 +289,11 @@ void main(){
   ref+=texture2D(mirror,uv+vec2(.001,.002+spread)).rgb*.28;
   ref+=texture2D(mirror,uv-vec2(.001,.002+spread)).rgb*.28;
   float shine=mix(.19,.62,road)*(.16+.96*puddle)*(.13+.87*fres);
-  shine=mix(shine,.21+.49*fres,lake);
+  shine=mix(shine*(1.-summerAir*.82),.21+.49*fres,lake);
   base+=mix(vec3(.21,.215,.24),ref,wet)*shine;
-  float glint=pow(max(0.,dot(normal,normalize(eye+normalize(vec3(-.08,.14,-1.))))),90.);
-  base+=vec3(.72,.39,.19)*glint*(.16+puddle)*occlusion*(1.-.94*dusk);
+  float glint=pow(max(0.,dot(normal,normalize(eye+solarDir))),90.);
+  base+=sunColor*.94*glint*(.16+puddle)*occlusion*(1.-.94*dusk);
+  base+=vec3(1.,.945,.84)*powder*occlusion*(.74*glint+.34*smoothstep(.767,.93,flecks)*fres)*(1.-.8*dusk);
   float along=mod(s,33.33333)-16.66666;
   float lampDist=length(vec2((r-6.4)*1.3,along));
   // Same order as obstacles.ts: boulevard, 33 m segment, side, axis.
@@ -153,6 +304,18 @@ void main(){
   float lamp=(floor(street.y*.03)+12.)*4.+side*2.+(vertical?0.:1.);
   float activeLamp=texture2D(lampMask,(vec2(lamp,4.+boulevard)+.5)/vec2(96.,9.)).r;
   base+=vec3(1.,.367,.079)*.15*exp(-lampDist*.49)*(.42+fine)*activeLamp*(1.-smoothstep(406.,411.,radius));
+  // Warm pools on the two causeways, in phase with the suspended lamps.
+  if(dusk>.05 && min(p.x,p.y)>444. && min(p.x,p.y)<652. && abs(max(p.x,p.y)-984.)<10.5){
+    bool north=p.x>p.y;
+    float spacing=north?16.8:21.6;
+    float run=min(p.x,p.y)-548.5;
+    float i=floor(run/spacing+.5);
+    float k=abs(max(p.x,p.y)-984.)-(north?8.08:6.37);
+    float lamp=length(vec2(k,(run-i*spacing)*.756));
+    float cone=exp(-lamp*lamp*.048);
+    if((north&&abs(i)<=5.)||(!north&&abs(i)<=4.&&i!= -1.))
+      base+=vec3(.113,.066,.023)*cone*(.64+.65*fine)*dusk;
+  }
   vec2 beam=mat2(cos(car.z),sin(car.z),-sin(car.z),cos(car.z))*(p-car.xy);
   float ahead=-beam.y-lights.y;
   base+=vec3(1.,.77,.44)*lamps*smoothstep(-.6,.56,ahead)*exp(-max(0.,ahead)*.137)*exp(-square((abs(beam.x)-lights.x)/(.71+abs(ahead)*.24)))*(.47+fine)*1.24;
@@ -161,7 +324,16 @@ void main(){
   }
   vec3 color=mix(vec3(.08,.14,1.),vec3(1.,.03,.004),patrol.w);
   base+=pool(p,patrol.xy,patrol.z,color);
-  base=mix(base,fogTint,smoothstep(18.,224.,range));
+  if(signal.w>.01){
+    vec3 incoming=signal.xyz-world;
+    float r2=max(.05,dot(incoming,incoming));
+    vec3 light=incoming*inversesqrt(r2);
+    float spec=pow(max(0.,dot(reflect(-light,normal),eye)),24.+88.*puddle);
+    float glint=spec*(.28+1.23*puddle);
+    float spill=max(0.,dot(normal,light))*(.075+.13*wear);
+    base+=vec3(1.,.075,.012)*signal.w*(glint+spill)/(1.+r2)*(1.-smoothstep(0.,196.,r2));
+  }
+  base=mix(base,fogTint,smoothstep(21.,fogLimit,range));
   gl_FragColor=vec4(base,1.);
   #include <colorspace_fragment>
 }`
@@ -185,27 +357,43 @@ export function ground(
   const terrain = new T.DataTexture(terrainFields(), terrainSize, terrainSize, T.RGFormat)
   terrain.magFilter = terrain.minFilter = T.LinearFilter
   terrain.needsUpdate = true
+  const gardens = new T.DataTexture(gardenFields(), gardenWidth, 4 * gardenDepth, T.RedFormat)
+  gardens.magFilter = gardens.minFilter = T.LinearFilter
+  gardens.needsUpdate = true
   const uniforms = {
     ...T.UniformsUtils.clone(T.UniformsLib.lights),
     grain: { value: grain },
     mirror: { value: mirror },
+    boatInverse: { value: new T.Matrix4() },
     reflection: { value: reflection },
     dusk,
     wet: { value: 1 },
+    rain: { value: 1 },
     car: { value: new T.Vector3() },
     lamps: { value: 0 },
     lampMask: { value: lampMask },
     terrain: { value: terrain },
+    gardens: { value: gardens },
     time: { value: 0 },
     lights: { value: new T.Vector2() },
     fogTint: { value: fogTint },
+    fogLimit: { value: 278 },
+    sunColor: { value: new T.Color() },
+    sunLevel: { value: 3.1 },
+    solarDir: { value: new T.Vector3() },
+    shadowRay: { value: new T.Vector3() },
     storm: { value: 0 },
     fire: { value: fire },
     patrol: { value: new T.Vector4() },
+    signal: { value: new T.Vector4() },
     asphalt: map(asphalt),
     paving: map(paving),
     pavingBump: map(pavingBump),
     asphaltBump: map(asphaltBump),
+    sandColour: map(sandColour),
+    sandNormal: map(sandNormal),
+    snow: map(snow),
+    snowBump: map(snowBump),
   }
   const material = new T.ShaderMaterial({
     uniforms,
@@ -224,8 +412,13 @@ export function ground(
       }`,
     fragmentShader,
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2), material)
+  // Kilometre-long triangles lost centimetres of depth precision at the
+  // near plane and could conceal the lake, footprints and surface markings.
+  const mesh = new T.Mesh(
+    new T.PlaneGeometry(terrainSize + 600, terrainSize + 600, 48, 48).rotateX(-Math.PI / 2),
+    material
+  )
   mesh.receiveShadow = true
   mesh.name = 'Wet asphalt & pavement'
-  return { mesh, uniforms }
+  return { mesh, uniforms, sea: seaSurface(mesh, uniforms) }
 }

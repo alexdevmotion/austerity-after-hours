@@ -82,7 +82,7 @@ function landing(base: Actor, part: Broken, upright: boolean) {
       { x, y: z },
       { x: x + vx * length + vz * across, y: z + vz * length - vx * across },
       (fixture, _p, _n, fraction) => {
-        const a = fixture.getBody().getUserData() as Actor
+        const a = (fixture.getUserData() ?? fixture.getBody().getUserData()) as Actor
         if (
           a.kind !== 'wall' ||
           a.scenery ||

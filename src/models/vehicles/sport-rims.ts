@@ -4,6 +4,17 @@ import { Coach, black, chrome, iron, mix, rubber, tau, trim } from './fabricatio
 export const sportRims = ['argent', 'gravel', 'turbine', 'eightHole', 'basket', 'petal930'] as const
 export type SportRim = (typeof sportRims)[number]
 
+// The spoke count sets both the actual casting and the frequency at which
+// the moving spokes cross a pixel. The basket weave has two crossed rows.
+export const casting = {
+  argent: { color: 0xe9e5d6, radius: 0.209, spokes: 6 },
+  gravel: { color: 0xfff8de, radius: 0.195, spokes: 8 },
+  turbine: { color: 0xb9c4c5, radius: 0.209, spokes: 11 },
+  eightHole: { color: 0xb1b5b4, radius: 0.226, spokes: 8 },
+  basket: { color: 0xb48539, radius: 0.209, spokes: 12 },
+  petal930: { color: 0x232528, radius: 0.218, spokes: 5 },
+}
+
 /** The rear-engined cars carry wider rear tyres. The traffic wheels stay in
  * the shell batch, where a negative finish selects the spinning axle shader. */
 export function tyreWidth(rim: SportRim, rear: boolean) {
@@ -25,6 +36,9 @@ export function competitionWheel(
 ) {
   const scale = size * (motorized ? tyreWidth(rim, z > 0) : 1)
   const finish = (n: number) => (motorized ? -2 - n : n)
+  // Only the moving spokes and the backing visible between them receive
+  // angular filtering. The centre cap, studs and outer lip stay sharp.
+  const spokeFinish = (n: number) => (hi && !motorized ? n + 8 : n)
   const point = (a: number, r: number, d: number): P => [
     s * (x + d * scale),
     y + size * r * Math.cos(a),
@@ -47,18 +61,7 @@ export function competitionWheel(
     alloy = rim === 'eightHole',
     fan = rim === 'turbine',
     gravel = rim === 'gravel'
-  const color = mesh
-    ? 0xb48539
-    : gravel
-      ? 0xfff8de
-      : turbo
-        ? 0x232528
-        : fan
-          ? 0xb9c4c5
-          : alloy
-            ? 0xb1b5b4
-            : 0xe9e5d6
-  const radius = alloy ? 0.226 : gravel ? 0.195 : turbo ? 0.218 : 0.209
+  const { color, radius, spokes } = casting[rim]
   lathe(
     black,
     [
@@ -114,7 +117,7 @@ export function competitionWheel(
       [0.054, outer + 0.001],
       [0.051, 0],
     ],
-    0.035
+    spokeFinish(0.035)
   )
   if (hi) {
     lathe(
@@ -124,7 +127,7 @@ export function competitionWheel(
         [0.06, outer - 0.035],
         [0.056, 0.067],
       ],
-      0.32
+      spokeFinish(0.32)
     )
     lathe(
       0xd3cfc6,
@@ -136,7 +139,6 @@ export function competitionWheel(
       0.42
     )
   }
-  const n = mesh ? 12 : turbo ? 5 : alloy ? 8 : gravel ? 8 : fan ? 11 : 6
   const spoke = (a: number, bend: number) => {
     const wide = turbo ? 0.46 : gravel ? 0.204 : fan ? 0.191 : mesh ? 0.128 : alloy ? 0.365 : 0.235
     const tip = turbo ? 0.241 : mesh ? 0.048 : fan ? 0.201 : gravel ? 0.095 : alloy ? 0.227 : 0.132
@@ -151,7 +153,7 @@ export function competitionWheel(
         const front = 0.091 + (turbo ? -0.013 : 0.005) * v + 0.008 * Math.sin(v * Math.PI)
         return point(theta, mix(0.048, outer + 0.004, v), front - (hi ? 0.021 : 0.01) * edge ** 6)
       },
-      finish(turbo ? 0.13 : mesh ? 0.324 : 0.368)
+      finish(spokeFinish(turbo ? 0.13 : mesh ? 0.324 : 0.368))
     )
   }
   if (alloy)
@@ -165,8 +167,8 @@ export function competitionWheel(
       ],
       0.32
     )
-  for (let i = 0; i < n; i++) {
-    const a = (tau * i) / n
+  for (let i = 0; i < spokes; i++) {
+    const a = (tau * i) / spokes
     spoke(a, mesh ? 0.482 : fan ? 0.309 : 0)
     if (mesh) spoke(a, -0.482)
     if (hi && (mesh || gravel)) {

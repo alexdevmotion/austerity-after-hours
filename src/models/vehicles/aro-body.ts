@@ -1,3 +1,4 @@
+import { exteriorBlades } from './blades.ts'
 import type { P } from '../forms.ts'
 import {
   Coach,
@@ -508,11 +509,15 @@ export function assemble(detail: boolean) {
     0.068
   )
   f.box(green, 0, 1.123, -0.828, 1.65, 0.042, 0.081, paint)
-  for (const x of [-0.637, 0.03]) {
-    const rod = (dx: number, dy: number): P => [x + dx, wind.low + dy, forestGlass(wind.low + dy) - 0.034]
-    f.rod(black, rod(0, 0.026), rod(0.317, 0.071), 0.009, 6, parked(0.021))
-    f.rod(black, rod(0.058, 0.071), rod(0.613, 0.088), 0.006, 5, parked(0.032))
-  }
+  exteriorBlades(
+    f,
+    15,
+    (u, v) => {
+      const y = mix(wind.low, wind.high, v)
+      return [mix(0.82, 0.733, v) * (2 * u - 1), y, forestGlass(y)]
+    },
+    { left: -0.637, right: 0.028, reach: 0.612, arc: 1.393 }
+  )
   // Shallow pressed roof with a pinched corner, bright external rain gutter.
   const center = (wind.end + rear - 0.076) * 0.5
   f.loft(

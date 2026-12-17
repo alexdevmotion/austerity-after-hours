@@ -24,6 +24,17 @@ test('Garage escapes keep a separate best by starting vehicle at the displayed p
 })
 
 const key = new Set(['ArrowUp'])
+const classics = [
+  'Dacia 1100',
+  'Dacia D6 Estafette',
+  'ARO 10.4',
+  'Polski Fiat 126p',
+  'Wartburg 353 Tourist',
+  'Moskvich 412',
+  'Škoda 120 L',
+  'Dacia 1310 TX',
+  'Dacia 1310 A.C.R.',
+]
 test('Garage and Protocol keep the numbered lineup independent of the save registration', () => {
   assert.deepEqual(garageOrder.slice(0, 16), [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10, 11, 12, 13, 14, 15])
   assert.equal(new Set(garageOrder.map(garageName)).size, vehicles.length)
@@ -34,6 +45,7 @@ test('Garage and Protocol keep the numbered lineup independent of the save regis
     'Mercedes-Benz 500 E',
     'BMW M3 E30',
     'Porsche 911 Turbo (930)',
+    ...classics,
   ])
 })
 function drive(style) {
@@ -50,13 +62,13 @@ function drive(style) {
   return { actor, pilot, step }
 }
 
-test('All twenty-one street registrations are independently physical and the Builders car remains unique', () => {
-  assert.equal(vehicles.length, 22)
+test('All thirty fleet registrations are independently physical and the Builders car remains unique', () => {
+  assert.equal(vehicles.length, 31)
   assert.deepEqual(
-    Array.from({ length: 21 }, (_, i) => registration(i)),
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]
+    Array.from({ length: 30 }, (_, i) => registration(i)),
+    Array.from({ length: 30 }, (_, i) => i + 1)
   )
-  assert.equal(registration(21), 1)
+  assert.equal(registration(30), 1)
   assert.deepEqual(
     vehicles
       .slice(1)
@@ -84,6 +96,7 @@ test('All twenty-one street registrations are independently physical and the Bui
       'Mercedes-Benz 500 E',
       'BMW M3 E30',
       'Porsche 911 Turbo (930)',
+      ...classics,
     ].sort()
   )
   for (const [style, spec] of vehicles.entries()) {
@@ -129,6 +142,35 @@ test('Workshop cars pull ahead of the Cielo, have distinct launches and stop aga
     ]
   )
   assert.equal(new Set(runs.map((r) => Math.round(r.second * 3.6))).size, runs.length)
+})
+
+test('The classics and A.C.R. competition car differ at launch, in a turn and under a full stop from 50 km/h', () => {
+  const runs = classics.map((name) => {
+    const style = vehicles.findIndex((car) => car.name === name)
+    const { actor, step } = drive(style)
+    step(key, 120)
+    const launch = Math.round(actor.speed * 3.6)
+    actor.place({ x: 0, z: 50, yaw: 0 })
+    actor.body.setLinearVelocity({ x: 0, y: -16 })
+    step(['ArrowLeft', 'ArrowUp'], 19)
+    const turn = actor.yaw
+    actor.place({ x: 0, z: 50, yaw: 0 })
+    actor.body.setLinearVelocity({ x: 0, y: -50 / 3.6 })
+    for (let i = 0; actor.longitudinal > 0.1 && i < 120; i++) step(['ArrowDown'], 1)
+    assert.ok(actor.longitudinal <= 0.1, name + ' brakes')
+    return { launch, turn, stop: 50 - actor.z }
+  })
+  const [first, post, aro, maluch, wagon, moskvich, skoda, tx, acr] = runs
+  assert.deepEqual(
+    runs.map((r) => r.launch),
+    [61, 46, 56, 54, 59, 70, 71, 68, 89]
+  )
+  assert.ok(maluch.turn > aro.turn && aro.turn > first.turn && first.turn > wagon.turn && wagon.turn > tx.turn)
+  assert.ok(
+    post.stop > wagon.stop && wagon.stop > moskvich.stop && moskvich.stop > tx.stop && tx.stop > skoda.stop
+  )
+  assert.ok(runs.slice(0, -1).every((r) => r.stop > 4 && r.stop < 6))
+  assert.ok(acr.stop > 3 && acr.stop < 4 && acr.turn > tx.turn, JSON.stringify(acr))
 })
 
 test('Different power, wheelbase and brake response can be felt from identical inputs', () => {

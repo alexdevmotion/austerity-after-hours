@@ -19,9 +19,7 @@ export const paint = 0.28,
 /** Negative values distinguish parked proxies from articulated cabin fittings. */
 export const parked = (finish: number) => -0.5 - 0.25 * finish
 export const tau = Math.PI * 2
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t
-export const clamp = (x: number) => Math.min(1, Math.max(0, x))
-export const smooth = (x: number) => ((x = clamp(x)), x * x * (3 - 2 * x))
+export { clamp, mix, smooth } from './profiles.ts'
 export type Surface = (u: number, v: number) => P
 
 /** Shared vertices keep highlights continuous along stamped panels. Brackets, hardware
@@ -34,6 +32,7 @@ export class Coach extends Forms {
   private colors: number[] = []
   private coats: number[] = []
   private indices: number[] = []
+  private commuter?: { start: number; count: number }
   grid(c: number, nu: number, nv: number, fn: Surface, finish = paint, shade?: (u: number, v: number) => number) {
     const color = new T.Color(c)
     const stride = nu + 1
@@ -53,17 +52,18 @@ export class Coach extends Forms {
   include(
     source: Coach | T.BufferGeometry,
     pose: (x: number, y: number, z: number) => P = (x, y, z) => [x, y, z],
-    proxy = false
+    proxy?: 'dashboard' | 'commuter'
   ) {
     const mesh = source instanceof Coach ? source.finalize() : source
     const { position, color, finish } = mesh.attributes
     const base = this.coats.length
     for (let i = 0; i < position.count; i++) {
       this.positions.push(...pose(position.getX(i), position.getY(i), position.getZ(i)))
-      this.coats.push(proxy ? parked(finish.getX(i)) : finish.getX(i))
+      this.coats.push(proxy === 'dashboard' ? parked(finish.getX(i)) : finish.getX(i))
       this.colors.push(color.getX(i), color.getY(i), color.getZ(i))
     }
     const idx = mesh.index!.array
+    if (proxy === 'commuter') this.commuter = { start: this.indices.length, count: idx.length }
     for (let i = 0; i < idx.length; i++) this.indices.push(base + idx[i])
   }
 
@@ -130,11 +130,27 @@ export class Coach extends Forms {
       g.setIndex(elements)
       g.computeVertexNormals()
     }
+    if (this.commuter)
+      g.userData.commuter = { start: source.index!.count + this.commuter.start, count: this.commuter.count }
     const p = g.getAttribute('position')
     g.setAttribute('strike', new T.BufferAttribute(new Float32Array(p.count), 1))
     g.computeBoundingSphere()
     return g
   }
+}
+
+/** A close roadside driver replaces the baked occupant and block seats. Only
+ * the shorter triangle list is private. All vertex data stays with traffic. */
+export function vacantShell(source: T.BufferGeometry) {
+  const { start, count } = source.userData.commuter
+  const original = source.index!.array
+  const indices = original.slice(0, original.length - count)
+  indices.set(original.subarray(start + count), start)
+  const shell = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(source.attributes)) shell.setAttribute(name, attribute)
+  shell.setIndex(new T.BufferAttribute(indices, 1))
+  shell.boundingSphere = source.boundingSphere
+  return shell
 }
 
 /** Linear sweep along an arbitrary polyline, with a circular cross section. */

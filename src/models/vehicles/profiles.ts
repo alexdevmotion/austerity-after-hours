@@ -1,7 +1,23 @@
 import type { BufferGeometry } from 'three'
-import { vehicles } from '../../fleet.ts'
-import { clamp, mix, smooth } from './fabrication.ts'
+import {
+  Aro10,
+  Dacia1100,
+  Dacia1310,
+  DaciaRally,
+  Estafette,
+  Maluch,
+  Moskvich,
+  Tourist,
+  vehicles,
+} from '../../fleet.ts'
+import { classics, classicBody } from './classics.ts'
 import type { P } from '../forms.ts'
+
+// Shared by shell construction and weapon sight lines. Keep this table
+// usable by the simulation without loading the renderer.
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t
+export const clamp = (x: number) => Math.min(1, Math.max(0, x))
+export const smooth = (x: number) => ((x = clamp(x)), x * x * (3 - 2 * x))
 
 export const Break = 1,
   Club = 2,
@@ -307,19 +323,26 @@ const bodies = [
     stop: [0.585, 0.554],
     fit: { roof: 0.574, sill: 0.186, rounding: 0.137, flare: 0.118 },
   },
+  ...classics,
 ]
+
+// The TX keeps the four-door 1300 press and its glass, but the lamps
+// move outwards to the new mask and its larger two-tier tail clusters.
+const tx = { ...bodies[0]!, color: 0x8dbfdd, low: [0.624, 0.607], stop: [0.548, 0.551] }
+const racetrack = { ...tx, color: 0xf1eddd }
 
 export function profile(style: number) {
   const size = vehicles[style],
-    t = bodies[style] ?? bodies[0]!
+    t = style === Dacia1310 ? tx : style === DaciaRally ? racetrack : (bodies[style] ?? bodies[0]!)
   const { color, radius, axle, header, back, eave } = t
-  const fit = t.fit
-  const vintage = style === 0 || style === 8
-  const pickup = style === Papuc,
-    small = style === Tico,
+  const fit = 'fit' in t ? t.fit : undefined
+  const classic = classicBody(style)
+  const vintage = style === 0 || style === 8 || style === Dacia1310 || style === DaciaRally
+  const pickup = style === Papuc || style === Estafette,
+    small = style === Tico || style === Maluch,
     club = style === Club,
     taxi = style === Cielo
-  const modern = style === Nova || taxi || pickup || style === Logan || style >= W124
+  const modern = style === Nova || taxi || pickup || style === Logan || (style >= W124 && style <= Turbo)
   const twoDoor =
     club ||
     style === Trabant ||
@@ -327,28 +350,34 @@ export function profile(style: number) {
     style === Sport ||
     style === R5 ||
     style === M3 ||
-    style === Turbo
+    style === Turbo ||
+    style === Aro10 ||
+    style === Maluch ||
+    style === Estafette
   const end = vintage ? 2.063 : size.d * 0.5 - 0.122
   const wide = vintage ? 0.821 : size.w * 0.5 - 0.034
   const hub = {
-    x: vintage ? 0.733 : wide - (style === Turbo || style === R5 ? 0.104 : 0.086),
+    x: vintage ? 0.733 : wide - (style === Turbo || style === R5 || style === Aro10 ? 0.104 : 0.086),
     y: radius,
     front: axle,
-    rear: vintage ? 1.245 : axle + size.wheelbase,
+    rear: vintage && style !== Dacia1310 && style !== DaciaRally ? 1.245 : axle + size.wheelbase,
   }
   const arch = radius + (fit ? 0.037 : pickup ? 0.061 : 0.049)
   const sill =
+    classic?.sill ??
     fit?.sill ??
     (pickup ? 0.333 : small || style === Lastun ? 0.226 : club ? 0.256 : style === Logan ? 0.301 : 0.263)
   const doorStart = vintage ? -0.856 : size.seatZ - (small || style === Lastun ? 0.676 : 0.756)
   const doorEnd = vintage ? 0.092 : doorStart + size.doorWidth
   const hingeX = wide - 0.014 - (fit?.flare ?? 0)
   const rearEnd = hub.rear - arch - 0.032
-  const frontGlass = doorStart - 0.017
+  const frontGlass = style === Estafette ? -1.868 : doorStart - 0.017
   const roofHalf =
+    classic?.roof ??
     fit?.roof ??
     wide - (modern ? 0.212 : club ? 0.16 : small || style === Lastun ? 0.105 : style === Trabant ? 0.111 : 0.185)
   const round =
+    classic?.rounding ??
     fit?.rounding ??
     (style === Lastun
       ? 0.037
@@ -400,6 +429,13 @@ export function profile(style: number) {
   }
   const half = (z: number, y: number) => {
     const v = clamp((y - sill) / (belt(z) - sill))
+    if (classic) {
+      const shoulder = classic.shoulder * smooth((v - 0.75) / 0.25)
+      const rocker = (style === Aro10 ? 0.013 : style === Moskvich ? 0.063 : 0.035) * (1 - smooth(v / 0.34))
+      const corner = smooth((Math.abs(z) - end + 0.237) / 0.237)
+      const ridge = 0.009 * Math.exp(-(((y - classic.hip) / 0.019) ** 2))
+      return wide - shoulder - rocker + ridge - (style === Aro10 ? 0.008 : 0.034) * corner
+    }
     if (fit) {
       const gap = Math.min(Math.abs(z - hub.front), Math.abs(z - hub.rear))
       const corner = smooth((Math.abs(z) - end + 0.292) / 0.292)
@@ -482,10 +518,11 @@ export function profile(style: number) {
         (0.56 + 0.44 * corner * corner)
       // Round the upper shell as one pressing, including the glazing and
       // gutters, so that the door frame still meets the roof when shut.
-      if ((style === Trabant || style === Logan || style === Volga || !!fit) && y > eave - 0.39) {
+      if ((style === Trabant || style === Logan || style === Volga || !!fit || classic) && y > eave - 0.39) {
         const edge = Math.min(1, Math.abs((2 * z - header - back) / (back - header)))
         const amount =
-          style === Turbo
+          classic?.crown ??
+          (style === Turbo
             ? 0.113
             : style === Vfts
               ? 0.018
@@ -493,11 +530,15 @@ export function profile(style: number) {
                 ? 0.089
                 : style === Logan
                   ? 0.063
-                  : 0.043
+                  : 0.043)
         const pinch = (edge ** 2 * 0.65 + edge ** 6 * 0.35) * smooth((y - eave + 0.39) / 0.415)
         const drop = amount * pinch * (0.26 + 0.74 * corner ** 2)
-        const narrow = (style === Turbo ? 0.069 : style === Trabant ? 0.041 : 0.029) * corner ** 3 * pinch
-        position.setXYZ(i, x - Math.sign(x) * narrow, y - crown - drop, z)
+        const taper =
+          style === Dacia1100 || style === Moskvich ? 0.044 : style === Aro10 || style === Tourist ? 0.012 : 0.029
+        const narrow = (style === Turbo ? 0.069 : style === Trabant ? 0.041 : taper) * corner ** 3 * pinch
+        // The tall van and the 4×4 carry the end curvature up through their
+        // glazing. Keep the same press on both sides of the shoulder line.
+        position.setXYZ(i, x - Math.sign(x) * narrow, y - crown - drop, classic ? contour(x, y, z) : z)
       } else position.setXYZ(i, x, y - crown, contour(x, y, z))
     }
     g.computeVertexNormals()
@@ -506,6 +547,7 @@ export function profile(style: number) {
   }
   const lamp = (s: number, rear: boolean): P => {
     const [x, y] = rear ? t.stop : t.low
+    if (style === Dacia1310 || style === DaciaRally) return [s * x, y, rear ? 2.122 : -2.146]
     return [s * x, y, contour(x, y, (rear ? 1 : -1) * (vintage ? (rear ? 2.17 : 2.167) : end + 0.084))]
   }
   return {
@@ -540,6 +582,7 @@ export function profile(style: number) {
     club,
     taxi,
     modern,
+    classic,
     fit,
     twoDoor,
   }

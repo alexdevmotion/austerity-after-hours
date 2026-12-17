@@ -1,0 +1,233 @@
+#concertStrip {
+  --type: clamp(14px, 2.25vh, 23px);
+  --dark: #081719;
+  --target: max(42px, 2.75em);
+  position: absolute;
+  inset: 0;
+  font-size: var(--type);
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(0deg, #020b10a1, transparent 37%);
+}
+#concertStrip .turntable,
+#concertStrip .jury {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  gap: 0.6em;
+  top: var(--edge);
+  padding: 0.32em 0.8em 0.32em 0.38em;
+  background: linear-gradient(90deg, #041318eb, #07141ab8 75%, transparent);
+}
+#concertStrip .turntable {
+  left: var(--edge);
+}
+#concertStrip .turntable svg {
+  width: 3em;
+  height: 3em;
+  filter: drop-shadow(0 1px 3px #0009);
+}
+#concertStrip .turntable strong,
+#concertStrip .jury strong {
+  text-transform: uppercase;
+  font: 900 1.65em/1 var(--big);
+}
+#concertStrip .turntable strong {
+  display: block;
+}
+#concertStrip .turntable small,
+#concertStrip .jury span,
+#concertStrip .ribbon {
+  font:
+    800 0.78em/1.3 Barlow,
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+#concertStrip .jury {
+  right: var(--edge);
+  padding: 0.35em 0.45em 0.35em 1.35em;
+  background: linear-gradient(90deg, transparent, #07141ad1 28%, #041318eb);
+}
+#concertStrip button {
+  touch-action: none;
+  pointer-events: auto;
+  text-shadow: none;
+  text-align: center;
+}
+#concertStrip button::before {
+  display: none;
+}
+#concertStrip button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+#concertStrip .jury button {
+  padding: 0.42em 0.65em;
+  color: var(--cream);
+  border: 1px solid #fff9;
+  font-size: 0.99em;
+}
+#concertStrip .jury button:hover {
+  color: var(--dark);
+  background: var(--cream);
+}
+#concertStrip .scoreRoll {
+  width: min(94vw, 29em);
+  height: clamp(155px, 31.5vh, 342px);
+  position: absolute;
+  bottom: max(1.7vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(0deg, #041214f0 22%, #04151bbb 65%, transparent);
+}
+#concertStrip .staff,
+#concertStrip .playKeys {
+  position: absolute;
+  inset-inline: 0.62em;
+}
+#concertStrip .staff {
+  top: 0;
+  bottom: calc(1.75em + var(--target));
+  background:
+    repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), #ffe8ad47 calc(25% - 1px) 25%),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 calc(12.5% - 1px),
+      #fff2 12.5%,
+      transparent calc(12.5% + 1px) 25%
+    );
+  border-left: 1px solid #ffe8ad47;
+  mask-image: linear-gradient(transparent, black 17%);
+  z-index: 1;
+}
+#concertStrip .meter {
+  position: absolute;
+  top: calc(100% - 1px);
+  height: 2px;
+  inset-inline: -0.32em;
+  background: #ffe294;
+  box-shadow: 0 0 8px #f4ac52a1;
+}
+#concertStrip .playKeys {
+  bottom: 1.75em;
+  height: var(--target);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+#concertStrip .playKeys button {
+  padding: 0;
+  font: 900 1.35em/1 var(--big);
+  background: #0c2023;
+  color: var(--key);
+  border: 1px solid var(--key);
+  border-top: 0;
+  margin: 0 0.11em;
+  box-shadow: inset 0 -3px #0006;
+}
+#concertStrip .playKeys .ready {
+  box-shadow:
+    inset 0 0 0 3px var(--key),
+    inset 0 0 20px #fff3;
+}
+#concertStrip .playKeys .strike {
+  color: #041518;
+  background: var(--key);
+}
+#concertStrip .playKeys .slip {
+  background: #792d23;
+  color: var(--cream);
+}
+#concertStrip .mallet {
+  width: 25%;
+  height: 100%;
+  position: absolute;
+  pointer-events: none;
+  will-change: transform;
+}
+#concertStrip .mallet b {
+  position: absolute;
+  top: 0;
+  transform: translateY(-100%);
+  left: 9%;
+  width: 82%;
+  height: calc(var(--target) * 0.8);
+  display: grid;
+  place-content: center;
+  text-shadow: none;
+  color: var(--dark);
+  background: var(--key);
+  font: 900 1.24em/1 var(--big);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, 100% 0, 100% 76%, 89% 100%, 0 100%);
+  border-block: 2px solid #fff5;
+  box-shadow: inset 0 -0.16em #441a1036;
+}
+#concertStrip .count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 99%;
+  gap: 0.45em;
+}
+#concertStrip .count:not(:has(span:empty)) {
+  background: linear-gradient(90deg, transparent, #061114be 28% 72%, transparent);
+}
+#concertStrip .count b {
+  color: var(--gold);
+  font: 900 2.2em/1.1 var(--big);
+}
+#concertStrip .count b:empty {
+  display: none;
+}
+#concertStrip .count span {
+  font: 700 1.19em/1.55 var(--big);
+}
+#concertStrip .count .slip {
+  color: #ffaf8a;
+}
+#concertStrip .ribbon {
+  position: absolute;
+  inset: auto 0.8em 0.33em;
+  display: flex;
+  align-items: center;
+  gap: 0.88em;
+}
+#concertStrip .ribbon i {
+  height: 0.18em;
+  flex: 1;
+  background: var(--cyan);
+  transform-origin: left center;
+}
+#concertStrip .ribbon b {
+  min-width: 7em;
+  text-align: right;
+}
+@media (max-width: 620px), (max-height: 480px) {
+  #concertStrip .turntable svg,
+  #concertStrip .jury span,
+  #concertStrip .jury small {
+    display: none;
+  }
+  #concertStrip .turntable strong {
+    font-size: 1.35em;
+  }
+  #concertStrip .jury button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  #concertStrip .scoreRoll {
+    height: min(37vh, 205px);
+    min-height: 131px;
+    bottom: env(safe-area-inset-bottom);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #concertStrip .turntable svg {
+    transform: none !important;
+  }
+}

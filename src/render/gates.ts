@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Batch, type Vec } from '../city/batch.ts'
 import { distance } from '../world.ts'
 import type { Simulation } from '../simulation.ts'
+import { lapGates } from '../night/venues.ts'
 import { bayRadius } from '../plan/taxi.ts'
 
 // Screen-printed colours on a translucent checkpoint. One small batch for
@@ -135,26 +136,32 @@ export function gates(scene: T.Scene) {
   return (g: Simulation) => {
     if (prior) prior.mesh.visible = false
     const r = g.plan.ride,
-      pt = g.plan.goal
-    if (!r || !pt || g.state.upstairs) return
+      gate = g.night.gate,
+      pt = gate ?? g.plan.goal
+    if ((!r && !gate) || !pt || g.state.upstairs) return
     const d = distance(g.player, pt)
     if (d > 176) return
-    const i = r.index,
-      club = r.id === 'video',
-      cab = r.id === 'taxi'
-    const layout: Shape = cab
-      ? 'bay'
-      : club
-        ? (['straight', 'left', 'finish'] as const)[i]
-        : (['left', 'straight', 'left', 'straight', 'finish'] as const)[i]
+    const i = r?.index ?? g.night.circuit!.gate,
+      club = r?.id === 'video',
+      cab = r?.id === 'taxi'
+    const layout: Shape = gate
+      ? i + 1 === lapGates.length
+        ? 'finish'
+        : 'straight'
+      : cab
+        ? 'bay'
+        : club
+          ? (['straight', 'left', 'finish'] as const)[i]
+          : (['left', 'straight', 'left', 'straight', 'finish'] as const)[i]
     if (!designs.has(layout)) designs.set(layout, guide(scene, layout))
     prior = designs.get(layout)!
     const { mesh, material } = prior
     mesh.visible = true
     mesh.position.set(pt.x, 0, pt.z)
     mesh.rotation.y =
+      gate?.yaw ??
       ((cab ? (i % 2 ? 2 : -1) : club ? (i === 2 ? 1 : 0) : i === 0 ? -1 : i >= 3 ? 1 : 0) * Math.PI) / 2
-    material.uniforms.tint.value.set(cab ? 0xffc43d : club ? 0x38ffda : 0xff784d)
+    material.uniforms.tint.value.set(gate ? 0x4effba : cab ? 0xffc43d : club ? 0x38ffda : 0xff784d)
     material.uniforms.fade.value = (1 - T.MathUtils.smoothstep(d, 132, 176)) * (cab && d < bayRadius ? 0.81 : 0.97)
     material.uniforms.time.value = g.time
   }

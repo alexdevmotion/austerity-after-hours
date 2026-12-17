@@ -1,0 +1,39 @@
+# Munte și mare
+
+[Play offline](../play/Austerity.html) · [See the game](progress/bucuresti-89/) · [Life in București](life.md) · [Controller](gamepad.md)
+
+Choose **București ’89**. Press **5** for the coast or **6** for the mountains. If you have an outing in progress, **Continue** takes you back to it. Within the game you can drive the connecting roads or press **B** for the bus. The two summer trips and December in the capital share a household ledger. Locations, dates, fares, prizes and travel times are compressed for play.
+
+## Costinești
+
+![Hotel and holiday pass at the B.T.T. counter](progress/bucuresti-89/hotel.png)
+
+**E** opens the counter. Nadia charges 62 lei for the summer pass, or 28 after a factory shift. You can play volleyball and look for the room key without buying the pass. Open **I → Bilet la mare** for directions.
+
+- Request a dedication from Radio Vacanța and listen to the beach loudspeakers. Look for room 208’s key on the north beach overlooking the wreck. Find Cătălin by the obelisk.
+- Check in at Hotel Forum. Play doubles on the beach, find three chess problems by the lake and dance at Disco Ring. Your card keeps five stamps.
+- Join the swimming school, enter the regatta and row the lake slalom. Follow the marked buoys and the event controls on screen. Swim and rowing records are saved separately.
+- To leave by car, drive the blue Dacia 1310 TX across the western causeway to Satul Nou or take the northern road towards Universitate.
+
+The original youth resort informed the [water sports and swimming school in *Sportul*, 2 July 1985, p. 3](https://www.bibliotecadeva.ro/periodice/sportul/1985/07/sportul_1985_07_11054.pdf#page=3), [holiday architecture and dancing](https://arhitectura-1906.ro/2024/05/turism-agrement-si-dans-pe-litoral-in-perioada-1948-1989/) and [Andrei Partoș’s recollections of the beach radio](https://putereaacincea.ro/andrei-partos-costinesti-era-o-insula-irepetabila-a-unor-generatii/). The music and announcements in the game are new performances. [Notes on the resort](litoral-design.md) cover the landscape and buildings.
+
+## Transfăgărășan
+
+![On the first start line](progress/bucuresti-89/grid.png)
+
+Press **E** at the A.C.R. window. **1** starts the short stage over the dam. **4** runs all the way to Cârțișoara. The club lends you the rally car. Use the arrow keys to drive, **C** for the cockpit, **T** to recover with a penalty and **X** to retire. Brake before a bend. Your navigator calls the next turn. The through road runs 10.84 km, including its approaches outside the rally.
+
+You can also leave the window on foot. **I → Carnet de drum** shows your stamps and best times. Visit all five turnouts for 55 lei.
+
+- Work the lamps at the Vidraru exhibition. At the lodge, order tea or take the cable car down to Salvamont. **C** changes the cabin view.
+- Collect the orange case at Salvamont, take the cable car up and follow the lakeside markers to Ina and Tudor. Report to the innkeeper. Your rescue ticket includes the return crossing.
+- In Cârțișoara, deliver Leana’s cheese to the lodge. Spending the household ration coupon on the village loaf uses the same coupon as the order at Alimentara. Another paid shift renews it.
+- At the post office, pick a story about your trip. If you took a mountain photo, **Alege vederea** cycles through your prints. Send it for two lei. Read Anica’s answer at the noticeboard in Scara B in București.
+
+The road draws on [a construction engineer’s account](https://agerpres.ro/social/2024/09/21/reportaj-povestea-transfagarasanului---drumul-prin-munte-pe-care-genistii-l-au-construit-in-patru-an--1358385), [the Vidraru engineers’ history](https://www.revistaconstructiilor.eu/index.php/2015/02/06/hidroconstructia-sa-contributia-la-edificarea-sistemului-hidroenergetic-national-iv-amenajarea-raului-arges/) and [a period view of Cabana Bâlea Lac](https://cartipostale.cimec.ro/Detaliu.php?criteriu=Cabana+B%C3%A2lea+Lac&id=9551). The household messages are original, inspired by [Romanian postcards sent home from holidays](https://alba24.ro/am-trecut-prin-alba-carti-postale-vechi-trimise-din-judet-de-localnici-sau-vizitatori-catre-familie-sau-cei-dragi-in-anii-70-1054788.html). Accepting a stamped road book for bread is a fictional game rule. [The Museum of the Revolution](https://www.muzeulrevolutiei.ro/pagina/alimentatia-rationalizata-in-anii-80) describes local differences in rationing.
+
+## Fotoclub
+
+**P** opens the camera and **I** opens the contact sheet. Use **Tab** to change rolls, arrow keys to select a print and **G** to route to that viewpoint. On a controller, use **Y** to change rolls and **X** to set the route. Once there, press **P**, **R** to frame the subject and **Space** to expose the film. **Enter** downloads a full-size PNG.
+
+București has eight views. Munte și mare has another eight. Each new view pays ten lei, plus 45 for finishing a roll. The last four slots on either sheet show the same recent personal photos. The photograph on a posted card stays fixed even when you take a new one.

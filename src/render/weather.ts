@@ -1,4 +1,9 @@
+import { groundY } from './carpati/grade.ts'
+import { coverTunnel } from '../life/weather.ts'
 import * as T from 'three'
+import { rainfall } from '../life/weather.ts'
+import { footImpressions, type Walker } from './life/footprints.ts'
+import { flurries } from './life/flurries.ts'
 import { type Simulation } from '../simulation.ts'
 import { type Fire } from '../atmosphere.ts'
 import { distance, local, sites } from '../world.ts'
@@ -121,7 +126,7 @@ function plume(scene: T.Scene, noise: T.Texture, smoke: boolean) {
       for (const a of [g.dacia, ...(g.traffic?.engines ?? [])]) {
         if (!a.active || a.hp > 68 || distance(a, g.player) > 45) continue
         const bonnet = local(a, 0, -a.d * (a.height > 2.6 ? 0.46 : 0.31))
-        emit(bonnet.x, a.height * 0.49, bonnet.z, 0.28 + (68 - a.hp) * 0.009)
+        emit(bonnet.x, groundY(bonnet) + a.height * 0.49, bonnet.z, 0.28 + (68 - a.hp) * 0.009)
       }
     }
     mesh.instanceMatrix.needsUpdate = true
@@ -187,9 +192,9 @@ function drizzle(scene: T.Scene) {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { time: { value: 0 } },
+      uniforms: { time: { value: 0 }, level: { value: 1 } },
       vertexShader: /*glsl*/ `
-      uniform float time;varying float alpha;
+      uniform float time,level; varying float alpha;
       void main(){
         float end=mod(float(gl_VertexID),2.);
         vec3 p=position*vec3(30.,16.,30.);
@@ -199,7 +204,9 @@ function drizzle(scene: T.Scene) {
         p+=end*vec3(.034,-.24,.014);
         vec4 v=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
-        alpha=(.036+.061*position.x)*smoothstep(.9,4.,-v.z)*(1.-smoothstep(8.,16.,-v.z))*(1.-end*.62);
+        alpha=level*(.048+.073*position.x)*smoothstep(.9,4.,-v.z)*(1.-smoothstep(8.,16.,-v.z))*(1.-end*.62);
+        // Keep the outside rain visible through the portal before entry.
+        if(abs(p.x-(${coverTunnel.x.toFixed(2)}))<${coverTunnel.width} && p.z<${coverTunnel.start.toFixed(2)} && p.z>${coverTunnel.end.toFixed(2)})alpha=0.;
       }`,
       fragmentShader: 'varying float alpha; void main(){gl_FragColor=vec4(.71,.81,.9,alpha);}',
     })
@@ -210,9 +217,11 @@ function drizzle(scene: T.Scene) {
   return mesh
 }
 
-export function weather(scene: T.Scene, grain: T.Texture, sources: Fire[], audio: Sound) {
+export function weather(scene: T.Scene, grain: T.Texture, sources: Fire[], audio: Sound, walker: Walker) {
   const smoke = plume(scene, grain, true),
     flame = plume(scene, grain, false)
+  const snow = flurries(scene)
+  const boots = footImpressions(scene, walker)
   const sparks = embers(scene, sources),
     rain = drizzle(scene)
   let next = 19.5,
@@ -225,11 +234,13 @@ export function weather(scene: T.Scene, grain: T.Texture, sources: Fire[], audio
       flash = -1
     }
     lastTime = t
-    const outdoors = !g.state.upstairs && distance(g.player, sites.lift) > 9
+    const outdoors = !g.state.upstairs && !g.life.indoors && distance(g.player, sites.lift) > 9
+    const winter = outdoors ? g.life.winter : 0
+    const intensity = rainfall(g)
     if (t >= next) {
-      flash = t
+      flash = intensity > 0.37 && outdoors ? t : -10
       next = t + 24 + Math.random() * 33
-      if (outdoors) audio.thunder(275 + Math.random() * 600, Math.random() * 1.7 - 0.85)
+      if (flash === t && winter < 0.18) audio.thunder(275 + Math.random() * 600, Math.random() * 1.7 - 0.85)
     }
     const age = t - flash
     smoke(t, sources, g)
@@ -246,7 +257,10 @@ export function weather(scene: T.Scene, grain: T.Texture, sources: Fire[], audio
     }
     sparks.material.uniforms.time.value = t
     rain.material.uniforms.time.value = t
-    rain.visible = outdoors
-    return outdoors ? Math.exp(-age * 10) * 0.83 + Math.exp(-Math.abs(age - 0.19) * 24) * 0.46 : 0
+    snow(g, winter)
+    boots(g, outdoors)
+    rain.material.uniforms.level.value = intensity
+    rain.visible = outdoors && intensity > 0.001 && !g.life.mountain?.ride
+    return outdoors && winter < 0.18 ? Math.exp(-age * 10) * 0.83 + Math.exp(-Math.abs(age - 0.19) * 24) * 0.46 : 0
   }
 }

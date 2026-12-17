@@ -27,6 +27,15 @@ export const surface = {
   canvas: 5,
   fabric: 6,
   beacon: 8,
+  wood: 9,
+  boarding: 10,
+  vertical: 11,
+  frost: 12,
+  shingle: 13,
+  conifer: 14,
+  wallpaper: 16,
+  textile: 17,
+  cable: 18,
 } as const
 
 export type Vec = [number, number, number]
@@ -123,10 +132,10 @@ export class Batch {
       b = z - d / 2,
       t = z + d / 2
     this.contacts.quad(
-      this.point(l, 0.015, t),
-      this.point(r, 0.015, t),
-      this.point(r, 0.015, b),
-      this.point(l, 0.015, b),
+      this.point(l, this.altitude + 0.015, t),
+      this.point(r, this.altitude + 0.015, t),
+      this.point(r, this.altitude + 0.015, b),
+      this.point(l, this.altitude + 0.015, b),
       tint,
       [0, 0, 4096, 4096]
     )
@@ -138,6 +147,8 @@ export class Batch {
   private finish: number[] = []
   surface: number = surface.render
   private faces: number[] = []
+  // World height affects drawing only. Solids and camera boxes are relative to the ground.
+  altitude = 0
   private x = 0
   private z = 0
   private c = 1
@@ -169,10 +180,16 @@ export class Batch {
     const color = pigment(tint)
     this.uv.push(u0, v0, u1, v0, u1, v1, u0, v1)
     for (const [px, py, pz] of [a, b, c, d]) {
-      this.positions.push(this.x + this.c * px + this.s * pz, py, this.z - this.s * px + this.c * pz)
-      this.color.push(color.r * shade, color.g * shade, color.b * shade)
+      this.positions.push(
+        this.x + this.c * px + this.s * pz,
+        this.altitude + py,
+        this.z - this.s * px + this.c * pz
+      )
     }
-    const loose = this.surface === surface.fabric ? this.surface + 1 : this.surface
+    // Keep a single colour per quad until the final vertex buffer.
+    this.color.push(color.r * shade, color.g * shade, color.b * shade)
+    const loose =
+      this.surface === surface.fabric || this.surface === surface.conifer ? this.surface + 1 : this.surface
     this.finish.push(loose, loose, this.surface, this.surface)
     // Triangular panels can end in two equivalent points from separate calls.
     // Keep four attributes for material animation, skip the collapsed face.
@@ -229,17 +246,28 @@ export class Batch {
     geo.setIndex(this.faces)
     geo.setAttribute('position', new T.Float32BufferAttribute(this.positions, 3))
     // Atlas UVs need sub-texel precision even at 4K. Colours can exceed 1 on illuminated panels.
-    const uv = Uint16Array.from(this.uv, (v) => Math.round(v * 65535))
+    const uv = new Uint16Array(this.uv.length)
+    for (let i = 0; i < uv.length; i++) uv[i] = Math.round(this.uv[i] * 65535)
     geo.setAttribute('uv', new T.BufferAttribute(uv, 2, true))
-    geo.setAttribute(
-      'color',
-      new T.Float16BufferAttribute(Uint16Array.from(this.color, T.DataUtils.toHalfFloat), 3)
-    )
+    const tint = new T.Float16BufferAttribute(this.color.length * 4, 3)
+    for (let i = 0; i < this.color.length; i += 3) {
+      const r = T.DataUtils.toHalfFloat(this.color[i])
+      const g = T.DataUtils.toHalfFloat(this.color[i + 1])
+      const b = T.DataUtils.toHalfFloat(this.color[i + 2])
+      for (let j = 4 * i; j < 4 * i + 12; j += 3) {
+        tint.array[j] = r
+        tint.array[j + 1] = g
+        tint.array[j + 2] = b
+      }
+    }
+    geo.setAttribute('color', tint)
     const lit = material instanceof T.MeshLambertMaterial || material instanceof T.MeshStandardMaterial
     if (lit) {
       geo.setAttribute('finish', new T.Uint8BufferAttribute(this.finish, 1))
       geo.computeVertexNormals()
-      const normals = Int16Array.from(geo.getAttribute('normal').array, (v) => Math.round(v * 32767))
+      const source = geo.getAttribute('normal').array
+      const normals = new Int16Array(source.length)
+      for (let i = 0; i < source.length; i++) normals[i] = Math.round(source[i] * 32767)
       geo.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
     }
     geo.computeBoundingSphere()

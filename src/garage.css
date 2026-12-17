@@ -87,7 +87,7 @@
   margin-top: 0.065em;
   margin-bottom: 1.15vh;
 }
-#fastFleet {
+.fleet-jump {
   display: flex;
   flex: none;
   align-items: center;
@@ -104,19 +104,19 @@
   text-transform: uppercase;
   letter-spacing: 0.09em;
 }
-#fastFleet strong {
+.fleet-jump strong {
   font-weight: inherit;
 }
-#fastFleet span {
+.fleet-jump span {
   margin-left: auto;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--cream);
 }
-#fastFleet:is(:hover, :focus-visible) {
+.fleet-jump:is(:hover, :focus-visible) {
   background: #ffdea119;
 }
-#fastFleet kbd {
+.fleet-jump kbd {
   font-size: 0.94em;
 }
 #lineup {
@@ -357,7 +357,7 @@
   #lineup button {
     font-size: 13px;
   }
-  #fastFleet {
+  .fleet-jump {
     font-size: max(8px, 1.78vh);
   }
 }
@@ -375,7 +375,7 @@
   #lineup button[aria-pressed='true']:after {
     flex-shrink: 0;
   }
-  #fastFleet {
+  .fleet-jump {
     font-size: clamp(7px, 1.16vw, 9.5px);
   }
 }
@@ -392,8 +392,13 @@
     background: linear-gradient(#050c10a0, transparent 9%, transparent 30%, #080f13 43%);
   }
   #inspection {
-    font-size: 1.77vw;
-    top: 3.2vh;
+    font-size: clamp(9px, 2.4vw, 14px);
+    top: 2vh;
+    gap: 1.64em;
+  }
+  #inspection button,
+  #leaveDepot {
+    min-height: 34px;
   }
   #inventory {
     top: 43%;
@@ -406,11 +411,17 @@
     display: none;
   }
   #lineup button {
-    height: 2.84vh;
+    min-height: 38px;
+    height: auto;
     font-size: clamp(12px, 2.77vw, 18px);
   }
-  #fastFleet {
-    font-size: clamp(7px, 1.87vw, 14px);
+  .fleet-jump {
+    min-height: 34px;
+    margin-bottom: 0.25vh;
+    padding-inline: 0.36em;
+    gap: 0.48em;
+    letter-spacing: 0.035em;
+    font-size: clamp(9px, 2.39vw, 14px);
   }
   #spec h2 {
     max-width: 50vw;
@@ -441,5 +452,18 @@
   #specs {
     flex-direction: column;
     font-size: 1.3em;
+  }
+  #driveChoice {
+    font-size: min(3vw, 2.4vh);
+  }
+  #conditions button {
+    min-height: 34px;
+  }
+}
+@media (max-aspect-ratio: 2/3) and (min-height: 720px) {
+  #logbook {
+    display: block;
+    width: 46vw;
+    font-size: clamp(12px, 2.9vw, 16px);
   }
 }

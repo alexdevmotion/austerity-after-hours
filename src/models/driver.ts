@@ -1,6 +1,9 @@
 import * as T from 'three'
 import { Coach, tube, tau } from './vehicles/fabrication.ts'
 import type { P } from './forms.ts'
+import type { Wardrobe } from './unirea.ts'
+import { bronze, forearm, nail, palm } from './summer/wrists.ts'
+import { sleeve as walkingSleeve } from './first-person/clothing.ts'
 
 const russet = 0x49372f,
   dark = 0x2a2524,
@@ -33,28 +36,52 @@ function leather() {
   return m
 }
 
-// The gloved palm cups the outward edge of a 32 mm rim. X opens away from
+// The palm cups the outward edge of a 32 mm rim. X opens away from
 // the spindle, Y follows the rim and Z points back towards the driver's chest.
-function grip() {
+function grip(bare = false) {
   const f = new Coach()
-  f.loft(
-    russet,
-    0,
-    [
-      [-0.024, 0.018, 0.041, 0.076, 0.57, 0.018],
-      [-0.016, 0.031, 0.042, 0.063, 0.76, 0.019],
-      [-0.004, 0.034, 0.045, 0.052, 0.94, 0.02],
-      [0.019, 0.034, 0.044, 0.047, 1, 0.022],
-      [0.031, 0.029, 0.041, 0.042, 0.94, 0.024],
-      [0.043, 0.021, 0.036, 0.031, 0.79, 0.028],
-      [0.053, 0.013, 0.024, 0.021, 0.77, 0.033],
-      [0.056, 0.009, 0.017, 0.007, 0.65, 0.034],
-    ],
-    22,
-    0.88,
-    0.08,
-    true
-  )
+  if (bare) {
+    // Let the knuckles taper into the wrist at z = .076. A straight
+    // glove cuff would leave a raised edge across the back of the hand.
+    f.loft(
+      bronze,
+      0,
+      [
+        [-0.011, 0.011, 0.036, 0, 0.81, 0.032],
+        [0.004, 0.014, 0.042, 0.002, 0.96, 0.034],
+        [0.016, 0.016, 0.045, 0.002, 1, 0.032],
+        [0.024, 0.024, 0.046, 0.002, 1, 0.027],
+        [0.036, 0.031, 0.045, 0.001, 1, 0.021],
+        [0.049, 0.034, 0.042, -0.002, 1.02, 0.019],
+        [0.066, 0.033, 0.036, -0.006, 0.983, 0.021],
+        [0.077, 0.031, 0.033, -0.009, 0.99, 0.022],
+        [0.088, 0.029, 0.03, -0.014, 0.952, 0.024],
+        [0.097, 0.02, 0.023, -0.019, 0.929, 0.026],
+      ],
+      24,
+      0.899,
+      0.1,
+      true
+    )
+  } else
+    f.loft(
+      russet,
+      0,
+      [
+        [-0.024, 0.018, 0.041, 0.076, 0.57, 0.018],
+        [-0.016, 0.031, 0.042, 0.063, 0.76, 0.019],
+        [-0.004, 0.034, 0.045, 0.052, 0.94, 0.02],
+        [0.019, 0.034, 0.044, 0.047, 1, 0.022],
+        [0.031, 0.029, 0.041, 0.042, 0.94, 0.024],
+        [0.043, 0.021, 0.036, 0.031, 0.79, 0.028],
+        [0.053, 0.013, 0.024, 0.021, 0.77, 0.033],
+        [0.056, 0.009, 0.017, 0.007, 0.65, 0.034],
+      ],
+      22,
+      0.88,
+      0.08,
+      true
+    )
   // Four fingers curl around the far side, each with a raised reinforcement,
   // two flex creases and a rounded, tucked fingertip.
   for (let i = 0; i < 4; i++) {
@@ -70,14 +97,15 @@ function grip() {
     ])
     tube(
       f,
-      i === 0 ? 0x554037 : russet,
+      bare ? bronze : i === 0 ? 0x554037 : russet,
       path.getPoints(15).map((p) => p.toArray()),
       r,
       0.01,
       12
     )
-    f.ball(0x513f36, 0.0367, y, 0.016, r * 0.96, r * 1.04, r * 1.37, 12)
-    f.ball(dark, -0.021 + i * 0.0015, y + 0.005, -0.012 + i * 0.001, r * 0.91, r, r, 9)
+    f.ball(bare ? palm : 0x513f36, 0.0367, y, 0.016, r * 0.96, r * 1.04, r * 1.37, 12)
+    f.ball(bare ? palm : dark, -0.021 + i * 0.0015, y + 0.005, -0.012 + i * 0.001, r * 0.91, r, r, 9)
+    if (bare) continue
     tube(
       f,
       dark,
@@ -102,7 +130,7 @@ function grip() {
       0
     )
   }
-  f.ball(0x422f28, 0.001, 0.017, 0.039, 0.025, 0.025, 0.027, 16)
+  f.ball(bare ? palm : 0x422f28, 0.001, 0.017, 0.039, 0.025, 0.025, 0.027, 16)
   const thumb = new T.CatmullRomCurve3([
     new T.Vector3(0.015, 0.002, 0.059),
     new T.Vector3(-0.006, 0.019, 0.042),
@@ -112,13 +140,17 @@ function grip() {
   ])
   tube(
     f,
-    0x513c31,
+    bare ? palm : 0x513c31,
     thumb.getPoints(16).map((p) => p.toArray()),
     0.014,
     0.05,
     12
   )
-  f.ball(0x49352c, -0.022, 0.052, -0.007, 0.012, 0.014, 0.013, 12)
+  f.ball(bare ? bronze : 0x49352c, -0.022, 0.052, -0.007, 0.012, 0.014, 0.013, 12)
+  if (bare) {
+    f.ball(nail, -0.034, 0.047, -0.002, 0.0028, 0.0068, 0.0086, 12, 0.091)
+    return f.finalize()
+  }
   tube(
     f,
     dark,
@@ -204,11 +236,10 @@ function sleeve() {
     0.96
   )
   for (const y of [0.006, 0.03]) {
-    const line = Array.from({ length: 29 }, (_, i): P => [
-      0.039 * Math.cos((i * tau) / 28),
-      y,
-      0.036 * Math.sin((i * tau) / 28),
-    ])
+    const line = Array.from(
+      { length: 29 },
+      (_, i): P => [0.039 * Math.cos((i * tau) / 28), y, 0.036 * Math.sin((i * tau) / 28)]
+    )
     tube(f, seam, line, 0.00091, 0)
   }
   f.box(0x43332a, 0, 0.019, 0.036, 0.031, 0.018, 0.005)
@@ -235,17 +266,32 @@ export function driverHands() {
     elbow = new T.Vector3()
   const sideAxis = new T.Vector3(1, 0, 0),
     spinAxis = new T.Vector3(0, 0, 1)
+  let summer: { hand: T.BufferGeometry; left: T.BufferGeometry; right: T.BufferGeometry } | undefined
+  let anorak: T.BufferGeometry | undefined
   return {
     root,
-    update(helm: T.Mesh) {
+    update(helm: T.Mesh, wardrobe?: Wardrobe) {
       if (root.parent !== helm.parent) helm.parent!.add(root)
       root.visible = true
+      const bare = wardrobe === 'vacanta'
+      // The driving arm starts at the end of the glove cuff. The walking
+      // version overlaps the glove by 21 mm and extends past the elbow.
+      if (wardrobe === 'munte')
+        anorak ??= walkingSleeve('munte').rotateX(Math.PI).translate(0, -0.021, 0).scale(0.82, 0.742, 0.82)
+      if (bare)
+        summer ??= {
+          hand: grip(true),
+          left: forearm(true).rotateX(Math.PI),
+          right: forearm(false).rotateX(Math.PI),
+        }
       // At full lock let the wheel slide between the gloves to keep the arms
       // uncrossed. The driver's hand size stays constant across wheel diameters.
       const steer = 0.92 * Math.tanh(helm.rotation.z / 0.92)
       tilt.setFromAxisAngle(sideAxis, helm.rotation.x)
       const radius = 0.163 * helm.scale.x
       for (const { hand, arm, side } of parts) {
+        hand.geometry = bare ? summer!.hand : hands
+        arm.geometry = bare ? (side < 0 ? summer!.left : summer!.right) : wardrobe === 'munte' ? anorak! : arms
         const theta = 0.407 * side + steer
         hand.position
           .set(side * radius * Math.cos(theta), side * radius * Math.sin(theta), 0)

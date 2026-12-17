@@ -165,26 +165,39 @@ test('The passenger door may be against a wall during a takeover, but the left l
   assert.ok(g.state.driving && g.car === car && !traffic.takeover)
 })
 
-test('Street traffic cannot bypass the server run or be boarded while moving', () => {
-  const { g, car, traffic } = scenario()
+test('Taking a vehicle is available from the outset and only loading the server advances the opening mission', () => {
   for (const stage of ['brief', 'server', 'load', 'escape']) {
+    const { g, car, frames } = scenario(3, -1)
+    car.place({ x: -260, z: 200, yaw: 0 })
+    g.hero.place(doorPoint(car, -1))
     g.state.stage = stage
+    g.syncStory()
     g.vehicle()
-    assert.equal(g.transfer, null)
-    assert.equal(g.car, g.dacia)
+    assert.ok(g.transfer?.entering && g.car === g.dacia)
+    frames(149)
+    assert.ok(g.car === car && g.state.driving)
+    assert.equal(g.state.stage, stage === 'load' || stage === 'escape' ? 'escape' : stage)
+    g.load(JSON.stringify(g.state))
+    assert.ok(g.car === car && g.state.driving && g.state.original)
   }
+})
+
+test('Fast traffic passes, and a blocked driver door triggers a passenger-side pull', () => {
+  const { g, car, traffic, frames } = scenario()
   g.state.stage = 'free'
-  car.body.setLinearVelocity({ x: 0, y: -9 })
+  car.body.setLinearVelocity({ x: 0, y: -18 })
   g.vehicle()
-  assert.equal(traffic.takeover, null)
-  assert.equal(g.transfer, null)
+  assert.ok(!traffic.takeover && !g.transfer)
   car.body.setLinearVelocity({ x: 0, y: 0 })
   g.space.wall({ ...doorPoint(car, -1), w: 0.32, d: 0.47 })
   g.vehicle()
-  assert.equal(traffic.takeover, null)
-  assert.equal(g.transfer, null)
+  assert.equal(traffic.takeover?.side, 1)
+  assert.equal(g.transfer?.side, 1)
   assert.equal(g.state.stars, 0)
-  assert.equal(car.reserved, false)
+  const { person } = traffic.takeover
+  frames(165)
+  assert.ok(person.active && g.state.driving && g.car === car)
+  assert.ok(person.x > car.x)
 })
 
 test('A driver keeps the same body across cancellation and re-approach without removing a bystander', () => {
@@ -318,4 +331,28 @@ test('Checkpoints restore the current street car and the yellow Dacia with indep
   assert.equal(restored.state.integrity, g.dacia.hp)
   assert.equal(restored.state.original, null)
   assert.equal(restored.state.style, 0)
+})
+
+test('E loads the server in the marked vehicle even while F targets a passing car', () => {
+  for (const entry of ['E', 'F']) {
+    const { g, car, traffic } = scenario(4)
+    g.state.stage = 'load'
+    g.state.stars = 1
+    const position = { x: g.hero.x + 2.35, z: g.hero.z, yaw: 0 }
+    g.dacia.place(position)
+    Object.assign(g.state.car, position)
+    Object.assign(g.state.hero, { x: g.hero.x, z: g.hero.z, yaw: 0 })
+    g.viewYaw = Math.PI / 2
+    assert.equal(g.availableCar, car)
+    assert.equal(g.prompt(), 'E|Load server & drive')
+    if (entry === 'E') {
+      g.interact()
+      assert.equal(g.transfer?.target, g.dacia)
+      assert.equal(traffic.takeover, null)
+    } else {
+      g.vehicle()
+      assert.equal(g.transfer?.target, car)
+      assert.ok(traffic.takeover)
+    }
+  }
 })

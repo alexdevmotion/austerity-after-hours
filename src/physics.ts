@@ -1,5 +1,6 @@
 import { AABB, Body, Box as Rect, Circle, Transform, Vec2, World, testOverlap, type Fixture } from 'planck'
 import { doorSpace, vehicles } from './fleet.ts'
+import { shotProfile } from './models/vehicles/shot-profile.ts'
 import { type Fall, updateFall } from './streets/fall.ts'
 import { angle, clamp, forward, type Point, type Box, type Pose, type Scenery } from './world.ts'
 import { SceneryField, type Broken } from './scenery.ts'
@@ -31,8 +32,15 @@ const empty = () => ({ x: 0, z: 0, yaw: 0 })
 export class Actor implements Pose {
   body: Body
   fixture: Fixture
+  private attached = true
+  private grouped = false
   private opening: Fixture | null = null
   reserved = false
+  // The home Dacia never belongs to the traffic pool. At its doors it
+  // still needs the same space as a car claimed from passing traffic.
+  get claimed() {
+    return this.reserved || this.kind === 'dacia'
+  }
   motor: boolean
   person: boolean
   prop: boolean
@@ -66,7 +74,8 @@ export class Actor implements Pose {
     mass: number,
     p: Pose,
     public floor = 0,
-    readonly style = 0
+    readonly style = 0,
+    ground?: Body
   ) {
     this.motor = kind in chassis
     this.prop = kind in cargo
@@ -76,6 +85,12 @@ export class Actor implements Pose {
     this.x = p.x
     this.z = p.z
     this.yaw = p.yaw
+    if (ground && kind === 'wall') {
+      this.body = ground
+      this.grouped = true
+      this.fixture = this.mount()
+      return
+    }
     this.body = world.createBody({
       type: mass ? 'dynamic' : 'static',
       position: plane(p),
@@ -92,11 +107,24 @@ export class Actor implements Pose {
       restitution: this.motor ? 0.18 : this.prop ? 0.24 : 0,
     })
   }
+  private mount() {
+    const shape = new Rect(this.w / 2, this.d / 2, this.body.getLocalPoint(plane(this)), -this.yaw)
+    return this.body.createFixture(shape, { friction: 0.28, userData: this })
+  }
   get active() {
-    return this.body.isActive()
+    return this.grouped ? this.attached : this.body.isActive()
   }
   set active(on: boolean) {
-    if (on !== this.active) this.body.setActive(on)
+    if (on === this.active) return
+    if (!this.grouped) {
+      this.body.setActive(on)
+      return
+    }
+    // Break only this fixture. The other walls in the same cell keep
+    // their contacts and retain their place in the broad phase.
+    if (on) this.fixture = this.mount()
+    else this.body.destroyFixture(this.fixture)
+    this.attached = on
   }
   get top() {
     return this.lift + this.height * (1 - this.down * 0.77)
@@ -117,6 +145,7 @@ export class Actor implements Pose {
     return d.x * v.x + d.z * v.y
   }
   place(p: Point & { yaw?: number }, floor = this.floor) {
+    if (this.grouped) throw new Error('A fixed city fixture cannot move independently')
     this.immersion = 0
     this.floor = floor
     this.x = p.x
@@ -257,7 +286,7 @@ export class Actor implements Pose {
 }
 export type Impact = { a: Actor; b: Actor; at: Point; speed: number; normal: Point; broken?: Broken }
 export type Trace = { actor: Actor | null; x: number; z: number; y: number; t: number }
-const who = (f: Fixture) => f.getBody().getUserData() as Actor
+const who = (f: Fixture) => (f.getUserData() ?? f.getBody().getUserData()) as Actor
 const onFloor = (actor: Actor, floor: number) => actor.floor === floor || actor.floor === -1
 
 export class Physics {
@@ -267,9 +296,23 @@ export class Physics {
   actors: Actor[] = []
   private pending: Impact[] = []
   private time = 0
-  private lastContact = new WeakMap<Body, WeakMap<Body, number>>()
+  private lastContact = new WeakMap<Actor, WeakMap<Actor, number>>()
   constructor(solids: Box[] = []) {
-    for (const b of solids) this.wall(b)
+    // Planck walks every body repeatedly per tick, including static
+    // ones. Keep fixed geometry in local cells. Individual fixtures
+    // still carry floor, material, height and destructible identity.
+    const cells = new Map<string, Body>()
+    for (const b of solids) {
+      const x = Math.round(b.x / 96) * 96,
+        z = Math.round(b.z / 96) * 96
+      const key = x + ',' + z
+      let ground = cells.get(key)
+      if (!ground) {
+        ground = this.world.createBody({ type: 'static', position: vec(x, z) })
+        cells.set(key, ground)
+      }
+      this.wall(b, ground)
+    }
     this.world.on('pre-solve', (contact) => {
       const a = who(contact.getFixtureA()),
         b = who(contact.getFixtureB())
@@ -323,11 +366,11 @@ export class Physics {
         }
         if (closing < 0.9) return
       }
-      const prior = this.lastContact.get(a.body)?.get(b.body)
+      const prior = this.lastContact.get(a)?.get(b)
       if (prior !== undefined && this.time - prior < 0.24) return
-      const pair = this.lastContact.get(a.body) ?? new WeakMap<Body, number>()
-      pair.set(b.body, this.time)
-      this.lastContact.set(a.body, pair)
+      const pair = this.lastContact.get(a) ?? new WeakMap<Actor, number>()
+      pair.set(b, this.time)
+      this.lastContact.set(a, pair)
       // A facade is often assembled from several coplanar sections. Let the
       // solver handle all its contacts, but count a simultaneous strike once.
       if (a.kind === 'wall' || b.kind === 'wall') {
@@ -354,7 +397,7 @@ export class Physics {
       this.pending.push(event)
     })
   }
-  wall(b: Box) {
+  wall(b: Box, ground?: Body) {
     const a = new Actor(
       this.world,
       'wall',
@@ -363,7 +406,9 @@ export class Physics {
       b.height ?? 60,
       0,
       { x: b.x, z: b.z, yaw: b.yaw ?? 0 },
-      b.floor ?? 0
+      b.floor ?? 0,
+      0,
+      ground
     )
     a.material = b.kind ?? 'concrete'
     a.lift = b.lift ?? 0
@@ -493,7 +538,8 @@ export class Physics {
     end: Point & { y: number },
     floor: number,
     ignore: (a: Actor) => boolean,
-    pad = 0
+    pad = 0,
+    purpose: 'solid' | 'shot' = 'solid'
   ): Trace {
     const dx = end.x - start.x,
       dz = end.z - start.z,
@@ -534,12 +580,50 @@ export class Physics {
           }
         } else {
           const c = Math.cos(a.yaw),
-            s = Math.sin(a.yaw)
-          if (
-            !slab(rx * c - rz * s, dx * c - dz * s, -a.w / 2 - pad, a.w / 2 + pad) ||
-            !slab(rx * s + rz * c, dx * s + dz * c, -a.d / 2 - pad, a.d / 2 + pad)
-          )
+            s = Math.sin(a.yaw),
+            x = rx * c - rz * s,
+            z = rx * s + rz * c,
+            vx = dx * c - dz * s,
+            vz = dx * s + dz * c
+          if (!slab(x, vx, -a.w / 2 - pad, a.w / 2 + pad) || !slab(z, vz, -a.d / 2 - pad, a.d / 2 + pad))
             return true
+          if (purpose === 'shot' && (a.kind === 'car' || a.kind === 'dacia')) {
+            const hull = shotProfile(a.style)
+            if (hull) {
+              const y = start.y - a.lift + a.sink
+              const { taper } = hull
+              const side = hull.side + pad * hull.sideNormal
+              if (
+                !slab(x + taper * y, vx + taper * dy, -Infinity, side) ||
+                !slab(-x + taper * y, -vx + taper * dy, -Infinity, side)
+              )
+                return true
+              // A segment can enter above the bonnet and still strike
+              // the windscreen. Clip each section against the same ray.
+              const from = min,
+                to = max
+              let contact = Infinity
+              for (const section of hull.sections) {
+                min = from
+                max = Math.min(to, contact)
+                if (!slab(z, vz, section.from, section.to)) continue
+                const { slope, intercept, camber } = section
+                const height = y - slope * z,
+                  rise = dy - slope * vz
+                if (!slab(height, rise, -Infinity, intercept + pad * section.normal)) continue
+                if (camber) {
+                  const edge = intercept + section.bevel + pad * section.bevelNormal
+                  if (
+                    !slab(height + camber * x, rise + camber * vx, -Infinity, edge) ||
+                    !slab(height - camber * x, rise - camber * vx, -Infinity, edge)
+                  )
+                    continue
+                }
+                contact = min
+              }
+              min = contact
+            }
+          }
         }
         if (min < hit.t) {
           hit.actor = a

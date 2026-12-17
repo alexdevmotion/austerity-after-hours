@@ -1,15 +1,18 @@
 import type { Simulation } from '../simulation.ts'
+import { destinations, timetable } from '../life/transit.ts'
+import { metroStops } from '../metro-stops.ts'
 import { distance, district, kiosks, race, type Point } from '../world.ts'
 import { garageName, garageOrder } from '../fleet.ts'
 import { still } from './workbench.ts'
 import { fileSteps, windows } from '../paperwork.ts'
 import { jobs, offices, papers, tapes, type Job } from './districts.ts'
 import { bonus, stamp } from './archive.ts'
+import { challenges, clockText, isChallenge, record, venues } from '../night/venues.ts'
 import './book.css'
 
-const pages = ['plan', 'tapes', 'city', 'protocol'] as const
+const pages = ['plan', 'tapes', 'city', 'capital', 'night', 'protocol'] as const
 type Page = (typeof pages)[number]
-const titles = ['Plan', 'Casete', 'City', 'Protocol']
+const titles = ['Plan', 'Casete', 'City', '’89', 'After dark', 'Protocol']
 const rumours = [
   {
     id: 'portocale',
@@ -50,12 +53,12 @@ export const mapView = `
 <div id="map" hidden>
   <aside id="ledger">
     <header><span class="caps"><i></i> București &nbsp; / &nbsp; Arhiva subterană</span><h2>Planul cincinal</h2></header>
-    <div id="tabs">${pages.map((p, i) => '<button data-map="' + p + '"><kbd>' + ['L', 'V', 'O', '0'][i] + '</kbd> ' + titles[i] + '</button>').join('')}</div>
+    <div id="tabs">${pages.map((p, i) => '<button data-map="' + p + '"><kbd>' + ['L', 'V', 'O', 'B', 'N', '0'][i] + '</kbd> ' + titles[i] + '</button>').join('')}</div>
     <div id="pages"></div>
     <div id="task-line"><button data-map="back"><kbd>M</kbd> Back to city</button><span>Click a road or trail · Right-click to clear</span></div>
   </aside>
   <div id="atlas">
-    <canvas width="1440" height="1440" id="cityMap" aria-label="Bucharest roads and riverside trails with numbered activity sites and police positions"></canvas>
+    <canvas width="1440" height="1440" id="cityMap" aria-label="Roads, activities and transit in Bucharest, the mountains and Costinești"></canvas>
     <div id="legend"><span>◆ Story</span><span>01 Street job</span><span>● GPS</span><span>● Miliția</span></div>
   </div>
   <section id="replay" hidden></section>
@@ -65,6 +68,7 @@ export const mapView = `
  * affects play. Re-entering the map restores the page and current selection. */
 export class FieldBook {
   page: Page = 'plan'
+  subway = false
   private previous?: Simulation
   private result?: Simulation['plan']['result']
   private lastTape?: Simulation['plan']['lastTape']
@@ -86,14 +90,58 @@ export class FieldBook {
       KeyL: 'plan',
       KeyV: 'tapes',
       KeyO: 'city',
+      KeyN: 'night',
+      KeyB: 'capital',
       Digit0: 'protocol',
       KeyG: 'file',
       KeyX: 'cancel',
       KeyI: 'cinema',
     }
     const num = Number(code.replace(/^(Digit|Numpad)/, ''))
+    if (this.page === 'capital') {
+      if (code === 'KeyT') {
+        this.choose(g, 'train')
+        return true
+      }
+      if (this.subway && code !== 'Digit0') {
+        const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[code]
+        const n = metroStops.findIndex((s) => s === g.life.trackedMetro)
+        const stop = d
+          ? metroStops[((n < 0 ? 0 : n) + d + metroStops.length) % metroStops.length]
+          : metroStops[num - 1]
+        if (stop) {
+          this.choose(g, 'stop-metro-' + stop.key)
+          return true
+        }
+        if (['KeyE', 'Enter', 'NumpadEnter'].includes(code)) {
+          this.choose(g, 'metro-walk')
+          return true
+        }
+        if (num > 0) return true
+      }
+      if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter') {
+        this.choose(g, 'ride')
+        return true
+      }
+      const d = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -2, ArrowDown: 2 } as Record<string, number>)[code]
+      const i = destinations.findIndex((s) => s === g.life.connection)
+      const stop = d
+        ? destinations[((i < 0 ? 0 : i) + d + destinations.length) % destinations.length]
+        : destinations[num - 1]
+      if (stop) {
+        this.choose(g, 'stop-' + stop.key)
+        return true
+      }
+    }
     const action =
-      tab[code] ?? (this.page === 'plan' ? jobs[num - 1] : this.page === 'tapes' ? tapes[num - 1]?.id : undefined)
+      tab[code] ??
+      (this.page === 'plan'
+        ? jobs[num - 1]
+        : this.page === 'tapes'
+          ? tapes[num - 1]?.id
+          : this.page === 'night' && challenges[num - 1]
+            ? 'night-' + challenges[num - 1]
+            : undefined)
     if (action) this.choose(g, action)
     return !!action
   }
@@ -105,10 +153,25 @@ export class FieldBook {
     this.replay = false
     this.message = ''
     if (pages.some((x) => x === action)) {
+      if (action === 'capital') this.subway = false
       if (action === 'protocol' && !a.complete) this.message = 'Recover all five annexes for the Ministry fleet.'
       else this.page = action as Page
+    } else if (action === 'train') {
+      this.subway = !this.subway
+    } else if (action === 'metro-walk') {
+      const closest = timetable(g, true).picked
+      if (!blocked && closest) g.life.pin('metro-' + closest.key)
+    } else if (action.startsWith('stop-')) {
+      this.page = 'capital'
+      this.subway = action.startsWith('stop-metro-')
+      if (!blocked) g.life.pin(action.slice(5))
+    } else if (action === 'ride') {
+      const stop = g.life.connection ?? destinations[0]
+      if (this.page === 'capital' && !g.life.travel(stop.key)) this.message = g.life.cannotTravel
     } else if (action === 'cancel') {
-      if (p.ride) {
+      if (g.life.sunday.phase) g.life.sunday.stop()
+      else if (g.night.active) g.night.cancel()
+      else if (p.ride) {
         p.cancel('Run cancelled')
         g.plan.track(null)
       } else if (g.raceIndex >= 0) g.cancelRace()
@@ -126,7 +189,14 @@ export class FieldBook {
         g.trackFile = !prev
       }
     } else if (action === 'circuit') this.destination(g, race[0])
-    else if (action.startsWith('rumour-')) {
+    else if (action.startsWith('night-')) {
+      this.page = 'night'
+      const id = action.slice(6)
+      if (isChallenge(id) && !blocked) {
+        if (g.night.tracked === id) p.track(null)
+        else g.night.pin(id)
+      }
+    } else if (action.startsWith('rumour-')) {
       const r = rumours.find((x) => 'rumour-' + x.id === action)
       if (r && !blocked) {
         if (g.pin === r.at) p.track(null)
@@ -170,7 +240,17 @@ export class FieldBook {
       this.replay = false
       this.current = 0
       this.message = ''
-      this.page = g.trackFile ? 'city' : p.tracking && typeof p.tracking !== 'string' ? 'tapes' : 'plan'
+      this.subway = !!g.life.trackedMetro
+      this.page =
+        this.subway || g.life.connection || g.life.currentLot || (g.life.quick && !g.night.tracked && !p.tracking)
+          ? 'capital'
+          : g.night.active || g.night.tracked || g.night.near
+            ? 'night'
+            : g.trackFile
+              ? 'city'
+              : p.tracking && typeof p.tracking !== 'string'
+                ? 'tapes'
+                : 'plan'
     }
     if (this.lastTape !== p.lastTape) {
       this.lastTape = p.lastTape
@@ -188,8 +268,17 @@ export class FieldBook {
         this.replay = false
       }
     }
-    const hot = g.raceIndex >= 0 || !!p.ride
+    const hot = g.raceIndex >= 0 || !!p.ride || !!g.night.active || !!g.life.sunday.phase
     const page = this.page
+    const legend = set('legend')
+    if (legend.dataset.page !== page) {
+      legend.dataset.page = page
+      legend.innerHTML =
+        page === 'capital'
+          ? '<span>★ Activity</span><span class="metro">M Metrou</span><span>● I.T.B.</span><span>● Miliția</span>'
+          : '<span>◆ Story</span><span>01 Street job</span><span>● GPS</span><span>● Miliția</span>'
+    }
+    set('ledger').querySelector('h2')!.textContent = page === 'capital' ? 'București ’89' : 'Planul cincinal'
     for (const b of set('tabs').querySelectorAll('button')) {
       b.setAttribute('aria-pressed', String(b.dataset.map === page))
       b.hidden = b.dataset.map === 'protocol' && !a.complete
@@ -302,6 +391,30 @@ export class FieldBook {
           ? 'Radio 89,9 &nbsp; / &nbsp; U on foot · R while driving.'
           : 'Find eight VHS tapes to tune in to Radio 89,9. Look for an open wooden crate.') +
         '</p>'
+    } else if (page === 'capital') {
+      const schedule = timetable(g, this.subway)
+      rows = schedule.rows
+      info = schedule.info
+    } else if (page === 'night') {
+      rows = count('After dark', challenges.filter((id) => record(id)).length, challenges.length)
+      const selected = g.night.active ?? g.night.tracked
+      for (const [i, id] of challenges.entries()) {
+        const site = venues[id],
+          best = record(id)
+        rows += `<button data-map="night-${id}" class="entry" aria-pressed="${selected === id}" ${hot ? 'disabled' : ''}>
+          <span class="tag">0${i + 1}</span><span class="entry-title">${site.title}
+          <small>${site.site} &nbsp; / &nbsp; ${site.sport}</small></span>
+          <span class="entry-end">${best ? '★ ' + clockText(best) : metres(g.player, site.goal)}</span></button>`
+      }
+      info = selected
+        ? '<b>' +
+          venues[selected].site +
+          ' &nbsp; · &nbsp; ' +
+          (g.night.active ? 'In progress' : 'GPS on &nbsp; / &nbsp; ' + metres(g.player, venues[selected].goal)) +
+          '</b><p>' +
+          venues[selected].sub +
+          '</p>'
+        : '<b>Drumul de centură</b><p>Choose an event to set GPS. Bring a car to the airport. Start the others on foot.</p>'
     } else if (page === 'city') {
       rows =
         '<button data-map="story" class="list-line"><b>◆ &nbsp; ' +
@@ -374,7 +487,7 @@ export class FieldBook {
     player.hidden = !watching
     set('task-line').lastElementChild!.textContent = watching
       ? 'Pick another tape or eject to see the map.'
-      : 'Click a road or trail · Right-click to clear'
+      : 'Wheel to zoom · Drag to pan · Right-click to clear'
     if (watching) {
       player.innerHTML =
         '<header><b>VHS</b> &nbsp; Arhiva subterană &nbsp; / &nbsp; 0' +
@@ -406,7 +519,13 @@ export class FieldBook {
       (info ? '<section id="book-detail">' + info + '</section>' : '') +
       (hot
         ? '<button data-map="cancel" class="cancel"><kbd>X</kbd> Abandon ' +
-          (p.ride ? papers[p.ride.id].name : 'circuit') +
+          (g.life.sunday.phase
+            ? 'PECO · ' + g.life.sunday.trip.title
+            : g.night.active
+              ? venues[g.night.active].title
+              : p.ride
+                ? papers[p.ride.id].name
+                : 'circuit') +
           '</button>'
         : page !== 'protocol' && (this.message || locked)
           ? '<div id="book-hint">' + (this.message || locked) + '</div>'

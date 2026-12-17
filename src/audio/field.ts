@@ -1,7 +1,52 @@
 import url from './field.mp3?url'
-import clips from './field.json'
+import field from './field.json'
+import planUrl from './plan.mp3?url'
+import plan from './plan.json'
+import metroUrl from './metro.mp3?url'
+import metro from './metro.json'
+import pecoUrl from './peco.mp3?url'
+import peco from './peco.json'
+import familyUrl from './family.mp3?url'
+import family from './family.json'
+import shoppersUrl from './shoppers.mp3?url'
+import shoppers from './shoppers.json'
+import ninaUrl from './nina.mp3?url'
+import nina from './nina.json'
 
+import tricolorUrl from './tricolor.mp3?url'
+import tricolor from './tricolor.json'
+import shortwaveUrl from './shortwave.mp3?url'
+import shortwave from './shortwave.json'
+import summerUrl from './summer.mp3?url'
+import summer from './summer.json'
+import mountainUrl from './mountain/pass.mp3?url'
+import mountain from './mountain/pass.json'
+
+const clips = {
+  ...field,
+  ...plan,
+  ...metro,
+  ...peco,
+  ...family,
+  ...shoppers,
+  ...nina,
+  ...tricolor,
+  ...shortwave,
+  ...summer,
+  ...mountain,
+}
 export type Clip = keyof typeof clips
+type Bank = { buffer: AudioBuffer; delay: number }
+type Location =
+  | 'metro'
+  | 'peco'
+  | 'family'
+  | 'shoppers'
+  | 'nina'
+  | 'tricolor'
+  | 'shortwave'
+  | 'summer'
+  | 'mountain'
 export const clamp = (x: number) => Math.max(0, Math.min(1, x))
 export const variation = (range = 0.08) => 1 + (Math.random() * 2 - 1) * range
 export const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
@@ -15,12 +60,17 @@ type Voice = {
 
 /** All sounds, including tails and future cues, pass through one mute point. */
 export class Field {
-  private bank?: AudioBuffer
-  private delay = 0
+  private bank?: Bank
+  private radio?: Bank | null
+  private visits: Partial<Record<Location, Bank>> = {}
+  private requests: Partial<Record<Location, Promise<void>>> = {}
   private readonly noise: AudioBuffer
   readonly loaded: Promise<void>
+  readonly radioLoaded: Promise<void>
   readonly master: GainNode
   readonly game: GainNode
+  readonly surface: GainNode
+  readonly background: GainNode
   readonly street: GainNode
   readonly space: GainNode
   readonly outside: BiquadFilterNode
@@ -40,10 +90,16 @@ export class Field {
     // Archive replay can run by itself while the map pauses the city.
     // Both routes still share the same master mute and limiter.
     this.game = this.bus(this.master, 1)
-    this.street = this.bus(this.game, 1)
+    // The person in front of the player can quiet the room independently
+    // of any fades already scheduled for a radio bulletin.
+    // Close the whole surface mix on the stairs, including sirens, delayed
+    // weather and the reverb tail. The underground has its own acoustics.
+    this.surface = this.bus(this.game, 1)
+    this.background = this.bus(this.surface, 1)
+    this.street = this.bus(this.background, 1)
     this.space = this.bus(this.street, 1)
     this.music = this.bus(this.space, 1)
-    this.voice = this.bus(this.game, 1)
+    this.voice = this.bus(this.surface, 1)
     this.outside = ctx.createBiquadFilter()
     this.outside.frequency.value = 16000
     this.outside.Q.value = -3
@@ -70,15 +126,28 @@ export class Field {
     this.space.connect(room)
     room.connect(this.bus(this.street, 0.38))
 
-    this.loaded = this.load().catch((err) => console.warn('Using synthesized audio only', err))
+    this.loaded = this.load(url, 32000)
+      .then((bank) => {
+        this.bank = bank
+      })
+      .catch((err) => console.warn('Street recordings unavailable', err))
+    void this.prepare('tricolor', tricolorUrl)
+    this.radioLoaded = this.load(planUrl, 24000)
+      .then((radio) => {
+        this.radio = radio
+      })
+      .catch((err) => {
+        this.radio = null
+        console.warn('Radio Plan unavailable', err)
+      })
   }
 
-  private async load() {
-    const response = await fetch(url)
+  private async load(path: string, rate: number): Promise<Bank> {
+    const response = await fetch(path)
     if (!response.ok) throw Error('Could not load sound recordings')
-    // Keep the 32 kHz bank at its native rate instead of allocating an
+    // Keep each bank at its native rate instead of allocating an
     // upsampled copy of every clip when a device runs at 48 or 96 kHz.
-    const decoder = typeof OfflineAudioContext === 'undefined' ? this.ctx : new OfflineAudioContext(1, 1, 32000)
+    const decoder = typeof OfflineAudioContext === 'undefined' ? this.ctx : new OfflineAudioContext(1, 1, rate)
     const decoded = await decoder.decodeAudioData(await response.arrayBuffer())
     // WebKit and Chromium can disagree about encoder lead-in. Align the cut list to
     // a reference impulse in the unplayed first 100 ms before starting seamless loops.
@@ -86,12 +155,113 @@ export class Field {
     let peak = 0
     for (let i = 1; i < decoded.sampleRate * 0.12; i++)
       if (Math.abs(samples[i]) > Math.abs(samples[peak])) peak = i
-    this.delay = peak / decoded.sampleRate - 0.05
-    this.bank = decoded
+    return { buffer: decoded, delay: peak / decoded.sampleRate - 0.05 }
   }
 
   get ready() {
     return !!this.bank
+  }
+
+  get radioReady() {
+    return !!this.radio
+  }
+
+  get radioPending() {
+    return this.radio === undefined
+  }
+
+  /** Fetch the smaller location banks only on the first visit. A failed
+   * request may be retried on a later visit without delaying play. */
+  private prepare(place: Location, path: string) {
+    return (this.requests[place] ??= this.load(path, 24000)
+      .then((bank) => {
+        this.visits[place] = bank
+      })
+      .catch((err) => {
+        this.requests[place] = undefined
+        console.warn(place + ' recordings unavailable', err)
+      }))
+  }
+
+  prepareMetro() {
+    return this.prepare('metro', metroUrl)
+  }
+
+  get metroReady() {
+    return !!this.visits.metro
+  }
+
+  preparePeco() {
+    return this.prepare('peco', pecoUrl)
+  }
+
+  get pecoReady() {
+    return !!this.visits.peco
+  }
+
+  prepareFamily() {
+    return this.prepare('family', familyUrl)
+  }
+
+  get familyReady() {
+    return !!this.visits.family
+  }
+
+  prepareShoppers() {
+    return this.prepare('shoppers', shoppersUrl)
+  }
+
+  get shoppersReady() {
+    return !!this.visits.shoppers
+  }
+
+  prepareNina() {
+    return this.prepare('nina', ninaUrl)
+  }
+
+  get ninaReady() {
+    return !!this.visits.nina
+  }
+
+  get tricolorReady() {
+    return !!this.visits.tricolor
+  }
+
+  prepareWireless() {
+    return Promise.all([this.prepare('tricolor', tricolorUrl), this.prepare('shortwave', shortwaveUrl)])
+  }
+
+  get shortwaveReady() {
+    return !!this.visits.shortwave
+  }
+
+  prepareSummer() {
+    return this.prepare('summer', summerUrl)
+  }
+
+  get summerReady() {
+    return !!this.visits.summer
+  }
+
+  prepareMountain() {
+    return this.prepare('mountain', mountainUrl)
+  }
+
+  get mountainReady() {
+    return !!this.visits.mountain
+  }
+
+  private recording(clip: Clip) {
+    if (clip in mountain) return this.visits.mountain
+    if (clip in summer) return this.visits.summer
+    if (clip in nina) return this.visits.nina
+    if (clip in tricolor) return this.visits.tricolor
+    if (clip in shortwave) return this.visits.shortwave
+    if (clip in shoppers) return this.visits.shoppers
+    if (clip in family) return this.visits.family
+    if (clip in metro) return this.visits.metro
+    if (clip in peco) return this.visits.peco
+    return clip in plan ? this.radio : this.bank
   }
 
   bus(to: AudioNode, level: number) {
@@ -117,14 +287,16 @@ export class Field {
     return (level, rate = 1, position = 0, fade = 0.075, recording) => {
       if (silent && level <= 0.0001) return
       const clip = recording ?? initial
-      const buffer = typeof clip === 'string' ? this.bank : clip
+      const bank = typeof clip === 'string' ? this.recording(clip) : undefined
+      const buffer = typeof clip === 'string' ? bank?.buffer : clip
       if (!buffer) return
       silent = level <= 0.0001
       const now = this.ctx.currentTime
-      if (!active || active.clip !== clip) {
+      if (!active || active.clip !== clip || (silent && bank && bank !== this.bank)) {
         if (active) {
-          active.gain.setTargetAtTime(0, now, 0.024)
-          active.source.stop(now + 0.18)
+          const release = silent ? fade : 0.024
+          active.gain.setTargetAtTime(0, now, release)
+          active.source.stop(now + 7 * release)
           active = undefined
         }
         if (silent) return
@@ -134,7 +306,7 @@ export class Field {
         const [start, length] = typeof clip === 'string' ? clips[clip] : [0, buffer.duration]
         source.buffer = buffer
         source.loop = true
-        source.loopStart = start + (typeof clip === 'string' ? this.delay : 0)
+        source.loopStart = start + (bank?.delay ?? 0)
         source.loopEnd = source.loopStart + length
         source.playbackRate.value = rate
         pan.pan.value = position
@@ -158,22 +330,27 @@ export class Field {
     rate = 1,
     to: AudioNode = this.space,
     duration = Infinity,
-    sources?: AudioBufferSourceNode[]
+    sources?: AudioBufferSourceNode[],
+    offset = 0
   ) {
-    if (!this.bank || level < 0.0001) return 0
-    // New speech is packed at double speed. Only one-shots carry this factor.
+    const bank = this.recording(clip)
+    if (!bank || level < 0.0001) return 0
+    // Offsets always use the audible timeline. A voice packed at double
+    // speed advances just half a stored second per second of speech.
     const [start, length, pitch = 1] = clips[clip]
+    offset *= pitch
     rate *= pitch
-    const seconds = Math.min(duration, length / rate)
+    const seconds = Math.min(duration, (length - offset) / rate)
+    if (seconds <= 0) return 0
     const src = this.ctx.createBufferSource()
-    src.buffer = this.bank
+    src.buffer = bank.buffer
     src.playbackRate.value = rate
     const gain = this.bus(this.pan(to, pan), level)
     src.connect(gain)
     const end = at + seconds
     gain.gain.setValueAtTime(level, end - Math.min(seconds * 0.36, 0.2))
     gain.gain.linearRampToValueAtTime(0, end)
-    src.start(at, start + this.delay, length)
+    src.start(at, start + bank.delay + offset, length - offset)
     src.stop(end)
     sources?.push(src)
     return seconds
