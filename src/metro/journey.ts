@@ -360,7 +360,7 @@ export class Metro {
       if (t.advance(dt) && this.aboard === t) {
         this.station += t.direction
         this.g.pocket.reachMetro(this.station)
-        if (this.g.life.quick) this.g.save(this.g.state)
+        this.g.save(this.g.state)
         this.hintAt = this.time + 2.7
       }
     }

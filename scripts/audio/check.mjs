@@ -12,7 +12,9 @@ import './wings.test.mjs'
 import './summer.test.mjs'
 import './water.test.mjs'
 import { Announcer, ident } from '../../src/audio/broadcast.ts'
+import { Score } from '../../src/audio/score.ts'
 import { Dispatch } from '../../src/audio/dispatch.ts'
+import { EquipmentSounds } from '../../src/audio/equipment.ts'
 import { EngineMix } from '../../src/audio/engine-mix.ts'
 import { engineHz, engineReading, fleet } from '../../src/audio/engines.ts'
 import { Receiver, activitySound, dubbed, typewriter } from '../../src/audio/tape.ts'
@@ -197,18 +199,24 @@ test('the compressor builds under load and releases once per lift or upshift', (
   assert.equal(levels.at(-1), 0)
 })
 
-test('typebar returns within 80 ms and the bell rings only on a carriage return', () => {
-  const ends = []
+test('the typebar releases within 80 ms and the lever only sounds on a carriage return', () => {
+  const events = []
   const recorder = {
-    note: (_, t, hz, duration) => ends.push(t + duration),
-    burst: (t, hz, duration) => ends.push(t + duration),
-    shot: (_, t, level, pan, pitch, bus, duration) => ends.push(t + duration),
+    shot: (clip, t, level, pan, pitch, bus, duration) => events.push({ clip, end: t + duration }),
   }
   typewriter(recorder, 0, false)
-  assert.ok(Math.max(...ends) <= 0.08 && ends.length >= 2)
-  ends.length = 0
+  assert.deepEqual(
+    events.map((e) => e.clip),
+    ['fxKey']
+  )
+  assert.ok(events[0].end <= 0.08 && duration('fxKey') > events[0].end)
+  events.length = 0
   typewriter(recorder, 0, true)
-  assert.ok(Math.max(...ends) > 0.75 && Math.max(...ends) < 1)
+  assert.deepEqual(
+    events.map((e) => e.clip),
+    ['fxKey', 'fxLever']
+  )
+  assert.ok(events[1].end > 0.75 && events[1].end < 1 && duration('fxLever') > 0.9)
 })
 
 test('a late reaction never displaces a priority address', () => {
@@ -223,33 +231,130 @@ test('a late reaction never displaces a priority address', () => {
   assert.equal(pa.select(64, city, true, 26, 1), undefined)
 })
 
-test('broadcast bumper resolves within the 1.5 second picture cut without samples', () => {
-  const ends = []
-  ident(
-    {
-      note: (_, start, hz, duration) => ends.push(start + duration),
-      burst: (start, hz, duration) => ends.push(start + duration),
+test('the news recording plays through the voice channel and resolves within the 1.5 s picture cut', () => {
+  const voice = {}
+  const events = []
+  ident({ voice, shot: (key, at, level, pan, pitch, output) => events.push({ key, at, pitch, output }) }, 5)
+  assert.deepEqual(events, [{ key: 'news', at: 5, pitch: 1, output: voice }])
+  const length = json('score').news[1]
+  assert.ok(length > 1.4 && length <= 1.5)
+})
+
+test('the score joins a single running station, makes space locally and follows heat without overriding off', () => {
+  const cuts = json('score')
+  const calls = []
+  const f = {
+    music: {},
+    scoreReady: false,
+    loop(key, bus, sync) {
+      assert.equal(key, 'streets')
+      assert.equal(bus, this.music)
+      assert.equal(sync, true)
+      return (level, pitch, pan, fade, name) => {
+        if (level) assert.ok(cuts[name]?.[1] > 20, name)
+        assert.ok(fade > 0.08 && pitch === 1 && pan === 0)
+        calls.push({ level, name })
+      }
     },
-    0
-  )
-  assert.ok(Math.max(...ends) > 1.4 && Math.max(...ends) <= 1.5)
+  }
+  const score = new Score(f)
+  score.update('city', 0)
+  assert.equal(calls.length, 0)
+  f.scoreReady = true
+  score.update('city', 0)
+  score.update('city', 0)
+  assert.equal(calls.length, 1)
+  assert.ok(calls[0].level > 0 && calls[0].name === 'streets')
+  score.update('city', 1, 0.1)
+  assert.ok(calls.at(-1).level < calls[0].level)
+  score.update('city', 2, 0.4)
+  assert.equal(calls.at(-1).level, 0)
+  for (const [mix, heat, name] of [
+    ['city', 3, 'pursuit'],
+    ['avenue', 3, 'bulevard'],
+    ['avenue', 4, 'pursuit'],
+    ['nocturne', 1, 'nocturne'],
+    ['pirate', 5, 'pirate'],
+    ['hora', 5, 'hora'],
+  ]) {
+    score.update(mix, heat)
+    assert.equal(calls.at(-1).name, name)
+    assert.ok(calls.at(-1).level > 0)
+  }
+  score.update('silent', 5)
+  assert.equal(calls.at(-1).level, 0)
+})
+
+test('every recording has one unambiguous bank and a guarded, nonempty cut', () => {
+  const seen = new Set()
+  for (const name of [
+    'field',
+    'plan',
+    'recorder',
+    'score',
+    'story',
+    'metro',
+    'peco',
+    'family',
+    'shoppers',
+    'tricolor',
+    'nina',
+    'summer',
+    'shortwave',
+    'mountain/pass',
+  ]) {
+    let end = 0
+    for (const [clip, [at, length, pitch = 1]] of Object.entries(json(name))) {
+      assert.ok(!seen.has(clip), clip)
+      seen.add(clip)
+      assert.ok(at > end && length > 0 && pitch > 0, name + '/' + clip)
+      end = at + length
+    }
+  }
+})
+
+test('equipment plays only its own cut of the shared recording, with a unique source for each strike', () => {
+  const buffer = {}
+  const hits = []
+  const f = {
+    ready: true,
+    ctx: {
+      createBufferSource: () => ({
+        connect() {},
+        playbackRate: {},
+        start(...args) {
+          hits.push(args)
+        },
+      }),
+      createStereoPanner: () => ({ connect() {}, pan: {} }),
+    },
+    bus: () => ({ gain: {} }),
+    effect(clip) {
+      assert.equal(clip, 'gear_ironHit')
+      const [offset, duration] = clips[clip]
+      return { buffer, offset, duration }
+    },
+  }
+  const gear = new EquipmentSounds(f, () => assert.fail('recording available'), { ironHit: 0.6 })
+  const a = gear.play('ironHit', 3, 1, 0, 0).source
+  const b = gear.play('ironHit', 4, 1, 0, 0).source
+  assert.notEqual(a, b)
+  assert.equal(a.buffer, buffer)
+  assert.equal(b.buffer, buffer)
+  assert.deepEqual(hits, [
+    [3, ...clips.gear_ironHit],
+    [4, ...clips.gear_ironHit],
+  ])
 })
 
 test('only active patrols can sound, nearest on each side, quieter during search and silent after escape', () => {
   const channels = []
   const dispatch = new Dispatch({
-    ctx: {
-      createBuffer(_, length) {
-        const samples = new Float32Array(length)
-        return { getChannelData: () => samples }
-      },
-    },
-    loop(buffer) {
+    ready: true,
+    loop(clip) {
       const calls = []
-      const pcm = buffer.getChannelData(0)
-      assert.equal(pcm[0], 0)
-      assert.equal(Math.abs(pcm.at(-1)), 0)
-      assert.ok(pcm.some((v) => v > 0.4) && pcm.every((v) => Math.abs(v) <= 1))
+      assert.equal(clip, channels.length % 2 ? 'sirenVan' : 'sirenCar')
+      assert.ok(duration(clip) > 1)
       channels.push(calls)
       return (gain, rate, pan) => calls.push({ gain, rate, pan })
     },

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict'
 import { Dacia1310 } from '../src/fleet.ts'
 import { coast, resortTrack } from '../src/litoral.ts'
 import { orbitalRoad } from '../src/outer.ts'
-import { capitalProgress, capitalRoad, landmarks } from '../src/outer-capital.ts'
+import { capitalLoop, capitalProgress, capitalRoad, landmarks } from '../src/outer-capital.ts'
 import { Physics } from '../src/physics.ts'
 import { causeway, joinBlock } from '../src/streets/capital.ts'
+import { OrbitalTraffic } from '../src/streets/orbital.ts'
 import { Traffic } from '../src/streets/traffic.ts'
 import { offCamera } from '../src/streets/visibility.ts'
 import { distance } from '../src/world.ts'
@@ -78,6 +79,41 @@ test('At the holiday check-in, turning cars and walkers share crossings without 
   assert.ok(crossing.size >= 2)
   assert.ok(maxWait < 18, 'one driver waited ' + maxWait.toFixed(1) + ' s')
   assert.ok(driving > samples * 0.6)
+})
+
+test('A walker clears the nose of a stopped Dacia on the turn into the coastal crossing', () => {
+  const space = new Physics()
+  const street = new OrbitalTraffic(space)
+  const car = space.actor('car', { x: 981.6854, z: 683.07, yaw: -3.0977 }, 0, 8)
+  const actor = space.actor('walker', { x: 983.19, z: 684.645, yaw: 0.4 })
+  const walker = { actor, phase: 0, avoid: 0 }
+  street.routes.set(actor, { loop: capitalLoop(actor), direction: 1, lane: 8.305, offset: 0, crossing: true })
+  for (let frame = 0; frame < 6 * 60; frame++) {
+    street.begin(car)
+    street.walk(walker, car, 22, dt, frame * dt)
+    assert.equal(space.step(dt).length, 0)
+  }
+  assert.ok(distance(actor, car) > 6, 'pedestrian still pacing at the bumper')
+})
+
+test('A driver leaving the beach junction brakes through the full diagonal sprint from Ring to the lake', () => {
+  const space = new Physics()
+  const street = new OrbitalTraffic(space)
+  const a = space.actor('car', { x: 986.86, z: 822.51, yaw: 0.01 }, 0, 23)
+  const hero = space.actor('hero', { x: 992.54, z: 804.89, yaw: 2.2 })
+  const car = { actor: a, cruise: 12.85, steer: 0, delay: 0, blocked: 0, braking: false }
+  street.routes.set(a, { loop: capitalLoop(a), direction: 1, lane: 2.5, offset: 0 })
+  a.body.setLinearVelocity({ x: -0.1, y: -10.04 })
+  let closest = Infinity
+  for (let frame = 0; frame < 120; frame++) {
+    hero.body.setLinearVelocity({ x: -5.91, y: 4.48 })
+    street.begin(hero)
+    street.drive(car, hero, 0, dt)
+    assert.equal(space.step(dt).length, 0)
+    closest = Math.min(closest, distance(a, hero))
+  }
+  assert.ok(closest > a.d * 0.5 + 1.5 && hero.x < 981)
+  assert.ok(a.speed > 5, 'traffic resumes once the runner is clear')
 })
 
 test('Both coast bridges carry two-way traffic with walkers outside the lanes', () => {

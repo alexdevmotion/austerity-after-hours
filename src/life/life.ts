@@ -1,14 +1,19 @@
+import { basins, fountainStops, halfChannel, riverZ } from '../city/riverPath.ts'
 import { viewpoint, views } from '../photo/viewpoints.ts'
 import { inPass } from '../carpati.ts'
 import { mountainInterior } from '../carpati/places.ts'
 import { Mountain } from '../carpati/mountain.ts'
 import { Aquatics } from '../litoral/aquatics.ts'
+import { Beach } from '../litoral/beach.ts'
 import { Holiday, beachStops } from '../litoral/holiday.ts'
 import { atSea } from '../litoral.ts'
-import { angle, clamp, distance, start, type Pose, type Point } from '../world.ts'
+import { navigation } from '../trails.ts'
+import { angle, clamp, distance, sites, start, type Pose, type Point } from '../world.ts'
 import { circus } from '../outer.ts'
 import { landmarks, lots } from '../outer-capital.ts'
 import type { Simulation } from '../simulation.ts'
+import type { Actor } from '../physics.ts'
+import { Risers } from './risers.ts'
 import { counter, type Form, type Page } from './counters.ts'
 import {
   goods,
@@ -93,7 +98,7 @@ export const homeStop = {
 }
 const stationList = Object.values(stations)
 const angleTo = (a: Pose, b: Pose) => Math.atan2(a.x - b.x, a.z - b.z)
-type Event = { verb: string; act: () => void; postcard?: boolean }
+type Event = { verb: string; act: () => void; postcard?: boolean; focus?: Actor }
 type Transition = {
   name: string
   place: Pose
@@ -117,6 +122,7 @@ export class Life {
   readonly mountain = new Mountain(this)
   readonly aquatics = new Aquatics(this)
   readonly holiday = new Holiday(this)
+  readonly beach = new Beach(this)
   readonly bottles = new Bottles(this)
   readonly home = new Home(this)
   readonly family = new Homecoming(this)
@@ -126,6 +132,7 @@ export class Life {
   panel?: Page
   form?: Form
   private formRevision = -1
+  readonly risers = new Risers()
   panelTime = 0
   readonly residents = new Residents()
   approaching?: { line: Line | 'concert' | 'circus'; until: number }
@@ -239,17 +246,45 @@ export class Life {
   }
   walkRoute(goal: Point | null) {
     const g = this.g
+    if (!goal || g.state.upstairs || g.state.driving || g.night.active || g.plan.ride || this.busy) return
     if (
-      !goal ||
-      g.state.upstairs ||
-      g.state.driving ||
-      g.night.active ||
-      g.plan.ride ||
-      this.busy ||
-      !((goal === g.waypoint && (this.errand || g.night.tracked)) || this.bagPin || goal === g.state.car)
+      (goal === g.waypoint && (this.errand || g.night.tracked || fountainStops.includes(goal))) ||
+      this.bagPin ||
+      goal === g.state.car
     )
-      return
-    return this.directions.route(g.space, g.player, goal, g.time)
+      return this.directions.route(g.space, g.player, goal, g.time)
+    if (goal !== g.target) return
+    // Walk to the exposed face of solid mission props. A route to their
+    // centre would fail the clearance check and fall back to a straight line.
+    const face =
+      goal === sites.gate || goal === sites.meter || goal === sites.tower ? { x: goal.x - 1.65, z: goal.z } : goal
+    if (distance(g.player, goal) < 72) {
+      if (g.onTask) return [g.player, goal]
+      const path = this.directions.route(g.space, g.player, face, g.time)
+      return face === goal || !path ? path : [...path, goal]
+    }
+    // A long route begins on a street. Walk out through the actual door
+    // before following the street network to the next district.
+    const p = g.player
+    // A diamond over a far-away building is misleading on foot. Keep it
+    // on the next turn, skipping the projection directly under our feet.
+    const path = navigation(p, goal, g.viewYaw)
+    let i = 1
+    // Across the ring road seam the route can start at the last inner
+    // intersection, several metres behind the player. Skip that backtrack.
+    while (i < path.length - 1) {
+      const gap = distance(p, path[i])
+      if (gap > 5.2 && (gap > 12 || distance(p, path[i + 1]) >= gap)) break
+      i++
+    }
+    if (i > 1) path.splice(1, i - 1)
+    if (path.length > 2 && distance(p, path[1]) > 6.5) {
+      // The projection onto a road slips a little with each step in a
+      // courtyard. Keep the route to that street stable between replans.
+      const first = this.directions.route(g.space, p, path[1], g.time, 3.5)
+      if (first && first.length > 2) path.splice(1, 0, ...first.slice(1, -1))
+    }
+    return path
   }
   get tracked() {
     return this.g.waypoint === homeStop ? homeStop : stops.find((s) => s === this.g.waypoint)
@@ -260,6 +295,10 @@ export class Life {
     const pinned = this.tracked
     if (pinned) return pinned
     const target = this.g.waypoint
+    if (!target && !this.g.pin) {
+      if (this.g.state.stage === 'petition') return stopByKey('line')
+      if (this.g.state.stage === 'tower' && this.currentLot === 'line') return homeStop
+    }
     if (!target || (!this.errand && !this.g.night.tracked)) return
     if (inPass(target)) return stopByKey('pass')
     if (atSea(target)) return stopByKey('sea')
@@ -486,7 +525,7 @@ export class Life {
     if (atSea(g.player) && (!g.waypoint || id === 'sea')) {
       const b = g.pocket.book
       return {
-        label: 'Litoral   /   August 1989',
+        label: this.quick ? 'Litoral   /   August 1989' : 'Litoral   /   Marea Neagră',
         title: 'Costinești',
         hint:
           b.hotelKey === 1
@@ -506,7 +545,7 @@ export class Life {
           : !g.pocket.book.fruit
             ? 'Fresh oranges by the striped awning.'
             : 'Work a shift for a new delivery.'
-      return { label: 'București ’89   /   ' + r.label, title: r.title, hint }
+      return { label: (this.quick ? 'București ’89' : 'București') + '   /   ' + r.label, title: r.title, hint }
     }
     if (this.quick && !g.state.stars && !g.night.near)
       return {
@@ -529,7 +568,9 @@ export class Life {
     this.home.reset()
     this.family.reset()
     this.residents.clear()
+    this.beach.clear()
     this.panelTime = 0
+    this.risers.reset()
     this.quick = this.shift = this.result = this.moving = this.panel = this.form = undefined
     this.bottles.last = undefined
     this.energy = this.contactUntil = 0
@@ -610,6 +651,7 @@ export class Life {
       cut: false,
       onward,
     }
+    g.save(g.state)
     g.cue('door')
     return true
   }
@@ -636,7 +678,22 @@ export class Life {
     g.cue('ticket')
     g.lineEnd = g.toastEnd = 0
     this.platform(index)
-    if (g.life.quick) g.save(g.state)
+    g.save(g.state)
+  }
+  resumeMetro(index?: number) {
+    const g = this.g
+    if (
+      index === undefined ||
+      !Number.isInteger(index) ||
+      !metroStops[index] ||
+      !(g.pocket.book.metro & (1 << index)) ||
+      !g.hero.hp ||
+      this.cannotTravel
+    )
+      return false
+    g.lineEnd = g.toastEnd = 0
+    this.platform(index, true)
+    return true
   }
   /** A ticket already covers the whole underground journey, including a
    * session restart at the last platform reached. */
@@ -663,6 +720,23 @@ export class Life {
       this.g.waypoint = this.lineEnd
     } else this.g.waypoint = stations[id]
   }
+  warmUp(home: boolean) {
+    const g = this.g
+    const boost = g.state.supply === 'block' ? 120 : 60
+    this.close()
+    if (!home && g.waypoint && fountainStops.includes(g.waypoint) && distance(g.player, g.waypoint) < 8)
+      g.waypoint = null
+    this.drink = g.time
+    this.energy = Math.max(this.energy, g.time + boost)
+    this.contactUntil = g.time + 0.895
+    g.cue('well')
+    g.notice('Apă caldă   /   ' + boost + ' s sprint boost')
+    g.line(
+      home
+        ? 'Mama|Lasă și ușa deschisă, mamă, să se încălzească și pe hol.'
+        : 'Ilie|Au dat drumul și la fântâni. Mâine vin cu covorul.'
+    )
+  }
   get near(): Event | undefined {
     if (this.aquatics.active) return
     const g = this.g,
@@ -688,7 +762,15 @@ export class Life {
         verb: 'M2 · ' + metroStops[entry].name + ' · 1 leu' + (this.holding ? ' · Leave queue' : ''),
         act: () => this.enterMetro(entry),
       }
-    if (Math.max(Math.abs(h.x), Math.abs(h.z)) < 525) return
+    if (Math.max(Math.abs(h.x), Math.abs(h.z)) < 525) {
+      if (
+        g.state.supply === 'city' &&
+        g.time - this.drink > 3.12 &&
+        basins.some((x) => Math.abs(h.x - x) <= 6 && Math.abs(h.z - riverZ(x)) <= halfChannel + 3)
+      )
+        return { verb: 'Warm up by the fountain', act: () => this.warmUp(false) }
+      return
+    }
     const waiting = this.queue
     const bag = this.holding
     if (bag?.returning) return { verb: 'Stop walking', act: () => bag.stopWalking() }
@@ -782,6 +864,8 @@ export class Life {
         },
       }
     }
+    const sand = this.beach.near()
+    if (sand) return sand
     const i = sights.findIndex((id) => distance(h, landmarks[id]) < (id === 'village' ? 7 : 14))
     if (i >= 0)
       return { verb: 'Postcard · ' + landmarks[sights[i]].name, postcard: true, act: () => this.openCard(i, true) }
@@ -830,11 +914,23 @@ export class Life {
     this.formRevision = g.pocket.revision
     g.action.clear()
     g.lineEnd = g.toastEnd = 0
-    if (page === 'neighbour') g.cue('knock')
+    if (page === 'neighbour' || page === 'pipes') g.cue('knock')
     else if (page === 'phone') g.cue('dial')
     else if (page === 'broadcast') return
     else if (
-      ['paper', 'article', 'postcard', 'bag', 'statement', 'passbook', 'draw', 'mountains', 'reply'].includes(page)
+      [
+        'bill',
+        'register',
+        'paper',
+        'article',
+        'postcard',
+        'bag',
+        'statement',
+        'passbook',
+        'draw',
+        'mountains',
+        'reply',
+      ].includes(page)
     )
       g.cue('paper')
     else g.cue('key')
@@ -954,6 +1050,10 @@ export class Life {
     if (this.panel === 'broadcast') return this.home.key(code)
     if (!this.panel || !this.form) return
     if (code === 'Escape' || code === 'KeyX' || code === 'KeyI') return this.close()
+    if (this.panel === 'pipes') {
+      if (code === 'ArrowLeft' || code === 'KeyA') return this.select(0)
+      if (code === 'ArrowRight' || code === 'KeyD') return this.select(1)
+    }
     if (/^(Digit|Numpad)[1-9]$/.test(code)) return this.select(Number(code.at(-1)) - 1)
     if (['Enter', 'NumpadEnter', 'KeyE', 'Space'].includes(code)) return this.select(this.selected, true)
     if (this.panel === 'clothes' && ['KeyA', 'ArrowLeft', 'KeyD', 'ArrowRight'].includes(code)) {
@@ -1129,7 +1229,7 @@ export class Life {
     this.close()
     const recovered = Math.min(100 - g.hero.hp, goods[id].hp * (id === 'tinned' && g.pocket.book.pot ? 2 : 1))
     g.state.health = g.hero.hp += recovered
-    if (boost) this.energy = g.time + 45
+    if (boost) this.energy = Math.max(this.energy, g.time + 45)
     g.cue('bite')
     g.notice(
       goods[id].name +
@@ -1345,6 +1445,7 @@ export class Life {
     this.home.listening?.tick(dt)
     this.sunday.tick(dt)
     this.residents.update(this.g, dt)
+    this.beach.tick(dt)
     for (const q of this.lines) q.tick(dt)
     if (this.audience !== undefined) {
       const g = this.g

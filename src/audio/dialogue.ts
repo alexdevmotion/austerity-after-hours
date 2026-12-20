@@ -1,12 +1,13 @@
 import type { SoundScene } from '../audio.ts'
 import type { Clip, Field } from './field.ts'
 import { Take } from './program.ts'
+import story from './story-lines.json' with { type: 'json' }
 import shoppers from './shoppers-lines.json' with { type: 'json' }
 import nina from './nina-lines.json' with { type: 'json' }
 
 const side: Record<string, number> = { 'Tanti Mioara': -0.21, Rodica: 0.19, Nae: -0.26, Viorica: 0.22 }
 
-/** These lines already have subtitles in the shop window or queue.
+/** These lines already have subtitles in the story, shop window or queue.
  * Match the complete text and speaker. An edited line remains silent
  * until it has a new recording, and a menu never speaks for someone else. */
 export class Neighbours {
@@ -25,7 +26,7 @@ export class Neighbours {
     private f: Field,
     scripts: Record<string, string>
   ) {
-    for (const [clip, line] of Object.entries({ ...scripts, ...shoppers, ...nina })) {
+    for (const [clip, line] of Object.entries({ ...scripts, ...story, ...shoppers, ...nina })) {
       if (line.includes('|')) this.readings.set(line, clip as Clip)
     }
     this.pan = f.ctx.createStereoPanner()
@@ -61,16 +62,14 @@ export class Neighbours {
   private cradle(lift: boolean) {
     const f = this.f,
       now = f.ctx.currentTime
-    f.shot('unlatch', now, 0.24, -0.24, lift ? 1.64 : 1.21, f.space, 0.11)
-    f.burst(now + 0.04, lift ? 1827 : 824, 0.103, 0.116, -0.2, f.space, 0.002)
-    if (lift) f.note('sine', now + 0.06, 421, 0.098, 0.05, -0.21, 1, 0.001)
-    else f.shot('frame', now + 0.038, 0.15, -0.23, 1.27, f.space, 0.127)
+    f.shot('fxPhoneDown', now, 0.29, -0.24, lift ? 1.13 : 0.94, f.space, 0.34)
   }
 
   update(scene: SoundScene | undefined, blocked: boolean) {
     const words = scene?.counter === undefined ? scene?.line : scene.speaker && scene.speaker + '|' + scene.counter
     const cue = words ? this.readings.get(words) : undefined
     const now = this.f.ctx.currentTime
+    const campaign = !!cue && cue in story
     const shopper = !!cue && cue in shoppers
     // Load under Mioara's greeting. Don't keep retrying every frame on a
     // bad connection or squeeze a late download into the next reply.
@@ -90,14 +89,22 @@ export class Neighbours {
       this.pause(!!cue?.startsWith('phone'))
       this.take.stop(true)
       this.cue = cue
-      this.latestStart = now + (atReturns ? 1.2 : 0.19)
+      this.latestStart = now + (campaign || atReturns ? 1.2 : 0.19)
       this.done = !!cue && !this.ring && now < (this.heard.get(cue) ?? 0)
     }
     if (this.ring && cue?.startsWith('phone')) {
       if (now < this.ring.end) return true
       this.ring = undefined
     }
-    const ready = atReturns ? this.f.ninaReady : shopper ? this.f.shoppersReady : this.f.radioReady
+    const ready = campaign
+      ? this.f.storyReady
+      : atReturns
+        ? this.f.ninaReady
+        : shopper
+          ? this.f.shoppersReady
+          : this.f.radioReady
+    // Give the first line a chance to decode before the opening PA announcement.
+    if (campaign && !ready && !blocked && now <= this.latestStart) return true
     if (!cue || blocked || this.done || this.take.ended || !ready) {
       this.pause()
       return false
@@ -112,7 +119,11 @@ export class Neighbours {
       )
       // The line moves as the reply starts. Keep boots and bottles
       // below the consonants and let the street return between turns.
-      this.f.background.gain.setTargetAtTime(shopper || cue.startsWith('line') ? 0.29 : 0.52, now, 0.046)
+      this.f.background.gain.setTargetAtTime(
+        shopper || cue.startsWith('line') ? 0.29 : campaign ? 0.4 : 0.52,
+        now,
+        0.046
+      )
       this.take.play(cue)
       this.speaking = true
     }

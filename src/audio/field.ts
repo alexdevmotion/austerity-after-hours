@@ -2,6 +2,12 @@ import url from './field.mp3?url'
 import field from './field.json'
 import planUrl from './plan.mp3?url'
 import plan from './plan.json'
+import recorderUrl from './recorder.mp3?url'
+import recorder from './recorder.json'
+import storyUrl from './story.mp3?url'
+import story from './story.json'
+import scoreUrl from './score.mp3?url'
+import score from './score.json'
 import metroUrl from './metro.mp3?url'
 import metro from './metro.json'
 import pecoUrl from './peco.mp3?url'
@@ -25,6 +31,9 @@ import mountain from './mountain/pass.json'
 const clips = {
   ...field,
   ...plan,
+  ...recorder,
+  ...story,
+  ...score,
   ...metro,
   ...peco,
   ...family,
@@ -36,8 +45,13 @@ const clips = {
   ...mountain,
 }
 export type Clip = keyof typeof clips
+type GearName<T> = T extends `gear_${infer Name}` ? Name : never
+export type Gear = GearName<keyof typeof field>
 type Bank = { buffer: AudioBuffer; delay: number }
 type Location =
+  | 'recorder'
+  | 'score'
+  | 'story'
   | 'metro'
   | 'peco'
   | 'family'
@@ -49,7 +63,6 @@ type Location =
   | 'mountain'
 export const clamp = (x: number) => Math.max(0, Math.min(1, x))
 export const variation = (range = 0.08) => 1 + (Math.random() * 2 - 1) * range
-export const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 export type Loop = (level: number, rate?: number, pan?: number, fade?: number, recording?: Clip) => void
 type Voice = {
   clip: Clip | AudioBuffer
@@ -131,7 +144,10 @@ export class Field {
         this.bank = bank
       })
       .catch((err) => console.warn('Street recordings unavailable', err))
+    void this.prepare('story', storyUrl)
     void this.prepare('tricolor', tricolorUrl)
+    void this.prepare('recorder', recorderUrl)
+    void this.prepare('score', scoreUrl)
     this.radioLoaded = this.load(planUrl, 24000)
       .then((radio) => {
         this.radio = radio
@@ -162,8 +178,28 @@ export class Field {
     return !!this.bank
   }
 
+  /** Equipment uses its own moving filters and stop envelopes. Give it a
+   * bounded region of the shared mono bank, with the decoder delay applied. */
+  effect(clip: `gear_${Gear}` | 'fxBird') {
+    if (!this.bank) return
+    const [at, duration] = field[clip]
+    return { buffer: this.bank.buffer, offset: at + this.bank.delay, duration }
+  }
+
   get radioReady() {
     return !!this.radio
+  }
+
+  get recorderReady() {
+    return !!this.visits.recorder
+  }
+
+  get storyReady() {
+    return !!this.visits.story
+  }
+
+  get scoreReady() {
+    return !!this.visits.score
   }
 
   get radioPending() {
@@ -252,6 +288,9 @@ export class Field {
   }
 
   private recording(clip: Clip) {
+    if (clip in story) return this.visits.story
+    if (clip in score) return this.visits.score
+    if (clip in recorder) return this.visits.recorder
     if (clip in mountain) return this.visits.mountain
     if (clip in summer) return this.visits.summer
     if (clip in nina) return this.visits.nina
@@ -281,7 +320,7 @@ export class Field {
 
   /** One source per continuous layer. Crossfade a replacement on the same
    * channel so visiting every car model doesn't leave a bank of silent engines. */
-  loop(initial: Clip | AudioBuffer, to: AudioNode = this.street): Loop {
+  loop(initial: Clip | AudioBuffer, to: AudioNode = this.street, synchronized = false): Loop {
     let active: Voice | undefined
     let silent = true
     return (level, rate = 1, position = 0, fade = 0.075, recording) => {
@@ -294,7 +333,7 @@ export class Field {
       const now = this.ctx.currentTime
       if (!active || active.clip !== clip || (silent && bank && bank !== this.bank)) {
         if (active) {
-          const release = silent ? fade : 0.024
+          const release = silent || synchronized ? fade : 0.024
           active.gain.setTargetAtTime(0, now, release)
           active.source.stop(now + 7 * release)
           active = undefined
@@ -312,7 +351,7 @@ export class Field {
         pan.pan.value = position
         source.connect(pan)
         pan.connect(output)
-        source.start(now, source.loopStart + Math.random() * length)
+        source.start(now, source.loopStart + (synchronized ? now % length : Math.random() * length))
         active = { source, clip, gain: output.gain, pan: pan.pan }
       }
       active.source.playbackRate.setTargetAtTime(rate, now, 0.05)

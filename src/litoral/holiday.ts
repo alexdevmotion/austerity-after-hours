@@ -4,6 +4,7 @@ import { stations, type Station } from '../life/places.ts'
 import type { Choice, Form } from '../life/counters.ts'
 import { Dance } from './ring.ts'
 import { GardenChess, studies } from './chess.ts'
+import { onCourt } from './beach.ts'
 import { Volleyball } from './volleyball.ts'
 
 export const beachStops = [
@@ -18,7 +19,7 @@ export const beachStops = [
   { id: 'beach', radius: 5.21, verb: 'Join Dana · Beach volleyball' },
   { id: 'board', radius: 5.63, verb: 'Giant chess · Mate in two' },
 ] as const
-export type HolidayPage = (typeof beachStops)[number]['id'] | 'holiday' | 'verdict' | 'nauticalResult'
+export type HolidayPage = (typeof beachStops)[number]['id'] | 'holiday' | 'plaja' | 'verdict' | 'nauticalResult'
 const pass = 'Bilet la mare'
 
 const arrowKeys: Record<string, string> = {
@@ -93,7 +94,7 @@ export class Holiday {
     const l = this.life,
       g = l.g,
       p = g.pocket
-    if (l.panel !== 'loudspeaker' || distance(g.player, stations.loudspeaker) > 4.7) return
+    if (!l.beach.atRadio && (l.panel !== 'loudspeaker' || distance(g.player, stations.loudspeaker) > 4.7)) return
     if (!p.post('Radio Vacanța · dedicație', -1, {}, { requests: p.book.requests + 1 }))
       return l.error('You need 1 leu for a request.')
     this.dedication++
@@ -111,7 +112,7 @@ export class Holiday {
     l.close()
     l.setClock(hour)
     g.hero.hp = g.state.health = 100
-    l.energy = g.time + 60
+    l.energy = Math.max(l.energy, g.time + 60)
     g.cue('door')
     g.notice('Forum   /   ' + l.clockText + '   ·   Full health & a minute of sprint')
     g.save(g.state)
@@ -154,6 +155,8 @@ export class Holiday {
     const club = to('discoteca', 'Disco Ring', 'Dance to Ora de bronz', b.dance ? b.dance + '%' : 'GPS')
     const pay = b.holiday ? 'Included' : '12 lei'
     switch (page) {
+      case 'plaja':
+        return l.beach.page(() => this.request())
       case 'seaClub':
       case 'lakeClub':
         return l.aquatics.page(page)
@@ -369,7 +372,7 @@ export class Holiday {
   private startMatch() {
     const l = this.life,
       g = l.g
-    if (distance(g.player, stations.beach) > 5.3) return
+    if (distance(g.player, stations.beach) > 5.3 && !onCourt(g.player)) return
     l.close()
     this.match = new Volleyball((event, p) => g.sound(event, p))
   }

@@ -50,8 +50,7 @@ export class Gloria {
       const latency = Math.min(0.13, (f.ctx.baseLatency || 0) + (f.ctx.outputLatency || 0))
       radio.connect(() => (f.ctx.state === 'running' ? this.take.elapsed - latency : undefined))
       if (news && radio.time < 0.1) {
-        f.burst(now, 2700, 0.39, 0.071, 0, this.high)
-        f.note('sine', now, 1440, 0.27, 0.04, 0, 0.35, 0.042, this.high)
+        f.shot('fxStatic', now, 0.17, 0, 1, this.high, 0.39)
       }
     }
     const fading = news ? 1 + 0.046 * Math.sin(2.84 * now) + 0.029 * Math.sin(5.47 * now) : 1

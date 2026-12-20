@@ -6,7 +6,7 @@ import { isOuting, routes, type Outing } from './life/places.ts'
 import { nightPhotos } from './night/menu.ts'
 import { isChallenge, venues, type Challenge } from './night/venues.ts'
 import { papers, type Job } from './plan/districts.ts'
-import cover from './materials/blackout.webp'
+import cover from './materials/cota.webp'
 import './arrival.css'
 
 type Assignment = Job | Challenge | Outing
@@ -25,7 +25,7 @@ const help: Record<Outing, string> = {
   promenade:
     'Try an amandină or ask Vasile for the papers. To enter the Dacia draw, find Dad’s savings book in No. 16.',
   pass: 'Brake before the turn and follow the co-driver. The red cable car runs between Bâlea Cascadă and the lake.',
-  sea: 'Follow the loudspeakers to the volleyball court. The garden chessboard is beside the lake, past the avenue.',
+  sea: 'Press E by the towels to talk, share a drink or kick a ball. Follow the loudspeakers to the volleyball court.',
   ignat: 'Take bread to the pen or talk to Veta about Ignat. After dinner, carry a plate to each neighbour.',
 }
 function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
@@ -91,9 +91,10 @@ function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
     }
   return {
     image: cover,
-    title: 'After Hours',
-    area: 'București  /  Canal 0',
-    detail: 'Click the street to look around. The map shows your next objective and the routes out of town.',
+    title: 'S-a dat apă!',
+    area: 'București 2039  /  Canal 0',
+    detail:
+      'Scara B has cold taps and a bill for 972 m³ of hot water. Look around with the mouse and follow the gold diamond.',
     keys: [
       ['WASD', 'Move'],
       ['E', 'Interact'],

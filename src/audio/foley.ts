@@ -54,43 +54,6 @@ const winter = (scene: Surroundings) => !scene.indoors && scene.snow
 const cadence = (speed: number) =>
   speed > 2.4 ? Math.min(4.25, Math.max(2.55, speed * 0.747)) : Math.min(2.55, Math.max(1.15, speed * 1.247))
 
-/** Match the four blades at 27.3 rad/s on the patrol model. A pressure pulse
- * falls in pitch as each blade passes, with a stronger beat on alternating tips. */
-function rotorWash(ctx: AudioContext) {
-  const tau = 2 * Math.PI
-  const rate = 10000
-  const turns = 10
-  const length = Math.round((turns * tau * rate) / 27.3)
-  const buffer = ctx.createBuffer(1, length, rate)
-  const data = buffer.getChannelData(0)
-  const accents = [1, 0.53, 0.93, 0.61]
-  const overlap = Math.round(length / turns)
-  const tailBeats = Math.round((3 * 104 * turns) / 27.3)
-  let air = 0,
-    body = 0,
-    low = 0,
-    dc = 0
-  for (let i = 0; i < length + overlap; i++) {
-    const turn = (tau * i) / length
-    const blade = (4 * turns * i) / length + 0.069 * Math.sin(turn) + 0.023 * Math.sin(3 * turn)
-    const p = blade % 1
-    const slap = Math.min(1, p * 27) * Math.exp(-5 * p) * (1 - p) * accents[Math.floor(blade) % 4]
-    const pulse = Math.sin(tau * (3.4 * p + 1.1 * (1 - Math.exp(-9 * p))))
-    const noise = Math.random() * 2 - 1
-    air += (noise - air) * 0.7
-    body += (noise - body) * 0.2
-    low += (noise - low) * 0.095
-    dc += (noise - dc) * 0.024
-    const wash = (air - body) * (0.1 + 0.68 * slap) + (low - dc) * (0.87 + 1.86 * slap)
-    const tail = tailBeats * turn + 1.1 * Math.sin(2 * turn)
-    const sample = 0.85 * pulse * slap + wash + 0.036 * Math.sin(3 * tail) + 0.012 * Math.sin(16 * tail)
-    // Continue the turbulence for one more rotation and fold it over the start.
-    if (i < length) data[i] = sample
-    else data[i - length] += (sample - data[i - length]) * (1 - (i - length) / overlap)
-  }
-  return buffer
-}
-
 class PassingCar {
   private engine: Loop
   private tires: Loop
@@ -101,7 +64,7 @@ class PassingCar {
 
   constructor(private f: Field) {
     this.engine = f.loop('mid', f.outside)
-    this.tires = f.loop('rain', f.outside)
+    this.tires = f.loop('streetTires', f.outside)
   }
 
   update(dt: number, car: Actor | undefined, distance: number, pan: number) {
@@ -145,8 +108,8 @@ class PassingCar {
             1.75,
             Math.max(0.65, ((profile.passing === 'dieselIdle' ? 0.67 : 1) * rpm) / engineHz[profile.passing])
           )
-    this.engine(power * 0.25 * profile.gain, pitch * doppler, pan, 0.075, profile.passing)
-    this.tires(power * (truck ? 0.29 : 0.24), doppler * (0.53 + v * 0.04) * (truck ? 0.76 : 1), pan)
+    this.engine(power * 0.18 * profile.gain, pitch * doppler, pan, 0.075, profile.passing)
+    this.tires(power * (truck ? 0.21 : 0.16) * clamp(v / 6), doppler * (0.53 + v * 0.04) * (truck ? 0.76 : 1), pan)
   }
 }
 
@@ -164,6 +127,7 @@ export class Foley {
   private motor: EngineMix
   private turbo: Turbo
   private tires: Loop
+  private wetRoad = false
   private skid: Loop
   private scrape: Loop
   private passing: [PassingCar, PassingCar]
@@ -200,7 +164,7 @@ export class Foley {
     this.fire = f.loop('fire', f.outside)
     this.rail = f.loop('rail', f.outside)
     this.passing = [new PassingCar(f), new PassingCar(f)]
-    this.tires = f.loop('rain', this.cabin.engine)
+    this.tires = f.loop('streetTires', this.cabin.engine)
     this.skid = f.loop('skid', this.cabin.engine)
     this.scrape = f.loop('scrape', this.cabin.engine)
   }
@@ -224,16 +188,13 @@ export class Foley {
       // The boot stops first. The crust breaks a fraction later.
       f.shot(step[i], now, level * 0.18, pan, 0.84 * variation(0.06), this.room)
       f.shot(snow[i], now + 0.012, level * 0.69, pan, variation(0.062) * (run ? 1.16 : 0.96))
-      f.note('sine', now, 97 * variation(), 0.157, level * 0.11, pan, 0.51)
       return
     }
     f.shot(step[i], now, level * (1 - 0.24 * soil), pan, variation(0.055) * (run ? 1.13 : 1), this.room)
-    f.note('sine', now, 116 * variation(), 0.124, level * 0.21, pan, 0.39)
-    if (!f.ready) f.burst(now, 560, 0.15, 0.16)
     if (!scene || scene.indoors) return
     const wet = scene.surface?.water ?? 0.5
     const dirt = clamp(soil / 0.34)
-    if (dirt) f.burst(now + 0.013, (3200 - 1650 * soil) * variation(0.28), 0.22, level * 0.21 * dirt, pan)
+    if (dirt) f.shot('fxGravel', now + 0.013, level * 0.18 * dirt, pan, variation(0.21), this.room, 0.22)
     const n = (run ? 3 : 0) + (i % 3)
     f.shot(splash[n], now + 0.017, (n < 2 ? 0.11 : 0.24) * (0.24 * (1 - dirt) + wet), pan, variation(0.17))
   }
@@ -280,18 +241,16 @@ export class Foley {
     if (this.gear > last) {
       this.shiftedAt = now
       if (profile.clutch) {
-        f.shot('unlatch', now, style === 19 ? 0.072 : 0.18, -0.27, 0.15 / profile.clutch, this.cabin.engine, 0.14)
-        f.note('sine', now + profile.clutch * 0.8, 131, 0.14, 0.15, 0.14, 0.38, 0.005, this.cabin.engine)
+        f.shot('fxShift', now, style === 19 ? 0.072 : 0.18, -0.27, 0.15 / profile.clutch, this.cabin.engine, 0.14)
         if (style === 17) f.shot('bang', now + 0.051, 0.16, 0.18, 1.64, this.cabin.engine, 0.084)
-      } else f.shot('unlatch', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
+      } else f.shot('fxShift', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
       if (truck || style === 6 || style === 15 || style === Aro10 || style === Estafette || style === vanStyle)
         f.shot('bang', now + 0.12, truck ? 0.19 : 0.09, 0.14, 0.65, f.street, 0.27)
     }
     if (running && hill && this.gear < last && v > 4.5) {
       // The box takes up the load on a downshift. The crankshaft and
       // physical gear use the same hysteresis, even across a slow frame.
-      f.shot('unlatch', now, 0.145, 0.12, truck ? 0.62 : 0.87, this.cabin.engine, 0.115)
-      f.note('triangle', now + 0.038, reading.hz * 0.84, 0.244, 0.046, 0.09, 1.14, 0.033, this.cabin.engine)
+      f.shot('fxShift', now, 0.145, 0.12, truck ? 0.62 : 0.87, this.cabin.engine, 0.115)
     }
     if (!running) this.brakeCharged = false
     else if (truck && v > 5) this.brakeCharged = true
@@ -334,11 +293,14 @@ export class Foley {
     const soil = scene?.surface?.loose ?? 0
     const dirt = clamp(soil / 0.34)
     const pan = scene?.surface?.pan ?? 0
+    // Keep a small dead band so a puddle edge cannot retrigger the loop every frame.
+    this.wetRoad = water > (this.wetRoad ? 0.39 : 0.52)
     this.tires(
       driving ? (truck ? 0.33 : small ? 0.2 : 0.25) * clamp(v / 28) * (0.69 + 1.12 * water + 0.28 * dirt) : 0,
       (0.51 + v * 0.021) * (truck ? 0.78 : small ? 1.13 : 1) * (1 - 0.14 * dirt - 0.35 * soil),
       pan,
-      0.048
+      0.048,
+      this.wetRoad ? 'wheelsWet' : 'streetTires'
     )
     this.skid(driving && sliding ? 0.35 * clamp(v / 9) * (1 - 0.88 * dirt) : 0, 0.9 + v * 0.009, 0.09, 0.029)
     // Stones tick against the wheel well. On rough grass the suspension's
@@ -349,15 +311,7 @@ export class Foley {
       const side = pan * 0.72 + (Math.random() - 0.5) * 0.96
       const at = now + 0.002
       f.shot('bump', at, (0.024 + 0.044 * soil) * amount, side, variation(0.33) * 0.87, this.cabin.engine, 0.11)
-      f.burst(
-        at + 0.014,
-        (3750 - 2650 * soil) * variation(0.41),
-        0.094,
-        0.102 * amount,
-        side,
-        this.cabin.engine,
-        0.001
-      )
+      f.shot('fxGravel', at + 0.014, 0.11 * amount, side, variation(0.16), this.cabin.engine, 0.18)
       this.gritAt = now + (0.27 - 0.176 * speed) * variation(0.47)
     }
   }
@@ -432,10 +386,10 @@ export class Foley {
     )
     const wind = 0.5 + 0.27 * Math.sin(time * 0.31) + 0.23 * Math.cos(time * 0.095)
     const directionOfWind = Math.cos((scene?.yaw ?? 0) + 0.4 * Math.sin(time * 0.16))
-    this.wind((0.055 + 0.057 * wind + 0.068 * storm) * outdoors, 0.76 + 0.08 * wind, -0.48 * directionOfWind, 0.45)
-    this.gust((0.025 + 0.04 * wind + 0.09 * storm) * outdoors, 1.04 + 0.13 * storm, 0.73 * directionOfWind, 0.3)
+    this.wind((0.032 + 0.039 * wind + 0.068 * storm) * outdoors, 0.76 + 0.08 * wind, -0.48 * directionOfWind, 0.45)
+    this.gust((0.016 + 0.025 * wind + 0.09 * storm) * outdoors, 1.04 + 0.13 * storm, 0.73 * directionOfWind, 0.3)
     this.rain(
-      (frozen ? 0.018 : (0.048 + 0.028 * wind + 0.102 * storm) * rain) * damp,
+      (frozen ? 0.012 : (0.033 + 0.022 * wind + 0.102 * storm) * rain) * damp,
       frozen ? 0.46 : 0.94 + 0.1 * storm,
       0,
       0.45
@@ -452,7 +406,7 @@ export class Foley {
         this.rotorFilter = f.ctx.createBiquadFilter()
         this.rotorFilter.Q.value = -4
         this.rotorFilter.connect(f.outside)
-        this.rotor = f.loop(rotorWash(f.ctx), this.rotorFilter)
+        this.rotor = f.loop('rotor', this.rotorFilter)
       }
       const d = Math.hypot(aircraft.x - x, aircraft.z - z, aircraft.y - 1.6)
       const radial = this.rotorDistance && dt > 0 ? (d - this.rotorDistance) / dt : 0
@@ -467,7 +421,12 @@ export class Foley {
     }
     if (!scene?.indoors) {
       for (const actor of scene?.pedestrians ?? []) {
-        if ((actor.kind !== 'walker' && actor.kind !== 'inspector') || actor.active === false || actor.down)
+        if (
+          (actor.kind !== 'walker' && actor.kind !== 'inspector') ||
+          actor.active === false ||
+          actor.down ||
+          (actor.hp ?? 100) <= 0
+        )
           continue
         const d = Math.hypot(actor.x - x, actor.z - z)
         if (d >= 10 || actor.speed < 0.57) continue
@@ -503,7 +462,7 @@ export class Foley {
     let tram: Actor | undefined,
       tramDist = 48
     for (const v of scene?.traffic ?? []) {
-      if (v.active === false || v.reserved) continue
+      if (v.active === false || v.reserved || (v.hp ?? 100) <= 0) continue
       const d = Math.hypot(v.x - x, v.z - z)
       if (v.kind === 'tram') {
         if (d < tramDist) {

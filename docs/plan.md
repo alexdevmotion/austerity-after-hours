@@ -1,8 +1,8 @@
 # Planul cincinal
 
-[Play After Hours](https://austerity-after-hours.vercel.app) · [Watch 40 seconds of gameplay](progress/plan/Planul-Cincinal.mp4) · [Hear Radio 89,9](progress/plan/Balcon-89-9.mp3)
+[Play Grand Theft Austerity](../play/Austerity.html) · [Watch 40 seconds of gameplay](progress/plan/Planul-Cincinal.mp4) · [Hear Radio 89,9](progress/plan/Balcon-89-9.mp3)
 
-Mara found five annexes to the order that closed Builders House. One was typed on a machine her father knew. One passed through a video club at the end of a dubbed film. The last one is on the back of a racing diploma, issued the day before the race.
+Mara found five missing annexes to the Party’s rationing plan. One was typed on a machine her father knew. One passed through a video club at the end of a dubbed film. The last one is on the back of a racing diploma, issued the day before the race.
 
 ## Choose a street
 

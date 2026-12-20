@@ -105,7 +105,8 @@ test('one conductor per train calls all three stops, including the forced exit a
     const mixer = new Underground(f, caption)
     const silent = []
     const pa = new MetroPA((text, duration) => silent.push({ text, duration }))
-    const g = { pocket: new Pocket(), life: { quick: undefined } }
+    const savedStops = []
+    const g = { pocket: new Pocket(), life: { quick: undefined }, save: () => savedStops.push(trip.station) }
     const start = dir === 1 ? 0 : 3
     const trip = new Metro(g, start, () => assert.fail('unexpected exit'))
     const keys = new Set()
@@ -133,6 +134,7 @@ test('one conductor per train calls all three stops, including the forced exit a
       expected.push(dir === 1 ? 'm2Close' : 'm2CloseB', 'm2Next' + station, 'm2At' + station)
     }
     assert.equal(trip.station, 3 - start)
+    assert.deepEqual(savedStops, [start + dir, start + 2 * dir, start + 3 * dir])
     assert.equal(trip.aboard, undefined)
     assert.deepEqual(
       events.filter((e) => texts[e.clip]).map((e) => e.clip),

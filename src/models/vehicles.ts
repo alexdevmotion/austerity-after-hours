@@ -104,7 +104,7 @@ function getGear(style: number) {
   return gearCache.get(rim)!
 }
 
-/** Dacia 0 is the Builders car. Dacia n+1 is the articulated, player-ready
+/** Dacia 0 is the Scara B car. Dacia n+1 is the articulated, player-ready
  * version of traffic n. Build only on demand and share immutable geometry. */
 export function makeCar(kind: Kind, seed = 0) {
   const drivable = kind === 'dacia'

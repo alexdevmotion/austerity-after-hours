@@ -12,6 +12,7 @@ import { twilight } from './render/sky.ts'
 import { buildLitoral } from './city/litoral/index.ts'
 import { PlayerKeys } from './controller/input.ts'
 import { recordEscape, storage } from './storage.ts'
+import { checkpointWriter } from './checkpoint-writer.ts'
 import { achievements } from './achievements/index.ts'
 import { PhotoMode } from './photo/finder.ts'
 import { undergroundView } from './metro/view.ts'
@@ -138,6 +139,7 @@ export class Game {
     readonly menu: () => void,
     readonly saveKey: string,
     quality: number,
+    savedStory: string | null,
     style?: number,
     mode?: DriveMode,
     job?: Job | Challenge | Outing,
@@ -165,7 +167,7 @@ export class Game {
     this.quality(quality)
     this.climate = weather(this.view.scene, this.view.grain, this.city.fires, this.audio, this.hero)
     this.view.scene.add(this.hero.root, this.dacia.root)
-    this.sim = this.newRun(style === undefined ? storage.getItem(saveKey) : null, style, mode, job, bookmark)
+    this.sim = this.newRun(savedStory, style, mode, job, bookmark)
     this.streets = createStreets(this.view.scene, this.sim.traffic!)
     this.audio.onNotice = (text, seconds, source) => this.hud.bulletin(text, seconds, this.sim, source)
   }
@@ -186,7 +188,9 @@ export class Game {
     const g: Simulation = new Simulation(
       [...this.city.solids, ...houseWalls],
       (event) => this.audio.cue(event, g.state.style),
-      (s) => storage.setItem(this.saveKey, JSON.stringify(s)),
+      checkpointWriter(this.saveKey, raw, () =>
+        g.notice('Story changed in another tab   /   Here for this session only', 6)
+      ),
       true,
       this.archive,
       this.pocket
@@ -198,7 +202,7 @@ export class Game {
       resumeOuting(g, bookmark)
     } else if (style === undefined) g.load(raw)
     else g.driveFromGarage(style, mode, job)
-    if (g.life.quick) g.onOuting = saveOuting(g, () => this.driverView)
+    if (g.life.quick) g.onOuting = saveOuting(g, () => this.driverView, bookmark)
     this.audio.pirate(this.archive.radio)
     this.lastBlock = -1
     this.establishing = raw || g.testDrive ? 0 : introLength
@@ -613,6 +617,7 @@ export class Game {
       g.hero.reaction,
       {
         jump: a.hop,
+        beachKick: g.life.beach.kick,
         immersion: (1 - seat) * g.hero.immersion,
         punch: a.punch,
         fighting: a.fighting,
@@ -722,7 +727,7 @@ export class Game {
       }
       drawCar(model, car)
     })
-    this.house(g.time, s.stage, s.hacked, g.cast, s.upstairs)
+    this.house(g.time, s.stage, s.hacked, g.cast, s.upstairs, s.supply)
   }
   playAudio(dt: number) {
     const g = this.sim,
@@ -873,8 +878,8 @@ export class Game {
     this.view.light(dusk, family.active || g.life.quick || g.life.home.flat ? hour : 16.29, g.life.winter, summer)
     this.city.update(
       g.time,
-      s.stage === 'free',
-      live,
+      s.supply === 'city',
+      live || s.stage === 'hold',
       dusk,
       this.view.camera,
       this.archive.done.has('press'),

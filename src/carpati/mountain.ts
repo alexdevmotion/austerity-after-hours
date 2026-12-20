@@ -125,7 +125,11 @@ export class Mountain {
                   : name === 'Poarta A.C.R.'
                     ? 'Enter the rally here or take the road to Vidraru.'
                     : 'I   /   Carnet de drum · stops & stage times'
-    return { label: 'Munții Făgăraș   /   Iulie 1989', title: station ? signs[station][0] : name, hint }
+    return {
+      label: this.life.quick ? 'Munții Făgăraș   /   Iulie 1989' : 'Munții Făgăraș   /   Transfăgărășan',
+      title: station ? signs[station][0] : name,
+      hint,
+    }
   }
   visit(id: Desk) {
     const l = this.life,

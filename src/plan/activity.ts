@@ -22,9 +22,7 @@ import {
 } from './districts.ts'
 
 type Monitor =
-  | { kind: 'press'; press: Press }
-  | { kind: 'power'; board: Switchboard }
-  | { kind: 'cache'; tape: Tape }
+  { kind: 'press'; press: Press } | { kind: 'power'; board: Switchboard } | { kind: 'cache'; tape: Tape }
 type Ride = {
   id: StreetJob
   index: number
@@ -213,7 +211,7 @@ export class Plan {
       }
       g.line(
         id === 'video'
-          ? 'Video Club|Să nu derulezi, Ilie. Pe primele minute sunt desene. După ele e ordinul de evacuare.'
+          ? 'Video Club|Să nu derulezi, Ilie. Pe primele minute sunt desene. După ele e lista de scutiri.'
           : id === 'taxi'
             ? 'Dispecerat|Prima clientă are o plasă de rafie. Claxonează când ai oprit, altfel urcă în tramvai.'
             : 'Automobil Club|Avem un timp oficial. A fost publicat ieri. Cursa începe azi.'

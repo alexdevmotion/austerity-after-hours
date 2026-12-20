@@ -1,6 +1,41 @@
 # Build and play checks
 
-## București ’89
+## Grand Theft Austerity · S-a dat apă!
+
+The local build passed TypeScript, 835 automated tests, 12 character rig checks, the production build and the single-file build. Vite flagged large JavaScript chunks. The [playthroughs](playthrough.md) use the city exported from the running game, with 12,752 city solids, 906 further fixtures and 1,818 camera obstacles.
+
+All 27 replay cases passed, including the passbook and bottle returns, the extended night drives and the mountain return trip. The results below use simulated time and ordinary game inputs.
+
+| Check | Result |
+| --- | --- |
+| [Both endings](scara-b.md) | Each run read the bill, stole the meter, found the pool, collected the signatures, finished the broadcast and returned to the street in 325.1 s. Each restored 18 checkpoints in fresh worlds. The patrol fired six times. |
+| Walking directions | Reached Scara B from the service yard and bus stop, TVR from the flat and the AFI stop, then the Ministry from the fenced yard. Checked both banks at four fountains and all six relay sites. |
+| [Costinești](holiday.md#costinești) | Found an unobstructed interaction position for all 95 beachgoers, 403 pieces of gear and 13 loose balls. Also exercised impacts, guest reactions, dedications, drinks, volleyball and dancing. |
+| [Miliția](militia.md#on-patrol) | Checked an exposed target, a wall, a bystander, a dodge, vehicle damage and interrupted aim. Keyboard and virtual gamepad inputs both triggered a dodge. |
+| Bâlea Lac | Keyboard and analog steering each cleared the 3.07 km ascent and seven gates at an average 110 km/h, with 100% condition. When steering inputs were updated only every 200 ms, the rally Dacia averaged 104 km/h on keys and 109 km/h on analog, still with no damage. |
+| Full rally | A separate high-speed run braked before sharp bends. Both control schemes cleared 21 gates over 9.39 km at an average 131 km/h with 100% condition. Holding 140 km/h through every hairpin ran wide on keys. |
+| Free driving | The extended mountain replay drove the Dacia 1300 both ways in normal traffic with 184 oncoming cars and no damage. |
+| Chase camera | No close-camera failures in 54,436 frames across 62 runs. |
+| Five-star chases | The Tico, ARO, DAC and Porsche each cleared the roadblock once and escaped. Stopping with the handbrake led to detention in all four. The Tico also got caught after missing its turn. |
+| Passbook | A pedestrian walked around the stopped Dacia at the coastal crossing. The 1,745 m drive home ended at the family portrait with 100% condition. |
+
+### Sound, controls and street encounters
+
+The portable ZIP contains the same HTML and start guide as the unpacked edition. All 14 audio banks are embedded once. The packed files contain 224 spoken cues and 58 [original programme extracts](recorder.md). Rebuilding the music, effects and dialogue from the offline masters reproduced all 12 MP3 and index pairs byte for byte.
+
+In Chromium, a mouse click on **New story** captured the game canvas during loading. The map and pause menu released the pointer and returning to play captured it again. The stereo recording included Mama’s call, the hot water announcement and the original morning greeting. Taking the cruiser with **F** and tuning with **R** played Mihai Radu’s introduction after the pursuit warning. The browser reported no playback errors or HTTP requests.
+
+In the running development game, a pedestrian and an inspector remained down at zero health for over 17 simulation seconds as reinforcements arrived. The dispatch test also moves the player beyond 100 m during an active pursuit and checks that fallen officers stay out of service. A separate crossing test checks that pedestrians can pass a stopped car without contact.
+
+### Earlier browser checks
+
+In Chromium on Linux, the standalone file loaded from disk with networking disabled. The player reached Mara with movement keys, used **E** to read and take the bill, reloaded into the meter mission and opened the map and pause menu. The title menu was measured with and without a save at 18 window sizes from 320 × 480 to 2560 × 1080. The game used zero HTTP resources.
+
+For the closing scene, each run started from a dispatch-office checkpoint in a separate test profile. **E** opened the valve panel. **2** saved the 60 °C block circuit and **1** saved the 38 °C city circuit. Skipping with **Space** or a virtual controller trigger left Ilie standing at the console. Reloading restored the citywide result.
+
+Chromium used software WebGL 2. Hardware frame rate, controller feel, physical vibration and native Mac or Windows playback remain unmeasured.
+
+## Earlier build · București ’89
 
 The local build used Node 24.21.0 and Chromium with WebGL 2 on Linux. TypeScript, 759 automated tests, 12 character rig checks, the production build and the standalone build passed. Vite reports two JavaScript chunks above its 500 kB advisory threshold. The [single HTML file](../play/Austerity.html) includes the artwork, geometry and audio and is about 56.4 MB.
 
@@ -50,11 +85,11 @@ The counts, hardware measurements and captures below describe earlier maps and f
 
 ### At the AFI lights
 
-- The [two-sided replay](playthrough.md#take-a-car-at-the-afi-lights) starts in the Builders 1300, walks to a red light and takes a Daewoo Tico. Both approaches ended at 48 km/h with two stars and three pursuers. The [15-second clip](progress/doors/) shows the passenger-side approach.
+- The [two-sided replay](playthrough.md#take-a-car-at-the-afi-lights) starts in the original yellow 1300, walks to a red light and takes a Daewoo Tico. Both approaches ended at 48 km/h with two stars and three pursuers. The [15-second clip](progress/doors/) shows the passenger-side approach.
 - The door tests cover 44 empty-car approaches across 22 vehicles. They block the closer door, follow the route to the other side, then block both doors. A separate set checks the left-side pull from both sides of all 21 occupied models, including rotated trucks.
 - The interruption cases cover cancelling on foot, losing the approach to a moving obstacle and side impacts before and after the driver's feet reach the pavement. The campaign replay still finished in 18,591 steps and restored all 13 checkpoints.
 - At the AFI lights, a Volga behind the Tico pushed the camera close enough to hide Ilie for 26 simulation steps. The camera now checks the gap before turning. The same approach stayed clear in WebGL. The automated test puts a Volga and a DAC behind the Tico in turn.
-- The standalone game opened from disk with HTTP and HTTPS blocked. With the browser reporting offline, **→ + F** exited the Builders 1300 on the right, **F** re-entered and **↑** accelerated to 35 km/h. The browser reported zero HTTP resources and no WebGL errors.
+- The standalone game opened from disk with HTTP and HTTPS blocked. With the browser reporting offline, **→ + F** exited the original yellow 1300 on the right, **F** re-entered and **↑** accelerated to 35 km/h. The browser reported zero HTTP resources and no WebGL errors.
 - The release passed 217 tests, 12 character rig checks, TypeScript, the production build and the standalone build.
 
 ## Marginea orașului

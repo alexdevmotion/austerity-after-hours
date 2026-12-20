@@ -28,6 +28,9 @@ export type CueKind =
   | 'ironSwing'
   | 'ironHit'
   | 'ironGuard'
+  | 'patrolAim'
+  | 'patrolFire'
+  | 'patrolImpact'
   | 'flareDraw'
   | 'flareFire'
   | 'flareBloom'
@@ -495,15 +498,15 @@ export class Action {
   }
   shock(target: Actor, dx: number, dz: number, damage: number, force: number, at: Point) {
     const g = this.sim
-    if (target.kind === 'wall' && !target.scenery) return
+    if (target.dead || (target.kind === 'wall' && !target.scenery)) return
     target.reaction = 1
     target.stunned = target.person ? 0.48 : 1.75
     if (target.person) {
       const sparring = g.night.bout?.opponent === target
-      target.hp = Math.max(0, target.hp - damage)
+      target.injure(damage)
       target.panic = 4.5
       target.punch = 0
-      if (target.hp === 0) target.fallen = target.kind === 'friend' ? 3 : 6.5
+      if (!target.hp) target.fallen = 0.3
       if (!target.floor && !sparring) g.heat(Math.max(target.kind === 'inspector' ? 3 : 2, g.state.stars))
       target.shove(dx, dz, force)
       if (target.kind === 'inspector') g.pressure = Math.max(0, g.pressure - (target.hp ? 0.12 : 0.36))

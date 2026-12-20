@@ -1,3 +1,4 @@
+import { waterMeter } from './models/meter.ts'
 import { atlasInk } from './render/ink.ts'
 import * as T from 'three'
 import { joinery, workstation } from './render/workspace.ts'
@@ -10,7 +11,7 @@ import { facade, contacts, workDesks } from './obstacles.ts'
 import type { Actor } from './physics.ts'
 import { makePerson } from './models'
 import { kiosks, sites } from './world.ts'
-import { type Stage, pirate } from './story.ts'
+import { type Stage, type WaterSupply, pirate, meterSerial } from './story.ts'
 
 const wall = 0x9b8281,
   dark = 0x241d35,
@@ -63,7 +64,7 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
   campus.add(office)
   const house = new Batch(),
     gateBatch = new Batch(),
-    server = new Batch(),
+    plinth = new Batch(),
     party = new Batch()
   house.surface = surface.render
   let b = house.box.bind(house)
@@ -94,7 +95,7 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     sign(campus, 14.84, 37.38, z, 4.14, 4.22, 'AFI', '#f5f2e9', '#106794')
     sign(campus, 14.84, 33.38, z, 3.54, 3.52, '1', '#bc1435', '#fff9ea')
   }
-  sign(campus, 14.93, 6.56, 26, 10.96, 1.64, '01    /    BUILDERS HOUSE', '#132229', '#ffcc61')
+  sign(campus, 14.93, 6.56, 26, 10.96, 1.64, '01    /    DISPECERAT TERMIC', '#132229', '#ffcc61')
   const flags: T.Mesh[] = []
   const towerDetails = headquarters(campus, house, clouds)
   for (const z of [14.3, 20, 23.9, 28.1, 32, 36, 39.7]) {
@@ -116,18 +117,27 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     b(14.47, 1.84, z, 0.14, 3.68, 0.14, steel)
     house.endProp()
   }
-  flags.push(sign(campus, 15.61, 1.94, 30, 3.26, 1.27, '★  M.N.D.  001', '#b32237', '#ffedb9'))
-  flags.push(sign(campus, 15.61, 2.48, 34, 3.39, 0.86, 'CONSTRUCȚIA INTERZISĂ', '#eac390', '#421329'))
-  flags.push(sign(campus, 15.61, 1.51, 34, 3.39, 0.86, 'PRIN ORDIN PREZIDENȚIAL', '#eac390', '#421329'))
+  flags.push(sign(campus, 15.61, 1.94, 30, 3.26, 1.27, '★  M.N.D.  2039', '#b32237', '#ffedb9'))
+  flags.push(sign(campus, 15.61, 2.48, 34, 3.39, 0.86, 'APA CALDĂ SE DĂ', '#eac390', '#421329'))
+  flags.push(sign(campus, 15.61, 1.51, 34, 3.39, 0.86, 'NUMAI PE CARTELĂ', '#eac390', '#421329'))
   for (let i = 0; i < 17; i++) b(14.97, 1.55 + i * 0.19, 15.2 + i * 0.26, 1.45, 0.1, 0.32, steel, true)
   house.strut([14.25, 2.46, 15.2], [14.25, 5.5, 19.36], 0.05, steel)
   for (const z of [15.2, 17.28, 19.36]) b(14.25, 2.02 + (z - 15.2) * 0.73, z, 0.06, 1, 0.06, steel)
-  server.box(14.2, 0.53, 17, 0.83, 1.06, 1.34, dark)
-  for (let i = 0; i < 5; i++) {
-    server.box(13.77, 0.15 + i * 0.19, 17, 0.05, 0.164, 1.25, 0x675483)
-    server.box(13.73, 0.15 + i * 0.19, 16.56, 0.04, 0.05, 0.19, 0x31ffbe)
+  plinth.surface = surface.metal
+  plinth.box(14.28, 0.32, 17, 0.66, 0.64, 1.28, 0x304443)
+  plinth.box(14.28, 0.63, 17, 0.71, 0.07, 1.34, 0xaf7d4d)
+  for (const side of [-1, 1]) {
+    const z = 17 + side * 0.51
+    plinth.strut([14.18, 0.62, z], [14.18, 0.94, z], 0.079, 0x887151)
+    plinth.strut([14.18, 0.92, z], [14.18, 0.92, 17 + side * 0.39], 0.08, 0xb17841)
   }
-  const rack = server.emit(scene, mat, 'The Last Server')
+  const rack = plinth.emit(scene, mat, 'Punct termic')
+  const meter = waterMeter()
+  meter.rotation.y = Math.PI / 2
+  meter.position.set(14.18, 0.92, 17)
+  meter.scale.setScalar(1.6)
+  rack.add(meter)
+  sign(rack, 13.94, 0.34, 17, 1.09, 0.28, 'SERIA   ' + meterSerial, '#f4dfaa', '#382221')
   gateBatch.box(16, 1.93, 26, 0.16, 3.86, 4, 0x221f34)
   for (let i = 0; i < 21; i++) gateBatch.box(15.87, 0.11 + i * 0.18, 26, 0.18, 0.12, 4, 0x534659)
   for (const z of [24.5, 27.5]) gateBatch.box(15, 0.66, z, 0.22, 1.32, 0.16, dark)
@@ -141,7 +151,7 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
   for (const z of [19, 33, 36]) b(25, 4.54, z, 15, 0.05, 0.1, 0xe3b7a7)
   b(28.1, 2.3, 26, 1.55, 4.6, 6, 0x272d2c)
   for (const z of [25.27, 26.73]) b(27.27, 1.62, z, 0.13, 3.24, 1.42, 0x788080)
-  sign(campus, 27.15, 3.8, 26, 5.7, 0.74, '↑   01    BUILDERS HOUSE', '#170f23', '#ffcf71')
+  sign(campus, 27.15, 3.8, 26, 5.7, 0.74, '↑   01    DISPECERAT TERMIC', '#170f23', '#ffcf71')
   for (const z of [21.5, 30.5]) {
     b(22, 2.32, z, 0.62, 4.64, 0.62, 0x98869c)
     b(21.67, 2.32, z, 0.06, 4.55, 0.11, 0xfabf74)
@@ -204,11 +214,11 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     'Power restored'
   )
   const roomPaint = joinery()
-  room.emit(office, roomPaint, 'Builders House 01')
+  room.emit(office, roomPaint, 'Dispecerat termic 01')
   front.emit(campus, joinery(), 'AFI Park lobby')
   house.emit(campus, mat, 'AFI Park 1')
   for (const mesh of [rack, barricade]) mesh.position.set(-300, 0, 200)
-  tagProp(rack, 'server')
+  tagProp(rack, 'meter')
   const terminal = new Batch()
   b = terminal.box.bind(terminal)
   const tower = sites.tower
@@ -253,16 +263,23 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
           : makePerson('builder', i + 8)
   )
   for (const p of people) scene.add(p.root)
-  return (time: number, stage: Stage, hacked: number[], cast: Actor[], upstairs: boolean) => {
+  return (
+    time: number,
+    stage: Stage,
+    hacked: number[],
+    cast: Actor[],
+    upstairs: boolean,
+    supply?: WaterSupply
+  ) => {
     const free = stage === 'free'
     seal.visible = barricade.visible = stage !== 'lift' && stage !== 'desk' && !free
     for (const flag of flags) flag.visible = !free
     detail(time, free)
     towerDetails(time, free)
-    station(time, free, upstairs)
+    station(time, free, upstairs, supply)
     roomPaint.color.set(free ? 0xffffff : 0xcfbbad)
     lit.visible = free
-    rack.visible = stage === 'brief' || stage === 'server'
+    rack.visible = stage === 'brief' || stage === 'meter'
     people.forEach((p, i) => {
       const a = cast[i]
       p.root.visible = a.active && (a.floor === 0 || upstairs)

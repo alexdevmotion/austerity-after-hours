@@ -296,7 +296,7 @@ export function kit(c: Character) {
       0.0022
     )
     box(tab, [-0.096, 1.248, -0.355], [0.011, 0.052, 0.006], 0.002, [0, 0, -0.14])
-    // Builders emblem sewn onto the storm flap, and a worn tricolour on the front pouch.
+    // Lightning emblem sewn onto the storm flap, and a worn tricolour on the front pouch.
     box('#352d3e', [0, 1.417, -0.32], [0.144, 0.088, 0.011], 0.004, [0, 0, 0.03])
     patch('bolt', [0, 1.417, -0.327], 0.14, 0.085, Math.PI, 0.03)
     box(web, [0.035, 1.231, -0.344], [0.095, 0.055, 0.008], 0.004, [0, 0, -0.1])
@@ -491,7 +491,7 @@ export function kit(c: Character) {
       ],
       0.005
     )
-    // Builders patch on the upper arm.
+    // Lightning patch on the upper arm.
     joint = bone('RightArm')
     box('#d7ba77', [-0.227, 1.309, 0.104], [0.071, 0.056, 0.013], 0.002, [0, -0.31, -0.47])
     patch('bolt', [-0.23, 1.309, 0.111], 0.065, 0.047, -0.31, -0.47)

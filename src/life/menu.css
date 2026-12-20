@@ -234,7 +234,7 @@
     font-size: 0.68em;
   }
 }
-@media (max-height: 500px) and (orientation: landscape) {
+@media (max-height: 575px) and (orientation: landscape) {
   #capital section {
     width: 100%;
     grid-template-columns: 1.15fr 1fr;

@@ -77,7 +77,7 @@ export function roofRack(f: Coach, marks: Markings) {
     f.box(iron, x + dx, 1.605, 0.548, 0.056, 0.097, 0.019, 0.45)
     f.box(chrome, x + dx, 1.616, 0.562, 0.041, 0.048, 0.009, 0.52)
   }
-  marks.flat('B U I L D E R S', [x, 1.592, 0.548], 0.223, 0.066)
+  marks.flat('S C A R A   B', [x, 1.592, 0.548], 0.223, 0.066)
   const tarp = 0x4c5546
   f.grid(
     tarp,

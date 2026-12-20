@@ -325,7 +325,7 @@ export const garageOrder: readonly number[] = [
   Dacia1310,
   DaciaRally,
 ]
-export const garageName = (style: number) => (style === 0 ? 'Builders 1300' : vehicles[style].name)
+export const garageName = (style: number) => (style === 0 ? 'Dacia 1300 · Scara B' : vehicles[style].name)
 export const drives = ['Sunset', 'Night', 'Pursuit'] as const
 export type DriveMode = (typeof drives)[number]
 export const registration = (slot: number) => 1 + (slot % fleetCount)

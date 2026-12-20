@@ -111,7 +111,7 @@ const decals = [
   '41   PIAȚA PRESEI',
   'FĂRĂ FRICĂ',
   'LIBER',
-  'B U I L D E R S',
+  'S C A R A   B',
   'BUCUREȘTI',
   'DEZAFECTAT',
   'ORDINE',

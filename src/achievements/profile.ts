@@ -1,5 +1,5 @@
 import { courses as roadTrials } from '../carpati/rally.ts'
-import { stages } from '../story.ts'
+import { readStory, stages } from '../story.ts'
 import { courses, type Trial } from '../litoral/waters.ts'
 import type { Simulation } from '../simulation.ts'
 import type { Archive } from '../plan/archive.ts'
@@ -11,24 +11,24 @@ export const goldTime = (id: Trial) => Math.round(courses[id].gold * 100)
 
 export const medals = {
   shift: {
-    title: 'First contact',
-    goal: 'Meet Mara outside AFI Park 1.',
+    title: 'Avizierul',
+    goal: 'Read Mara’s bill outside the Ministry in Cotroceni.',
     hint: 'Start a story and follow the gold marker on foot.',
   },
   backup: {
-    title: 'Last backup',
-    goal: 'Get the Last Server through the cordon.',
-    hint: 'Leave Cotroceni with the server aboard.',
+    title: 'Citire la distanță',
+    goal: 'Get the stolen meter through the cordon.',
+    hint: 'Drive 180 m with the meter aboard.',
   },
   broadcast: {
     title: 'Going live',
-    goal: 'Hijack the national address.',
+    goal: 'Show the Party pool on state television.',
     hint: 'Hold the signal at the television tower.',
   },
   house: {
-    title: 'Open house',
-    goal: 'Liberate Builders House.',
-    hint: 'Restore power on the first floor of AFI Park 1.',
+    title: 'S-a dat apă!',
+    goal: 'Divert the Party’s hot water.',
+    hint: 'Open the valves at the first-floor dispatch console.',
   },
   combo: {
     title: 'In triplicate',
@@ -378,7 +378,7 @@ export class Profile {
     // A Garage run starts at the 'alex' checkpoint without playing Act I.
     if (campaign) {
       const stage = stages.indexOf(s.stage)
-      if (stage >= stages.indexOf('server')) this.mark('shift')
+      if (stage >= stages.indexOf('meter')) this.mark('shift')
       if (stage >= stages.indexOf('alex')) this.mark('backup')
       if (stage >= stages.indexOf('gate')) this.mark('broadcast')
       if (s.stage === 'free') this.mark('house')
@@ -431,7 +431,7 @@ export class Profile {
   restore(story: string | null, archive: Archive, escaped: boolean, times?: Times) {
     if (story) {
       try {
-        const s = JSON.parse(story)
+        const s = readStory(story)
         if (stages.includes(s?.stage) && s.hero && s.car && typeof s.driving === 'boolean') this.records(s, true)
       } catch {
         // The archive and pursuit times still count without a checkpoint.

@@ -1,4 +1,4 @@
-import type { Field } from './field.ts'
+import type { Field, Gear } from './field.ts'
 
 export const equipmentRate = 24000
 
@@ -54,9 +54,9 @@ export function recording(seconds: number, seed: number) {
   return { out, ring, rasp, noise, finish }
 }
 
-/** Cache each take once. Every action has its own source, position and
- * path through the street reflections, even before the MP3 banks load. */
-export class EquipmentSounds<Kind extends string> {
+/** Each action has its own source and filters. Only build a fallback
+ * when the player uses equipment before the street bank is available. */
+export class EquipmentSounds<Kind extends Gear> {
   private sounds = new Map<Kind, AudioBuffer>()
 
   constructor(
@@ -64,14 +64,7 @@ export class EquipmentSounds<Kind extends string> {
     private synth: (kind: Kind) => Float32Array,
     private strength: Record<Kind, number>,
     private output: AudioNode = f.space
-  ) {
-    for (const [i, kind] of (Object.keys(strength) as Kind[]).entries()) {
-      const render = () => this.recording(kind)
-      const timeout = 140 + i * 120
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(render, { timeout })
-      else setTimeout(render, timeout)
-    }
-  }
+  ) {}
 
   private recording(kind: Kind) {
     let buffer = this.sounds.get(kind)
@@ -94,7 +87,8 @@ export class EquipmentSounds<Kind extends string> {
   ) {
     const { ctx } = this.f
     const source = ctx.createBufferSource()
-    source.buffer = this.recording(kind)
+    const sample = this.f.ready ? this.f.effect(`gear_${kind}`) : undefined
+    source.buffer = sample?.buffer ?? this.recording(kind)
     source.playbackRate.value = pitch
     const side = ctx.createStereoPanner()
     side.pan.value = Math.max(-1, Math.min(1, pan))
@@ -107,7 +101,8 @@ export class EquipmentSounds<Kind extends string> {
     } else source.connect(side)
     const gain = this.f.bus(this.output, this.strength[kind] * level)
     side.connect(gain)
-    source.start(at)
+    if (sample) source.start(at, sample.offset, sample.duration)
+    else source.start(at)
     return { source, gain: gain.gain }
   }
 }

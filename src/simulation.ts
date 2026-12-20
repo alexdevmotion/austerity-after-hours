@@ -16,7 +16,19 @@ import {
   type Point,
   type Pose,
 } from './world.ts'
-import { beats, destination, next, reports, stages, type Stage } from './story.ts'
+import { fountainStops } from './city/riverPath.ts'
+import {
+  beats,
+  destination,
+  next,
+  onAir,
+  readStory,
+  reports,
+  stages,
+  storyBeat,
+  type Stage,
+  type WaterSupply,
+} from './story.ts'
 import type { Sound } from './audio.ts'
 import { Physics, panels, type Actor, type Impact, type Damage } from './physics.ts'
 import { Powertrain, Transfer, doorPoint, doorClear, hailSpeed, pressed } from './motor.ts'
@@ -78,9 +90,10 @@ const fresh = () => ({
   health: 100,
   integrity: 100,
   signal: 0,
+  broadcastCut: 0,
   damage: panels(),
 })
-export type Save = ReturnType<typeof fresh> & { refuel?: SundayCheckpoint }
+export type Save = ReturnType<typeof fresh> & { refuel?: SundayCheckpoint; metro?: number; supply?: WaterSupply }
 type Input = Set<string>
 type Cue = Parameters<Sound['cue']>[0]
 const copyPose = (p: Pose, a: Actor) => {
@@ -94,7 +107,7 @@ const inOffice = (p: Point) => p.x > -283 && p.x < -267 && p.z > 215 && p.z < 23
 export class Simulation {
   onFeat?: (feat: Feat) => void
   onOuting?: (state: Save) => void
-  state = fresh()
+  state: Save = fresh()
   testDrive = false
   driveMode: DriveMode = 'Sunset'
   startStyle = 0
@@ -143,7 +156,11 @@ export class Simulation {
   trackFile = false
   tuning = -1
   dial = 0
-  frequency = [0.22, 0.72, 0.44]
+  readonly frequency = [0.22, 0.72, 0.44]
+  private scan = 0
+  get inBand() {
+    return this.tuning >= 0 && Math.abs(this.dial - this.frequency[this.tuning]) <= 0.085
+  }
   winEnd = 0
   repair = 0
   prizeCar?: Actor
@@ -170,7 +187,7 @@ export class Simulation {
     return this.state.car
   }
   gate: Actor
-  server: Actor
+  meter: Actor
   cast: Actor[]
   cargo: Actor[]
   traffic: Traffic | null
@@ -195,13 +212,13 @@ export class Simulation {
     this.dacia = this.car = this.space.actor('dacia', this.state.car)
     this.state.damage = this.car.damage
     this.gate = this.space.wall(barrier)
-    this.server = this.space.wall({
+    this.meter = this.space.wall({
       ...afi(14.2, 17),
       w: 0.83,
       d: 1.34,
-      height: 1.06,
+      height: 1.17,
       kind: 'metal',
-      prop: { id: 'server', kind: 'cabinet' },
+      prop: { id: 'meter', kind: 'cabinet' },
     })
     this.cast = contacts.map((p, i) => this.space.actor('friend', p, i < 3 ? 0 : 1))
     this.cargo = populate ? scatterCargo(this.space) : []
@@ -231,7 +248,7 @@ export class Simulation {
     if (s === 'brief') return this.cast[0]
     if (s === 'alex') return this.cast[1]
     if (s === 'nicu') return this.cast[2]
-    return destination(s, this.state.car)
+    return destination(s, this.state.car, stations.neighbour)
   }
   get goal() {
     if (this.life.sunday.phase) return this.life.sunday.goal
@@ -258,7 +275,7 @@ export class Simulation {
       { ...this.player, y: 1.25 },
       { ...this.target, y: 1.25 },
       this.hero.floor,
-      (a) => a.person || a === this.server || a === this.gate || a === this.car || distance(a, this.target!) < 0.7
+      (a) => a.person || a === this.meter || a === this.gate || a === this.car || distance(a, this.target!) < 0.7
     )
     return !hit.actor
   }
@@ -368,6 +385,11 @@ export class Simulation {
   // goes through this guard. A garage session never becomes a story checkpoint.
   save(data: Save) {
     if (this.testDrive && !this.life.quick) return
+    // The ticket already covers this journey, including the first frames
+    // of the bus transition before the street actor changes location.
+    const trip = this.life.moving
+    if (trip?.kind === 'bus' && !trip.cut) data = { ...data, hero: { ...trip.place } }
+    if (!this.testDrive && this.life.metro) data = { ...data, metro: this.life.metro.station }
     if (this.life.aquatics.home) data = { ...data, hero: { ...this.life.aquatics.home } }
     const mountain = this.life.mountain
     if (mountain.ride) data = { ...data, hero: mountain.landing(mountain.ride).pose }
@@ -434,11 +456,18 @@ export class Simulation {
     this.space.water.reset()
     this.tuning = -1
     this.dial = 0
+    this.winEnd = 0
     let state: Save = fresh()
     try {
-      const s: Save = JSON.parse(raw || 'null')
+      const s = readStory(raw)
       if (validCheckpoint(s)) {
         state = s
+        state.hacked = [...new Set(state.hacked)]
+        if (state.stage === 'free') state.supply = state.supply === 'block' ? 'block' : 'city'
+        else delete state.supply
+        // A detention costs airtime, but it doesn't rewind the programme.
+        const heard = Number.isInteger(state.broadcastCut) ? clamp(state.broadcastCut, 0, onAir.length) : 0
+        state.broadcastCut = Math.max(heard, onAir.filter(([at]) => at <= state.signal).length)
         state.file = [1, 2, 3].includes(s.file) ? s.file : 0
         state.health = Number.isFinite(s.health) ? clamp(s.health, 0, 100) : 100
         if (state.upstairs && !inOffice(state.hero)) state.hero = { ...sites.down, yaw: -Math.PI / 2 }
@@ -543,10 +572,12 @@ export class Simulation {
     this.grace = 6
     const refuel = state.refuel
     delete state.refuel
+    const metro = state.metro
+    delete state.metro
     if (outing && this.testDrive) this.life.quick = outing
     if (refuel && state.health && (!this.testDrive || this.life.quick)) this.life.sunday.restore(refuel)
     if (!state.health) this.recover(true)
-    else this.line(beats[state.stage].line)
+    else if (this.testDrive || !this.life.resumeMetro(metro)) this.line(storyBeat(state.stage, state.supply).line)
     for (const queue of this.queues) queue.update(this)
     if (!this.testDrive) this.cue('start')
   }
@@ -564,15 +595,15 @@ export class Simulation {
   syncStory() {
     const stage = this.state.stage
     this.gate.active = !['lift', 'desk', 'free'].includes(stage)
-    this.cast[0].active = stage === 'brief' || stage === 'server'
-    this.server.active = this.cast[0].active && !this.space.scenery.broken.has('server')
+    this.cast[0].active = stage === 'brief' || stage === 'meter'
+    this.meter.active = this.cast[0].active && !this.space.scenery.broken.has('meter')
   }
   sound(kind: CueKind, at: Point = this.player) {
     this.events.push({ type: 'action', kind, at: pos(at.x, at.z) })
   }
   panic(at: Point, range: number) {
     for (const a of this.space.actors)
-      if (a.kind === 'walker' && a.active && distance(at, a) < range) a.panic = 3.1
+      if (a.kind === 'walker' && a.active && !a.dead && distance(at, a) < range) a.panic = 3.1
   }
   line(s: string) {
     this.dialogue = s
@@ -609,10 +640,10 @@ export class Simulation {
     this.plan.tracking = null
     s.stage = next(s.stage)
     this.syncStory()
-    const b = beats[s.stage]
+    const b = storyBeat(s.stage, s.supply)
     if (b.heat !== undefined) this.heat(s.stage === 'load' ? Math.max(s.stars, b.heat) : b.heat)
     this.line(b.line)
-    this.cue(s.stage === 'free' ? 'win' : 'mission')
+    this.cue(s.stage === 'free' ? 'win' : s.stage === 'tower' ? 'pipeVote' : 'mission')
     this.pressure = 0
     this.grace = 3.5
     this.waypoint = null
@@ -623,13 +654,13 @@ export class Simulation {
     }
     if (s.stage === 'desk') {
       this.lift(true)
-      this.notice('01  /  Builders House')
+      this.notice('Etajul 01  /  Dispecerat termic')
     }
     if (s.stage === 'free') {
       this.winEnd = this.time + 5.2
       this.lineEnd = this.time + 10.2
     }
-    if (s.stage === 'gate') this.notice('Evidence live  /  Signal hijacked')
+    if (s.stage === 'gate') this.notice('Bazinul de protocol  /  Transmis în direct')
     this.save(s)
   }
   get atLift() {
@@ -648,7 +679,7 @@ export class Simulation {
     if (this.tuning >= 0 || this.transfer || this.hero.down || this.hero.fall || this.action.airborne) return ''
     const available = this.availableCar
     if (!s.integrity && (s.driving || available === this.car)) return 'T|Hold to repair ' + this.carName
-    if (this.atLift) return this.state.upstairs ? 'E|Lift to street' : 'E|Lift to Builders House'
+    if (this.atLift) return this.state.upstairs ? 'E|Lift to street' : 'E|Lift to dispatch'
     if (this.onTask && beats[s.stage].verb && !s.driving) return 'E|' + beats[s.stage].verb
     if (this.kiosk >= 0 && !s.driving) return 'E|Pirate state radio'
     if (this.window >= 0) return 'E|' + windowPrompt[this.window][s.file]
@@ -669,6 +700,7 @@ export class Simulation {
     return ''
   }
   interact() {
+    if (this.life.panel) return
     if (this.life.metro) return this.life.metro.key('KeyE')
     if (this.life.sunday.phase) return this.life.sunday.interact()
     if (
@@ -683,7 +715,7 @@ export class Simulation {
     const s = this.state
     this.restoreEquipment(true)
     if (this.tuning >= 0) {
-      if (Math.abs(this.dial - this.frequency[this.tuning]) <= 0.085) {
+      if (this.inBand) {
         this.cue('ping')
         if (++this.tuning === 3) {
           this.tuning = -1
@@ -702,10 +734,17 @@ export class Simulation {
       return
     }
     if (this.onTask && !s.driving && beats[s.stage].verb) {
+      if (s.stage === 'brief') return this.life.show('bill')
+      if (s.stage === 'alex') return this.life.show('register')
+      if (s.stage === 'petition') return this.life.show('pipes')
+      if (s.stage === 'desk') {
+        if (s.upstairs) this.life.show('valves')
+        return
+      }
       if (s.stage === 'tower') {
         this.action.clear()
         this.tuning = 0
-        this.dial = 0
+        this.scan = this.dial = 0
         this.cue('tune')
         return
       }
@@ -715,9 +754,9 @@ export class Simulation {
         this.useDoor(noInput, this.car)
         return
       }
-      if (s.stage === 'desk' && !s.upstairs) return
       this.advance()
     } else if (!s.driving && this.kiosk >= 0) {
+      if (this.waypoint === kiosks[this.kiosk]) this.waypoint = null
       s.hacked.push(this.kiosk)
       this.heat(Math.max(s.stage === 'gate' ? 5 : s.stage === 'hold' ? 4 : 0, s.stars - 2))
       this.notice(
@@ -1074,7 +1113,7 @@ export class Simulation {
       !this.state.driving &&
       !this.hero.fall &&
       !this.action.airborne &&
-      stages.indexOf(this.state.stage) >= 4
+      stages.indexOf(this.state.stage) >= stages.indexOf('alex')
     )
   }
   // The protocol registry lends out the actual fleet slot. Keep the current
@@ -1353,12 +1392,12 @@ export class Simulation {
   private restoreEquipment(using: boolean) {
     const scenery = this.space.scenery
     for (const [id, f] of scenery.broken) {
-      if (!equipment(id)) continue
+      if (!equipment(id) && (using || !id.startsWith('plaja:') || distance(f, this.player) < 225)) continue
       if (using ? distance(f, this.player) > 9 : distance(f, this.player) < 75) continue
       const joints = scenery.joints.get(id)!.bases
       if (joints.some((a) => this.space.occupied(a))) continue
       scenery.restore(id)
-      if (id === 'server') this.syncStory()
+      if (id === 'meter') this.syncStory()
     }
   }
   private snapped(base: Actor, part: Broken, at: Point) {
@@ -1382,7 +1421,11 @@ export class Simulation {
     if (!this.state.upstairs && !this.state.stars && (part.kind === 'signal' || part.kind === 'pole')) this.heat(1)
   }
   impact({ a, b, speed, at, broken }: Impact) {
-    if (this.hero.floor || distance(at, this.player) > 62) return
+    if (a.dead || b.dead || this.hero.floor || distance(at, this.player) > 62) return
+    if (a.kind === 'ball' || b.kind === 'ball') {
+      this.life.beach.bounce(a.kind === 'ball' ? a : b, speed)
+      return
+    }
     const involved = a === this.car || b === this.car
     const first = a.motor ? a : b,
       other = a.motor ? b : a
@@ -1485,7 +1528,10 @@ export class Simulation {
       this.grace = 3
     }
     if (this.tuning >= 0) {
-      this.dial = 0.5 - 0.5 * Math.cos(this.time * (1.85 + 0.22 * this.tuning))
+      // Preserve the phase between channels. A switch of frequency must
+      // never teleport the needle, even on a long-running save.
+      this.scan += dt * (1.62 + 0.14 * this.tuning) * (this.inBand ? 0.67 : 1)
+      this.dial = 0.5 - 0.5 * Math.cos(this.scan)
       return
     }
     this.shake = Math.max(0, this.shake - dt * 0.65)
@@ -1532,7 +1578,9 @@ export class Simulation {
       !s.driving || !!this.transfer || !!this.repair || this.plan.cab.busy
     )
     if (s.driving && !this.transfer && this.orbit <= 0 && this.car.speed > 0.85) {
-      this.viewYaw += angle(this.car.yaw + this.slip * 0.42 - this.viewYaw) * (1 - Math.exp(-dt * 5.3))
+      // At speed a slow chase camera keeps looking down the previous straight.
+      const follow = 5.3 + clamp((this.car.speed - 12) * 0.18, 0, 3.6)
+      this.viewYaw += angle(this.car.yaw + this.slip * 0.42 - this.viewYaw) * (1 - Math.exp(-dt * follow))
       this.pitch += (0.155 - this.pitch) * dt * 3
     }
     for (const [i, a] of this.cast.entries()) {
@@ -1563,6 +1611,7 @@ export class Simulation {
         !!this.life.quick,
         !!this.life.mountain.rally
       ) ?? 0
+    this.traffic?.sidearms.update(this, dt)
     if (this.traffic?.dispatch.reacquired && !this.onGrid) this.cue('spotted')
     if (this.traffic?.dispatch.slipped && s.driving && s.stars >= 3 && s.stage !== 'hold' && s.stage !== 'gate') {
       this.heat(s.stars - 1)
@@ -1638,8 +1687,11 @@ export class Simulation {
     this.air.update(this, dt)
     if (this.waypoint && !this.plan.cinema.pinned) {
       const errand = this.life.errand
+      // A drive-by is not a visit to a relay or a river fountain.
+      const walkUp = kiosks.includes(this.waypoint) || fountainStops.includes(this.waypoint)
       if (
-        distance(this.player, this.waypoint) < (errand ? 2.4 : this.night.tracked ? 4 : 12) &&
+        !(walkUp && s.driving) &&
+        distance(this.player, this.waypoint) < (errand || walkUp ? 2.4 : this.night.tracked ? 4 : 12) &&
         (!errand ||
           !this.space.trace(
             { ...this.player, y: 0.85 },
@@ -1668,6 +1720,11 @@ export class Simulation {
     if (s.stage === 'escape' && s.driving && distance(this.player, sites.brief) >= 180) this.advance()
     else if (s.stage === 'hold' && this.hero.hp > 0) {
       s.signal = clamp(s.signal + (this.distance <= 55 ? dt : -dt * 0.7), 0, holdDuration)
+      const cut = onAir[s.broadcastCut]
+      if (cut && s.signal >= cut[0]) {
+        this.line(cut[1])
+        s.broadcastCut++
+      }
       if (s.signal >= holdDuration) this.advance()
     }
   }

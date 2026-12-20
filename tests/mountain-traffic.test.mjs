@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { engineFor } from '../src/audio/engines.ts'
 import { mountainGrade, mountainParking, terraceParking } from '../src/carpati/motoring.ts'
-import { cornerRate, HillDrive } from '../src/carpati/motoring/drive.ts'
+import { HillDrive } from '../src/carpati/motoring/drive.ts'
 import { passLane, passSpeed, passVisible } from '../src/carpati/motoring/course.ts'
 import { mountainStart } from '../src/carpati/places.ts'
 import { passAt, passLength, nearestPass, terraces, tunnel } from '../src/carpati/terrain.ts'
@@ -68,10 +68,6 @@ test('A loaded uphill shift briefly unloads the driven wheels. A car already at 
   hill.engage(a, false, 34, dt)
   assert.equal(hill.gear, engineFor(Dacia1310).shifts.length + 1)
   assert.ok(hill.force(10, false) > 9)
-  assert.equal(cornerRate(0.3, 8, 8, false, 0), 0.3)
-  const asphalt = cornerRate(1, 28, 8, false, 0)
-  assert.ok(asphalt < 0.4 && asphalt > cornerRate(1, 28, 8, true, 0))
-  assert.ok(Math.abs(cornerRate(-1, 28, 8, false, 1)) < asphalt)
 })
 
 test('Turnouts keep the footpath clear, the gate bus has a reachable pickup and the shoulder always offers both directions', () => {

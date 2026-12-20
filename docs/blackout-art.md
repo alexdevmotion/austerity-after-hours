@@ -1,6 +1,6 @@
-# After Hours key art
+# Earlier title artwork
 
-[Full-size original](blackout.png) from the built-in image generator. The game loads a WebP copy on its front screen. The illustrated key art is separate from all real-time gameplay captures.
+[Full-size original](blackout.png) from the built-in image generator. See the [current menu illustration](cota-art.md). The illustrated key art is separate from all real-time gameplay captures.
 
 ## Generation prompt
 

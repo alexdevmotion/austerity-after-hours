@@ -4,11 +4,15 @@ Export the running development build’s city boxes using the [city survey instr
 
 ```sh
 node --experimental-transform-types scripts/city/playthrough.mjs /tmp/after-hours-solids.json
+node --experimental-transform-types scripts/city/playthrough.mjs /tmp/after-hours-solids.json --block
+node --experimental-transform-types scripts/city/heist.mjs /tmp/after-hours-solids.json
 ```
 
 The script starts a fresh game with the exported geometry, AFI Park 1 interior, traffic, pedestrians, cargo and police. It steps the simulation at 60 Hz. A controller faces waypoints, holds sprint or arrow-up, applies the handbrake and uses the normal interact, vehicle and car-call actions.
 
-The run checks each story checkpoint in order. It enters and leaves the Dacia twice, escapes the pursuit, tunes all three frequencies, shelters behind TVR through the broadcast, returns under five stars, opens the gate on foot, restores power on the first floor and walks back outside. The normal detention and recovery mechanics remain active. The script prints stage, location, health, vehicle integrity, peak pursuer count and detentions. It then reloads each checkpoint in a fresh physics world, compares the full save and checks for overlaps and unexpected movement.
+The run reads the bill, removes the meter and compares its number against the roll. It enters and leaves the Dacia twice, escapes the pursuit, takes the bus, collects the signatures, tunes three feeds and shelters behind TVR through the broadcast. The return under five stars ends at the gate. Ilie takes the lift, selects a water circuit and walks back outside. The default chooses the city. Pass `--block` for Scara B. Detention and recovery remain active. Each saved checkpoint is loaded into a fresh physics world to check for changed state, overlap and drift.
+
+The separate `heist` run follows the floating marker on every tick. It walks to the block from the service yard and bus stop, signs all three floors, and follows both approaches to TVR and the exit to the Ministry. It also checks the interaction on each of the eight bankside approaches and all six relay kiosks. This isolates navigation from the five-star pursuit.
 
 ## București ’89
 
@@ -39,7 +43,7 @@ These are fixed-step simulation checks. The [game gallery](progress/bucuresti-89
 node --experimental-transform-types scripts/city/takeover.mjs /tmp/after-hours-solids.json
 ```
 
-The replay leaves the Builders 1300 at the Garage start, sprints to the intersection and takes a Tico stopped at the red light. It runs once from each side. The driver must clear the left door and flee before Ilie can drive away. The replay checks the door and contact sounds in order, two stars and an active pursuit.
+The replay leaves the Scara B 1300 at the Garage start, sprints to the intersection and takes a Tico stopped at the red light. It runs once from each side. The driver must clear the left door and flee before Ilie can drive away. The replay checks the door and contact sounds in order, two stars and an active pursuit.
 
 ## Five-star pursuit
 

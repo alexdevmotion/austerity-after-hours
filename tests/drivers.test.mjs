@@ -165,8 +165,8 @@ test('The passenger door may be against a wall during a takeover, but the left l
   assert.ok(g.state.driving && g.car === car && !traffic.takeover)
 })
 
-test('Taking a vehicle is available from the outset and only loading the server advances the opening mission', () => {
-  for (const stage of ['brief', 'server', 'load', 'escape']) {
+test('Taking a vehicle is available from the outset and only loading the meter advances the opening mission', () => {
+  for (const stage of ['brief', 'meter', 'load', 'escape']) {
     const { g, car, frames } = scenario(3, -1)
     car.place({ x: -260, z: 200, yaw: 0 })
     g.hero.place(doorPoint(car, -1))
@@ -333,7 +333,7 @@ test('Checkpoints restore the current street car and the yellow Dacia with indep
   assert.equal(restored.state.style, 0)
 })
 
-test('E loads the server in the marked vehicle even while F targets a passing car', () => {
+test('E loads the meter in the marked vehicle even while F targets a passing car', () => {
   for (const entry of ['E', 'F']) {
     const { g, car, traffic } = scenario(4)
     g.state.stage = 'load'
@@ -344,7 +344,7 @@ test('E loads the server in the marked vehicle even while F targets a passing ca
     Object.assign(g.state.hero, { x: g.hero.x, z: g.hero.z, yaw: 0 })
     g.viewYaw = Math.PI / 2
     assert.equal(g.availableCar, car)
-    assert.equal(g.prompt(), 'E|Load server & drive')
+    assert.equal(g.prompt(), 'E|Load meter & drive')
     if (entry === 'E') {
       g.interact()
       assert.equal(g.transfer?.target, g.dacia)

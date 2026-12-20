@@ -7,6 +7,7 @@ import './base.css'
 import './achievements/menu.css'
 import { Sound } from './audio.ts'
 import { arrival, painted } from './arrival.ts'
+import { lockMouse, mouseActivation, needsCursor } from './mouse.ts'
 import { preloadTerrain } from './fringe.ts'
 import { preloadRelief } from './carpati/sheet.ts'
 import relief from './carpati/relief.bin?url'
@@ -32,6 +33,14 @@ const menu = $('menu'),
   december = $('lifeMenu'),
   choices = menu.querySelector('nav')!
 const sound = new Sound()
+const world = $<HTMLCanvasElement>('world')
+// Every menu can launch a session. Only a physical mouse click should
+// capture it, never a keyboard, touch or gamepad button activation.
+let mouseClick = false
+let pressedWith = ''
+window.addEventListener('pointerdown', (e) => (pressedWith = e.pointerType), true)
+window.addEventListener('click', (e) => (mouseClick = mouseActivation(e, pressedWith)), true)
+window.addEventListener('click', () => (mouseClick = false))
 const soundPrompt = $<HTMLButtonElement>('soundPrompt')
 sound.onGestureNeeded = (blocked) => {
   soundPrompt.hidden = !blocked
@@ -65,7 +74,15 @@ for (let i = 0; i < 32; i++) {
 function poster(button: HTMLElement) {
   const winter = button === december
   menu.classList.toggle('decembrie', winter)
-  $('chapter').textContent = winter ? '20 decembrie 1989   /   Free roam' : 'Take back Builders House'
+  $('chapter').textContent =
+    (
+      {
+        lifeMenu: 'România 1989   /   Free roam',
+        garage: 'Autobaza   /   Test drive',
+        nightMenu: 'După stingere   /   Night events',
+        streetJobs: 'Planul cincinal   /   Street jobs',
+      } as Record<string, string>
+    )[button.id] ?? 'București 2039   /   S-a dat apă!'
 }
 choices.addEventListener('focusin', (event) => {
   if (event.target instanceof HTMLButtonElement) poster(event.target)
@@ -92,13 +109,7 @@ function home(focus?: HTMLElement) {
         : 'New story'
   fresh.hidden = driving || (!campaignStarted && !storage.getItem(saveKey))
   $('endDrive').hidden = !driving
-  const welcome = !driving && !campaignStarted && !storage.getItem(saveKey)
-  // Keep the first Tab and arrow-key choices in the same order as the page.
-  if (welcome) choices.prepend(december)
-  else fresh.after(december)
-  start.classList.toggle('primary', !welcome)
-  december.classList.toggle('primary', welcome)
-  const first = focus ?? (welcome ? december : start)
+  const first = focus ?? start
   poster(first)
   first.focus()
 }
@@ -133,6 +144,8 @@ async function play(
   sound.mute(muted)
   sound.start()
   if (!game) {
+    // The canvas already exists. Activation may expire while the city loads.
+    if (mouseClick) lockMouse(world)
     front.hidden = panel.hidden = true
     loading.hidden = false
     const card = arrival(style, mode, job, bookmark)
@@ -148,13 +161,21 @@ async function play(
       preloadRoads()
       card.stage(2)
       await painted()
-      const city = new Game(sound, pause, saveKey, quality, style, mode, job, bookmark)
+      const saved = reset || style !== undefined ? null : storage.getItem(saveKey)
+      const city = new Game(sound, pause, saveKey, quality, saved, style, mode, job, bookmark)
       card.stage(3)
       await painted()
       city.begin()
       await painted()
       game = city
+      // The new story is already running. Clear the old checkpoint only
+      // after a successful launch, without constructing a second simulation.
+      if (reset) {
+        storage.removeItem(saveKey)
+        reset = false
+      }
     } catch (e) {
+      if (document.pointerLockElement === world) document.exitPointerLock()
       console.error(e)
       show(
         'City offline',
@@ -165,7 +186,10 @@ async function play(
       card.close()
       loading.hidden = true
     }
-  } else if (style !== undefined) game.testDrive(style, mode, campaignStarted, job, bookmark)
+  } else {
+    if (style !== undefined) game.testDrive(style, mode, campaignStarted, job, bookmark)
+    if (mouseClick && (reset || !needsCursor(game))) lockMouse(world)
+  }
   if (!game.sim.testDrive) campaignStarted = true
   game.resume(reset)
   menu.hidden = true
@@ -197,7 +221,7 @@ $('lifeMenu').onclick = () => {
       menu.hidden = false
       void play(false, routes[id].style, 'Sunset', id, bookmark)
     },
-    game?.sim.life.quick
+    game?.sim.life.quick ? { sim: game.sim, resume: () => void play() } : undefined
   )
 }
 $('nightMenu').onclick = () => {

@@ -12,8 +12,8 @@ export const labels = ['A', 'S', 'D', 'Space'] as const
 export const windowSeconds = 0.22
 export type ConcertNote = { time: number; lane: number; pitch: number; bass: number }
 
-// One bar of horă is two beats. The backing track and the player's part
-// read the same changes, with four eighth-note positions in each bar.
+// One bar of horă is two beats. Follow the recorded backing with
+// four eighth-note positions in each bar.
 export const chart: readonly ConcertNote[] = score.bars.flatMap(([symbol, pattern], bar) => {
   const chord = score.chords[symbol as keyof typeof score.chords]
   return [...pattern].flatMap((key, eighth) => {

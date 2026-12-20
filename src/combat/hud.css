@@ -153,7 +153,11 @@
   background: var(--red);
   color: white;
 }
-#hud.inRing #ringCue.alarm:after {
+#hud #ringCue.sighted {
+  min-width: 10.1em;
+}
+#hud.inRing #ringCue.alarm:after,
+#ringCue.sighted:after {
   content: '';
   position: absolute;
   left: 0;

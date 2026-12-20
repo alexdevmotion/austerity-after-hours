@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { devices, type Beam } from '../combat/arsenal.ts'
 import type { Simulation } from '../simulation.ts'
+import { groundY } from './carpati/grade.ts'
 
 const up = new T.Vector3(0, 1, 0)
 const palette = {
@@ -103,6 +104,19 @@ export function inductionLight(scene: T.Scene, emitter: T.Object3D) {
       trails.push({ a, b, kind: ev.weapon, hit: ev.hit, link: ev.link, start: g.time })
     }
     lines.count = rings.count = lights.count = 0
+    const round = g.traffic?.sidearms.shot
+    if (round && g.time - round.time < 0.145 && !g.state.upstairs) {
+      const { start, end } = round
+      const age = (g.time - round.time) / 0.145
+      u.set(start.x, groundY(start) + start.y, start.z)
+      v.set(end.x, groundY(end) + end.y, end.z)
+      const span = u.distanceTo(v)
+      if (span > 1) {
+        // Start at the outstretched pistol and let the tail burn away.
+        u.lerp(v, 0.77 / span + (1 - 0.77 / span) * age)
+        line(u, v, 0.009 * (1 - age), brass, 0.72 * (1 - age))
+      }
+    }
     for (let i = trails.length - 1; i >= 0; i--) {
       const { a, b, kind, hit, link, start } = trails[i]
       const age = (g.time - start) / (kind === 'arc' ? 0.213 : kind === 'pulse' ? 0.142 : 0.178)

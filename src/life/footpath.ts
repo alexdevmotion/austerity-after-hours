@@ -174,9 +174,9 @@ export class Directions {
   private origin?: Point
   private readonly last = { x: 0, z: 0 }
   private check = 0
-  route(space: Physics, from: Point, to: Point, time: number) {
+  route(space: Physics, from: Point, to: Point, time: number, tolerance = 0.05) {
     if (distance(from, to) > reach(from, to)) return
-    const changed = !this.origin || distance(to, this.last) > 0.05 || time < this.check - 1
+    const changed = !this.origin || distance(to, this.last) > tolerance || time < this.check - 1
     const moved = this.origin ? distance(this.origin, from) : Infinity
     if (changed || time >= this.check || moved > 2) {
       const current = this.cached

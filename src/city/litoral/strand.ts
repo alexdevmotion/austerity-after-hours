@@ -1,12 +1,14 @@
+import { beachedBoats, cabinSites } from '../../litoral/pitches.ts'
 import { type Batch, surface, type Vec } from '../batch.ts'
 import { dinghy } from './lake.ts'
+import { gear } from './gear.ts'
 import { art } from './paint.ts'
 import { blue, canopy, coral, navy, sand, white, azure, yellow } from './props.ts'
 import { slab, turn } from './shape.ts'
 
-function cabins(g: Batch, b: Batch, z: number, tone: number) {
+function cabins(g: Batch, b: Batch, i: number, tone: number) {
   const front = Math.PI / 2,
-    x = 1046.482
+    { x, z } = cabinSites[i]
   g.frame(x, z, front)
   g.solid(0, 0, 4.804, 1.687, 2.528)
   g.pool(0.36, 0.24, 7.131, 3.813)
@@ -44,16 +46,17 @@ function screen(g: Batch, b: Batch, x: number, z: number, a: number, tone: numbe
   b.frame(x, z, a)
   g.surface = b.surface = surface.canvas
   const p = (j: number, y: number): Vec => [j * 1.594, y, j === 0 ? 0 : 0.416]
-  for (let i = -1; i <= 1; i++) {
-    g.strut(p(i, 0.046), p(i, 1.243), 0.027, sand)
-    if (i === 1) break
-    for (let j = 0; j < 6; j++) {
-      const v = 0.148 + j * 0.166
-      g.quad(p(i, v), p(i + 1, v), p(i + 1, v + 0.166), p(i, v + 0.166), j % 2 ? tone : white)
+  gear(g, b, 'screen', 0, 0.213, 3.16, 0.428, 1.206, () => {
+    for (let i = -1; i <= 1; i++) {
+      g.strut(p(i, 0.046), p(i, 1.243), 0.027, sand)
+      if (i === 1) break
+      for (let j = 0; j < 6; j++) {
+        const v = 0.148 + j * 0.166
+        g.quad(p(i, v), p(i + 1, v), p(i + 1, v + 0.166), p(i, v + 0.166), j % 2 ? tone : white)
+      }
     }
-  }
-  g.solid(0, 0.213, 3.16, 0.428, 1.206)
-  g.pool(0.086, 0.126, 4.818, 1.942)
+    g.pool(0.086, 0.126, 4.818, 1.942)
+  })
   for (const s of [-1, 1]) {
     const u = s * 0.535
     slab(g, u, 0.047, 1.674, 0.964, 1.809, 0xd8af6a)
@@ -72,28 +75,31 @@ function dayCamp(g: Batch, b: Batch, x: number, z: number, i: number) {
     q.surface = surface.canvas
   }
   const folded = i % 4 === 0
-  if (folded) {
-    g.strut([0, 0.021, 0], [0, 2.341, 0], 0.035, sand)
-    const p = (j: number, h: number, r: number): Vec => [
-      r * Math.cos((turn * j) / 12),
-      h,
-      r * Math.sin((turn * j) / 12),
-    ]
-    for (let j = 0; j < 12; j++) {
-      const c = j % 2 ? white : tone
-      const tip: Vec = [0, 2.269, 0]
-      g.quad(p(j, 1.429, 0.088), p(j + 1, 1.429, 0.088), tip, tip, c)
-      g.quad(p(j, 0.816, 0.239), p(j + 1, 0.816, 0.239), p(j + 1, 1.429, 0.088), p(j, 1.429, 0.088), c)
+  gear(g, b, 'parasol', 0, 0, folded ? 0.32 : 0.117, folded ? 0.32 : 0.117, 2.127, () => {
+    if (folded) {
+      g.strut([0, 0.021, 0], [0, 2.341, 0], 0.035, sand)
+      const p = (j: number, h: number, r: number): Vec => [
+        r * Math.cos((turn * j) / 12),
+        h,
+        r * Math.sin((turn * j) / 12),
+      ]
+      for (let j = 0; j < 12; j++) {
+        const c = j % 2 ? white : tone
+        const tip: Vec = [0, 2.269, 0]
+        g.quad(p(j, 1.429, 0.088), p(j + 1, 1.429, 0.088), tip, tip, c)
+        g.quad(p(j, 0.816, 0.239), p(j + 1, 0.816, 0.239), p(j + 1, 1.429, 0.088), p(j, 1.429, 0.088), c)
+      }
+      b.box(0, 1.408, 0, 0.202, 0.048, 0.207, navy)
+    } else {
+      canopy(g, 0, 0, 1.491 + (i % 3) * 0.122, 0.936 + (i % 3) * 0.153, tone)
+      g.pool(0, 0, 2.069, 1.879)
     }
-    b.box(0, 1.408, 0, 0.202, 0.048, 0.207, navy)
-  } else {
-    canopy(g, 0, 0, 1.491 + (i % 3) * 0.122, 0.936 + (i % 3) * 0.153, tone)
-    g.pool(0, 0, 2.069, 1.879)
-  }
-  g.solid(0, 0, 0.117, 0.117, 2.127)
+  })
   g.quad([0.401, 0.048, 1], [1.317, 0.048, 1], [1.317, 0.048, -1], [0.401, 0.048, -1], sand, art.towel(i % 2))
-  b.box(0.812, 0.204, -0.828, 0.518, 0.314, 0.232, navy)
-  for (const u of [0.696, 0.938]) b.strut([u, 0.339, -0.831], [0.818, 0.538, -0.831], 0.013, sand)
+  gear(g, b, 'bag', 0.812, -0.828, 0.518, 0.232, 0.36, () => {
+    b.box(0.812, 0.204, -0.828, 0.518, 0.314, 0.232, navy)
+    for (const u of [0.696, 0.938]) b.strut([u, 0.339, -0.831], [0.818, 0.538, -0.831], 0.013, sand)
+  })
 }
 
 export function strand(g: Batch, b: Batch, i: number) {
@@ -149,7 +155,7 @@ export function strand(g: Batch, b: Batch, i: number) {
     ],
   ]
   groups[i].forEach(([x, z], j) => dayCamp(g, b, x, z, i * 9 + j))
-  cabins(g, b, [718, 819, 908, 1086][i], i % 2 === 0 ? blue : azure)
+  cabins(g, b, i, i % 2 === 0 ? blue : azure)
   const screens = [
     [
       [1060, 715],
@@ -175,8 +181,6 @@ export function strand(g: Batch, b: Batch, i: number) {
     ],
   ]
   screens[i].forEach(([x, z], j) => screen(g, b, x, z, 1.886 - 0.259 * j, j % 2 ? blue : coral))
-  if (i === 0) dinghy(g, b, 1080, 745, 0.442, azure, false, true)
-  if (i === 1) dinghy(g, b, 1079, 855, -0.662, coral, false, true)
-  if (i === 2) dinghy(g, b, 1080, 928, -0.414, blue, false, true)
-  if (i === 3) dinghy(g, b, 1080, 1051, 0.562, azure, false, true)
+  const { x, z, yaw } = beachedBoats[i]
+  dinghy(g, b, x, z, yaw, [azure, coral, blue, azure][i], false, true)
 }

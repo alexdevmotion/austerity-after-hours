@@ -88,9 +88,9 @@ body {
 }
 #menu {
   background:
-    linear-gradient(90deg, #01070c44, transparent 53%),
+    linear-gradient(90deg, #01070c80, #01070c40 33%, transparent 52%),
     linear-gradient(transparent 84%, #040c11b5),
-    url(./materials/blackout.webp) 62% 50% / cover no-repeat;
+    url(./materials/cota.webp) 58% 47% / cover no-repeat #091419;
   --pad: clamp(32px, 6.4vw, 190px);
   --nav: min(28vw, 41vh);
 }
@@ -144,27 +144,31 @@ body {
   top: 49%;
   transform: translateY(-50%);
 }
+#front {
+  filter: drop-shadow(0 2px 6px #040911a8);
+}
 h1 {
   font: 900 min(10.6vw, 18.1vh)/0.88 var(--big);
   letter-spacing: -0.023em;
   text-transform: uppercase;
   width: max-content;
-  margin: 0 0 9vh -0.025em;
+  margin: 0 0 5.7vh -0.025em;
   color: var(--cream);
   mask-image: linear-gradient(#000a, #000b), var(--distress);
 }
 h1 em {
   display: flex;
   align-items: center;
-  gap: 0.52em;
-  font: 900 0.295em/1.1 var(--big);
-  letter-spacing: 0.19em;
-  padding: 0.25em 0 0 0.11em;
+  gap: 0.32em;
+  font: 900 0.47em/1.05 var(--big);
+  letter-spacing: 0.105em;
+  padding: 0 0 0.025em 0.09em;
   color: var(--red);
 }
+h1 em:before,
 h1 em:after {
   content: '';
-  height: 0.13em;
+  height: 0.095em;
   flex: 1;
   background: currentColor;
 }
@@ -188,9 +192,14 @@ button {
   position: relative;
   isolation: isolate;
 }
+nav {
+  gap: 0.42vh;
+}
 nav button {
   width: var(--nav);
-  min-width: 185px;
+  min-width: min(86vw, max(185px, 8.85em));
+  font-size: clamp(18px, min(5.6vw, 3.2vh), 42px);
+  white-space: nowrap;
 }
 button:is(:hover, :focus-visible),
 nav:not(:has(button:is(:hover, :focus-visible))) .primary {
@@ -225,8 +234,10 @@ nav button.primary {
   font-size: min(9vw, 14.7vh);
   margin-bottom: 5vh;
 }
-#menu.paused nav {
-  gap: 0.44vh;
+/* A checkpoint or an active outing adds a ninth row. Leave the same
+ * clearance for the location above the wordmark and the controls below. */
+nav:has(:where(#new, #endDrive):not([hidden])) button {
+  padding-block: 0.305em;
 }
 #streetJobs {
   font-weight: 900;
@@ -449,11 +460,15 @@ h2,
     background-position: 65% center;
     --nav: min(41vw, 38vh);
   }
-  .menu-body {
-    top: 52%;
+  #menu:not(.paused):before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #041018c9, #04101866 42%, transparent 76%);
+    pointer-events: none;
   }
   h1 {
-    font-size: 14vw;
+    font-size: min(11.4vw, 14.1vh);
   }
   #chapter {
     display: none;
@@ -467,27 +482,34 @@ h2,
   }
 }
 @media (max-aspect-ratio: 4/5) {
+  #menu:not(.paused) {
+    background-size:
+      100% 100%,
+      100% 100%,
+      auto 71%;
+    background-position:
+      center,
+      center,
+      87% top;
+  }
   #menu {
-    background-position: 76% 50%;
     --pad: 7vw;
   }
   #menu:not(.paused):before {
-    position: absolute;
-    content: '';
-    inset: 0;
-    background: linear-gradient(#050c0f55, transparent 30%, #050c0fd9 63%);
+    background: linear-gradient(#050c0f70, transparent 14%, #050c0fa6 30%, #061014 71%);
   }
   .menu-body {
     top: auto;
-    bottom: 14vh;
+    bottom: 11vh;
     transform: none;
   }
   h1 {
-    font-size: 18.8vw;
-    margin-bottom: 6vh;
+    font-size: min(18.8vw, 11.8vh);
+    margin-bottom: 3.8vh;
   }
-  nav button {
-    font-size: clamp(20px, 3vh, 30px);
+  #menu nav button {
+    font-size: clamp(14px, 3vh, 32px);
+    padding-block: 0.265em;
   }
 }
 
@@ -532,7 +554,7 @@ h2,
 }
 @media (min-aspect-ratio: 5/4) {
   #menu:not(.paused) h1 {
-    font-size: min(7.86vw, 17.4vh);
+    font-size: min(8.35vw, 14.8vh);
   }
   #menu:not(.paused) {
     --pad: clamp(35px, 5.75vw, 168px);
@@ -554,16 +576,9 @@ h2,
   #winterPoster {
     background-position: 82% center;
   }
-  #menu.decembrie:not(.paused) .menu-body {
-    filter: drop-shadow(0 3px 7px #0409119e);
-  }
   #menu.decembrie:not(.paused):before {
-    content: '';
-    position: absolute;
-    inset: 0;
     background: linear-gradient(90deg, #010d1af0, transparent 83%);
     z-index: 1;
-    pointer-events: none;
   }
   #menu.decembrie :is(.menu-body, .location, footer) {
     z-index: 2;
@@ -618,15 +633,12 @@ h2,
     bottom: 3.4vh;
   }
   #menu nav button {
-    font-size: clamp(14px, 3.54vh, 20px);
-    padding-block: 0.315em;
+    font-size: max(12px, 3.4vh);
+    padding-block: 0.24em;
   }
   #menu nav {
     gap: 0.29vh;
   }
-}
-nav:not(:has(button:is(:hover, :focus-visible))) #lifeMenu.primary {
-  color: var(--ink);
 }
 @media (prefers-reduced-motion: reduce) {
   #winterPoster {

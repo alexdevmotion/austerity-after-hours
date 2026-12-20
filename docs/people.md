@@ -30,13 +30,15 @@ Call `await preloadPeople()` before constructing a scene. `makePerson(role, seed
 | `down`                      | Progress through the fall. Hold at 1 for the resting pose.                               |
 | `seat`, `side`              | Seated blend weight. Use −1 at the left door and +1 at the right.                        |
 | `doorPhase`, `doorAngle`    | Transfer progress from 0 standing to 1 seated, and signed hinge yaw in radians.          |
-| `vehicle`                   | Fleet style ID for the door, seat and step dimensions. Defaults to the Builders Dacia.   |
+| `vehicle`                   | Fleet style ID for the door, seat and step dimensions. Defaults to the Scara B Dacia.   |
 | `steer`                     | Signed input from −1 to 1. Both hands follow the steering wheel.                         |
 | `audience`, `clapping`      | Ilie sits in the front row and can applaud. Citizens sit on train seats.                 |
 | `operator`                  | With `audience`, place a seated citizen at the train controls.                           |
 | `rail`                      | A standing citizen holds a vertical pole at local `{x,y,z}`.                             |
 | `passenger`                 | Use the passenger seat when entering through the opposite door.                          |
 | `takeover`, `driver`        | Transfer sequence and the departing driver's root for the hand targets.                  |
+
+A walker or officer at zero health holds the resting pose. Their physics and AI stop participating in the crowd. The traffic pool can reuse a slot for a new arrival once the fallen person is out of sight. A fresh world repopulates the streets. A nonlethal stumble and the boxing bout have separate recovery rules.
 
 ### Walking and running
 

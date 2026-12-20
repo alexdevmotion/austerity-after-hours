@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { Forms, type P } from '../models/forms.ts'
+import type { WaterSupply } from '../story.ts'
 import { random } from '../city/atlas.ts'
 import { tagProp, type Batch } from '../city/batch.ts'
 
@@ -54,8 +56,25 @@ function panel(
   return mesh
 }
 
-/** One dim emergency circuit survives the blackout. When the Last Server
- * comes online the original wall letters and every monitor light back up. */
+function handwheel(circuit: WaterSupply) {
+  const shape = new Forms()
+  const color = circuit === 'city' ? 0x37cbb8 : 0xe44527
+  const rim = (i: number): P => [0, Math.cos((i * Math.PI) / 12) * 0.235, Math.sin((i * Math.PI) / 12) * 0.235]
+  for (let i = 0; i < 24; i++) {
+    shape.rod(color, rim(i), rim(i + 1), 0.027, 7, 0.26)
+    if (!(i % 6)) shape.rod(color, [0.026, 0, 0], rim(i), 0.022, 6, 0.23)
+  }
+  shape.rod(0x935729, [0.32, 0, 0], [0.017, 0, 0], 0.048, 12, 0.53)
+  shape.rod(color, [0.05, 0, 0], [-0.031, 0, 0], 0.066, 12, 0.24)
+  shape.rod(0xe4be75, [-0.03, 0, 0], [-0.056, 0, 0], 0.04, 6, 0.56)
+  shape.rod(0xffebbd, rim(0), [-0.069, 0.235, 0], 0.026, 9)
+  const wheel = shape.mesh()
+  wheel.name = 'Vana · ' + (circuit === 'city' ? 'București' : 'Scara B')
+  wheel.position.set(27.39, 1.59, 26 + (circuit === 'city' ? -1.32 : 1.32))
+  return wheel
+}
+
+/** The dispatch console and its lamps share one state with the network. */
 function terminal(office: T.Group, room: Batch) {
   room.box(32.51, 2.78, 26, 0.17, 1.71, 6.83, 0x151d21)
   const title = panel(office, 32.407, 2.78, 26, 6.7, 1.6, 1280, (p) => {
@@ -69,7 +88,7 @@ function terminal(office: T.Group, room: Batch) {
     p.fillText('01', 72, 213, 146)
     p.fillStyle = '#ffe9bc'
     p.font = '900 174px "Barlow Condensed"'
-    p.fillText('BUILDERS HOUSE', 294, 183, 930)
+    p.fillText('DISPECERAT TERMIC', 294, 183, 930)
     p.font = '800 33px Barlow'
     p.fillStyle = '#98aba8'
     p.fillText(
@@ -94,6 +113,15 @@ function terminal(office: T.Group, room: Batch) {
       room.box(27.175, 0.73, z, 0.05, 1.05, 0.14, 0xb87854)
     }
   }
+  const wheels = [handwheel('city'), handwheel('block')]
+  for (const wheel of wheels) {
+    const z = wheel.position.z
+    room.box(27.75, 1.52, z, 0.19, 0.46, 0.19, 0x8b5231, true)
+    room.box(27.75, 1.32, z, 0.28, 0.065, 0.28, 0xc98d53)
+    room.box(27.75, 1.59, z, 0.23, 0.19, 0.26, 0xdb9953)
+    office.add(wheel)
+    tagProp(wheel, desk, 'hide')
+  }
   room.endProp()
   const displays = [false, true].map((live) =>
     panel(office, 27.688, 1.596, 26, 0.853, 0.459, 448, (p) => {
@@ -101,10 +129,10 @@ function terminal(office: T.Group, room: Batch) {
       p.fillRect(0, 0, 448, 242)
       p.fillStyle = live ? '#70efcc' : '#ff6238'
       p.font = '800 27px Barlow'
-      p.fillText('BH   /   01      •      UPLINK', 30, 50)
+      p.fillText('M.N.D.   /   01     •     VANE', 30, 50)
       p.fillRect(30, 67, 388, 4)
       p.font = '900 70px "Barlow Condensed"'
-      p.fillText(live ? 'REȚEA LIBERĂ' : 'FĂRĂ CURENT', 30, 146, 388)
+      p.fillText(live ? 'DESCHIS' : 'BLOCAT', 30, 146, 388)
       for (let i = 0; i < 18; i++) {
         p.globalAlpha = live || i < 2 ? 0.92 : 0.22
         p.fillRect(30 + i * 21.7, 176, 15, 28)
@@ -122,7 +150,13 @@ function terminal(office: T.Group, room: Batch) {
   }
   office.add(strip)
   for (const light of [...displays, strip]) tagProp(light, desk, 'hide')
-  return (time: number, live: boolean) => {
+  let opened = -1
+  return (time: number, live: boolean, supply?: WaterSupply) => {
+    if (!live) opened = -1
+    else if (opened < 0 || opened > time) opened = time
+    const turn = live ? 1 - (1 - Math.min(1, (time - opened) / 1.15)) ** 3 : 0
+    wheels[0].rotation.x = supply === 'city' ? turn * 2.45 * Math.PI : 0
+    wheels[1].rotation.x = supply === 'block' ? turn * 2.45 * Math.PI : 0
     title.material.color.setScalar(live ? 1.32 : 0.49)
     displays[+live].visible = true
     displays[+!live].visible = false
@@ -205,7 +239,7 @@ function lobbyDetails(campus: T.Group, front: Batch) {
     p.fillRect(-18, -35, 426, 102)
     p.fillStyle = '#fff3c3'
     p.font = '900 68px "Barlow Condensed"'
-    p.fillText('NU MAI TĂCEM', 11, 39, 346)
+    p.fillText('DAȚI DRUMUL!', 11, 39, 346)
     p.restore()
   })
 }
@@ -253,10 +287,10 @@ export function workstation(campus: T.Group, office: T.Group, front: Batch, room
   lobbyDetails(campus, front)
   const status = terminal(office, room)
   const confetti = paper(office)
-  return (time: number, live: boolean, upstairs: boolean) => {
+  return (time: number, live: boolean, upstairs: boolean, supply?: WaterSupply) => {
     office.visible = upstairs
     if (!upstairs) return
-    status(time, live)
+    status(time, live, supply)
     confetti(time, live)
   }
 }

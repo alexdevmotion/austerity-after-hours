@@ -200,7 +200,9 @@ function bridge() {
   for (let i = 0; i < 230 && !g.state.driving; i++) tick()
   assert(g.state.driving, summary())
   const goal = landmarks.village.parking
-  const drive = driver(g, goal)
+  // Brake before turning the loaded TX onto the causeway so the nose
+  // stays in its own lane, clear of the cars turning from the south.
+  const drive = driver(g, goal, { cornerSpeed: 6.4 })
   let input = idle,
     passed = false
   for (let i = 0; i < 10400 && (distance(g.car, goal) > 18 || g.car.speed > 1.3); i++) {

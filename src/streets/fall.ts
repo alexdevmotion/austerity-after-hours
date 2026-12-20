@@ -15,7 +15,10 @@ export type Fall = {
 }
 
 export function knockOver(p: Actor, vehicle: Actor, hit: Point, speed: number) {
-  if (speed < 5.4 || p.fall) return
+  if (speed < 5.4 || p.fall || p.dead) return
+  // Use the closing speed along the contact normal. A glancing scrape
+  // at speed is still a stumble, a direct hit at ~51 km/h takes 100 HP.
+  if (p.kind !== 'hero') p.injure(Math.round(speed * speed * 0.5))
   const dx = hit.x - vehicle.x,
     dz = hit.z - vehicle.z
   const vx = vehicle.velocity.x,
@@ -51,6 +54,13 @@ export function updateFall(p: Actor, space: Physics, dt: number) {
       fall.landed = true
     }
     fall.vertical = 0
+  }
+  fall.roll = fall.side * Math.sin(Math.min(1, fall.age / 0.64) * Math.PI) * 0.52
+  if (p.dead) {
+    // Let the arc and shoulder roll finish, without the get-up manoeuvre
+    // that moves a survivor sideways out from under a stationary chassis.
+    if (fall.landed && fall.age >= 0.64) p.fall = undefined
+    return
   }
   // Don't pull someone upright through the floor of a stopped car. When
   // pinned, roll toward the nearest side, retaining contacts with walls.
@@ -107,7 +117,6 @@ export function updateFall(p: Actor, space: Physics, dt: number) {
     fall.rolling = undefined
     fall.pinned = 0
   }
-  fall.roll = fall.side * Math.sin(Math.min(1, fall.age / 0.64) * Math.PI) * 0.52
   if (fall.landed && !p.lift && !p.fallen && p.down === 0) p.fall = undefined
 }
 

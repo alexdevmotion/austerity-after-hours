@@ -125,8 +125,6 @@ export class SignalAudio {
 
   play(kind: Signal, at: number, level: number, pan: number, distance: number) {
     if (this.f.ctx.state !== 'running') return
-    // Prime the remaining cues when the player first draws the pistol.
-    // A session that never finds it pays no rendering or buffer cost.
     this.takes ??= new EquipmentSounds(this.f, signalTake, strength)
     // A close wall can trigger the burst in the very same render frame.
     // Keep the muzzle transient but never let the whistle pass the burst.

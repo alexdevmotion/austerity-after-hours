@@ -1,3 +1,4 @@
+import { evidencePhoto } from '../render/protocol.ts'
 import { atlasInk } from '../render/ink.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
@@ -803,23 +804,21 @@ export function screenMap() {
           fill(g, '#091523', 75 + i * 54, 80 + j * 51, 3, 33)
         }
       poly(g, '#e23940', [195, 267, 219, 237, 251, 245, 275, 225, 262, 252, 239, 268, 220, 257])
+    } else if (state === 1) {
+      evidencePhoto(g)
+      fill(g, '#e33332', 51, 72, 152, 42)
+      label(g, 'ÎN DIRECT', '#fff4da', 126, 96, 27, 128)
     } else {
       star(g, 196, 242, 176, dark)
-      label(g, state === 1 ? 'REC' : state === 3 ? '98' : 'B', '#fff4da', 196, 263, state === 1 ? 76 : 146, 199)
-      if (state === 1) {
-        g.beginPath()
-        g.arc(198, 174, 17, 0, 7)
-        g.fillStyle = '#ff303c'
-        g.fill()
-      }
+      label(g, state === 3 ? '98' : 'B', '#fff4da', 196, 263, 146, 199)
     }
     fill(g, dark, 385, 58, 597, 55)
     label(
       g,
       [
-        'MINISTERUL DE-ACCELERĂRII NAȚIONALE',
-        'RECORDER   /   TRANSMISIE ÎN DIRECT',
-        'BUCUREȘTI   /   SEMNAL RESTABILIT',
+        'MINISTERUL NORMEI DIGITALE',
+        'CANAL 0   /   BAZINUL DE PROTOCOL',
+        'REPARTIZARE   /   TOATE CARTIERELE',
         'TIPOGRAFIA CLANDESTINĂ   /   NR. 01',
         'CINEMA POPULAR   /   ANEXA ZERO',
       ][state],
@@ -829,11 +828,13 @@ export function screenMap() {
       25,
       558
     )
-    label(g, ['ORDINE.', 'IATĂ', 'CASA E', 'PÂINE.', 'NU ERA'][state], '#fff0d6', 677, 201, 134, 600)
-    label(g, ['TĂCERE.', 'DOVADA.', 'LIBERĂ.', 'CURENT.', 'GOL.'][state], '#fff0d6', 677, 326, 132, 600)
+    label(g, ['APĂ', 'BAZINUL', 'S-A DAT', 'PÂINE.', 'NU ERA'][state], '#fff0d6', 677, 201, 134, 600)
+    label(g, ['CALDĂ', 'LOR.', 'APĂ!', 'CURENT.', 'GOL.'][state], '#fff0d6', 677, 326, 132, 600)
     label(
       g,
-      ['GEORGE GEORGESCU', 'NICIUN SECRET DE STAT', 'BUILDERS HOUSE', 'LIBERTATE.', 'ERAM TOȚI ACASĂ'][state],
+      ['PLAN ÎNDEPLINIT 100%', 'FACTURA NOASTRĂ.', '38 °C   /   BUCUREȘTI', 'LIBERTATE.', 'ERAM TOȚI ACASĂ'][
+        state
+      ],
       light,
       677,
       440,

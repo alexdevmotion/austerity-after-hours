@@ -6,6 +6,12 @@ Choose **București ’89**. Press **5** for the coast or **6** for the mountain
 
 ## Costinești
 
+![Sharing a Brifcor or asking for directions on the beach](progress/scara-b/costinesti.webp)
+
+On the sand, face someone or something and press **E** when its name appears. The 95 sunbathers can give directions and react to bumps. Look for a cold box and share a Brifcor with a guest for 40 seconds of sprint and one empty bottle. Radios take one-leu dedications, a bag tag points towards room 208 and a loose ball can be kicked in the direction you face. The 13 loose balls are separate from the doubles match.
+
+Walk around the windbreaks. Low gear can be stepped over. Hard impacts can knock furniture over and a car driven into a crowd will draw the Miliția.
+
 ![Hotel and holiday pass at the B.T.T. counter](progress/bucuresti-89/hotel.png)
 
 **E** opens the counter. Nadia charges 62 lei for the summer pass, or 28 after a factory shift. You can play volleyball and look for the room key without buying the pass. Open **I → Bilet la mare** for directions.

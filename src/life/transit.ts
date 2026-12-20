@@ -36,22 +36,28 @@ export function timetable(g: Simulation, metro = false) {
   const stop = selected ?? destinations[0]
   const destination = countersOnMap.find((p) => stations[p.id] === g.waypoint)
   const target = destination ?? stop
-  const help = destination
-    ? 'GPS · ' + destination.name + '. The bus takes you to ' + stop.name + '.'
-    : isOuting(stop.key)
-      ? routes[stop.key].hint
-      : stop.key === 'see-unirea'
-        ? unireaHints
-        : stop.key === 'see-concert'
-          ? 'Collect the postcard and play țambal with the I.T.B. orchestra.'
-          : stop.key === 'afi'
-            ? 'Return to the story’s opening street.'
-            : 'E for a postcard at the stop. Take a photo with P, R, then Space.'
+  const storyStop = !g.pin && g.state.stage === 'petition' && stop.key === 'line'
+  const returnTrip = !g.pin && g.state.stage === 'tower' && stop.key === 'afi'
+  const help = storyStop
+    ? 'Take the bus to Alimentara. Follow the gold marker through Scara B to apartment 17.'
+    : returnTrip
+      ? 'Get off at AFI and follow the gold marker north to the TV tower.'
+      : destination
+        ? 'GPS · ' + destination.name + '. The bus takes you to ' + stop.name + '.'
+        : isOuting(stop.key)
+          ? routes[stop.key].hint
+          : stop.key === 'see-unirea'
+            ? unireaHints
+            : stop.key === 'see-concert'
+              ? 'Collect the postcard and play țambal with the I.T.B. orchestra.'
+              : stop.key === 'afi'
+                ? 'Return to the story’s opening street.'
+                : 'E for a postcard at the stop. Take a photo with P, R, then Space.'
   const rows = `<div class="book-count caps">I.T.B.  /  ${g.pocket.lei} lei ${swap}</div>
     <div id="busStops">${destinations
       .map(
         (s, i) => `<button data-map="stop-${s.key}" aria-pressed="${s === selected}">
-      <b>${String(i + 1).padStart(2, '0')}</b><span>${s.name}<small>${s.label === s.name ? 'Carte poștală' : s.label}</small></span></button>`
+      <b>${String(i + 1).padStart(2, '0')}</b><span>${s.name}<small>${storyStop && s === stop ? 'Scara B · Ap. 17' : s.label === s.name ? 'Carte poștală' : s.label}</small></span></button>`
       )
       .join('')}</div>
     <button id="busRide" data-map="ride" ${g.life.cannotTravel ? 'disabled' : ''}>

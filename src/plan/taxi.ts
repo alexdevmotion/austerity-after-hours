@@ -54,7 +54,7 @@ export class Cab {
     if (i === this.waiting || i >= stops.length - 1) return
     if (!this.fares.length) {
       for (let j = 0; j < stops.length - 1; j++) {
-        const a = g.space.actor('walker')
+        const a = g.space.actor('friend')
         a.active = false
         this.fares.push(a)
       }

@@ -1,5 +1,14 @@
 import { outings, routes, type Outing } from './places.ts'
-import { activityOf, chapterOf, locationOf, readOuting, type Bookmark } from './outing.ts'
+import {
+  activityOf,
+  chapterOf,
+  locationOf,
+  outingSummary,
+  readOuting,
+  type Bookmark,
+  type OutingSummary,
+} from './outing.ts'
+import type { Simulation } from '../simulation.ts'
 import type { Pocket } from './pocket.ts'
 import line from './prints/line.webp'
 import works from './prints/works.webp'
@@ -23,7 +32,7 @@ export const outingPhotos: Record<ReturnType<typeof chapterOf>, string> = {
 }
 const english = ['Food queues', 'Factory work', 'Shops & papers', 'Winter feast', 'Black Sea', 'Rally & hiking']
 
-function progress(b: Bookmark, pocket: Pocket) {
+function progress(b: OutingSummary, pocket: Pocket) {
   const task = activityOf(b, pocket)
   if (task === 'metro') return 'Magistrala II  /  Ticket valid'
   if (b.state.refuel) return 'Sunday delivery'
@@ -40,16 +49,19 @@ export function openCity(
   pocket: Pocket,
   back: () => void,
   play: (id: Outing, bookmark?: Bookmark) => void,
-  active?: Outing
+  active?: { sim: Simulation; resume: () => void }
 ) {
   const saved = active ? undefined : readOuting()
-  const preview = saved && chapterOf(saved)
+  // Preview the live session even if a different tab owns the disk save.
+  const current = active ? outingSummary(active.sim) : saved
+  const preview = current && chapterOf(current)
+  const offset = Number(!!current)
   const photos = preview === 'metro' || preview === 'capital' ? ([preview, ...outings] as const) : outings
-  const minute = saved ? Math.floor(saved.hour * 60 + 0.00001) % 1440 : 0
+  const minute = current ? Math.floor(current.hour * 60 + 0.00001) % 1440 : 0
   const time = String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0')
   const panel = document.createElement('dialog')
   panel.id = 'capital'
-  panel.classList.toggle('has-save', !!saved)
+  panel.classList.toggle('has-save', !!current)
   panel.setAttribute('aria-labelledby', 'outingTitle')
   panel.innerHTML = `
     <div id="cityPhotos">${photos.map((id) => `<img alt="" data-photo="${id}" src="${outingPhotos[id]}">`).join('')}</div>
@@ -59,9 +71,9 @@ export function openCity(
         <div class="cityTitle"><small>Free roam &nbsp; / &nbsp; <span class="season">Decembrie</span></small><h2 id="outingTitle"><span class="origin">București</span> <em>’89</em></h2></div>
         <div class="departures">
           ${
-            saved
+            current
               ? `<button data-continue aria-describedby="cityGuide">
-            <span aria-hidden="true"></span><b>Continue outing</b><small>${time} &nbsp; / &nbsp; Saved</small>
+            <span aria-hidden="true"></span><b>${active ? 'Resume' : 'Continue'} outing</b><small>${time} &nbsp; / &nbsp; ${active ? 'Paused' : 'Saved'}</small>
           </button>`
               : ''
           }
@@ -78,26 +90,25 @@ export function openCity(
     </div>`
   document.body.appendChild(panel)
   const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>('.departures button'))
-  const close = (id?: Outing, bookmark?: Bookmark) => {
+  const close = (select = back) => {
     panel.close()
     panel.remove()
-    if (id) play(id, bookmark)
-    else back()
+    select()
   }
   panel.querySelector('header button')!.addEventListener('click', () => close())
   panel.oncancel = (e) => {
     e.preventDefault()
     close()
   }
-  let current = active ? outings.indexOf(active) : 0
+  let selected = 0
   buttons.forEach((b, index) => {
-    const bookmark = index === 0 ? saved : undefined
-    const id = bookmark?.start ?? outings[index - Number(!!saved)],
-      route = routes[id],
-      shown = bookmark && preview ? preview : id
-    b.onclick = () => close(id, bookmark)
+    const resume = index === 0 ? current : undefined
+    const id = resume?.start ?? outings[index - offset]
+    const route = routes[id]
+    const shown = resume && preview ? preview : id
+    b.onclick = () => close(resume && active ? active.resume : () => play(id, resume ? saved : undefined))
     b.onfocus = () => {
-      current = index
+      selected = index
       panel.querySelector('.locality')!.textContent =
         shown === 'sea' ? 'Litoral' : shown === 'pass' ? 'Carpați' : 'București'
       panel.querySelector('.season')!.textContent =
@@ -107,8 +118,8 @@ export function openCity(
       buttons.forEach((n, j) => n.classList.toggle('picked', j === index))
       for (const img of panel.querySelectorAll<HTMLElement>('[data-photo]'))
         img.classList.toggle('shown', img.dataset.photo === shown)
-      panel.querySelector('#cityGuide')!.innerHTML = bookmark
-        ? `<small>${progress(bookmark, pocket)}</small><strong>${locationOf(bookmark)}</strong><p>A new start replaces this outing. You keep your money and belongings.</p>`
+      panel.querySelector('#cityGuide')!.innerHTML = resume
+        ? `<small>${progress(resume, pocket)}</small><strong>${locationOf(resume)}</strong><p>A new start replaces this outing. You keep your money and belongings.</p>`
         : `<small>${route.location}</small><strong>${route.label}</strong><p>${route.guide}</p>`
     }
     b.onpointermove = (e) => {
@@ -120,12 +131,12 @@ export function openCity(
     if (/^Arrow(Left|Right|Up|Down)$/.test(e.key)) {
       e.preventDefault()
       const delta = /Left|Up/.test(e.key) ? -1 : 1
-      buttons[(current + buttons.length + delta) % buttons.length].focus({ preventScroll: true })
+      buttons[(selected + buttons.length + delta) % buttons.length].focus({ preventScroll: true })
     } else if (!e.repeat && /^[1-6]$/.test(e.key)) {
       e.preventDefault()
-      buttons[Number(e.key) - 1 + Number(!!saved)].click()
+      buttons[Number(e.key) - 1 + offset].click()
     }
   }
   panel.showModal()
-  buttons[current].focus({ preventScroll: true })
+  buttons[selected].focus({ preventScroll: true })
 }

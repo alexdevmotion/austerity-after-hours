@@ -1,5 +1,5 @@
 import { direction } from './controller/input.ts'
-import { cornerRate, HillDrive } from './carpati/motoring/drive.ts'
+import { HillDrive } from './carpati/motoring/drive.ts'
 import { doorSpace, vehicleFor } from './fleet.ts'
 import { looseGround } from './fringe.ts'
 import { type Actor, type Physics } from './physics.ts'
@@ -11,6 +11,14 @@ export const pressed = (keys: Set<string>, ...codes: string[]) => codes.some((ke
 // A hail commits the driver to braking. The door itself stays shut until
 // the wheels have settled and a path to the *actual* resting place exists.
 export const hailSpeed = 13.9
+
+/** Maximum yaw rate at full lock. The compressed roads need some turning
+ * authority even at motorway speed. Limit the wheel travel first so the
+ * entire stick range still works, including while braking on a bend. */
+export function cornerRate(lock: number, speed: number, grip: number, brake: boolean, loose: number) {
+  const limit = (0.34 + (3 * grip) / Math.max(1, speed)) * (brake ? 0.9 : 1) * (1 - 0.35 * loose)
+  return Math.min(lock, limit)
+}
 
 export class Powertrain {
   private readonly hill = new HillDrive()
@@ -39,7 +47,10 @@ export class Powertrain {
     const turn = parked ? 0 : input.x
     const handbrake = parked || keys.has('Space')
     this.braking = handbrake || throttle * forwardSpeed < 0
-    this.steer = blend(this.steer, turn, turn ? 8 : 11, dt)
+    // Let a tap make a small correction and a held key build to full
+    // lock. At speed the wheel has to unwind before the next switchback.
+    const fast = clamp((speed - 16) / 12, 0, 1)
+    this.steer = blend(this.steer, turn, turn ? 8 + fast : 11 + 10 * fast, dt)
     this.load = blend(this.load, Math.abs(throttle), 9, dt)
     const broken = car.damage
     const torque = clamp(0.54 + car.hp * 0.0046 - broken.front * 0.31, 0.28, 1)
@@ -68,24 +79,19 @@ export class Powertrain {
     if (along > top) along = Math.max(top, along - 9 * dt)
     if (along < -11) along = Math.min(-11, along + 8 * dt)
     const pull = (broken.left - broken.right) * clamp(speed / 14, 0, 1) * 0.064
-    const steering = this.steer + pull
-    const requested =
-      ((steering * 2.52) / vehicle.wheelbase) *
-      Math.min(speed / 4.7, 1) *
-      Math.max(0.68, 1.96 - 0.032 * speed) *
-      (handbrake ? (vehicle.heavy ? 1.23 : 1.64) : 1) *
-      Math.sign(along)
-    const rate =
-      this.hill.road && !handbrake
-        ? cornerRate(requested, speed, vehicle.grip - 1.6 * broken.rear, braking, loose)
-        : requested
-    const grip = parked ? 19 : handbrake ? (vehicle.heavy ? 2.45 : 1.55) : vehicle.grip - 1.6 * broken.rear
+    const lock = (2.52 / vehicle.wheelbase) * Math.min(speed / 4.7, 1) * Math.max(0.94, 1.96 - 0.032 * speed)
+    const tyres = vehicle.grip - 1.6 * broken.rear
+    const available = handbrake
+      ? lock * (vehicle.heavy ? 1.23 : 1.64)
+      : cornerRate(lock, speed, tyres, braking, loose)
+    const rate = (this.steer + pull) * available * Math.sign(along)
+    const grip = parked ? 19 : handbrake ? (vehicle.heavy ? 2.45 : 1.55) : tyres * (1 + 0.12 * fast)
     const cross = lateral * Math.exp(-dt * grip * (1 - 0.37 * loose))
     this.slip = Math.atan2(-cross * Math.sign(along), Math.max(speed, 2))
     this.skid = !parked && ((handbrake && speed > 5.8) || Math.abs(cross) > 4.8)
     car.body.setLinearVelocity({ x: along * n.x - cross * n.z, y: along * n.z + cross * n.x })
     car.body.setAngularVelocity(
-      blend(car.body.getAngularVelocity(), rate, parked ? 14 : (tune?.response ?? 8), dt)
+      blend(car.body.getAngularVelocity(), rate, parked ? 14 : (tune?.response ?? 8) + 5 * fast, dt)
     )
   }
 }

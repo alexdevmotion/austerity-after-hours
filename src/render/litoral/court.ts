@@ -2,6 +2,8 @@ import * as T from 'three'
 import { Batch, surface } from '../../city/batch.ts'
 import { lathe, slab } from '../../city/litoral/shape.ts'
 import { coast } from '../../litoral.ts'
+import type { Beach } from '../../litoral/beach.ts'
+import { team } from '../../litoral/pitches.ts'
 import { makePerson } from '../../models/people.ts'
 import { ballAt, type Volleyball } from '../../litoral/volleyball.ts'
 import { clamp, distance } from '../../world.ts'
@@ -237,16 +239,11 @@ export function court(scene: T.Scene, city: Block) {
   const landing = ellipse(0xffd954, 0.65)
   const athletes: Model[] = []
   players.add(ball, shadow, target, ring, you, landing)
-  const idle = [
-    { x: 2.52, z: 4.15 },
-    { x: -2.18, z: -4.54 },
-    { x: 1.75, z: -3.96 },
-  ]
   const shoe = shadow.material.clone()
   const shadows = Array.from({ length: 4 }, () => new T.Mesh(shadow.geometry, shoe))
   for (const piece of shadows) players.add(piece)
   const tint = new T.Color()
-  return (cam: T.PerspectiveCamera, hero: Model, time: number, game?: Volleyball) => {
+  return (cam: T.PerspectiveCamera, hero: Model, time: number, beach: Beach, game?: Volleyball) => {
     group.visible = !!game || distance(cam.position, coast.court) < 204
     if (!group.visible) return
     players.visible = !!game || distance(cam.position, coast.court) < 61
@@ -260,8 +257,11 @@ export function court(scene: T.Scene, city: Block) {
       }
     }
     const p = game?.ball
-    ball.position.set(p?.x ?? 1.962, p?.y ?? 0.111, p?.z ?? 4.353)
-    ball.rotation.set((p ? time : 0) * 6.11, 0.63 + (p ? time : 0) * 3.161, 1.29)
+    const loose = beach.courtBall
+    const body = loose.body
+    ball.visible = shadow.visible = !!p || !!body?.active
+    ball.position.set(p?.x ?? (body?.x ?? x) - x, p?.y ?? 0.111 + (body?.lift ?? 0), p?.z ?? (body?.z ?? z) - z)
+    ball.rotation.set(p ? time * 6.11 : loose.spin, 0.63 + (p ? time * 3.161 : loose.heading), 1.29)
     const depth = Math.hypot(
       cam.position.x - x - ball.position.x,
       cam.position.z - z - ball.position.z,
@@ -287,20 +287,28 @@ export function court(scene: T.Scene, city: Block) {
         a = game?.players[i]
       ghost.visible = !!a || !!i
       if (!a && !i) continue
-      const mark = a ?? idle[i - 1],
-        yaw = a?.yaw ?? (i === 1 ? 0.16 : Math.PI + (i === 2 ? 0.14 : -0.24))
-      ghost.position.set(mark.x, 0.037, mark.z)
+      const guest = game ? undefined : beach.athletes[i - 1]
+      if (guest?.hidden) {
+        actor.root.visible = ghost.visible = false
+        continue
+      }
+      const body = guest?.body?.active ? guest.body : undefined
+      const mark = a ?? body ?? team[i - 1]
+      const u = a ? a.x : mark.x - x,
+        v = a ? a.z : mark.z - z
+      ghost.position.set(u, 0.037, v)
       ghost.scale.set(1 + 0.15 * (a?.jump ?? 0), 1, 0.59)
       actor.root.visible = true
-      actor.root.position.set(mark.x + (i ? 0 : x), 0.018 + (a?.jump ?? 0), mark.z + (i ? 0 : z))
-      actor.root.rotation.set(0, yaw, 0)
-      actor.animate(time + (i ? 0.173 * i : 0), a?.speed ?? 0, false, false, 0, {
+      actor.root.position.set(u + (i ? 0 : x), 0.018 + (a?.jump ?? body?.lift ?? 0), v + (i ? 0 : z))
+      actor.root.rotation.set(0, mark.yaw, body?.fall?.roll ?? 0, 'YXZ')
+      actor.animate(time + (i ? 0.173 * i : 0), a?.speed ?? body?.speed ?? 0, false, false, body?.reaction ?? 0, {
         wardrobe: !i ? 'vacanta' : undefined,
-        volley: a?.action ?? 'ready',
+        down: body?.down,
+        volley: guest?.moving ? undefined : (a?.action ?? 'ready'),
         volleyPhase: a?.phase ?? 0,
         jump: a?.jump ?? 0,
         serving: game?.waiting && game.server === i && a?.action === 'ready',
-        forward: a?.speed ?? 0,
+        forward: a?.speed ?? body?.longitudinal ?? 0,
       })
     }
     you.visible = !!game

@@ -57,7 +57,7 @@ export const start = afi(10.3, 34)
 export const garage = afi(5.8, 24)
 export const sites = {
   brief: afi(14, 26),
-  server: afi(14, 17),
+  meter: afi(14, 17),
   alex: pos(-210, -50),
   nicu: pos(110, -135),
   tower: pos(-189, -165),

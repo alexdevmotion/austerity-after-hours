@@ -138,7 +138,7 @@ function incident(driver, speed, style = 8) {
   }
   return { g, vehicle, pedestrian, observed }
 }
-test('An actual vehicle impact topples a pedestrian, separates from them and draws a patrol response', () => {
+test('A high-speed impact leaves the pedestrian down, clears the vehicle and draws a patrol response', () => {
   const { g, vehicle, pedestrian, observed } = incident(true, 19)
   assert.ok(observed.hit && observed.hitAt > 0)
   assert.ok(observed.highest > 0.28 && observed.prone > 0.92)
@@ -146,6 +146,31 @@ test('An actual vehicle impact topples a pedestrian, separates from them and dra
   assert.ok(vehicle.z < pedestrian.z - 5)
   assert.ok(vehicle.damage.front > 0 && vehicle.hp < 100)
   assert.equal(g.hero.hp, 100)
+  run(g, 660)
+  assert.ok(pedestrian.active && !pedestrian.fall && !pedestrian.speed)
+  assert.equal(pedestrian.hp, 0)
+  assert.equal(pedestrian.down, 1)
+  assert.equal(pedestrian.lift, 0)
+})
+test('A low-speed knockdown still lets a surviving pedestrian get up', () => {
+  const { g, pedestrian, observed } = incident(true, 7)
+  assert.ok(observed.hit && observed.prone > 0.9)
+  run(g, 140)
+  assert.ok(pedestrian.hp > 0 && !pedestrian.fall && !pedestrian.down)
+  pedestrian.walk(0, 1, 1 / 60)
+  assert.ok(pedestrian.speed > 0)
+})
+test('A stationary car cannot trigger a defeated pedestrian’s roll-out or another impact', () => {
+  const space = new Physics()
+  const a = space.actor('walker', crashSite)
+  const car = space.actor('car', crashSite)
+  a.injure(100)
+  a.fall = { age: 0, vertical: 0, spin: 0, roll: 0, side: 1, landed: false }
+  for (let i = 0; i < 250; i++) assert.equal(space.step(1 / 60).length, 0)
+  assert.ok(a.down === 1 && !a.fall && distance(a, crashSite) === 0)
+  car.body.setLinearVelocity({ x: 0, y: -7 })
+  for (let i = 0; i < 50; i++) assert.equal(space.step(1 / 60).length, 0)
+  assert.ok(distance(a, crashSite) === 0 && distance(a, car) > 5)
 })
 test('Traffic can knock Ilie off his feet, carry on past him, then he can recover and move again', () => {
   for (const [style, speed] of [

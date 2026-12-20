@@ -267,7 +267,7 @@ export class AvenueTraffic {
       if (motor ? junction(pose, loop.side, 19.5) : outerTrack(pose.x, pose.z) < 6.65) continue
       const facing = (pose.x - player.x) * eye.x + (pose.z - player.z) * eye.z
       if (!initial) {
-        if (resort) {
+        if (resort || a.dead) {
           if (!offCamera(this.camera, pose, motor)) continue
           // Don't repeatedly send an outward-bound car straight back
           // across the recycling boundary while the player stands still.
@@ -433,11 +433,16 @@ export class AvenueTraffic {
         return Math.atan2(a.x - far.x, a.z - far.z)
       }
     }
+    // A walker already alongside a stopped car must follow its flank.
+    // The nearest bumper may be behind them on a curved crossing.
+    const along = -Math.cos(car.yaw - yaw)
+    const beside = car.speed < 0.4 && Math.abs(side) > car.w * 0.5 + 0.39 && Math.abs(along) > 0.8
     const corner = local(
       car,
       Math.sign(side || 1) * (car.w * 0.5 + 0.66),
-      Math.sign(end || 1) * (car.d * 0.5 + 0.7)
+      Math.sign(beside ? along : end || 1) * (car.d * 0.5 + 0.7)
     )
+    if (beside) path.detour = corner
     return Math.atan2(a.x - corner.x, a.z - corner.z)
   }
 
@@ -512,7 +517,15 @@ export class AvenueTraffic {
     return this.drive(guard.car, guard.path, dt, false)
   }
 
-  drive(car: Driver, path: AvenuePath, dt: number, initial: boolean, door?: Actor, siren?: Actor) {
+  drive(
+    car: Driver,
+    path: AvenuePath,
+    dt: number,
+    initial: boolean,
+    door?: Actor,
+    siren?: Actor,
+    crossingLimit = Infinity
+  ) {
     const a = car.actor
     const heavy = vehicleFor(a).heavy
     const { loop, direction, lane } = path
@@ -539,7 +552,15 @@ export class AvenueTraffic {
     const lead = clamp(a.speed * 0.48 + 1.6, 3.8, 7.8)
     const goal = capitalRoad(loop, s + direction * lead, lane + path.offset)
     const diff = angle(Math.atan2(a.x - goal.x, a.z - goal.z) - a.yaw)
-    let speed = Math.min(car.cruise, priority.speed, this.yieldAt(a, path, s), this.yieldToWalkers(a, path, s))
+    // A runner can cross the entire lane between the two point samples
+    // used for a bend. Respect the swept crossing interval as well.
+    let speed = Math.min(
+      car.cruise,
+      priority.speed,
+      crossingLimit,
+      this.yieldAt(a, path, s),
+      this.yieldToWalkers(a, path, s)
+    )
     if (a.stunned || !a.hp) speed = 0
     else if (curve || Math.abs(diff) > 0.35 || path.offset) speed = Math.min(speed, heavy ? 4.8 : 6.25)
     if (speed > 0) {

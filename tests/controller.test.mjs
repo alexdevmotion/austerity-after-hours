@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { PlayerKeys, direction } from '../src/controller/input.ts'
 import {
   A,
+  X,
   View,
   Menu,
   RT,
@@ -19,6 +20,7 @@ import {
   stick,
 } from '../src/controller/pad.ts'
 import { Controller, padMode } from '../src/controller/play.ts'
+import { lapGates, venues } from '../src/night/venues.ts'
 import { Simulation } from '../src/simulation.ts'
 
 const raw = (axes = [0, 0, 0, 0], pressed = {}) => ({
@@ -72,6 +74,13 @@ test('Circular dead zone, independent triggers, diagonal speed cap and keyboard 
   assert.equal(k.size, 0)
   assert.ok(!k.has('KeyT') && !k.has('Space'))
 })
+test('The closing broadcast uses skip controls until the game returns to the street', () => {
+  const h = game()
+  h.transmission = { ending: true }
+  assert.equal(padMode(h), 'intro')
+  h.transmission = undefined
+  assert.equal(padMode(h), 'street')
+})
 test('Menu pauses instead of cancelling an activity at a workbench or on stage', () => {
   for (const activity of ['concert', 'shift']) {
     const g = game()
@@ -87,6 +96,35 @@ test('Menu pauses instead of cancelling an activity at a workbench or on stage',
     assert.ok(g.paused)
     assert.equal(g.sim.life[activity], state)
   }
+})
+test('The outer circuit finish card leaves the wheel, pedals and handbrake live', () => {
+  const h = game()
+  const g = h.sim
+  g.driveFromGarage(venues.circuit.style, 'Sunset', 'circuit')
+  const driver = new Controller()
+  const p = new Buttons()
+  const turn = raw([1, 0, 0, 0], { [LT]: 1, [X]: 1 })
+  const drive = () => {
+    p.read(turn, g.time * 1000)
+    driver.play(h, p, 1 / 60)
+    assert.equal(padMode(h), 'car')
+    assert.equal(h.keys.x, 1)
+    assert.equal(h.keys.z, -1)
+    assert.equal(h.keys.brake, true)
+  }
+  drive()
+  g.night.circuit.launched = true
+  for (const gate of lapGates) {
+    g.car.place(gate)
+    Object.assign(g.state.car, gate)
+    g.time += 4.13
+    g.night.update(1 / 60)
+  }
+  assert.ok(g.night.result.won && g.night.canRetry)
+  drive()
+  g.night.quick = undefined
+  assert.ok(!g.night.canRetry)
+  drive()
 })
 test('Opening a menu while walking preserves its initial selection until a fresh input', () => {
   const p = new Buttons()

@@ -116,14 +116,13 @@ export function padMode(game?: Game) {
     l = g.life
   if (game.hud.map) return 'map'
   if (game.photo) return 'photo'
-  if (game.establishing > 0) return 'intro'
+  if (game.establishing > 0 || game.transmission?.ending) return 'intro'
   if (g.plan.panel || l.busy || g.plan.cinema.watching) return 'modal'
   if (l.aquatics?.active) return 'water'
   if (l.metro?.peek) return 'diagram'
   if (l.metro) return 'platform'
   if (g.tuning >= 0) return 'tuning'
   if (g.transfer) return 'door'
-  if (g.night.result) return 'result'
   return g.state.driving ? 'car' : 'street'
 }
 
@@ -179,11 +178,6 @@ export class Controller {
       if (p.hit(Y) && g.transfer?.approaching) tap('KeyF')
       return
     }
-    if (mode === 'result') {
-      if (p.hit(A)) tap('Enter')
-      else if (p.hit(B)) tap('Escape')
-      return
-    }
     if (p.map) return tap('KeyM')
     if (p.shortcuts) {
       if (underground) {
@@ -219,7 +213,10 @@ export class Controller {
       if (p.hit(B)) return tap('KeyX')
       return
     }
-    if (p.hit(A)) return tap(g.canRetry ? 'Enter' : 'KeyE')
+    // The finish card overlays a live street. Preserve steering, braking
+    // and movement even while a quick event offers a replay.
+    if (p.hit(A)) return tap(g.canRetry || g.night.canRetry ? 'Enter' : 'KeyE')
+    if (g.night.canRetry && p.hit(B)) return tap('Escape')
     if (p.hit(Y)) return tap('KeyF')
     if (p.hit(RS)) tap('KeyC')
     keys.repair = p.down(Down)

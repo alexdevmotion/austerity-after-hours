@@ -3,7 +3,7 @@ import { vanStyle } from './fleet.ts'
 // Keep the numbers on the painted plates and the ones read at PECO together.
 // The order follows the saved vehicle style, independent of the garage lineup.
 export const standardPlates = [
-  'B 130 BLD',
+  'B 130 APA',
   'B 82 WEB',
   'B 42 DFC',
   'IL 51 ARP',

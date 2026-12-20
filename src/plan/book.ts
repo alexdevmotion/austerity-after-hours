@@ -1,5 +1,7 @@
 import type { Simulation } from '../simulation.ts'
 import { destinations, timetable } from '../life/transit.ts'
+import { fountainStops } from '../city/riverPath.ts'
+import { stations } from '../life/places.ts'
 import { metroStops } from '../metro-stops.ts'
 import { distance, district, kiosks, race, type Point } from '../world.ts'
 import { garageName, garageOrder } from '../fleet.ts'
@@ -12,7 +14,7 @@ import './book.css'
 
 const pages = ['plan', 'tapes', 'city', 'capital', 'night', 'protocol'] as const
 type Page = (typeof pages)[number]
-const titles = ['Plan', 'Casete', 'City', '’89', 'After dark', 'Protocol']
+const titles = ['Plan', 'Casete', 'City', 'Bus', 'After dark', 'Protocol']
 const rumours = [
   {
     id: 'portocale',
@@ -133,8 +135,11 @@ export class FieldBook {
         return true
       }
     }
+    const cityActions =
+      this.page === 'city' && g.state.supply ? ['landing', g.state.supply === 'block' ? 'kiosk' : 'fountain'] : []
     const action =
       tab[code] ??
+      cityActions[num - 1] ??
       (this.page === 'plan'
         ? jobs[num - 1]
         : this.page === 'tapes'
@@ -203,7 +208,11 @@ export class FieldBook {
         else this.destination(g, r.at)
       }
     } else if (action === 'story') p.track(null)
-    else if (action === 'kiosk') {
+    else if (action === 'landing' && g.state.supply) this.destination(g, stations.landing)
+    else if (action === 'fountain' && g.state.supply === 'city') {
+      const nearest = fountainStops.reduce((a, b) => (distance(a, g.player) <= distance(b, g.player) ? a : b))
+      this.destination(g, nearest)
+    } else if (action === 'kiosk') {
       const left = kiosks
         .filter((_, i) => !g.state.hacked.includes(i))
         .sort((a, b) => distance(a, g.player) - distance(b, g.player))
@@ -246,7 +255,7 @@ export class FieldBook {
           ? 'capital'
           : g.night.active || g.night.tracked || g.night.near
             ? 'night'
-            : g.trackFile
+            : g.trackFile || (s.supply && !p.tracking)
               ? 'city'
               : p.tracking && typeof p.tracking !== 'string'
                 ? 'tapes'
@@ -278,7 +287,14 @@ export class FieldBook {
           ? '<span>★ Activity</span><span class="metro">M Metrou</span><span>● I.T.B.</span><span>● Miliția</span>'
           : '<span>◆ Story</span><span>01 Street job</span><span>● GPS</span><span>● Miliția</span>'
     }
-    set('ledger').querySelector('h2')!.textContent = page === 'capital' ? 'București ’89' : 'Planul cincinal'
+    set('ledger').querySelector('h2')!.textContent =
+      page === 'capital'
+        ? g.life.quick
+          ? 'București ’89'
+          : this.subway
+            ? 'Metrou M2'
+            : 'I.T.B.'
+        : 'Planul cincinal'
     for (const b of set('tabs').querySelectorAll('button')) {
       b.setAttribute('aria-pressed', String(b.dataset.map === page))
       b.hidden = b.dataset.map === 'protocol' && !a.complete
@@ -340,8 +356,8 @@ export class FieldBook {
           '</p>' +
           (a.done.has(job) ? '<p class="scrap" lang="ro">' + papers[job].scrap + '</p>' : '')
         : a.complete
-          ? '<b>Garajul de protocol</b><p>The President’s keys are yours. Open Protocol to order a car on the street.</p>'
-          : '<b>Mara &nbsp; / &nbsp; Five missing pages</b><p>Georgescu hid the eviction list inside his five-year plan. Pick a job to set GPS. Bring back all five pages for the Ministry fleet.</p>'
+          ? '<b>Garajul de protocol</b><p>The Party’s keys are yours. Open Protocol to order a car on the street.</p>'
+          : '<b>Mara &nbsp; / &nbsp; Five missing pages</b><p>The Party buried its perks in the five-year plan. Pick a job to set GPS. Bring back all five pages for the Ministry fleet.</p>'
     } else if (page === 'tapes') {
       const show = p.cinema.pinned
         ? 'GPS on'
@@ -435,10 +451,34 @@ export class FieldBook {
         '<button data-map="kiosk" class="list-line"><b id="relays">Radio relays &nbsp; · &nbsp; ' +
         s.hacked.length +
         '/6</b><span>' +
+        (s.supply === 'block' && s.hacked.length < 6 ? '2 &nbsp; · &nbsp; ' : '') +
         (s.hacked.length < 6
           ? 'Track the closest state relay. Pirate it on foot to shed two stars.'
           : 'All six frequencies are free.') +
         '</span></button>'
+      if (s.supply) {
+        const home =
+          '<button data-map="landing" class="list-line" aria-pressed="' +
+          (g.pin === stations.landing) +
+          '"><b>1 &nbsp; Scara B &nbsp; · &nbsp; Ap. 16</b><span>' +
+          (s.supply === 'city'
+            ? 'Warm up at home for a 60 s sprint boost.'
+            : s.hacked.length < 3
+              ? '120 s sprint boost. Take over ' +
+                (3 - s.hacked.length) +
+                ' more relay' +
+                (s.hacked.length === 2 ? '' : 's') +
+                ' to share the water.'
+              : 'The relays are ready. Share the water at the noticeboard.') +
+          '</span></button>'
+        const river =
+          s.supply === 'city'
+            ? '<button data-map="fountain" class="list-line" aria-pressed="' +
+              fountainStops.some((at) => at === g.pin) +
+              '"><b>2 &nbsp; Dâmbovița &nbsp; · &nbsp; 38 °C</b><span>Walk to the nearest fountain for a 60 s sprint boost.</span></button>'
+            : ''
+        rows = home + river + rows
+      }
       rows += count('Street rumours', bonus.filter((id) => a.done.has(id)).length, bonus.length)
       for (const r of rumours) {
         const found = a.done.has(r.id)
@@ -455,7 +495,7 @@ export class FieldBook {
           '</button>'
       }
       info =
-        '<p><b>B</b> &nbsp; Builders House · AFI Park 1<br><b>A</b> &nbsp; Alex Need-Aid &nbsp; &nbsp; <b>N</b> &nbsp; Nicușor LAN</p>'
+        '<p><b>B</b> &nbsp; Biroul de repartizare · AFI Park 1<br><b>A</b> &nbsp; Alex, contabilul &nbsp; &nbsp; <b>N</b> &nbsp; Nicu, antenistul</p>'
     } else {
       const help = g.canOrder
         ? 'Pick a car for kerbside delivery. Existing damage stays.'

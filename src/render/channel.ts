@@ -9,7 +9,7 @@ const black = '#090f19',
 
 /** One sheet of original station idents, test patterns and programme cards.
  * The video signal, raster and sync errors are generated on the glass. */
-export function channelArt() {
+export function channelArt(blockOnly = false) {
   const sheet = document.createElement('canvas')
   sheet.width = 2048
   sheet.height = 3 * 384
@@ -113,11 +113,11 @@ export function channelArt() {
   p.rotate(-0.055)
   rect(-210, -95, 409, 91, white)
   rect(-215, -4, 434, 105, black)
-  line('S-A INTERZIS', -7, -56, 89, 380, black)
-  line('INIȚIATIVA', 0, 39, 109, 410, acid)
+  line('APĂ CALDĂ', -7, -56, 89, 380, black)
+  line('100%', 0, 39, 109, 410, acid)
   p.restore()
   rect(44, 309, 421, 31, red)
-  line('DECRETUL  001     /     BUCUREȘTI     /     20.46', 254, 324, 20, 396, white, false)
+  line('PLAN ÎNDEPLINIT   /   20 DEC. 2039', 254, 324, 20, 396, white, false)
   card(2, red)
   halftone('#851a1f', 0, 10)
   path(black, 0, 0, 119, 0, 272, 384, 0, 384)
@@ -126,11 +126,19 @@ export function channelArt() {
   p.translate(255, 195)
   p.rotate(-0.055)
   rect(-207, -102, 406, 91, black)
-  line('CASA E', 2, -60, 105, 380, mint)
+  line('S-A DAT', 2, -60, 105, 380, mint)
   rect(-224, -9, 443, 111, white)
-  line('A NOASTRĂ!', 0, 37, 97, 406, black)
+  line('APĂ!', 0, 37, 97, 406, black)
   p.restore()
-  line('EMISIE  LIBERĂ    /    AFI  PARK  1', 255, 326, 22, 395, white, false)
+  line(
+    blockOnly ? '60 °C   /   DOAR LA SCARA B' : '38 °C   /   ÎN TOT BUCUREȘTIUL',
+    255,
+    326,
+    22,
+    395,
+    white,
+    false
+  )
   liveTag(195, 41)
   card(3, '#21222d')
   for (let i = 0; i < 12; i++) {
@@ -171,9 +179,9 @@ export function channelArt() {
   card(5, '#eddabe')
   halftone('#4c221e30', 2, 9)
   seal(256, 98, 63)
-  line('ORDINE', 256, 201, 101, 408, black)
+  line('DUȘURI', 256, 201, 101, 408, black)
   rect(45, 253, 422, 81, '#b82e26')
-  line('ȘI TĂCERE', 257, 286, 80, 386)
+  line('LA NORMĂ', 257, 286, 80, 386)
   card(6, black)
   for (let j = 0; j < 60; j++) {
     const a = (j * Math.PI) / 30,
@@ -203,14 +211,15 @@ export function channelArt() {
     ['PRODUCĂTOR', 'CONTRIBUABILUL'],
     ['FINANȚARE', 'TOT TU'],
     ['CENZURĂ', 'POST VACANT'],
-    ['PROGRAM', 'NON-STOP*'],
+    blockOnly ? ['SCARA A', 'ÎN AȘTEPTARE'] : ['PROGRAM', 'NON-STOP*'],
   ]
   for (const [i, [what, who]] of credits.entries()) {
     card(i + 8, black)
     line(what, 256, 108, 33, 352, white, false)
     rect(160, 148, 192, 5, red)
     line(who, 256, 207, 80, 414, i === 2 ? acid : white)
-    line(i === 3 ? '* PÂNĂ LA ORA 16' : 'CANAL   0    /    GENERIC', 256, 301, 20, 331, mint, false)
+    const footer = blockOnly ? 'PRIMUL LOC LA COADĂ' : '* PÂNĂ LA ORA 16'
+    line(i === 3 ? footer : 'CANAL   0    /    GENERIC', 256, 301, 20, 331, mint, false)
   }
   p.restore()
   const map = new CanvasTexture(sheet)

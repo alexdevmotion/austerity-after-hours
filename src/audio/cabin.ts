@@ -32,7 +32,7 @@ export class Cabin {
     this.rubber.type = 'bandpass'
     this.rubber.Q.value = 1.65
     this.rubber.connect(this.inside)
-    this.blade = f.loop('rain', this.rubber)
+    this.blade = f.loop('fxWiper', this.rubber)
   }
 
   update(
@@ -92,15 +92,14 @@ export class Cabin {
     const motion = phase < 2 ? Math.abs(Math.sin(Math.PI * phase)) : 0
     const pan = 0.38 * Math.cos(Math.PI * Math.min(phase, 2))
     if (motion > 0) this.rubber.frequency.setTargetAtTime(580 + 920 * motion, now, 0.026)
-    this.blade((phase < 1 ? 0.24 : 0.195) * motion, 0.52 + 0.28 * motion, pan, 0.021)
+    this.blade((phase < 1 ? 0.14 : 0.115) * motion, 0.78 + 0.23 * motion, pan, 0.021)
     const previous = (this.lastTime % 2.4) / 0.52
     if (
       time > this.lastTime &&
       time - this.lastTime < 0.12 &&
       ((previous < 1 && phase >= 1) || (previous < 2 && phase >= 2))
     ) {
-      f.note('sine', now, truck ? 109 : 154, 0.094, 0.032, pan, 0.44, 0.007, this.inside)
-      f.burst(now, 380 * variation(), 0.086, 0.091, pan, this.inside)
+      f.shot('fxShift', now, 0.042, pan, truck ? 0.71 : 0.91, this.inside, 0.18)
     }
     this.lastTime = time
   }

@@ -60,7 +60,7 @@ export const papers: Record<Job, { name: string; brief: string; start: string; s
     start: 'Find the switchboard in Obor on foot.',
     scrap:
       'ANEXA 2   /   La opt se stingea lumina. Mama urca șapte etaje cu sacoșele. În tabelul de la partid, blocul nostru economisise un lift întreg.',
-    line: 'Nicușor LAN|S-a aprins scara! La șapte aștepta o femeie cu două sacoșe. I-am trimis liftul.',
+    line: 'Nicu, antenistul|S-a aprins scara! La șapte aștepta o femeie cu două sacoșe. I-am trimis liftul.',
   },
   video: {
     name: 'Caseta cu probă',
@@ -68,8 +68,8 @@ export const papers: Record<Job, { name: string; brief: string; start: string; s
       'A banned movie has a second ending. Pass three copy points before the tape shreds, then lose the Miliția.',
     start: 'Stop by the Video Club in a car. Face north.',
     scrap:
-      'ANEXA 3   /   După film n-a oprit nimeni videoul. Sub generic, un funcționar dicta adresele clădirilor de confiscat. Ultima era a noastră.',
-    line: 'Alex Need-Aid|Ai prins tot. Și când a zis «opriți camera». Mai ales atunci.',
+      'ANEXA 3   /   După film n-a oprit nimeni videoul. Sub generic, un funcționar dicta lista celor scutiți de la plata apei calde. La litera P a zis „tot Partidul”.',
+    line: 'Alex, contabilul|Ai prins tot. Și când a zis «opriți camera». Mai ales atunci.',
   },
   taxi: {
     name: 'Ultima tură',
@@ -145,7 +145,7 @@ export const tapes = [
     north,
     'On the palace road. One crossing west of the centre line.',
     'Dactilografa',
-    'La Miliție au luat o probă de scris. Punctul bătea strâmb. Treizeci de ani mai târziu l-am văzut pe ordinul de evacuare de la AFI.'
+    'Mi-au furat mașina de scris. La Miliție mi-au zis să anunț în scris. Am întrebat cu ce.'
   ),
   tape(
     5,
@@ -215,7 +215,7 @@ export const copies = [pos(0, -72), pos(0, -200), pos(-200, -200)]
 export const copyLines = [
   'Mara|Prima copie e la mine. Ai grijă la curba de după pasaj!',
   'Video Club|S-a blocat banda la discurs. Peste el tragem filmul.',
-  'Alex Need-Aid|Am dat caseta din mână în mână. Acum du-i pe băieți la plimbare!',
+  'Alex, contabilul|Am dat caseta din mână în mână. Acum du-i pe băieți la plimbare!',
 ]
 export const stops = [
   {

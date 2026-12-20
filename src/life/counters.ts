@@ -1,3 +1,4 @@
+import { ministry, type MinistryPage } from './allocation.ts'
 import { mountainDesk } from '../carpati/desks.ts'
 import type { MountainPage } from '../carpati/mountain.ts'
 import type { HolidayPage } from '../litoral/holiday.ts'
@@ -26,6 +27,8 @@ import type { Life } from './life.ts'
 import { department, rack, radioPrice, enamelPrice } from './unirea.ts'
 
 export type Page =
+  | MinistryPage
+  | 'pipes'
   | MountainPage
   | HolidayPage
   | HouseholdPage
@@ -138,6 +141,12 @@ export function counter(life: Life, page: Page): Form {
       : close('Sit with the family', 'Enjoy the rest of the afternoon')
   }
   switch (page) {
+    case 'pipes':
+      return life.risers.form(life)
+    case 'bill':
+    case 'register':
+    case 'valves':
+      return ministry(life, page)
     case 'control':
     case 'hydro':
     case 'rescue':
@@ -154,6 +163,7 @@ export function counter(life: Life, page: Page): Form {
     case 'rallyResults':
     case 'generator':
       return mountainDesk(life.mountain, page)
+    case 'plaja':
     case 'seaClub':
     case 'lakeClub':
     case 'nauticalResult':

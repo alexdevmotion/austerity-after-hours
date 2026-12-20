@@ -6,6 +6,7 @@ import { expressions, relaxFace } from '../expressions.ts'
 import { jaw, whiskers } from './portraits.ts'
 import { headwear } from './headwear.ts'
 import { serviceDress, fitWaist } from './tunic.ts'
+import { gripShape } from './sidearm.ts'
 
 export type Season = 'campaign' | 'summer' | 'winter'
 
@@ -64,7 +65,7 @@ function uniformBody(mesh: T.SkinnedMesh, source: T.BufferGeometry, period: bool
       const prior = mesh.geometry
       mesh.geometry = g
       relaxFace(mesh)
-      g.morphAttributes.position = [...expressions(mesh), jaw(mesh)]
+      g.morphAttributes.position = [...expressions(mesh), jaw(mesh), gripShape(mesh)]
       mesh.geometry = prior
     }
     g.morphTargetsRelative = true

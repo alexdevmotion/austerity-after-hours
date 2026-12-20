@@ -1,6 +1,6 @@
 # Previous title illustration
 
-Created for this project with the built-in image generation tool. See the [previous menu capture](progress/01-title.png) and the [current illustration and prompt](blackout-art.md).
+Created for this project with the built-in image generation tool. See the [previous menu capture](progress/01-title.png) and the [current illustration and prompt](cota-art.md).
 
 ## Prompt
 

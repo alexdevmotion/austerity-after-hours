@@ -208,18 +208,20 @@ test('E still starts every job, ticket, screening and broadcast after the equipm
   assert.equal(g.tuning, 0)
 })
 
-test('Mara can hand off the fallen server. A relay under the player waits for an empty site before returning.', () => {
+test('Mara can hand off the fallen meter. A relay under the player waits for an empty site before returning.', () => {
   const { g, scenery, move, knockOver } = session()
-  knockOver('server')
+  knockOver('meter')
   g.syncStory()
   assert(g.cast[0].active)
   move(afi(12.4, 26))
   g.interact()
-  assert.equal(g.state.stage, 'server')
+  assert.equal(g.life.panel, 'bill')
+  g.life.key('KeyE')
+  assert.equal(g.state.stage, 'meter')
   move(afi(12.5, 17))
   g.interact()
   assert.equal(g.state.stage, 'load')
-  assert(!g.server.active && !scenery.broken.has('server'))
+  assert(!g.meter.active && !scenery.broken.has('meter'))
   const relay = knockOver('relay:0')
   move(kiosks[0])
   g.interact()
@@ -229,10 +231,10 @@ test('Mara can hand off the fallen server. A relay under the player waits for an
   const keys = new Set()
   for (let i = 0; i < 65; i++) g.step(keys, 1 / 60)
   assert(relay.active)
-  assert(!g.server.active)
+  assert(!g.meter.active)
 })
 
-test('A broken desk still allows power restoration from inside its footprint and leaves the lift usable', () => {
+test('A broken desk still allows hot water distribution from inside its footprint and leaves the lift usable', () => {
   const { g, scenery, move } = session()
   g.state.stage = 'lift'
   g.syncStory()
@@ -251,6 +253,9 @@ test('A broken desk still allows power restoration from inside its footprint and
   move(desk)
   assert(g.space.occupied(desk))
   g.interact()
+  assert.equal(g.life.panel, 'valves')
+  g.life.key('Digit1')
+  assert.equal(g.state.supply, 'city')
   assert.equal(g.state.stage, 'free')
   assert(!desk.active, 'no collision can reappear under the player')
   const checkpoint = JSON.stringify(g.state)
@@ -292,7 +297,12 @@ test('Both desk screens, the emergency strips and the shadow go dark on impact a
   const pieces = office.children.filter((m) => propSpans.get(m)?.some((s) => s.id === 'reception'))
   const screens = pieces.filter((m) => m.material.map)
   const strip = pieces.find((m) => m.isInstancedMesh)
-  assert.equal(pieces.length, 5)
+  assert.equal(pieces.length, 7)
+  const wheels = pieces.filter((m) => m.name.startsWith('Vana'))
+  assert.deepEqual(
+    wheels.map((w) => w.name),
+    ['Vana · București', 'Vana · Scara B']
+  )
   assert.deepEqual(
     screens.map((m) => m.visible),
     [true, false]
@@ -318,5 +328,12 @@ test('Both desk screens, the emergency strips and the shadow go dark on impact a
     [false, true]
   )
   assert(strip.material.color.g > strip.material.color.r)
+  power(3, true, true, 'block')
+  assert(wheels[0].rotation.x === 0 && wheels[1].rotation.x > 0)
+  power(3, false, true)
+  assert(wheels.every((w) => !w.rotation.x))
+  power(3.1, true, true, 'city')
+  power(3.5, true, true, 'city')
+  assert(wheels[0].rotation.x > 0 && wheels[1].rotation.x === 0)
   pieces.forEach((m, i) => assert.deepEqual(m.geometry.attributes.position.array, original[i]))
 })

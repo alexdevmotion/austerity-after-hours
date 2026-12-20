@@ -142,7 +142,7 @@ export class OrbitalTraffic {
   private m = 0
   private r = 0
   private frame = 0
-  private last = { x: 0, z: 0 }
+  private readonly camera = { x: 0, z: 0, yaw: 0 }
   constructor(readonly space: Physics) {
     this.avenues = new AvenueTraffic(space)
   }
@@ -154,9 +154,10 @@ export class OrbitalTraffic {
   begin(player: Actor, viewYaw = player.yaw) {
     // A bus ride cuts directly to another district. Populate the arrival
     // view as a fresh street before it comes out from under the cut.
-    if (distance(this.last, player) > 160) this.frame = 0
-    this.last.x = player.x
-    this.last.z = player.z
+    if (distance(this.camera, player) > 160) this.frame = 0
+    this.camera.x = player.x
+    this.camera.z = player.z
+    this.camera.yaw = viewYaw
     this.frame++
     this.r = radius(player)
     this.outer = this.r >= 509
@@ -236,6 +237,7 @@ export class OrbitalTraffic {
       const pose = tangent(this.m + sign * offset, lane, direction)
       const gap = distance(player, pose)
       if (gap > limit + 1 || gap < (initial ? (motor ? 19 : 5) : limit - 46)) continue
+      if (!initial && a.dead && !offCamera(this.camera, pose, false)) continue
       const pad = motor ? 8.6 : 1.75
       if (!this.space.fits(pose, a.w + 0.22, a.d + pad, pose.yaw, a.round, 0, a)) continue
       a.reset(pose)
@@ -270,7 +272,7 @@ export class OrbitalTraffic {
     const before = this.routes.get(a)
     const path = this.route(a, player, index, 158)
     if (!path) return path === null
-    if (path.loop) return this.avenues.drive(c, path, dt, path !== before, door, siren)
+    if (path.loop) return this.avenues.drive(c, path, dt, path !== before, door, siren, crossingSpeed(a, player))
     const heavy = vehicleFor(a).heavy
     if (path !== before) {
       c.cruise = cruise(path.lane, index, heavy)

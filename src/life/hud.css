@@ -448,6 +448,28 @@
   color: #f5eeda;
   font-size: clamp(13px, 2.2vh, 28px);
 }
+.archiveQuote:not(:empty) {
+  margin: auto;
+  padding: 0.46em 0.85em;
+  text-align: center;
+  color: #fff9dd;
+  background: #0c1a21ee;
+  border-left: 0.18em solid var(--gold);
+  font:
+    700 0.94em/1.26 Barlow,
+    sans-serif;
+}
+.archiveQuote:empty {
+  display: none;
+}
+#shiftQuote {
+  position: absolute;
+  bottom: max(25vh, 7.5em);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+}
 #factoryShift button {
   pointer-events: auto;
   background: #152729ec;

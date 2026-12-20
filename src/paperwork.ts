@@ -35,7 +35,7 @@ const invoice = {
 const certificate = {
   office: 'GHIȘEUL UNIC  •  S6',
   id: 'EXISTĂ',
-  name: 'ILIE BOLOJAN-AGATINEI',
+  name: 'ILIE AGATINEI',
   copy: 'Se adeverește că titularul a fost văzut personal. De două ori.',
   stamp: 'APROBAT',
 }

@@ -50,7 +50,7 @@ type Joint = {
 export function equipment(id: string) {
   return (
     id === 'tvr' ||
-    id === 'server' ||
+    id === 'meter' ||
     id === 'projector' ||
     id === 'queue:ticket' ||
     id === 'reception' ||

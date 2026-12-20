@@ -427,11 +427,50 @@ html:not([data-pad]) #siren span:nth-child(2) {
 }
 
 #tuner {
-  top: 35%;
-  width: min(560px, 68vw);
-  padding: 2em;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(72vh, 68vw, 40em);
+  padding: 1.15em 1.6em 1.3em;
   background: #081517f7;
   border-top: 3px solid var(--red);
+}
+.pool-feed {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid #fff3;
+}
+#mission .pool-feed {
+  width: min(27vh, 20vw);
+  margin: 0.58em 0 0.2em;
+}
+#previewFeed {
+  margin-bottom: 0.95em;
+}
+#band.locked {
+  background-color: #358c7157;
+  border-color: var(--cyan);
+}
+#band.locked i {
+  background: #64fec894;
+  box-shadow: 0 0 1.4em #40ffc477;
+}
+@media (max-height: 530px), (max-aspect-ratio: 1/1) {
+  #mission .pool-feed {
+    display: none;
+  }
+  #hud #tuner {
+    width: min(77vw, 74vh);
+    padding: 0.8em;
+    font-size: min(3.2vh, 1em);
+  }
+  #tuner #band {
+    height: 2.55em;
+    margin: 0.63em 0;
+  }
+  #tuner h2 {
+    display: none;
+  }
 }
 #tuner h2 {
   font-size: 2.55em;

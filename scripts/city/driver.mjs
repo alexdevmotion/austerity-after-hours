@@ -4,7 +4,7 @@ import { navigation } from '../../src/trails.ts'
 
 // Follow the line drawn on the actual map, offset into the near lane.
 // Feed only arrow keys and the handbrake. Another car ahead can slow us.
-export function driver(g, goal) {
+export function driver(g, goal, { cornerSpeed = 8.8 } = {}) {
   const route = navigation(g.player, goal, g.car.yaw)
   // At a bend, join the two offset centre lines at their intersection.
   // Advancing both offsets all the way to the map node sent a driver
@@ -55,7 +55,7 @@ export function driver(g, goal) {
     if (Math.abs(turn) > 0.047 && gap > 5) input.add(turn > 0 ? 'ArrowLeft' : 'ArrowRight')
     let limit = 22
     const shift = Math.abs(angle(bearing(ahead(30)) - c.yaw))
-    if (shift > 0.19 || Math.abs(turn) > 0.4) limit = Math.abs(turn) > 0.6 ? 5.7 : 8.8
+    if (shift > 0.19 || Math.abs(turn) > 0.4) limit = Math.abs(turn) > 0.6 ? 5.7 : shift > 0.6 ? cornerSpeed : 8.8
     for (const a of g.traffic.roadVehicles) {
       if (a === c || !a.active || distance(c, a) > 35) continue
       const d = (c.x - a.x) * Math.sin(c.yaw) + (c.z - a.z) * Math.cos(c.yaw)

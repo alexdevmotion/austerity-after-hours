@@ -4,6 +4,14 @@ The squad has four recurring faces. A broad-jawed man with a dark moustache wear
 
 The 1989 outings change the uniforms on those same people. The men wear grey-blue service dress, silver fittings, red tabs with blue edges and a small enamel device. In winter they have longer double-breasted coats with a shoulder yoke, and two exchange their peaked caps for folded winter hats. In summer the jackets are shorter and lighter, with breast pockets. The traffic officer wears a white cross-belt and white equipment case.
 
+## On patrol
+
+At two stars an inspector on foot can draw a pistol. At three or more stars, an exposed driver can also take a hit. Watch the weapon and the warning bar. Once the officer commits to a shot, a sidestep or a timed dodge can take you out of its path. Punches can be parried. Gunfire requires cover or evasive movement.
+
+One inspector aims at a time. Others close the distance. A passer-by across the line of fire, a solid obstacle, a stun or a vehicle transfer interrupts an aim. A late obstruction can catch the round, and the pistol has a visible recoil and recovery before the next shot.
+
+An officer or pedestrian who reaches zero health stays down. A living person can recover from a stumble or a stun. Patrol reinforcements approach from outside the camera view. A fallen officer cannot fire, report a sighting or detain Ilie. Even if you drive away and circle back, the officer stays down for the rest of the pursuit.
+
 ## Reference and interpretation
 
 - The [Romanian Police Museum guide, pp. 10–11](https://politiaromana.ro/files/revista_politia/revista-politia-romana-trimestrul-i-an-2022.pdf#page=10) illustrates the peaked cap and frontal device, shoulder boards, buttons, shirt and tie. The traffic mannequin on the facing page gives the diagonal direction of the white strap.

@@ -189,7 +189,7 @@ function neighbour(g: Craft, camera: T.PerspectiveCamera): Update {
   let woman: ReturnType<typeof makePerson> | undefined
   return (sim) => {
     const time = sim.life.panelTime,
-      talk = sim.life.panel === 'neighbour'
+      talk = sim.life.panel === 'neighbour' || sim.life.panel === 'pipes'
     if (talk) openUntil = sim.time + 1.45
     const f = talk
       ? Math.min(1, Math.max(0, (time - 0.19) * 1.8))

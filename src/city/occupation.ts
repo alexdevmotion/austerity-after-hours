@@ -36,7 +36,7 @@ function sag(g: Batch, a: Vec, b: Vec, drop: number, thickness = 0.021) {
   }
 }
 
-// The evacuation checkpoint has spilled onto the pavement. The two travel
+// The Ministry checkpoint has spilled onto the pavement. The two travel
 // lanes, street-to-car route, stair entrance and AFI service doors stay clear.
 function gate(g: Batch, fires: Fire[]) {
   barrier(g, -291.56, 234.71, quarter + 0.08, 2.38)
@@ -48,7 +48,7 @@ function gate(g: Batch, fires: Fire[]) {
   weeds(g, -291.32, 235.34, 0.52)
   weeds(g, -291.18, 233.57, 0.32)
   weeds(g, -290.82, 232.8, 0.26)
-  // Leave the doorway and the short path to the server clear of fire.
+  // Leave the doorway and the short path to the heat meter clear of fire.
   skip(g, -285.63, 233.7, -1.62)
   const drum = barrel(g, -286.21, 230.45)
   fires.push({ x: -286.21, z: 230.45, size: 0.76, prop: drum })

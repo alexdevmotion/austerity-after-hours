@@ -1,102 +1,18 @@
 import { beachSpeakers } from '../../litoral.ts'
-import { random } from '../atlas.ts'
+import { camps, lifeguards } from '../../litoral/pitches.ts'
 import { surface, type Batch, type Vec } from '../batch.ts'
 import type { Place } from './index.ts'
 import { art } from './paint.ts'
 import { azure, blue, buoy, canopy, cocoa, coral, navy, sand, tar, white, yellow } from './props.ts'
-import { sphere, turn } from './shape.ts'
+import { turn } from './shape.ts'
+import { gear } from './gear.ts'
 import { strand } from './strand.ts'
 import { seaLaunch } from './launch.ts'
 import { picnics } from './picnics.ts'
-export { holidayTowels, holidayFriends } from './picnics.ts'
-
-// Gaps in the beach furniture hold the east-west walks, the ball court,
-// the Obelisk sight line and an uninterrupted run beside the water.
-const parasols = [
-  [1051, 699],
-  [1063, 706],
-  [1071, 713],
-  [1059, 719],
-  [1078, 725],
-  [1050, 729],
-  [1062, 735],
-  [1056, 746],
-  [1050, 757],
-  [1063, 766],
-  [1073, 774],
-  [1069, 781],
-  [1077, 786],
-  [1053, 789],
-  [1059, 798],
-  [1072, 805],
-  [1066, 811],
-  [1052, 820],
-  [1064, 825],
-  [1074, 830],
-  [1052, 838],
-  [1078, 845],
-  [1061, 852],
-  [1067, 857],
-  [1050, 865],
-  [1049, 893],
-  [1052, 912],
-  [1065, 914],
-  [1078, 919],
-  [1055, 923],
-  [1051, 950],
-  [1074, 954],
-  [1066, 962],
-  [1053, 965],
-  [1078, 970],
-  [1065, 979],
-  [1056, 993],
-  [1070, 995],
-  [1079, 1002],
-  [1059, 1009],
-  [1064, 1015],
-  [1076, 1023],
-  [1050, 1032],
-  [1066, 1035],
-  [1076, 1044],
-  [1059, 1050],
-  [1051, 1062],
-  [1073, 1063],
-  [1064, 1071],
-  [1075, 1079],
-  [1055, 1088],
-  [1065, 1095],
-  [1051, 1104],
-  [1063, 1111],
-]
+export { beachTowels, holidayTowels, holidayFriends } from '../../litoral/pitches.ts'
 
 const shadeColors = [coral, azure, yellow, blue, 0xeb7929, 0x297e6b, 0xbe3930]
 const clothColors = [0xf9d084, 0xdbe6e5, 0xfde9bb, 0xffe6d4, 0xfce6b2]
-function settings() {
-  const rand = random(88992)
-  return parasols.map(([x, z], i) => {
-    const yaw = -Math.PI / 2 + (rand() - 0.5) * 1.13
-    const radius = 1.069 + rand() * 0.325
-    const h = 1.823 + rand() * 0.281
-    const pose = (u: number, v: number) => ({
-      x: x + Math.cos(yaw) * u + Math.sin(yaw) * v,
-      z: z + Math.cos(yaw) * v - Math.sin(yaw) * u,
-      yaw,
-    })
-    return {
-      x,
-      z,
-      i,
-      yaw,
-      h,
-      radius,
-      towel: pose(0, -1.469),
-      color: shadeColors[Math.floor(rand() * shadeColors.length)],
-    }
-  })
-}
-const camps = settings()
-export const beachTowels = camps.map((c) => c.towel)
-
 function sandChair(g: Batch, x: number, z: number, c: number) {
   for (const s of [-1, 1]) {
     g.strut([x + 0.283 * s, 0.025, z + 0.341], [x + 0.283 * s, 0.867, z - 0.354], 0.022, sand)
@@ -125,11 +41,13 @@ function sandChair(g: Batch, x: number, z: number, c: number) {
 }
 
 function shade(g: Batch, b: Batch, d: (typeof camps)[number]) {
-  const { x, z, i, yaw, radius, h, towel, color } = d
+  const { x, z, i, yaw, radius, h, towel } = d
+  const color = shadeColors[d.shade]
   g.frame(x, z, yaw)
-  canopy(g, 0, 0, h, radius, color)
-  g.solid(0, 0, 0.115, 0.115, h + 0.174)
-  g.pool(0.008, 0, 2.13, 1.851)
+  gear(g, b, 'parasol', 0, 0, 0.115, 0.115, h + 0.174, () => {
+    canopy(g, 0, 0, h, radius, color)
+    g.pool(0.008, 0, 2.13, 1.851)
+  })
   g.frame(towel.x, towel.z, towel.yaw)
   const p = (u: number, v: number): Vec => [u, 0.047, v]
   g.quad(
@@ -141,28 +59,29 @@ function shade(g: Batch, b: Batch, d: (typeof camps)[number]) {
     art.towel(i % 2)
   )
   b.frame(x, z, yaw)
+  g.frame(x, z, yaw)
   b.surface = surface.canvas
   if (i % 3 === 0) {
-    sandChair(b, 0.932, 0.156, color)
-    g.frame(x, z, yaw)
-    g.solid(0.932, 0.156, 0.54, 0.618, 0.688)
+    gear(g, b, 'chair', 0.932, 0.156, 0.58, 0.67, 0.86, () => sandChair(b, 0.932, 0.156, color))
   }
   if (i % 4 === 0) {
-    b.box(-0.816, 0.209, -0.254, 0.449, 0.321, 0.315, azure)
-    b.box(-0.816, 0.39, -0.254, 0.465, 0.06, 0.345, white)
-    b.strut([-0.967, 0.298, -0.254], [-0.893, 0.521, -0.254], 0.024, sand)
-    b.strut([-0.665, 0.298, -0.254], [-0.742, 0.521, -0.254], 0.024, sand)
-    b.strut([-0.742, 0.521, -0.254], [-0.893, 0.521, -0.254], 0.026, sand)
+    gear(g, b, 'cooler', -0.816, -0.254, 0.46, 0.34, 0.42, () => {
+      b.box(-0.816, 0.209, -0.254, 0.449, 0.321, 0.315, azure)
+      b.box(-0.816, 0.39, -0.254, 0.465, 0.06, 0.345, white)
+      b.strut([-0.967, 0.298, -0.254], [-0.893, 0.521, -0.254], 0.024, sand)
+      b.strut([-0.665, 0.298, -0.254], [-0.742, 0.521, -0.254], 0.024, sand)
+      b.strut([-0.742, 0.521, -0.254], [-0.893, 0.521, -0.254], 0.026, sand)
+    })
   } else if (i % 8 === 1) {
-    buoy(b, -1.13, 0.124, 0.148, 0.443)
-  } else if (i % 4 === 2) {
-    sphere(b, -0.734, 0.289, -0.222, 0.247, yellow, 7)
-  } else {
-    for (const s of [-1, 1]) {
-      const u = -0.771 + 0.089 * s
-      b.box(u, 0.062, -0.49, 0.128, 0.057, 0.287, navy)
-      b.box(u, 0.102, -0.557, 0.126, 0.041, 0.088, coral)
-    }
+    gear(g, b, 'float', -1.13, 0.148, 0.73, 0.73, 0.21, () => buoy(b, -1.13, 0.124, 0.148, 0.443))
+  } else if (i % 4 !== 2) {
+    gear(g, b, 'sandals', -0.771, -0.49, 0.32, 0.29, 0.12, () => {
+      for (const s of [-1, 1]) {
+        const u = -0.771 + 0.089 * s
+        b.box(u, 0.062, -0.49, 0.128, 0.057, 0.287, navy)
+        b.box(u, 0.102, -0.557, 0.126, 0.041, 0.088, coral)
+      }
+    })
   }
 }
 
@@ -252,11 +171,8 @@ export function beach(place: Place) {
         })
         strand(g, b, i)
         picnics(g, b, i)
-        if (i === 1) {
-          rescue(g, b, 1060, 841)
-          seaLaunch(g, b)
-        }
-        if (i === 3) rescue(g, b, 1057, 1074)
+        for (const { x, z } of lifeguards) if (Math.floor((z - 690) / 108) === i) rescue(g, b, x, z)
+        if (i === 1) seaLaunch(g, b)
       },
       41,
       218

@@ -16,6 +16,8 @@ import { sights } from './places.ts'
 import { savingsCard } from './passbook.ts'
 import { department } from './unirea.ts'
 import './hud.css'
+import { allocationPrint } from './allocation.ts'
+import './allocation.css'
 
 const node = (id: string) => document.getElementById(id)!
 const cash = (n: number) => (n > 0 ? '+' : '') + n + ' lei'
@@ -28,6 +30,7 @@ export const lifeView = `
   <div id="lineTicket" hidden><div><span></span><b></b></div><div class="places"></div><div class="ticketTime"></div></div>
   <section id="lifeForm" role="dialog" aria-modal="true" hidden>
     <div id="televisor">
+      <small id="tvQuote" class="archiveQuote" lang="ro"></small>
       <div><time></time><b></b><span></span></div>
       <div>
         <button data-tv="ArrowLeft"><kbd>←</kbd></button>
@@ -48,6 +51,7 @@ export const lifeView = `
     </div>
   </section>
   <section id="factoryShift" hidden>
+    <small id="shiftQuote" class="archiveQuote" lang="ro"></small>
     <div id="clockCard"></div><div id="measure"></div><div id="decision"></div>
   </section>
   <div id="journey" hidden><div><span></span><b></b></div><small><kbd>Space</kbd> Skip</small></div>
@@ -95,6 +99,8 @@ function writeForm(g: Simulation, form: Form) {
     node('formHeading').innerHTML =
       '<div id="gloriaName"><h2>Gloria 3</h2><b></b></div><div id="gloriaReadout" role="status"><span></span><small></small></div>'
   }
+  if (panel === 'pipes') detail += g.life.risers.print()
+  else detail += allocationPrint(g.life)
   if (panel === 'holiday' || (panel === 'camp' && b.holiday)) detail += passStub(g)
   if (panel === 'coupon') detail += voucher
   if (panel === 'waybill' && g.life.sunday.receipt) {

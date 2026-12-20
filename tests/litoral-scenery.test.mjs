@@ -153,7 +153,14 @@ test('Summer groups leave the original towels, court, key, water and main beach 
   const main = new Batch(undefined, fixtures, overhead),
     detail = new Batch()
   for (let strip = 0; strip < 4; strip++) picnics(main, detail, strip)
-  assert.deepEqual(fixtures, [])
+  assert.equal(new Set(fixtures.map((p) => p.prop.id)).size, fixtures.length)
+  const contents = {}
+  for (const { prop } of fixtures) {
+    const [area, item] = prop.id.split(':')
+    assert.equal(area, 'plaja')
+    contents[item] = (contents[item] ?? 0) + 1
+  }
+  assert.deepEqual(contents, { parasol: 75, almanac: 34, bag: 34, radio: 18, mattress: 18, float: 17 })
   assert.deepEqual(overhead, [])
   const space = new Physics(solids)
   const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)

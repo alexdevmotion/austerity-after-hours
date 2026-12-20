@@ -47,12 +47,3 @@ export class HillDrive {
     return drive * (1 - shift) - (9.81 * this.grade) / Math.hypot(1, this.grade)
   }
 }
-
-/** Limit lateral acceleration on the pass. Countersteer stays available
- * in a slide, but braking hard or leaving the tarmac costs cornering grip. */
-export function cornerRate(requested: number, speed: number, grip: number, brake: boolean, loose: number) {
-  const gripLimit = (2.1 + grip * 1.07) * (brake ? 0.84 : 1) * (1 - 0.35 * loose)
-  const lateral = Math.abs(requested * speed)
-  if (lateral <= gripLimit) return requested
-  return (Math.sign(requested) * gripLimit) / speed
-}

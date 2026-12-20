@@ -132,7 +132,7 @@ function standard() {
   p.font = '900 51px "Barlow Condensed",sans-serif'
   p.fillText('M.N.D.', 192, 594)
   p.font = '700 36px "Barlow Condensed",sans-serif'
-  p.fillText('ORDINE • TĂCERE', 192, 660)
+  p.fillText('PLAN • 100%', 192, 660)
   p.fillRect(101, 702, 182, 4)
   for (let i = 0; i < 19; i++) {
     const x = 16 + i * 20

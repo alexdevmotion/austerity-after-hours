@@ -55,7 +55,7 @@ function approach(name, from, to, floor = 0) {
   assert.fail(`No walkable approach to ${name} from (${from.x}, ${from.z}) on floor ${floor}`)
 }
 approach('Mara', start, sites.brief)
-approach('server', sites.brief, sites.server)
+approach('meter', sites.brief, sites.meter)
 approach('Dacia', start, garage)
 for (const key of ['alex', 'nicu', 'tower', 'gate']) approach(key, street(sites[key]), sites[key])
 approach('lift', sites.gate, sites.lift)

@@ -11,6 +11,7 @@ import { OFFICERS, VANS, CRUISERS, WALKERS, type Traffic } from './streets/traff
 import { distance, type Point } from './world.ts'
 import { Batch, surface, type Vec } from './city/batch.ts'
 import { makeWeatheredMaterial } from './city/surfaces.ts'
+import { dutyPose } from './models/militia/sidearm.ts'
 
 function cargoMesh(kind: Cargo, scene: T.Group) {
   const g = new Batch()
@@ -270,6 +271,10 @@ export function createStreets(world: T.Scene, initial: Traffic) {
     }
     for (const batch of Object.values(groups)) batch.instanceMatrix.needsUpdate = true
     let driver: T.Group | undefined
+    function sidearm(a: Actor) {
+      if (a.kind === 'inspector' && distance(a, player) > 3 && traffic.dispatch.units.includes(a))
+        return dutyPose(a, traffic.sidearms, time)
+    }
     function walk(
       person: ReturnType<typeof makePerson>,
       { actor: a, dancing, phase, period }: Traffic['walkers'][number]
@@ -278,11 +283,13 @@ export function createStreets(world: T.Scene, initial: Traffic) {
         person.animate(time + phase, a.speed, dancing, false, a.reaction, {
           down: a.down,
           punch: a.punch,
+          sidearm: sidearm(a),
           fighting: a.kind === 'inspector' && distance(a, player) < 4.5 && traffic.dispatch.units.includes(a),
           forward: a.longitudinal,
           strafe: Math.cos(a.yaw) * a.velocity.x - Math.sin(a.yaw) * a.velocity.y,
           immersion: a.immersion,
-          task: period && a.speed < 0.15 && !a.stunned && distance(a, player) < 1.65 ? 'greet' : undefined,
+          task:
+            period && a.speed < 0.15 && !a.stunned && !a.down && distance(a, player) < 1.65 ? 'greet' : undefined,
         })
     }
     traffic.walkers.forEach((p, i) => {
@@ -372,6 +379,7 @@ export function createStreets(world: T.Scene, initial: Traffic) {
         officers[i].animate(time + i, a.speed, false, false, a.reaction, {
           down: a.down,
           punch: a.punch,
+          sidearm: sidearm(a),
           fighting: a.kind === 'inspector' && distance(a, player) < 4.5 && traffic.dispatch.units.includes(a),
           forward: a.longitudinal,
           strafe: Math.cos(a.yaw) * a.velocity.x - Math.sin(a.yaw) * a.velocity.y,

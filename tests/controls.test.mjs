@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
 import { bindControls } from '../src/controls.ts'
+import { mouseActivation } from '../src/mouse.ts'
 import { cellSize } from '../src/action.ts'
 import { rendezvous } from '../src/plan/districts.ts'
 
@@ -18,7 +19,7 @@ function session(t, support = 'capture') {
     delete globalThis.window
   })
   doc.querySelector = () => map
-  if (support === 'capture')
+  if (support === 'capture' || support === 'launch')
     world.requestPointerLock = () => {
       doc.pointerLockElement = world
       send(doc, 'pointerlockchange')
@@ -47,6 +48,7 @@ function session(t, support = 'capture') {
     hud: { map: false },
     establishing: 0,
     photo: false,
+    club: { album: false },
     paused: false,
     driverView: false,
     pause: () => {
@@ -61,6 +63,7 @@ function session(t, support = 'capture') {
     },
     audio: { cue: (...args) => sounds.push(args), update: () => {} },
   }
+  if (support === 'launch') world.requestPointerLock()
   game.release = bindControls(game)
   const button = (b) => send(world, 'mousedown', { button: b })
   const up = (b) => send(win, 'mouseup', { button: b })
@@ -142,6 +145,135 @@ test('Capture click never attacks, raw motion pans after release, and Escape dro
   down('KeyW')
   doc.exitPointerLock()
   assert.ok(game.paused && !game.keys.size && !g.action.firing)
+})
+
+test('Menu capture recognises plain mouse clicks without taking the cursor for touch, keys or gamepads', () => {
+  const click = { isTrusted: true, detail: 1 }
+  assert.ok(mouseActivation(click, 'mouse'))
+  assert.ok(mouseActivation({ ...click, pointerType: 'mouse' }, ''))
+  for (const kind of ['touch', 'pen']) {
+    assert.ok(!mouseActivation(click, kind))
+    assert.ok(!mouseActivation({ ...click, pointerType: kind }, 'mouse'))
+  }
+  assert.ok(!mouseActivation({ ...click, detail: 0 }, 'mouse'))
+  assert.ok(!mouseActivation({ ...click, isTrusted: false }, 'mouse'))
+})
+
+test('A mouse launch keeps its lock through loading, consumes the intro click and pauses on browser Escape', (t) => {
+  const { world, doc, game, g, button, up, move, down, step } = session(t, 'launch')
+  game.establishing = 4
+  const yaw = g.viewYaw
+  button(0)
+  step(1)
+  assert.equal(game.establishing, 0)
+  assert.ok(!g.action.firing && !g.action.punch)
+  up(0)
+  move()
+  assert.notEqual(g.viewYaw, yaw)
+  assert.equal(doc.pointerLockElement, world)
+  down('KeyW')
+  doc.exitPointerLock()
+  assert.ok(game.paused && !game.keys.size)
+})
+
+test('Map and bag restore a captured camera on foot and in a car, without capturing keyboard-only play', (t) => {
+  const { world, doc, game, g, button, up, move, down } = session(t)
+  down('KeyM')
+  down('KeyM')
+  assert.ok(!doc.pointerLockElement)
+  button(0)
+  up(0)
+  for (const [open, close] of [
+    ['KeyI', 'Escape'],
+    ['KeyM', 'Escape'],
+    ['KeyM', 'KeyM'],
+  ]) {
+    if (close === 'KeyM') g.driveFromGarage(7)
+    down(open)
+    assert.ok(game.hud.map || g.life.panel)
+    assert.equal(doc.pointerLockElement, null)
+    const yaw = g.viewYaw
+    move()
+    assert.equal(g.viewYaw, yaw)
+    down(close)
+    assert.ok(!game.hud.map && !g.life.panel && !game.paused)
+    assert.equal(doc.pointerLockElement, world)
+    move()
+    assert.notEqual(g.viewYaw, yaw)
+    assert.ok(!g.action.firing && !g.action.punch)
+  }
+})
+
+test('Leaving the atlas for a bus ride keeps the mouse captured but the camera still until arrival', (t) => {
+  const { world, doc, game, g, move, down, step } = session(t, 'launch')
+  game.hud.book = {
+    key: () => g.life.travel('line'),
+    close() {},
+  }
+  down('KeyM')
+  down('Enter')
+  assert.ok(!game.hud.map && g.life.moving)
+  assert.equal(doc.pointerLockElement, world)
+  const yaw = g.viewYaw
+  move()
+  assert.equal(g.viewYaw, yaw)
+  step(190)
+  assert.ok(!g.life.moving)
+  const arrival = g.viewYaw
+  move()
+  assert.notEqual(g.viewYaw, arrival)
+})
+
+test('The photo album lends the cursor to its controls until returning to the viewfinder', (t) => {
+  const { world, doc, game, g, button, up, move, down } = session(t, 'launch')
+  game.club.key = (k) => (game.club.album = k === 'KeyI')
+  down('KeyP')
+  down('KeyI')
+  assert.ok(game.photo && game.club.album)
+  const yaw = g.viewYaw
+  button(0)
+  up(0)
+  move()
+  assert.equal(doc.pointerLockElement, null)
+  assert.equal(g.viewYaw, yaw)
+  down('Escape')
+  assert.ok(game.photo && !game.club.album)
+  assert.equal(doc.pointerLockElement, world)
+  move()
+  assert.notEqual(g.viewYaw, yaw)
+})
+
+test('A rejected browser request can be retried by the next click without attacking', async (t) => {
+  const { world, doc, game, g, button, up, move, step } = session(t)
+  const capture = world.requestPointerLock
+  world.requestPointerLock = () => Promise.reject(new Error('Temporarily denied'))
+  button(0)
+  up(0)
+  await Promise.resolve()
+  assert.ok(g.dragMode && !game.paused)
+  assert.ok(g.toastEnd > g.time)
+  world.requestPointerLock = capture
+  button(0)
+  up(0)
+  const yaw = g.viewYaw
+  move()
+  step(1)
+  assert.equal(doc.pointerLockElement, world)
+  assert.notEqual(g.viewYaw, yaw)
+  assert.ok(g.toastEnd <= g.time)
+  assert.ok(!g.dragMode && !g.action.firing && !g.action.punch)
+})
+
+test('Touch compatibility clicks never lock the cursor or attack, and the next mouse click still works', (t) => {
+  const { world, doc, g, button, up, step } = session(t)
+  for (const pointerType of ['touch', 'pen', 'mouse']) {
+    send(world, 'pointerdown', { button: 0, pointerType })
+    button(0)
+    up(0)
+    step(1)
+    assert.equal(doc.pointerLockElement === world, pointerType === 'mouse')
+    assert.ok(!g.action.firing && !g.action.punch)
+  }
 })
 
 test('Enter can retry the original chase for twelve seconds without replacing the story or the pointer', (t) => {
@@ -273,6 +405,35 @@ for (const policy of ['unsupported', 'reject'])
     step(1)
     assert.equal(g.action.ammo, cellSize - 1)
   })
+
+test('Skipping the closing broadcast consumes the key or mouse press before returning control', (t) => {
+  const { g, game, down, release, step, button, up, doc, world } = session(t)
+  let skips = 0
+  game.skipCredits = () => {
+    game.transmission = undefined
+    skips++
+  }
+  for (const key of ['Space', 'KeyJ', 'KeyM', 'Escape', 'Tab']) {
+    game.transmission = { ending: true }
+    assert.equal(down(key), false)
+    step(1)
+    release(key)
+    assert.ok(!game.paused && !game.hud.map && !g.action.airborne && !g.action.firing && !g.hero.punch)
+  }
+  assert.equal(skips, 5)
+  button(0)
+  up(0)
+  assert.equal(doc.pointerLockElement, world)
+  game.transmission = { ending: true }
+  button(0)
+  step(1)
+  up(0)
+  assert.equal(skips, 6)
+  assert.ok(!g.action.firing && !g.hero.punch)
+  down('Space')
+  step(2)
+  assert.ok(g.action.airborne)
+})
 
 test('Jump, held movement after skipping, arrow driving and the truck horn use live bindings', (t) => {
   const { g, game, down, release, step, sounds } = session(t)

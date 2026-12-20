@@ -163,7 +163,6 @@ export class Forecourt {
       this.warning = true
       if (!field) return
       const at = field.ctx.currentTime + 0.004
-      field.shot('indicator', at, 0.26, 0.08, 0.82, field.voice, 0.24)
       for (const [i, pitch] of [493.88, 369.99].entries())
         field.note('sine', at + i * 0.14, pitch, 0.35, 0.086, 0.08, 1, 0.003, field.voice)
     }

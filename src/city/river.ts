@@ -2,7 +2,7 @@ import * as T from 'three'
 import { grass, random, shop } from './atlas.ts'
 import { Batch, type Vec } from './batch.ts'
 import { bench, tree } from './street.ts'
-import { channelWidth, halfChannel, riverZ } from './riverPath.ts'
+import { basins, channelWidth, halfChannel, riverZ } from './riverPath.ts'
 import type { Box } from '../world.ts'
 
 const cream = 0xffc997,
@@ -115,7 +115,6 @@ function coffee(g: Batch, solids: Box[], x: number, z: number, side: number, i: 
   g.pool(0, 2.8, 11, 6, 0x854433)
 }
 
-const basins = [-250, -50, 50, 250]
 const slices = 12
 export function waterfront(g: Batch, solids: Box[], cx: number) {
   const rng = random(12659 + cx)

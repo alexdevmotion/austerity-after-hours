@@ -10,7 +10,7 @@ const neighbourhoods: Record<string, Bulletin | undefined> = {
   Obor: 'market',
   'Piața Victoriei': 'protest',
 }
-const rotation = ['queue', 'pa1', 'pa2', 'pa3'] as const
+const rotation = ['queue', 'pa1', 'pa2', 'pa3', 'pa0'] as const
 const cars: Record<number, Bulletin | undefined> = {
   16: 'sport',
   17: 'russian',
@@ -35,6 +35,11 @@ export class Announcer {
 
   horn(now: number) {
     this.lastHorn = now
+  }
+
+  opening(now: number) {
+    this.recent.set('water', now + 155)
+    return 'water' as const
   }
 
   defer(now: number) {
@@ -86,24 +91,6 @@ export class Announcer {
   }
 }
 
-/** An oscillator-only, four-note news call. The rising fifth overshoots
- * the octave by a semitone. A low octave lands with the picture cut. */
 export function ident(f: Field, at: number) {
-  const out = f.voice
-  f.burst(at, 2900, 0.12, 0.19, -0.22, out)
-  f.note('sine', at, 1560, 0.14, 0.088, 0.25, 0.42, 0.006, out)
-  for (const [offset, hz, duration, pan] of [
-    [0.038, 293.66, 0.16, -0.24],
-    [0.204, 440, 0.16, 0.24],
-    [0.37, 622.25, 0.238, -0.12],
-    [0.623, 587.33, 0.72, 0.07],
-  ]) {
-    const t = at + offset
-    f.note('triangle', t, hz, duration, 0.126, pan, 1, 0.013, out, true)
-    f.note('sine', t, hz * 2.003, duration * 0.83, 0.058, -pan, 1, 0.007, out, true)
-    f.note('sine', t + 0.088, hz, duration * 0.74, 0.046, -pan, 0.998, 0.026, out)
-  }
-  f.burst(at + 0.36, 840, 0.46, 0.16, 0, out, 0.25)
-  f.note('sine', at + 0.622, 151, 0.85, 0.19, 0, 0.485, 0.005, out)
-  f.note('triangle', at + 0.622, 146.83, 0.78, 0.082, 0, 1, 0.016, out, true)
+  f.shot('news', at, 0.49, 0, 1, f.voice)
 }

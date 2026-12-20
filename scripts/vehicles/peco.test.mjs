@@ -46,7 +46,7 @@ test('PECO reads the painted registration, including the three variants of style
   assert.equal(new Set(values).size, vehicles.length)
   assert.ok(values.every((plate) => /\d/.test(plate)))
   assert.equal(registration(-1), '')
-  assert.equal(registration(0), 'B 130 BLD')
+  assert.equal(registration(0), 'B 130 APA')
   assert.equal(parity(registration(0)), 0)
   assert.equal(registration(6), 'B 01 INA')
   assert.equal(parity(registration(6)), 1)

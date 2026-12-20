@@ -37,9 +37,7 @@ export class Wings {
   private flap?: AudioBuffer
   private next = 0
 
-  constructor(private f: Field) {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(() => this.recording())
-  }
+  constructor(private f: Field) {}
 
   private recording() {
     if (!this.flap) {
@@ -54,7 +52,8 @@ export class Wings {
     if (at < this.next) return
     this.next = at + 0.4
     const { ctx } = this.f
-    const flap = this.recording()
+    const take = this.f.ready ? this.f.effect('fxBird') : undefined
+    const flap = take?.buffer ?? this.recording()
     // A single flock fans out from its actual position. Each bird slows
     // slightly as it gains height and leaves the listener behind.
     for (let i = 0; i < 5; i++) {
@@ -64,6 +63,10 @@ export class Wings {
       const bird = ctx.createBufferSource()
       bird.buffer = flap
       bird.loop = true
+      if (take) {
+        bird.loopStart = take.offset
+        bird.loopEnd = take.offset + take.duration
+      }
       bird.playbackRate.setValueAtTime(speed, start)
       bird.playbackRate.exponentialRampToValueAtTime(speed * 0.91, end)
       const side = ctx.createStereoPanner()
@@ -77,7 +80,7 @@ export class Wings {
       gain.gain.exponentialRampToValueAtTime(close * 0.015, end)
       bird.connect(side)
       side.connect(gain)
-      bird.start(start, (i % 3) * beat)
+      bird.start(start, (take?.offset ?? 0) + (i % 3) * beat)
       bird.stop(end)
     }
   }

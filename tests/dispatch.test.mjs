@@ -2,10 +2,68 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Physics } from '../src/physics.ts'
 import { Dispatch } from '../src/streets/dispatch.ts'
-import { Traffic } from '../src/streets/traffic.ts'
+import { OFFICERS, Traffic } from '../src/streets/traffic.ts'
+import { offCamera } from '../src/streets/visibility.ts'
 import { angle, distance, forward, local } from '../src/world.ts'
 
 const dt = 1 / 60
+
+test('Fallen inspectors and ejected drivers stay on the street but leave the pursuit', () => {
+  const space = new Physics()
+  const t = new Traffic(space)
+  t.cars.length = 0
+  t.walkers.length = 1
+  const player = space.actor('hero', { x: 2, z: 0, yaw: Math.PI })
+  const officer = t.patrols[0]
+  officer.reset({ x: 2, z: -2, yaw: 0 })
+  t.watch.reset({ x: 6, z: 0, yaw: 0 })
+  t.reserveDriver(t.watch)
+  const driver = t.takeover.person
+  t.takeover.phase = 1
+  t.releaseDriver()
+  t.watch.protectDoor(0)
+  const walker = t.walkers[0].actor
+  walker.reset({ x: -3, z: 1, yaw: 0 })
+  t.dispatch.units.push(officer, driver)
+  const people = [officer, driver, walker]
+  for (const a of people) a.injure(100)
+  const camera = { x: player.x, z: player.z, yaw: 0 }
+  let time = 0
+  function run(steps, stars) {
+    for (let i = 0; i < steps; i++) {
+      const pressure = t.update(dt, (time += dt), player, stars, true, assert.fail, undefined, false, camera.yaw)
+      space.step(dt)
+      assert.equal(pressure, 0)
+    }
+  }
+  for (const reserve of t.patrols.slice(1, OFFICERS)) {
+    run(1, 1)
+    assert.ok(t.pursuers.length === 1 && t.pursuers[0] === reserve)
+    assert.ok(offCamera(camera, reserve, false))
+    reserve.injure(100)
+    people.push(reserve)
+  }
+  for (const stars of [1, 0, 1]) {
+    run(240, stars)
+    assert.ok(people.every((a) => a.active && a.hp === 0 && a.down === 1 && a.speed === 0))
+    assert.equal(t.dispatch.units.length, 0)
+    assert.equal(t.pursuers.length, 0)
+  }
+  player.place({ x: 2, z: -190, yaw: Math.PI })
+  // Driving around the block must not turn a casualty into an active
+  // reinforcement in the same pursuit, even beyond the render radius.
+  run(120, 1)
+  assert.ok(t.patrols.slice(0, OFFICERS).every((a) => a.dead && a.active))
+  assert.equal(t.dispatch.units.length, 0)
+  run(1, 0)
+  assert.ok(!officer.active && !driver.active)
+  run(1, 1)
+  assert.ok(officer.active && officer.hp === 100 && !officer.down)
+  assert.ok(t.pursuers.includes(officer) && t.dispatch.units.includes(officer))
+  camera.z = player.z
+  assert.ok(offCamera(camera, officer, false))
+  assert.ok(walker.active && walker.hp === 100 && offCamera(camera, walker, false))
+})
 
 test('A patrol searches the last sighting, cannot follow through walls, and reports a new sighting once', () => {
   const space = new Physics([{ x: 9, z: 5, w: 1, d: 30, height: 7 }])

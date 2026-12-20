@@ -165,6 +165,20 @@ test('The river is fordable on foot. Open water returns the walker to the local 
   assert.deepEqual(g.state.hero, { x: g.hero.x, z: g.hero.z, yaw: g.hero.yaw })
 })
 
+test('Deep water cannot bring a defeated pedestrian back to shore', () => {
+  const space = new Physics()
+  const origin = { x: 470, z: 22, yaw: 0 }
+  assert.ok(waterDepth(origin.x, origin.z) > 8)
+  const a = space.actor('walker', origin)
+  a.injure(100)
+  for (let i = 0; i < 240; i++) {
+    space.step(dt)
+    assert.ok(!space.water.events.some((event) => event.type === 'rescue'))
+  }
+  assert.ok(a.hp === 0 && a.down === 1 && a.immersion === 1)
+  assert.equal(distance(a, origin), 0)
+})
+
 test('A midstream save resumes the ford at the same depth, with the bank still reachable', () => {
   const g = play(),
     x = 50,

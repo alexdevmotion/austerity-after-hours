@@ -2,6 +2,8 @@ import { Dacia1310, DaciaRally, fleetCount, registration, vanStyle, vehicleFor }
 import { periodRegistration } from './capital.ts'
 import { doorPoint, type Transfer } from '../motor.ts'
 import { Takeover } from '../takeover.ts'
+import { PatrolFire } from '../combat/patrol-fire.ts'
+import { offCamera } from './visibility.ts'
 import { inCapital } from '../outer-capital.ts'
 import { avenuePursuit } from './capital-patrol.ts'
 import { rightOfWay } from './priority.ts'
@@ -108,6 +110,7 @@ export class Traffic {
   stationed = false
   stagedVan: Actor | null = null
   readonly dispatch: Dispatch
+  readonly sidearms = new PatrolFire()
   regroup = 0
   engines
   pursuers: Actor[] = []
@@ -152,6 +155,7 @@ export class Traffic {
     this.stagedVan = null
     for (const driver of this.drivers.values()) driver.actor.active = false
     this.dispatch.reset()
+    this.sidearms.reset()
     this.orbital.reset()
     this.pass.reset()
     this.nextStrike = 0
@@ -529,6 +533,7 @@ export class Traffic {
       if (
         dist2(pose, player) < (initial ? 4 : 68) ** 2 ||
         dist2(pose, player) > 108 ** 2 ||
+        (p.actor.dead && !offCamera(player, pose, false)) ||
         !this.space.canSpawn(p.actor, pose)
       )
         continue
@@ -611,6 +616,7 @@ export class Traffic {
       const car = this.takeover?.car
       return deployOuter(this.space, a, index, car && a.motor && !inCapital(p) ? car : p, camera)
     }
+    const reinforcement = a.person && this.patrols.some((unit) => unit.dead)
     for (let attempt = 0; attempt < 14; attempt++) {
       const nearX = grid(p.x),
         nearZ = grid(p.z)
@@ -622,6 +628,7 @@ export class Traffic {
       const lane = side * (a.motor ? 2.45 : 10.45)
       const pose = { x: vertical ? nearX + lane : along, z: vertical ? along : nearZ + lane, yaw: 0 }
       pose.yaw = Math.atan2(pose.x - p.x, pose.z - p.z)
+      if (reinforcement && !offCamera(camera, pose, false)) continue
       if (Math.max(Math.abs(pose.x), Math.abs(pose.z)) > 406 || !this.space.canSpawn(a, pose)) continue
       a.reset(pose)
       return
@@ -643,6 +650,11 @@ export class Traffic {
       return 0
     }
     if (this.dispatch.reserves.cover(a, dt)) return 0
+    const aim = this.sidearms.aim
+    if (aim?.officer === a) {
+      a.walk(0, 0, dt, Math.atan2(a.x - aim.mark.x, a.z - aim.mark.z))
+      return 0
+    }
     const margin = a.motor ? 6.25 : 11.6
     const d = distance(a, player)
     if (player.person && (player.fall || player.down || player.fallen) && d < 11) {
@@ -738,7 +750,16 @@ export class Traffic {
     } else {
       // Share a wind-up window. When a group surrounds the player, only
       // one commits at a time and the next officer leaves a way through.
-      if (!player.motor && clear && d < 1.69 && time > this.nextStrike && time > a.nextAttack && !a.punch) {
+      const clearToStrike = !aim || aim.duration - aim.elapsed > 0.65
+      if (
+        !player.motor &&
+        clearToStrike &&
+        clear &&
+        d < 1.69 &&
+        time > this.nextStrike &&
+        time > a.nextAttack &&
+        !a.punch
+      ) {
         a.punch = 0.001
         this.nextStrike = time + 0.92 - stars * 0.035
         a.nextAttack = time + 1.5 + this.random() * 0.7
@@ -857,17 +878,23 @@ export class Traffic {
       if (!c.actor.active || dist2(c.actor, player) > 158 ** 2) this.spawnCar(c, player, i, !c.actor.active, time)
       if (c.actor.active) this.drive(c, dt, time, siren)
     })
+    const camera = { x: player.x, z: player.z, yaw: viewYaw }
     this.walkers.forEach((p, i) => {
+      if (p.actor.active && p.actor.dead && dist2(p.actor, player) <= 116 ** 2) {
+        p.dancing = false
+        return
+      }
       if (p.actor.active && this.giveWay(p.actor, dt)) return
       if (this.pass.walk(p, player, dt)) return
       if (this.orbital.walk(p, player, i, dt, time)) return
-      if (!p.actor.active || dist2(p.actor, player) > 116 ** 2) this.spawnWalker(p, player, i, !p.actor.active)
+      if (!p.actor.active || dist2(p.actor, player) > 116 ** 2) this.spawnWalker(p, camera, i, !p.actor.active)
       if (p.actor.active) this.walk(p, player, dt, time, free)
     })
     for (const p of this.drivers.values()) {
       if (!p.actor.active) continue
       if (dist2(p.actor, player) > 116 ** 2) p.actor.active = false
       else if (
+        !p.actor.dead &&
         p.actor.kind !== 'inspector' &&
         !this.giveWay(p.actor, dt) &&
         !this.pass.walk(p, player, dt) &&
@@ -880,16 +907,25 @@ export class Traffic {
       for (const a of this.patrols) if (a.reserved) this.held(a, selected, player, dt)
       return 0
     }
-    let pressure = 0
+    let pressure = 0,
+      casualties = 0
     const team = this.dispatch.units
     team.length = 0
     this.patrols.forEach((a, i) => {
       if (this.held(a, selected, player, dt)) return
+      // A drive around the block must not redeploy a casualty. Keep the
+      // four foot patrol slots until the chase ends and the body is out of view.
+      if (a.active && a.dead) {
+        if (!stars && dist2(a, player) > 100 ** 2) a.active = false
+        casualties++
+        return
+      }
       if (a === this.stagedVan) {
         a.seek(0, 0, 16, dt)
         return
       }
-      const wanted = !player.floor && stars > 0 && this.assigned(a, i, stars, player.motor)
+      const slot = a.person ? i - casualties : i
+      const wanted = !player.floor && stars > 0 && this.assigned(a, slot, stars, player.motor)
       if (this.stationed && a === this.watch) {
         if (!wanted) {
           a.seek(0, 0, 16, dt)
@@ -909,17 +945,12 @@ export class Traffic {
       }
       // Unlike ambient traffic, active patrols never recycle into the road
       // ahead. Units left behind must drive to the last reported position.
-      if (!a.active)
-        this.deploy(a, i, this.dispatch.searching ? this.dispatch.last : player, {
-          x: player.x,
-          z: player.z,
-          yaw: viewYaw,
-        })
+      if (!a.active) this.deploy(a, i, this.dispatch.searching ? this.dispatch.last : player, camera)
       if (!a.active) return
       team.push(a)
     })
     for (const { actor } of this.drivers.values()) {
-      if (actor.kind !== 'inspector' || !actor.active) continue
+      if (actor.kind !== 'inspector' || !actor.active || actor.dead) continue
       if (stars && !player.floor) team.push(actor)
       else actor.walk(Math.atan2(player.x - actor.x, player.z - actor.z), 2.1, dt)
     }

@@ -1,10 +1,11 @@
+import { monitor } from './render/protocol.ts'
 import { passAt } from './carpati/terrain.ts'
 import { groundY } from './render/carpati/grade.ts'
 import { summerEnglish } from './audio/summer-lines.ts'
 import './hud.css'
 import * as T from 'three'
 import { drawMap, floorPlan } from './cartography.ts'
-import { act, acts, beats } from './story.ts'
+import { act, acts, storyBeat } from './story.ts'
 import { clamp, distance, district, pathLength, race, sites, type Point } from './world.ts'
 import { navigation, stageRoute } from './trails.ts'
 import { holdDuration, type Simulation } from './simulation.ts'
@@ -15,6 +16,7 @@ import { mapStops } from './life/places.ts'
 import { lifeHud, lifeView } from './life/hud.ts'
 import { stationHud, stationView } from './metro/hud.ts'
 import { queueEnglish } from './audio/queue-lines.ts'
+import { recorderStation } from './audio/recorder.ts'
 import { FieldBook, mapView } from './plan/book.ts'
 import { Workbench } from './plan/workbench.ts'
 import { papers } from './plan/districts.ts'
@@ -50,6 +52,10 @@ export class Hud {
       return
     }
     this.announcement = text ? { run: g, until: g.time + seconds } : undefined
+    // Both close-ups hide the entire street HUD, including the radio strip.
+    const quote = source === recorderStation && text ? source + '   /   ' + text : ''
+    put('tvQuote', g.life.panel === 'broadcast' ? quote : '')
+    put('shiftQuote', g.life.shift ? quote : '')
     const translation = summerEnglish(text)
     put('newsLine', translation ? text + '\n' + translation : text)
     $('news').dataset.source = source
@@ -57,6 +63,7 @@ export class Hud {
   }
   private lastHelp = ''
   private wanted = -1
+  private readonly updateFeed = monitor()
   private readonly combat
   private readonly daily
   private readonly subway
@@ -109,8 +116,10 @@ export class Hud {
         <div class="barcode"></div>
         <div lang="en" id="fileStep"></div>
       </aside>
-      <div id="victory"><small>Builders House</small>Casa e a noastră!</div>
-      <div id="tuner"><h2>Hijack state TV</h2><div class="caps" id="bandLabel"></div><div id="band"><i></i><b></b></div>Press <kbd>E</kbd> in the green zone to lock the signal</div>
+      <div id="victory" lang="ro"><small id="supply"></small>S-a dat apă!</div>
+      <div id="tuner"><h2>Hijack state TV</h2><div id="previewFeed"></div>
+        <div class="caps" id="bandLabel"></div><div id="band"><i></i><b></b></div>
+        <kbd>E</kbd> Lock in the green zone &nbsp; <kbd>Esc</kbd> Leave</div>
       <div id="barricade" hidden><span></span><b></b></div>
       <div id="rec" hidden>REC &nbsp; SP &nbsp; 21.12.89</div>
       <div id="annex" hidden><span class="caps"></span><strong></strong><small></small></div>
@@ -206,7 +215,7 @@ export class Hud {
               ? 'Break sight or pull away from the patrols to lose stars.'
               : driveHint,
         }
-      : beats[stage]
+      : storyBeat(stage, s.supply)
     const run =
       pursuit && !result
         ? 'Five-star pursuit  /  ' + g.pursuitTime.toFixed(1) + ' s'
@@ -268,24 +277,35 @@ export class Hud {
             : 'Act 0' + (a + 1) + '   /   ' + acts[a]
     )
     put('objective', racing ? (g.time - g.raceStart).toFixed(2) + ' s' : b.title)
-    let hint = b.hint
+    let hint = stage === 'free' && s.upstairs ? 'Take the lift back to the street.' : b.hint
     if (stage === 'escape')
       hint = s.driving
         ? Math.max(0, Math.ceil(180 - distance(p, sites.brief))) + ' m to clear the cordon.'
-        : 'Get back in the Dacia to escape.'
+        : 'Get back in a car to clear the cordon.'
     if (stage === 'hold')
       hint =
         Math.floor(s.signal) +
         ' / ' +
         holdDuration +
         ' s   ·   ' +
-        (g.distance > 55 ? 'Return to the tower!' : 'Stay within 55 m of the tower.')
+        (g.distance > 55 ? 'Return to the tower!' : 'Stay within 55 m. Dodge shots or use cover.')
     if (g.trackFile && !s.upstairs) {
       put('act', 'Side job   /   ' + s.file + ' of 3')
       put('objective', 'Dosar cu șină')
       hint = fileSteps[s.file]
     }
-    const job = g.life.sunday.status ?? g.night.status ?? g.plan.status ?? g.life.status
+    const atBlock = (stage === 'petition' || stage === 'tower') && !g.pin && g.life.currentLot === 'line'
+    const job = g.life.sunday.status ?? g.night.status ?? g.plan.status ?? (atBlock ? undefined : g.life.status)
+    if (stage === 'petition' && s.driving)
+      hint = atBlock
+        ? 'Park outside Alimentara. F to get out, then follow the path to Scara B.'
+        : 'Drive to Alimentara or park and press F to get out and take the bus.'
+    else if (atBlock && stage === 'petition')
+      hint = 'Go through Scara B past the fruit counter. Knock at apartment 17.'
+    if (atBlock && stage === 'tower')
+      hint = s.driving
+        ? 'Follow the GPS to the TV tower. Park outside the fence.'
+        : 'B for the bus back to AFI, or call your car outside with T.'
     if (job && !s.upstairs) {
       put('act', job.label)
       put('objective', job.title)
@@ -316,7 +336,16 @@ export class Hud {
         : (end.best ? 'New best   ·   ' : '') + end.score + '   /   M to read the file'
     }
     put('hint', racing ? 'Drive through the next gate. Exit the car to cancel.' : hint)
-    put('district', s.upstairs ? 'Builders House' : district(p))
+    put(
+      'district',
+      s.upstairs
+        ? 'Dispecerat termic'
+        : g.life.home.flat
+          ? 'Scara B'
+          : g.life.currentLot === 'line'
+            ? 'Alimentara'
+            : district(p)
+    )
     put(
       'range',
       s.upstairs
@@ -474,11 +503,22 @@ export class Hud {
     }
     show('toast', g.time < g.toastEnd && !g.repair && !verdict && !event && !celebrating)
     put('toast', g.toast)
+    if (g.time < g.winEnd) put('supply', s.supply === 'block' ? 'Scara B   /   60 °C' : 'București   /   38 °C')
     show('victory', g.time < g.winEnd)
     $('hud').classList.toggle('celebrate', g.time < g.winEnd)
-    show('tuner', g.tuning >= 0)
+    const tuning = g.tuning >= 0
+    const hold = stage === 'hold' && !aiming && !g.hero.down
+    const error = tuning ? Math.abs(g.frequency[g.tuning] - g.dial) : g.distance > 55 ? 1 : 0
+    this.updateFeed(tuning ? $('previewFeed') : hold ? $('mission') : null, tuning ? g.tuning : 2, g.time, error)
+    show('tuner', tuning)
     if (g.tuning >= 0) {
-      put('bandLabel', 'Frequency 0' + (g.tuning + 1) + ' / 03')
+      $('band').classList.toggle('locked', g.inBand)
+      put(
+        'bandLabel',
+        ['01 / 03    ·    Ședința de partid', '02 / 03    ·    Vestiar', '03 / 03    ·    Bazinul de protocol'][
+          g.tuning
+        ]
+      )
       $('band').firstElementChild!.setAttribute('style', 'left:' + g.frequency[g.tuning] * 100 + '%')
       $('band').lastElementChild!.setAttribute('style', 'left:' + g.dial * 100 + '%')
     }

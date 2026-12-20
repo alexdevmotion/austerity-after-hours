@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation, barrier, holdDuration } from '../src/simulation.ts'
 import { garage, sites, distance, pos, race, kiosks, route, start } from '../src/world.ts'
+import { stations } from '../src/life/places.ts'
 import { stages, next } from '../src/story.ts'
 import { Physics } from '../src/physics.ts'
 import { advanceRoad, startRoad } from '../src/streets/roads.ts'
@@ -33,14 +34,16 @@ function session(blocks = []) {
   return { g, s: g.state, at, run, walk, saved }
 }
 
-test('AFI Park 1 to liberation, including each checkpoint and a return to the street', () => {
+test('Scara B to the dispatch office, including each checkpoint and a return to the street', () => {
   const { g, s, at, run, walk, saved } = session()
   assert.equal(s.stage, 'brief')
   g.interact()
   assert.equal(s.stage, 'brief')
   walk(sites.brief)
   g.interact()
-  walk(sites.server)
+  assert.equal(g.life.panel, 'bill')
+  g.life.key('KeyE')
+  walk(sites.meter)
   g.interact()
   assert.equal(s.stage, 'load')
   walk(garage)
@@ -58,11 +61,21 @@ test('AFI Park 1 to liberation, including each checkpoint and a return to the st
   assert.equal(s.driving, false)
   at(sites.alex)
   g.interact()
+  assert.equal(g.life.panel, 'register')
+  g.life.key('Digit1')
+  assert.equal(s.stage, 'alex')
+  assert.match(g.life.message, /vasele/)
+  g.life.key('Digit2')
   at(sites.nicu)
   g.interact()
   assert.equal(s.stage, 'evade')
   assert.equal(s.stars, 3)
   run(20)
+  assert.equal(s.stage, 'petition')
+  at(stations.neighbour)
+  g.interact()
+  assert.equal(g.life.panel, 'pipes')
+  for (const n of '122211121') g.life.key('Digit' + n)
   assert.equal(s.stage, 'tower')
   at(sites.tower)
   g.interact()
@@ -93,9 +106,12 @@ test('AFI Park 1 to liberation, including each checkpoint and a return to the st
   assert.equal(s.upstairs, true)
   assert.equal(s.stage, 'desk')
   g.interact()
-  assert.equal(s.stage, 'desk', 'cannot restore power from the lift')
+  assert.equal(s.stage, 'desk', 'cannot route the water from the lift')
   walk(sites.desk)
   g.interact()
+  assert.equal(g.life.panel, 'valves')
+  g.life.key('Digit1')
+  assert.equal(s.supply, 'city')
   assert.equal(s.stage, 'free')
   assert.deepEqual(
     saved.map((v) => JSON.parse(v).stage),
@@ -149,7 +165,7 @@ test('detention preserves campaign, resets pursuit, costs transmission time', ()
   assert.equal(s.stars, 5)
 })
 
-test('server recovery, relay progress, circuit finish and cancellation', () => {
+test('meter recovery, relay progress, circuit finish and cancellation', () => {
   const { g, s, at, run } = session()
   s.stage = 'load'
   at(sites.alex)

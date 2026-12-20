@@ -1,8 +1,11 @@
 import * as T from 'three'
 import { sunbathers } from './sunbathers.ts'
+import { playground } from './playground.ts'
 import { Batch, surface } from '../../city/batch.ts'
 import { makePerson } from '../../models/people.ts'
 import { coast } from '../../litoral.ts'
+import { dancers, ringOpen } from '../../litoral/pitches.ts'
+import type { Beach } from '../../litoral/beach.ts'
 import type { Simulation } from '../../simulation.ts'
 import type { Point } from '../../world.ts'
 import { distance } from '../../world.ts'
@@ -83,23 +86,11 @@ function tag(scene: T.Scene, city: Block) {
   }
 }
 
-const floor = [
-  [-2.31, -0.534, 0.114],
-  [2.25, -0.46, -0.13],
-  [-4.32, 0.2, 0.624],
-  [4.12, -0.2, -0.63],
-  [-1.218, -2.61, 0.3],
-  [1.317, -2.51, -0.14],
-  [-3.61, -2.99, 0.471],
-  [3.55, -3.22, -0.44],
-  [-3.82, 3.83, -1.62],
-  [3.44, 4.35, 1.28],
-]
 function ringScene(scene: T.Scene) {
   const crowd: Model[] = []
   const { x, z } = coast.dance
-  return (cam: T.PerspectiveCamera, hero: Model, time: number, hour: number, dance?: Dance) => {
-    const open = !!dance || (hour > 17.88 && hour < 22.02) || (hour >= 13 && hour <= 15.04)
+  return (cam: T.PerspectiveCamera, hero: Model, time: number, hour: number, beach: Beach, dance?: Dance) => {
+    const open = !!dance || ringOpen(hour)
     const live = distance(cam.position, coast.dance) < 55 && open
     if (!live) {
       for (const m of crowd) m.root.visible = false
@@ -110,34 +101,46 @@ function ringScene(scene: T.Scene) {
       phase = beat % 1
     const cue = choreography.find((n) => n.beat === Math.floor(beat))
     const motion = Math.sin(Math.PI * phase) ** 2
-    for (let i = 0; i < floor.length + Number(!!dance); i++) {
-      const lead = i === floor.length
-      const [dx, dz, turn] = lead ? [0, 1.03, 0] : floor[i]
+    for (let i = 0; i < dancers.length + Number(!!dance); i++) {
+      const lead = i === dancers.length
+      const guest = lead || dance ? undefined : beach.dancers[i]
+      const a = guest?.body?.active ? guest.body : undefined
+      const mark = a ?? (lead ? { x, z: z + 1.03, yaw: Math.PI } : dancers[i])
       let m = lead ? hero : crowd[i]
       if (!m) {
         m = crowd[i] = makePerson('citizen', (i * 3 + 2) % 8, 'turist')
         m.root.name = 'Disco Ring / ' + (i + 1)
         scene.add(m.root)
       }
+      if (guest?.hidden) {
+        m.root.visible = false
+        continue
+      }
       const next = !!cue && Math.floor(beat) === cue.beat
       const stepHit = dance && dance.lane >= 0 && t - dance.flash <= stepTime && dance.message !== 'Miss'
       const dir =
         lead && dance && stepHit ? dance.lane : next ? cue.lane : Math.floor(beat * 0.5 + (i % 2)) % 2 ? 0 : 3
-      const facing = Math.PI + turn
-      const move = lead && stepHit ? Math.sin((Math.PI * (t - dance!.flash)) / stepTime) ** 2 : motion
+      const facing = mark.yaw
+      const move = guest?.moving
+        ? 0
+        : lead && stepHit
+          ? Math.sin((Math.PI * (t - dance!.flash)) / stepTime) ** 2
+          : motion
       const u = (dir === 3 ? 0.145 : dir === 0 ? -0.145 : 0) * move,
         v = (dir === 1 ? -0.112 : dir === 2 ? 0.112 : 0) * move
       m.root.visible = true
-      m.root.rotation.set(0, facing, 0)
+      m.root.rotation.set(0, facing, a?.fall?.roll ?? 0, 'YXZ')
       m.root.position.set(
-        x + dx + Math.cos(facing) * u + Math.sin(facing) * v,
-        0.053,
-        z + dz - Math.sin(facing) * u + Math.cos(facing) * v
+        mark.x + Math.cos(facing) * u + Math.sin(facing) * v,
+        0.053 + (a?.lift ?? 0),
+        mark.z - Math.sin(facing) * u + Math.cos(facing) * v
       )
       const cycle = lead && stepHit ? (t - dance!.flash) / stepTime : phase
-      m.animate(time + i * 0.729, 0, true, false, 0, {
+      m.animate(time + i * 0.729, a?.speed ?? 0, !guest?.moving, false, a?.reaction ?? 0, {
+        down: a?.down,
+        forward: a?.longitudinal,
         wardrobe: lead ? 'vacanta' : undefined,
-        disco: { direction: dir as 0 | 1 | 2 | 3, phase: cycle },
+        disco: guest?.moving ? undefined : { direction: dir as 0 | 1 | 2 | 3, phase: cycle },
       })
     }
   }
@@ -167,6 +170,37 @@ export function activityCamera(g: Simulation, cam: T.PerspectiveCamera, hero: Mo
   if (h.chess) {
     hero.root.visible = false
     landscape(cam)
+  } else if (p === 'plaja' && g.life.beach.talking) {
+    const { body, kind } = g.life.beach.talking
+    const seated = body.person && !body.round
+    const high = body.person ? (seated ? 0.51 : 1.41) : Math.min(0.37, body.height / 2)
+    const facing = body.person
+      ? body.yaw
+      : kind === 'radio'
+        ? body.yaw + Math.PI
+        : Math.atan2(body.x - g.hero.x, body.z - g.hero.z)
+    const reach = body.person ? (seated ? 2 : 1.76) : kind === 'almanac' ? 0.47 : 0.88
+    // Try both shoulders before accepting a pole between the face and camera.
+    for (const side of [0.22, -0.22, 0.65, -0.65, 1.03, -1.03]) {
+      const view = facing + side
+      cam.position.set(
+        body.x - Math.sin(view) * reach,
+        high + (body.person ? (seated ? 0.72 : 0.13) : 0.61),
+        body.z - Math.cos(view) * reach
+      )
+      if (
+        !g.space.trace({ x: body.x, y: high, z: body.z }, cam.position, 0, (a) => a === body || a === g.hero, 0.14)
+          .actor
+      )
+        break
+    }
+    hero.root.visible = false
+    cam.lookAt(body.x, high, body.z)
+    cam.fov = cam.aspect > 1 ? 43 : 48
+    if (cam.aspect > 1) cam.rotateY(-Math.atan(Math.tan((Math.PI * 43) / 360) * Math.min(2.15, cam.aspect) * 0.41))
+    else cam.rotateX(-0.2)
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
   } else if (h.match) matchShot(cam, h.match)
   else if (h.disc) danceShot(cam, h.disc)
   else if (p === 'board' || p === 'beach' || p === 'discoteca') {
@@ -182,6 +216,7 @@ export function resortScenes(scene: T.Scene, city: Block) {
   const north = approach(scene, city, true),
     west = approach(scene, city, false)
   const sun = sunbathers(scene),
+    balls = playground(scene),
     courts = court(scene, city),
     disco = ringScene(scene),
     key = tag(scene, city)
@@ -194,9 +229,10 @@ export function resortScenes(scene: T.Scene, city: Block) {
       time = g.time + h.time
     if (!board && distance(cam.position, coast.chess) < 104) board = garden(scene, city.material)
     board?.(cam, h.chess)
-    sun(cam, time)
+    sun(cam, time + (g.life.panel === 'plaja' ? g.life.panelTime : 0), g.life.beach)
+    balls(g, cam)
     key(g)
-    courts(cam, hero, time, h.match)
-    disco(cam, hero, time, g.life.hour, h.disc)
+    courts(cam, hero, time, g.life.beach, h.match)
+    disco(cam, hero, time, g.life.hour, g.life.beach, h.disc)
   }
 }

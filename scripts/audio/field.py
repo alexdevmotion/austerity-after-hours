@@ -38,11 +38,11 @@ def source(name, url):
 # The six original takes stay at their old offsets. The dispatcher selects
 # additional bulletins by name, so editing one never invalidates the others.
 addresses = {
-    'pa0': 'Constructorii independenți destabilizează națiunea. De-azi, statul construiește singur.',
+    'pa0': 'Tovarăși, nu mai bateți în țevi! Deranjați transmisia ședinței de partid.',
     'pa1': 'Cetățeni, stingeți luminile. Sectorul șase intră în carantină.',
     'pa2': 'Atenție, tovarăși! Orice inițiativă se declară la ghișeul numărul doi.',
     'pa3': 'Circulația se suspendă în cartierul Cotroceni. Autorizațiile vechi nu mai sunt valabile.',
-    'pa4': 'Dacia galbenă! Pe dreapta! Predați serverul!',
+    'pa4': 'Dacia galbenă! Pe dreapta! Opriți motorul!',
     'pa5': 'Emisia a fost întreruptă. Rămâneți în locuințe!',
 }
 bulletins = {
@@ -99,7 +99,8 @@ archive = {key: line.replace('APROZAR', 'Aprozar').replace('AFI', 'Afi') for key
 
 
 def voice_path(key):
-    digest = '-' + hashlib.sha256(archive[key].encode()).hexdigest()[:10] if key in archive else ''
+    line = archive.get(key) or addresses.get(key)
+    digest = '-' + hashlib.sha256(line.encode()).hexdigest()[:10] if line else ''
     return cache / f'{key}{digest}.wav'
 
 

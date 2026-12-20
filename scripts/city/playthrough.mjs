@@ -4,6 +4,8 @@ import { houseWalls } from '../../src/obstacles.ts'
 import { holdDuration, Simulation } from '../../src/simulation.ts'
 import { stages } from '../../src/story.ts'
 import { distance, garage, pos, sites, start } from '../../src/world.ts'
+import { stations } from '../../src/life/places.ts'
+import { onFoot } from './on-foot.mjs'
 import { driver } from './driver.mjs'
 
 const path = process.argv[2]
@@ -29,10 +31,13 @@ assert(distance(g.player, start) < 0.01 && distance(g.car, garage) < 0.01)
 assert(g.traffic && g.cargo.length > 0)
 
 const idle = new Set(),
+  sidestep = new Set(['KeyD']),
   sprint = new Set(['ShiftLeft', 'KeyW'])
 const drive = new Set(['ArrowUp']),
   brake = new Set(['Space'])
 let ticks = 0,
+  shots = 0,
+  dodged = 0,
   peak = 0
 function status() {
   const location = [g.player.x, g.player.z].map((n) => n.toFixed(2)).join(', ')
@@ -43,7 +48,24 @@ function trace(event) {
     console.log('#' + ticks, event, status(), 'pursuit', g.pursuers.length, g.time < g.toastEnd ? g.toast : '')
 }
 function tick(keys = idle) {
+  // During the broadcast, respond to the on-screen Dodge shot cue with
+  // D + Z after 150 ms. Outside the yard this route relies on cover and speed.
+  const fire = g.traffic.sidearms
+  const aim = fire.aim
+  if (
+    s.stage === 'hold' &&
+    keys === idle &&
+    aim?.committed &&
+    aim.duration - aim.elapsed <= 0.1 &&
+    !g.action.dodge
+  )
+    g.action.evade(sidestep)
   g.step(keys, 1 / 60)
+  if (fire.shot?.time === g.time) {
+    shots++
+    if (g.action.evading) dodged++
+    trace('pistol / ' + (g.action.evading ? 'dodge' : (fire.shot.end.actor?.kind ?? 'miss')))
+  }
   ticks++
   peak = Math.max(peak, g.pursuers.length)
   if (verbose && ticks % 120 === 0) trace([...keys].join('+') || 'wait')
@@ -81,6 +103,17 @@ function route(...pairs) {
 function interact(next) {
   assert(g.onTask, status() + '  ' + g.prompt())
   g.interact()
+  const block = process.argv.includes('--block')
+  const document = {
+    meter: ['bill', 'KeyE'],
+    nicu: ['register', 'Digit2'],
+    free: ['valves', block ? 'Digit2' : 'Digit1'],
+  }[next]
+  if (document) {
+    assert.equal(g.life.panel, document[0], status())
+    g.life.key(document[1])
+    if (next === 'free') assert.equal(s.supply, block ? 'block' : 'city')
+  }
   phase(next)
 }
 function park() {
@@ -105,9 +138,9 @@ const openingDelay = 240
 for (let i = 0; i < openingDelay; i++) tick()
 assert(g.traffic.cars.some((c) => c.actor.active) && g.traffic.walkers.some((w) => w.actor.active))
 walk(sites.brief, 2.1)
-interact('server')
+interact('meter')
 route([-287.4, 222])
-walk(sites.server, 2.15)
+walk(sites.meter, 2.15)
 interact('load')
 route([-289.1, 222], [-292.1, 224.1, 0.4])
 assert(g.onTask, status())
@@ -153,9 +186,33 @@ park()
 // Running in front of the cars in a straight line leaves us in plain sight.
 route([104, -305], [100, -311], [64, -311, 0.33], [64, -337, 0.36], [51, -339], [51, -350])
 until(() => !s.stars, 24)
-route([51, -339], [64, -337, 0.35], [64, -311, 0.36], [10, -311], [1, -311], [-200, -311])
-phase('tower')
+phase('petition')
 assert.equal(s.stars, 0)
+function rideTo(stop) {
+  assert.equal(g.life.connection?.key, stop, status())
+  assert(g.life.travel(stop), g.life.cannotTravel + '  ' + status())
+  until(() => !g.life.moving, 3.3)
+  tick()
+}
+rideTo('line')
+const { follow } = onFoot(g, tick, status, trace)
+assert(g.life.walkRoute(g.goal)?.length > 2, 'The map should lead through the doors to Anica')
+follow(stations.neighbour)
+assert(g.onTask, status())
+g.interact()
+assert.equal(g.life.panel, 'pipes')
+for (const n of '122211121') {
+  g.life.key('Digit' + n)
+  for (let i = 0; i < 14; i++) tick()
+}
+phase('tower')
+assert.equal(cues.at(-1), 'pipeVote')
+rideTo('afi')
+const street = g.life.walkRoute(g.goal)
+assert(street && street.length >= 3, 'Route should start with the walkway from the AFI stop')
+follow(pos(-295, 226))
+walk(pos(-300, 226))
+route([-300, 200], [-200, 200])
 
 // Press E in each timing window, then cut through the passage behind
 // TVR to the service yard. The patrol sweeps the entrance during the hold.
@@ -178,8 +235,9 @@ phase('gate')
 
 // Frequent waypoints keep the runner on the boulevard after a glancing hit.
 route([-189, -142], [-200, -142], [-200, -100], [-300, -100])
-for (let z = -80; z <= 220; z += 20) walk(pos(-300, z), 3.3)
-walk(pos(-300, 226))
+for (let z = -80; z <= 200; z += 20) walk(pos(-300, z), 3.3)
+// Get out of the traffic lane before the last dash to the gate.
+route([-293, 203], [-292.5, 219], [-289.1, 222])
 walk(sites.gate, 2.6)
 interact('lift')
 assert(!g.gate.active && s.stars === 0)
@@ -200,6 +258,7 @@ assert.deepEqual(
 assert(peak > 0 && cues.includes('win'))
 for (const cue of ['enter', 'exit']) assert.equal(cues.filter((c) => c === cue).length, 2)
 console.log('Back on the street', status())
+console.log(`${shots} patrol shots, ${dodged} dodged`)
 console.log(`${ticks} ticks, peak pursuit ${peak}, detentions ${cues.filter((c) => c === 'fail').length}`)
 
 // A resume uses a new physics world. Check the actual city here, including

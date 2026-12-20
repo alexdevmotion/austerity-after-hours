@@ -138,6 +138,7 @@ export class Water {
     const drag = a.motor ? 1.65 + 9.1 * submersion : a.person ? 1 + 14 * submersion : 4
     const k = Math.exp(-dt * drag)
     a.body.setLinearVelocity({ x: v.x * k, y: v.y * k })
+    if (a.dead) return
     if (a.motor) a.body.setAngularVelocity(a.body.getAngularVelocity() * k)
     // On foot the interior channel is fordable, but reeds at the district
     // boundary give way to a deeper, open reservoir.

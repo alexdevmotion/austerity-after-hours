@@ -62,7 +62,7 @@ function drive(style) {
   return { actor, pilot, step }
 }
 
-test('All thirty fleet registrations are independently physical and the Builders car remains unique', () => {
+test('All thirty fleet registrations are independently physical and the Scara B car remains unique', () => {
   assert.equal(vehicles.length, 31)
   assert.deepEqual(
     Array.from({ length: 30 }, (_, i) => registration(i)),

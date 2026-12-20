@@ -20,11 +20,11 @@ type Part = { frame: T.Matrix4; color: T.Color }
 
 /** Five instanced batches, including the individual tuning dials. Only kept
  * while on air. The main render target doubles as the live video feed. */
-export function telecast(renderer: T.WebGLRenderer, live: T.Texture, grain: T.Texture) {
+export function telecast(renderer: T.WebGLRenderer, live: T.Texture, grain: T.Texture, blockOnly = false) {
   const scene = new T.Scene()
   scene.background = new T.Color(0x050709)
   const camera = new T.PerspectiveCamera(36, 1, 0.028, 28)
-  const art = channelArt(),
+  const art = channelArt(blockOnly),
     print = fascia()
   const u = {
     t: { value: 0 },

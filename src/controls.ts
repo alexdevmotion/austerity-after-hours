@@ -1,5 +1,6 @@
 import { boardPoint } from './render/litoral/checkmate.ts'
 import type { Game } from './game.ts'
+import { lockMouse, needsCursor } from './mouse.ts'
 import { familyKey } from './photo/album.ts'
 import { pocketKey } from './life/pocket.ts'
 import { clamp } from './world.ts'
@@ -14,6 +15,8 @@ import {
   nextSheet,
 } from './cartography.ts'
 import { tapes } from './plan/districts.ts'
+
+const dragHint = 'Drag to look  /  Click to retry mouse lock  /  J to attack'
 
 // Some embedded browsers send an empty physical code for held keys.
 export function controlCode(e: KeyboardEvent) {
@@ -30,9 +33,11 @@ export function controlCode(e: KeyboardEvent) {
 export function bindControls(game: Game) {
   const node = game.view.renderer.domElement
   const map = document.querySelector<HTMLCanvasElement>('#cityMap')!
-  const busy = () => !!game.sim.plan.panel || game.sim.life.busy || !!game.sim.life.metro?.peek
+  const busy = () => !!game.sim.life.moving || needsCursor(game)
   const locked = () => document.pointerLockElement === node
-  let captured = false,
+  let captured = locked(),
+    restoreLock = false,
+    mouse = true,
     drag = false
   let dragged = 0,
     dragStart = 0,
@@ -42,9 +47,12 @@ export function bindControls(game: Game) {
   const clear = () => {
     game.keys.clear()
     game.sim.action.clear()
+    dragStart = 0
     drag = false
   }
   function release() {
+    if (game.paused) restoreLock = false
+    else if (locked()) restoreLock = true
     clear()
     clearTimeout(pending)
     pending = undefined
@@ -57,9 +65,23 @@ export function bindControls(game: Game) {
     clearTimeout(pending)
     pending = undefined
     if (game.paused || game.hud.map || busy()) return
-    game.sim.notice('Mouse lock unavailable  /  Drag to look, J to attack', 4)
+    if (!game.sim.dragMode) game.sim.notice(dragHint, 4)
     game.sim.dragMode = true
   }
+  function capture() {
+    if (pending !== undefined || locked() || !node.requestPointerLock) return
+    // Some embedded browsers neither capture nor raise an error.
+    const request = (pending = setTimeout(denied, 1000))
+    lockMouse(node, () => {
+      if (pending === request) denied()
+    })
+  }
+  function restore() {
+    if (!restoreLock || game.paused || game.hud.map || needsCursor(game) || game.sim.plan.cinema.watching) return
+    restoreLock = false
+    capture()
+  }
+  if (captured && needsCursor(game)) release()
   document.addEventListener('pointerlockerror', denied)
   document.addEventListener('pointerlockchange', () => {
     const wasLocked = captured
@@ -68,8 +90,12 @@ export function bindControls(game: Game) {
       clearTimeout(pending)
       pending = undefined
       drag = false
-      if (game.paused || game.hud.map || busy()) release()
-      else game.sim.dragMode = false
+      restoreLock = false
+      if (game.paused || game.hud.map || needsCursor(game)) release()
+      else {
+        game.sim.dragMode = false
+        if (game.sim.toast === dragHint) game.sim.toastEnd = 0
+      }
     } else if (wasLocked && !game.paused && !game.hud.map && !busy()) {
       clear()
       if (game.photo) game.togglePhoto()
@@ -78,6 +104,7 @@ export function bindControls(game: Game) {
     }
   })
   node.addEventListener('pointerdown', (e) => {
+    mouse = !e.pointerType || e.pointerType === 'mouse'
     if (game.paused || game.hud.map || e.button !== 0) return
     const h = game.sim.life.holiday
     if (!h?.active) return
@@ -93,33 +120,33 @@ export function bindControls(game: Game) {
   })
   node.addEventListener('contextmenu', (e) => e.preventDefault())
   node.addEventListener('mousedown', (e) => {
+    if (!mouse) return
     if (game.sim.life.mountain?.ride && e.button === 0 && !game.paused) {
       drag = true
       dragStart = 0
       return
     }
     if (game.paused || game.hud.map || busy()) return
-    if (game.establishing > 0) game.endIntro()
+    if (game.establishing > 0) {
+      game.endIntro()
+      if (!locked()) capture()
+      return
+    }
     if (game.sim.plan.cinema.watching) return
-    if (game.sim.winEnd > game.sim.time) game.skipCredits()
+    if (game.transmission?.ending) return game.skipCredits()
     if (e.button === 1 && !game.photo) {
       e.preventDefault()
       game.sim.action.sight.toggle(game.sim)
       return
     }
-    if (!locked() && !game.sim.dragMode && typeof node.requestPointerLock === 'function') {
-      // Some embedded browsers neither capture nor raise an error. Keep the first drag usable,
-      // switch to drag controls if silent and allow a fresh attempt after pause or the map.
-      if (e.button === 0) drag = true
-      if (pending !== undefined) return
-      const request = (pending = setTimeout(denied, 1000))
-      try {
-        node.requestPointerLock()?.catch(() => {
-          if (pending === request) denied()
-        })
-      } catch {
-        denied()
+    if (!locked() && typeof node.requestPointerLock === 'function' && (!game.sim.dragMode || e.button === 0)) {
+      // A temporary denial (including the browser's Escape cooldown) must
+      // never strand the player in drag mode. A retry stays a safe click.
+      if (e.button === 0) {
+        drag = true
+        dragStart = dragged = 0
       }
+      capture()
       return
     }
     const a = game.sim.action
@@ -163,15 +190,7 @@ export function bindControls(game: Game) {
       return
     }
     if (game.sim.plan.cinema.watching) return
-    if (
-      (game.photo && game.club?.album) ||
-      (!locked() && !drag) ||
-      game.paused ||
-      game.hud.map ||
-      busy() ||
-      game.establishing > 0
-    )
-      return
+    if ((!locked() && !drag) || game.paused || game.hud.map || busy() || game.establishing > 0) return
     const g = game.sim
     if (drag) dragged += Math.hypot(e.movementX, e.movementY)
     const sensitivity = game.sensitivity * (g.action.aiming ? 0.00165 : 0.0031)
@@ -197,13 +216,15 @@ export function bindControls(game: Game) {
   function toggleMap() {
     const g = game.sim
     game.hud.map = !game.hud.map
-    if (!game.hud.map) {
+    if (game.hud.map) release()
+    else {
       const focused = document.activeElement as HTMLElement | null
       if (focused?.closest?.('#map')) focused.blur()
       game.hud.book?.close()
       game.audio.endTape?.()
+      clear()
+      restore()
     }
-    release()
     game.drawHud()
     game.audio.update(0, g.time, 0, false, false, 0, false, game.hud.map)
   }
@@ -261,6 +282,7 @@ export function bindControls(game: Game) {
       if (code) {
         life.key(code)
         clear()
+        restore()
         game.drawHud()
       }
       return
@@ -271,6 +293,7 @@ export function bindControls(game: Game) {
     else if (action === 'wear' && life.panel === 'clothes') life.select(life.selected, true)
     else life.select(Number(action))
     clear()
+    restore()
     game.drawHud()
   })
   document.querySelector('#factoryShift')!.addEventListener('click', (event) => {
@@ -287,7 +310,10 @@ export function bindControls(game: Game) {
     const plan = game.sim.plan
     if (node.dataset.dial) plan.rotate(Number(node.dataset.dial))
     else if (node.dataset.key) plan.key(node.dataset.key)
-    if (!plan.panel) game.audio.endTape()
+    if (!plan.panel) {
+      game.audio.endTape()
+      restore()
+    }
     game.drawHud()
   })
   // Dragging a zoomed map pans the paper. Suppress the synthetic click
@@ -393,6 +419,12 @@ export function bindControls(game: Game) {
     const g = game.sim,
       k = controlCode(e)
     if (e.ctrlKey && !k.startsWith('Control')) return
+    // The press dismisses the TV cutaway. A second press belongs to Ilie.
+    if (game.transmission?.ending) {
+      e.preventDefault()
+      if (!e.repeat) game.skipCredits()
+      return
+    }
     // Let a Tab-focused control handle Enter and Space. In particular,
     // choosing a stop must never buy a ticket to the previous selection.
     const focus = document.activeElement as HTMLElement | null
@@ -417,7 +449,6 @@ export function bindControls(game: Game) {
     }
     if (k.startsWith('Arrow') || k === 'Space') e.preventDefault()
     if (e.repeat) return
-    if (g.winEnd > g.time) game.skipCredits()
     if (game.establishing > 0) {
       game.endIntro()
       // Skip keys stop at the street. An action deliberately requested
@@ -440,6 +471,7 @@ export function bindControls(game: Game) {
       e.preventDefault()
       g.life.key(k)
       clear()
+      restore()
       game.drawHud()
       return
     }
@@ -467,6 +499,7 @@ export function bindControls(game: Game) {
       if (!g.plan.panel) {
         game.audio.endTape()
         clear()
+        restore()
       }
       game.drawHud()
       return
@@ -475,6 +508,7 @@ export function bindControls(game: Game) {
       e.preventDefault()
       g.life.metro.key(k)
       clear()
+      restore()
       game.drawHud()
       return
     }
@@ -563,11 +597,14 @@ export function bindControls(game: Game) {
         clear()
         game.togglePhoto()
       }
+      if (game.club.album) release()
+      else restore()
       return
     }
     if ((k === 'KeyP' || (k === 'Escape' && game.photo)) && g.tuning < 0) {
       clear()
       game.togglePhoto()
+      restore()
       return
     }
     if (game.photo) return

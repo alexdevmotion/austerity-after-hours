@@ -106,6 +106,25 @@ test('Period and campaign kit stay bound, non-degenerate and within the model bu
   }
 })
 
+test('Both hands curl around the service grip without moving the face, sleeves or seated pose', () => {
+  const { near, uniform } = patrol(1)
+  const { skinIndex } = near.geometry.attributes
+  const grip = near.geometry.morphAttributes.position[near.morphTargetDictionary['Service grip']]
+  const bent = new Set()
+  for (let i = 0; i < grip.count; i++) {
+    const change = new T.Vector3().fromBufferAttribute(grip, i).length()
+    assert.ok(Number.isFinite(change) && change < 0.21)
+    if (change) bent.add(near.skeleton.bones[skinIndex.getX(i)].name)
+  }
+  assert.deepEqual(bent, new Set(['LeftHand', 'RightHand']))
+  for (const args of phases) {
+    uniform(...args)
+    const index = near.morphTargetDictionary['Service grip']
+    assert.equal(near.geometry.morphAttributes.position[index], grip)
+    assert.equal(near.morphTargetInfluences[index], 0)
+  }
+})
+
 test('Both detail levels keep the fitted helmet and winter hat on the head through combat and a fall', () => {
   const { rig, near, far, uniform } = patrol(1)
   const mixer = new T.AnimationMixer(rig)

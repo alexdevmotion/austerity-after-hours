@@ -127,7 +127,7 @@ export class Home {
       return
     }
     g.state.health = g.hero.hp = 100
-    l.energy = g.time + 60
+    l.energy = Math.max(l.energy, g.time + 60)
     this.panTime = g.time
     l.contactUntil = g.time + 0.89
     g.cue('tin')
@@ -180,9 +180,42 @@ export class Home {
           issuer,
           title: 'Avizierul scării',
           speaker: 'Bilet pentru Ilie',
-          text: 'Dacă pui de mîncare, vezi și de Anica de la 17. A venit de la schimbul trei. Iar ne-au oprit căldura.',
+          text: g.state.supply
+            ? 'A venit apa caldă! Cine a lăsat ligheanul albastru la etajul trei să vină să și-l ia.'
+            : 'Dacă pui de mîncare, vezi și de Anica de la 17. A venit de la schimbul trei. Iar ne-au oprit căldura.',
           stamp: 'Ap. 16   ·   First door on the left',
           choices: [
+            ...(g.state.supply
+              ? [
+                  {
+                    title: 'Dă drumul la apă',
+                    detail: 'Warm up for a sprint boost',
+                    badge: g.state.supply === 'block' ? '120 s' : '60 s',
+                    select: () => l.warmUp(true),
+                  },
+                ]
+              : []),
+            ...(g.state.supply === 'block'
+              ? [
+                  {
+                    title: 'Dă și la vecini',
+                    detail: 'Pirate 3 relays, then open the city circuit for good.',
+                    badge: Math.min(3, g.state.hacked.length) + ' / 3',
+                    select: () => {
+                      if (g.state.hacked.length < 3) {
+                        l.message = 'Choose Radio relays on the City map to track the nearest one.'
+                        g.cue('fail')
+                        return
+                      }
+                      g.state.supply = 'city'
+                      l.close()
+                      g.cue('win')
+                      g.line('Tanti Anica|E caldă până-n Militari! Să vezi acum ce ne vine la întreținere.')
+                      g.save(g.state)
+                    },
+                  },
+                ]
+              : []),
             b.packed ? supper : cook,
             toTv,
             go(
@@ -216,7 +249,9 @@ export class Home {
           speaker: 'Tanti Anica',
           text: b.packed
             ? 'Tu ești, Ilie? Ai grijă cum pășești. N-a mai venit nimeni să schimbe becul pe scară.'
-            : 'Mi-am pus încă un pulover. Caloriferul e tot rece. Dacă-ți rămîne o porție, bate la mine.',
+            : g.state.supply
+              ? 'Am scos dopul de la cadă să văd dacă se duce. Se duce. Mai vine, nu?'
+              : 'Mi-am pus încă un pulover. Caloriferul e tot rece. Dacă-ți rămîne o porție, bate la mine.',
           choices: [
             b.packed
               ? {

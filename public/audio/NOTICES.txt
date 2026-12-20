@@ -1,7 +1,30 @@
-Austerity — After Hours • audio sources
+Grand Theft Austerity • audio sources
 
-All credited sound recordings and instrument samples below were offered under CC0 1.0.
+The listed Freesound recordings and instrument samples were offered under CC0 1.0.
 https://creativecommons.org/publicdomain/zero/1.0/
+
+Programme recordings, dialogue and music
+
+58 extracts from Recorder Talks, Ce Ne Enervează, were recovered from
+the earlier game’s episode recordings. The project owner confirmed
+approval for their use in this game. They include the original voices
+and accompanying sounds. See docs/recorder.md for the source and edits.
+
+Google Gemini Flash TTS and Flash Lite TTS generated 224 Romanian
+performances for the fictional cast, including the story, both endings,
+TV, radio, shortwave, VHS tapes, shops, M2 and mountain announcements.
+The models used were Gemini 3.8 Flash TTS, 3.8 Flash Lite TTS,
+3.1 Flash TTS Preview and 2.5 Flash Preview TTS.
+
+ElevenLabs Music v2.5 supplied the street, driving, pirate radio, chase
+and dance scores, station signature, event cues, Radio Plan programme,
+village music, family photo score, Radio Vacanța and mountain piece.
+The Romanian lyrics for Planul la difuzor and Ultimul tren spre mare
+were written for the game. ElevenLabs Sound Effects v3 supplied the
+new action, transport, weather, street, household and location effects.
+
+These recordings are separate from the CC0 libraries. The game plays
+finished audio locally. It contains no voice model or provider credentials.
 
 The game trims, filters, loops, repitches and combines excerpts.
 The Lăstun and Trabant pair original synthesized exhaust pulses with filtered
@@ -11,40 +34,11 @@ exhaust pulses with filtered microphone beds from 401551, 401552, 401555
 and 401556. The compressor whistle and release are original synthesis.
 These are sound designs for the game.
 
-The station signature, Radio 89,9 arrangement, patrol sirens and dispatch
-tones are original. The typewriter, ticket printer, stamp and other action
-sounds combine electronic synthesis with excerpts from the sources below.
-
-Radio Plan, its continuity announcements and all character dialogue are
-fiction. Marșul schimbului doi, Ultimul tramvai, Sârba de la Obor,
-Planul la difuzor, Hora tramvaielor, La fereastra dinspre sat,
-the Luna Park waltz, the opening music and the village supper music
-are original compositions.
-La poartă, the family photograph cue, is an original instrumental reprise
-of La fereastra dinspre sat. It uses Versilian piano, harp, strings,
-clarinet and glockenspiel. Dad is a fictional character with new Romanian
-dialogue synthesized in Piper and recoloured using WORLD.
-The lyrics are original. Both choirs, the hammered strings, synth, electric
-bass, church bells and airport propellers are synthesized.
-
-Radio Vacanța Costinești and Discoteca Ring
-Ultimul tren spre mare and Ora de bronz are original compositions for the
-game. The lyrics, station ID, beach announcements and dedication were
-written for this fictional programme. The singer and presenter use the
-Romanian Piper voice credited below, with WORLD synthesis for the song.
-There are no archival broadcasts or imitations of actual presenters.
-The arrangements combine original synthesis and individual Versilian
-instrument notes. Surf, volleyball impacts and the whistle are original
-sound designs. The gulls use Kinoton’s recording credited below.
-
-Transfăgărășan and the Bâlea cableway
-Sub muchia Bâlii is an original instrumental in 7/8. The score combines
-synthesized hammered strings with Versilian flute, violin, viola, horn,
-clarinet, double bass, harp and frame drum samples credited below.
-The co-driver and cable attendant speak original Romanian lines rendered
-offline with the same Piper voice. The attendant uses WORLD resynthesis.
-The cable carriage, doors, bells, wind, waterfall and birds in the mountain
-bank are original synthesis.
+The playable concert, historical wind band, tuned pipe puzzle, vehicle
+engines and other interactive sounds also use the original instrument
+samples, field recordings and synthesis. The sound libraries below
+include sources for the original mixes and for effects retained in this
+edition.
 
 Cântecul tricolorului by Ciprian Porumbescu
 Public-domain melody published in Vienna in 1880. A new instrumental
@@ -56,18 +50,6 @@ Melody reproduced in the article
 https://no14plusminus.wordpress.com/wp-content/uploads/2011/10/22.jpg
 Romania, Law 33 of 28 October 1977 on the later state anthem
 https://legislatie.juridice.ro/act/83b12b3d0649
-
-The shortwave bulletin in the flat has an original script and a fictional
-Romanian newsreader. The voice was synthesized offline with the same Piper
-model credited below. No archival broadcast or speaker imitation is used.
-
-Nina, the fictional bottle return clerk, has an original Romanian greeting
-synthesized offline with Piper and recoloured with WORLD. The bottles,
-counter, receipt and change are original procedural sounds.
-
-The M2 trains, ventilation and escalator sounds are original synthesis.
-The metro gate, footsteps and station crowd also draw on the existing
-mechanical effects, boot recordings and fictional street conversations.
 
 Field recordings and foley from Freesound
 
@@ -176,16 +158,3 @@ https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e
 Frame drum, darbuka, bass drum, snare, cymbal, brake drum, saxophone,
 harmonica, FM piano, anvil, glockenspiel, sleigh bells, shaker,
 tambourine and tom.
-
-
-Romanian announcements and tape narration
-
-The fictional addresses, eighteen satirical public notices, intercepted
-patrol calls, Radio 89,9 programme, activity reports, nine VHS dubs,
-Radio Plan links, choral syllables, street conversations, TV announcements,
-metro announcements and dialogue were synthesized offline using Piper and the ro_RO-mihai
-medium voice. Both choirs and several fictional characters use WORLD
-analysis and resynthesis for pitch, vowel colour and timing. The model
-card identifies the speech dataset and base dataset as CC0.
-https://huggingface.co/rhasspy/piper-voices/blob/main/ro/ro_RO/mihai/medium/MODEL_CARD
-The soundtrack contains rendered speech only. No voice model or synthesis code ships in the game.

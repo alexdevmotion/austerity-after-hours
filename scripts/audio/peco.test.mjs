@@ -97,7 +97,7 @@ test('queue, metering and handoff play once at six or sixty frames per second, e
       assert.equal(clicks.length, 40)
       assert.equal(clicks.filter((s) => s.clip === 'pecoDigit').length, 10)
       assert(clicks.every((s) => s.pan === -0.5))
-      assert.equal(shots.filter((s) => s.clip === 'indicator').length, 1)
+      assert(!shots.some((s) => s.clip === 'indicator'), 'fuel warning must not play part of the traffic bulletin')
       assert.equal(tones.length, 2)
     }
 })

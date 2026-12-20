@@ -68,7 +68,8 @@ function copy(node: Element | null, adapt: (text: string) => string) {
 // an address such as Scara B, a station sign or a vehicle model.
 function directions(text: string) {
   return text
-    .replace('Click the street to look around.', 'Use RS to look around.')
+    .replace(/Click(?: the street)? to look around/g, 'Use RS to look around')
+    .replace('M → City', 'View → City')
     .replace(
       /\b(Press|press|Hold|hold|with|Time) (E|F|J|M|G|V|P|T)\b/g,
       (_, verb, k) => verb + ' ' + streetKeys[k]
@@ -295,7 +296,8 @@ function street(root: HTMLElement) {
 
   mark(root, '#wallet kbd', ['↑'])
   mark(root, '#nav kbd', ['View'])
-  mark(root, '#journey kbd, #tuner kbd', ['A', 'A'])
+  mark(root, '#journey kbd', ['A'])
+  mark(root, '#tuner kbd', ['A', 'B'])
   mark(root, '#frontRow kbd', ['B'])
   mark(root, '#televisor kbd', ['←', '→', 'A', 'Y', 'B'])
   mark(root, '.docket footer kbd', ['D-pad', '', 'A', 'B', 'A'])
@@ -398,6 +400,7 @@ function street(root: HTMLElement) {
       const text = counter.textContent ?? ''
       const action = text
         .replace(/^G +\//, 'LB   /')
+        .replace(/^Z +\//, 'B   /')
         .replace(/^V +\//, 'RB   /')
         .replace(/^J +\//, 'RT   /')
         .replace('Hold J', 'Hold RT')

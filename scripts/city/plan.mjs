@@ -8,7 +8,7 @@ import { Archive } from '../../src/plan/archive.ts'
 import { copies, offices, rally, routes, stops } from '../../src/plan/districts.ts'
 import { rallySplits } from '../../src/plan/pace.ts'
 import { Simulation } from '../../src/simulation.ts'
-import { angle, distance, forward, pos } from '../../src/world.ts'
+import { angle, clamp, distance, forward, pos } from '../../src/world.ts'
 
 // node --experimental-transform-types scripts/city/plan.mjs solids.json [--trace] [--record=directory]
 const [path, ...args] = process.argv.slice(2)
@@ -39,8 +39,8 @@ const video = [
   [west, pos(-303.5, copies[1].z), 35],
   [south, pos(-300, 300), 22],
 ]
-const circuit = (startZ, speed, finish) => [
-  [east, pos(rally[1].x, startZ), speed],
+const circuit = (speed, finish) => [
+  [east, rally[1], speed],
   [north, rally[3], speed],
   [west, pos(-400, rally[3].z), finish],
 ]
@@ -79,8 +79,13 @@ function driver(g, legs, corner) {
     if (id === 'taxi' && !index && gap > 42) offset += -300 - a.z
     if (id === 'video' && !index && car.z >= 70) offset += offices.video.goal.x
     const target = yaw - Math.atan2(offset, Math.max(6, speed * 0.66))
-    const delta = angle(target - car.yaw + car.body.getAngularVelocity() * 0.145 + g.steer * 0.135)
-    if (Math.abs(delta) > 0.052) keys.add(delta > 0 ? 'ArrowLeft' : 'ArrowRight')
+    // At speed the wheel centres sooner. Allow less run-on and correct
+    // before the 100 ms key hold takes us across the opposing lane.
+    const fast = clamp((speed - 16) / 12, 0, 1)
+    const delta = angle(
+      target - car.yaw + car.body.getAngularVelocity() * (0.145 - 0.065 * fast) + g.steer * (0.135 - 0.085 * fast)
+    )
+    if (Math.abs(delta) > 0.025) keys.add(delta > 0 ? 'ArrowLeft' : 'ArrowRight')
     if (speed < limit - 0.2) keys.add('ArrowUp')
     else if (speed > limit + 1.6) keys.add('ArrowDown')
     else if (speed > limit + 0.55) keys.add('Space')
@@ -236,5 +241,5 @@ function run(id, style, legs, corner) {
 
 run('taxi', 13, taxi, 12)
 run('video', 20, video, 16)
-run('rally', 8, circuit(296.5, 31, 30), 14)
-run('rally', 21, circuit(300, 43, 39), 16)
+run('rally', 8, circuit(31, 30), 14)
+run('rally', 21, circuit(43, 39), 16)

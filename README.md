@@ -1,8 +1,22 @@
-# Austerity — After Hours
+# Grand Theft Austerity
 
-[**Play the standalone edition**](play/Austerity.html) · [Watch 36 seconds of București ’89 with sound](docs/progress/bucuresti-89/Bucuresti-89.mp4) · [Game gallery](docs/progress/bucuresti-89/) · [Controls](#controls) · [Checks](docs/verification.md)
+**București, 20 decembrie 2039.** Pe scara B nu curge apă caldă de o lună. În aplicație, Ilie de la 16 a consumat 972 m³. La contestație a primit o poză cu robinetul deschis. Al lor.
 
-![A December queue on the pavement outside Alimentara](docs/progress/bucuresti-89/milk.webp)
+[**Play offline**](play/Grand-Theft-Austerity.zip) · [Single HTML file](play/Austerity.html) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
+
+![Ilie with the water meter, the Dacia and the neighbours on their balconies](src/materials/cota.webp)
+
+## S-a dat apă!
+
+Fifty years after the Revolution, the Party is back. So are ration cards. You play Ilie Agatinei, the man billed for a swimming pool in Primăverii. The neighbours are on your side. The Miliția has the faster car.
+
+Choose **New story**. Click the street to look around. Follow the gold marker to Mara at the Ministry gate and press **E** to read the maintenance bill. Look for its serial number under the stairs. The game saves each new objective. Dialogue is in Romanian, with controls and objectives in English.
+
+The [story guide](docs/scara-b.md) covers the four acts and both endings. Open **Garage** to try any of the vehicles right away. **București ’89** takes you into the earlier world, with its own saved outing.
+
+| Mara and the maintenance bill | Tanti Anica collects electronic signatures |
+| --- | --- |
+| ![Mara hands Ilie the bill for 972 cubic metres](docs/progress/scara-b/bill.webp) | ![Repeating the neighbours’ knocks on the heating pipes](docs/progress/scara-b/pipes.webp) |
 
 ## București ’89
 
@@ -20,10 +34,10 @@ Six starting points lead into the same open city. You can take a bus for one leu
 | Uzina 23 August | Clock in at Uzina 23 August. Pass or return parts at the inspection bench, then try the mechanical press. The PECO attendant has a Sunday delivery for a driver with the right number plate. |
 | La Universitate | Find the kiosk opposite the Intercontinental. Match the dates on four newspapers, order an amandină or go into Tehnometal to buy a tool. |
 | Ignat în sat | Meet Veta and the neighbours in Satul Nou. You can feed the pig and leave it in the pen, or explicitly choose the traditional Ignat sacrifice and share the meal. The scene cuts away for the slaughter. |
-| Costinești | Ask Nadia for the summer pass. Play volleyball, take a boat out, find the key to room 208 and dance at Disco Ring. |
+| Costinești | Ask Nadia for the summer pass. Chat with a sunbather, share a Brifcor, kick a ball or use a portable radio to request a dedication. |
 | Transfăgărășan | Start a rally in the club Dacia, work the hydroelectric model or ride the cable car to find the missing hikers. |
 
-The non-linear outings share purchases, earnings, keepsakes and progress with the original satirical campaign. Ending an outing restores your story. **New story** resets that campaign, while the household ledger and achievement collection belong to this browser profile. Choices such as Ignat persist. Real sites, memories of the 1980s and encounters from different decades share a fictional map.
+The non-linear outings share purchases, earnings, keepsakes and progress with the 2039 campaign. Ending an outing restores your story. **New story** resets that campaign, while the household ledger and achievement collection belong to this browser profile. Choices such as Ignat persist. Real sites, memories of the 1980s and encounters from different decades share a fictional map.
 
 On your next visit, open **București ’89 → Continue outing** to pick up where you left off. This remembers a place in line, the parts you inspected and the fuel in a delivery car. Choosing a new starting point replaces the outing checkpoint.
 
@@ -43,16 +57,6 @@ Choose one of four events from the title, or press **M** then **N** in the stree
 | The ring at Luna Park | Approaching the driver’s door |
 | --- | --- |
 | ![First-person boxing](docs/progress/bucuresti-89/box.webp) | ![Ministry van takeover](docs/progress/bucuresti-89/van.webp) |
-
-## First night in Bucharest
-
-The Ministry of National De-Acceleration has sealed Builders House on the first floor of AFI Park 1, next to AFI Cotroceni. As Ilie Bolojan-Agatinei, you have a battered Dacia 1300, one surviving community server and a narrow window before President George Georgescu's national address.
-
-Choose **New story**. Watch Canal 0 cut from the Ministry’s decree to the occupied tower, or skip with a key or click. Click the street to capture the mouse, walk over to Mara and press **E**. Story checkpoints save automatically. To try the fleet first, choose **Garage**. Every vehicle is available immediately, including the ARO 244, DAC tipper and ROMAN freight truck.
-
-| Borrow a taxi | Lose the Ministry |
-| --- | --- |
-| ![Taking the Cielo](docs/progress/blackout/29-taxi.png) | ![Five-star pursuit in the ARO](docs/progress/blackout/105-respond.png) |
 
 ## Marginea orașului
 
@@ -80,26 +84,17 @@ During the campaign, press **M** to plan a trip. **L** shows the five stolen ann
 
 [Street guide and secrets](docs/plan.md) · [Watch the gameplay reel](docs/progress/plan/Planul-Cincinal.mp4) · [Listen to Radio 89,9](docs/progress/plan/Balcon-89-9.mp3) · [Development gallery](docs/progress/plan/)
 
-### The campaign
-
-1. **Ordin de Evacuare.** Find Mara, recover the Last Server and break the cordon in the yellow-and-purple Dacia.
-2. **Bootstrap Resistance.** Meet Recorder operative Alex Need-Aid and network specialist Nicușor LAN. Once you have the credentials, outrun the Ministry or break contact until all the Crisis Stars fade.
-3. **Term Sheet for the Republic.** Lock three frequencies at the TV tower. Keep the broadcast alive inside a 55 m radius. Detention costs ten seconds of signal.
-4. **Exit Through the Gift Shop.** Return under five-star pursuit. Ram the barrier at 25 km/h or dismantle it on foot. Walk into AFI Park 1, take the lift to floor 01 and restore power at reception.
-
-After liberation you can revisit the party, return to the streets, pirate six state radio kiosks or race the midnight circuit for a personal best. Free roaming is available throughout the story. The city is a compressed, fictional interpretation of Bucharest, with nine road crossings along the Dâmbovița, working trams, public squares and a Ministry broadcast network. The political cast is fictional. Dialogue appears in Romanian with English objectives.
-
 ### On the street
 
 - **Watch the crossings.** Drivers try to brake. A late crossing can put Ilie on the ground, cost health and interrupt an attack or an attempt to get in a car. Hit someone while driving and the crowd scatters. The Miliția responds.
 - **Watch the overhead wires.** Break the supporting lamp and the span comes down. Trees, traffic lights, benches, shelters, guardrails and office furniture can all give way. A glancing scrape may leave a trunk standing. Repeated hits or sustained pressure count. Wreckage stays down for the run. You can still use mission equipment with **E**.
 - **Watch for a rolling roadblock.** At four or five stars a pair of reserves can cut off the next crossing. The radio calls the open lane. Drive through it cleanly to shed a star.
-- **Lose the patrol.** Pull away on a boulevard or cut around a block. Blue stars indicate a search or a widening gap. During a search the ring marks the last sighting. If the police spot you again, listen for a radio chirp. A patrol can box you in at low speed. On foot, officers have to catch you. The TVR broadcast and the return to AFI keep the alert active until you finish those objectives.
+- **Lose the patrol.** Pull away on a boulevard or cut around a block. Blue stars indicate a search or a widening gap. During a search the ring marks the last sighting. If the police spot you again, listen for a radio chirp. A patrol can box you in at low speed. At two stars an officer can draw a pistol. At three, a slow or stopped car is a target too. Break the line of sight or dodge when the warning changes. Guarding with your fists cannot stop a shot. The TVR broadcast and the return to AFI keep the alert active until you finish those objectives.
 - **Dosar cu șină.** Open **M** and press **G**. Take a number at Ghișeul Unic, visit APROZAR in Piața Victoriei and bring the file back. Your certificate of existence cuts vehicle repair time in half. Story checkpoints retain the paperwork.
 
-| Canal 0 | Government services |
+| The inspector takes aim | Government services |
 | --- | --- |
-| ![Emergency bulletin](docs/progress/blackout/95-bulletin.png) | ![Ticket A 090](docs/progress/blackout/73-ghiseu.png) |
+| ![First-person view of the pistol warning](docs/progress/scara-b/patrol.webp) | ![Ticket A 090](docs/progress/blackout/73-ghiseu.png) |
 
 ## Controls
 
@@ -107,7 +102,7 @@ Use a keyboard and mouse or a [standard gamepad](docs/gamepad.md). Press **Esc**
 
 | Key | Action |
 | --- | --- |
-| Click, then move the mouse | Capture the pointer and look around. The first click is safe. Drag to look if capture is unavailable. |
+| Move the mouse | Clicking Play or Resume captures the pointer. After a keyboard start, click the game once to look around. If capture is blocked, drag to look or click to retry. |
 | W A S D · L · Shift | Move relative to the camera · Toggle walk and jog · Sprint |
 | C | First or third person on foot, cabin or chase view in a car, take a free seat on a train |
 | Arrows | Turn and tilt the camera on foot. Steer, accelerate, brake and reverse in a vehicle. |
@@ -137,9 +132,9 @@ In a fight, press **G** as the strike comes in. A timed guard opens a short coun
 
 Take an occupied patrol car to find the **signal pistol** and four flares. Once on foot, press **6**. Each flare briefly dazzles nearby patrols with a clear view of the burst. A shot draws attention even on a quiet street. The pistol loads automatically between shots. Tehnometal sells refills.
 
-Damage changes the way the car accelerates, steers and grips the road.
+On the road to Bâlea Lac, tap the arrows for a small correction or hold through a bend. Release to straighten and brake before the hairpins. A partial tilt of the left stick gives a partial turn. Gravel and damage reduce grip.
 
-![Rain and the rearview mirror in the Builders Dacia](docs/progress/blackout/47-driving.png)
+![Rain and the rearview mirror in the Scara B Dacia](docs/progress/blackout/47-driving.png)
 
 ### The garage
 
@@ -151,7 +146,7 @@ Pick one of [31 vehicles](docs/fleet.md). Press **F** for the six fast cars, **C
 
 ### Mac and offline play
 
-Use a current desktop browser with WebGL 2. Open the saved HTML file directly or run the development server from this checkout. For offline play, download [play/Austerity.html](play/Austerity.html) and open the saved file in your browser. The city, character models, artwork, fonts and soundtrack travel together. The [hosted game](https://austerity-after-hours.vercel.app) and the local file have separate saves and may be different revisions. Keep using the same browser and file location. If your browser blocks local file storage, use the website or the local development server.
+Use a current desktop browser with WebGL 2. Unzip the [portable edition](play/Grand-Theft-Austerity.zip) and open **Austerity.html**. The [same file](play/Austerity.html) also works on its own, with the city, models, artwork, fonts and soundtrack included. Keep the same browser and file location to retain local saves. A hosted build and a local file have separate storage. If your browser blocks file storage, run the development server from this checkout.
 
 The default **Balanced** preset limits the main render to 1.9 megapixels and refreshes wet-road reflections every other frame. **Cinema** raises the cap to 3.6 megapixels and updates reflections each frame. **Performance** limits the main render to 0.99 megapixels and simplifies reflections. Switch under **Settings** at the title or pause screen.
 
@@ -168,16 +163,18 @@ npm run dev
 npm test
 npm run build
 npm run portable
+# Optional distribution archive with the zip command
+zip -j -X -9 play/Grand-Theft-Austerity.zip play/Austerity.html play/START.txt
 ```
 
 The game uses TypeScript, Three.js, Planck, WebGL 2 and Web Audio. The simulation runs at 60 fixed steps per game second. The renderer shares mesh data, batches the city by block and switches to lower-detail crowds with distance. See the [cast](docs/people.md), [city](docs/city.md), [audio](docs/audio.md) and [input-driven campaign replay](docs/playthrough.md).
 
-[Earlier Canal 0 reel with ending spoilers](docs/progress/blackout/Canal-Zero.mp4) · [Canal 0 screenshots](docs/progress/blackout/) · [AFI Tico takeover](docs/progress/doors/AFI-Tico.mp4)
+[Earlier Canal 0 prototype](docs/progress/blackout/Canal-Zero.mp4) · [Canal 0 screenshots](docs/progress/blackout/) · [AFI Tico takeover](docs/progress/doors/AFI-Tico.mp4)
 
 ## Credits and references
 
-A new implementation based on Alex Constantin's [Grand Theft Austerity](https://github.com/alexdevmotion/grand-theft-austerity) and [Open World](https://github.com/alexdevmotion/grand-theft-austerity-open-world) story. Adrian Ciubotaru co-developed the original jam game. Independent political parody. No affiliation with the organizations and locations referenced.
+A standalone game based on Alex Constantin's [Grand Theft Austerity](https://github.com/alexdevmotion/grand-theft-austerity) and [Open World](https://github.com/alexdevmotion/grand-theft-austerity-open-world) story. Adrian Ciubotaru co-developed the original jam game. Independent political parody. No affiliation with the organizations and locations referenced.
 
-The television wall and satirical cuts draw on [Recorder Talks, Ce ne enervează #46](https://www.youtube.com/watch?v=9rkZQB15JQQ) and [#43](https://www.youtube.com/watch?v=zJFbYezkC-Y). Canal 0 uses original graphics, a live game camera, a new musical signature and original jokes. No episode footage, cast likenesses or recordings are included.
+The television wall and satirical cuts draw on [Recorder Talks, Ce ne enervează #46](https://www.youtube.com/watch?v=9rkZQB15JQQ) and [#43](https://www.youtube.com/watch?v=zJFbYezkC-Y). Canal 0 uses original graphics, a live game camera, a new musical signature and original jokes. The [Ce Ne Enervează radio preset and event reactions](docs/recorder.md) use 58 original recordings recovered from the earlier game with the show’s approval. Press **R** once from Radio Plan in a car to tune in.
 
-The AFI district is stylized from [office building references](https://www.iopartners.com/en/property/afi-park-1) and [the complex and mall entrance](https://danya-cebus.com/project/afi-park-romania/). The [title illustration](docs/blackout.png) was created with the built-in image generator using [this prompt](docs/blackout-art.md). The playable street and fleet are real-time 3D scenes. See the [software and texture notices](public/NOTICES.txt), [character credits](public/people/NOTICE.txt) and [audio credits](public/audio/NOTICES.txt).
+The AFI district is stylized from [office building references](https://www.iopartners.com/en/property/afi-park-1) and [the complex and mall entrance](https://danya-cebus.com/project/afi-park-romania/). The [title illustration](src/materials/cota.webp) was created with the built-in image generator using [this prompt](docs/cota-art.md). The playable street and fleet are real-time 3D scenes. See the [software and texture notices](public/NOTICES.txt), [character credits](public/people/NOTICE.txt) and [audio credits](public/audio/NOTICES.txt).

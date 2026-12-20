@@ -91,7 +91,7 @@ test('Punch contact follows the swing, pushes one opponent, and respects solid c
     }
   }
 })
-test('Pulse stops at nearest occupant and knocks a second-hit target down temporarily', () => {
+test('Pulse stops at the nearest occupant and a defeated inspector stays down', () => {
   const { g, a, frames } = play()
   const actor = g.space.actor('inspector', pose(0, -8)),
     bystander = g.space.actor('walker', pose(0, -14))
@@ -105,13 +105,48 @@ test('Pulse stops at nearest occupant and knocks a second-hit target down tempor
   frames(15)
   a.attack()
   assert.equal(actor.hp, 0)
-  assert.ok(actor.fallen > 5)
   assert.equal(bystander.hp, 100)
   frames(35)
   assert.equal(actor.down, 1)
-  frames(412)
-  assert.equal(actor.down, 0)
-  assert.equal(actor.hp, 100)
+  const where = pose(actor.x, actor.z, actor.yaw)
+  frames(900)
+  assert.equal(actor.down, 1)
+  assert.equal(actor.hp, 0)
+  assert.deepEqual(pose(actor.x, actor.z, actor.yaw), where)
+  assert.ok(!a.sight.toggle(g))
+})
+test('A defeated civilian cannot be hit again or redirect a discharge, even before the fall finishes', () => {
+  const { g, a, frames } = play()
+  const actor = g.space.actor('walker', pose(0, -4))
+  const behind = g.space.actor('walker', pose(0, -9))
+  a.shock(actor, 0, -1, 100, 4, actor)
+  g.heat(0)
+  a.hitConfirm = 0
+  const speed = actor.speed
+  a.shock(actor, 0, -1, 100, 4, actor)
+  assert.equal(actor.speed, speed)
+  assert.equal(a.hitConfirm, 0)
+  assert.equal(g.state.stars, 0)
+  a.toggle()
+  a.attack()
+  assert.equal(behind.hp, 43)
+  frames(720)
+  assert.equal(actor.hp, 0)
+  assert.equal(actor.down, 1)
+  assert.equal(actor.speed, 0)
+  assert.ok(g.space.fitsPerson(actor, 0))
+  actor.walk(0, 3.2, 1 / 60)
+  assert.equal(actor.speed, 0)
+})
+test('Essential contacts can be staggered without a false death or blocking the story', () => {
+  const { g, a, frames } = play()
+  const mara = g.cast[0]
+  a.shock(mara, 0, -1, 128, 3, mara)
+  assert.ok(mara.stunned > 0 && mara.hp > 0)
+  frames(24)
+  assert.equal(mara.down, 0)
+  frames(180)
+  assert.ok(mara.active && mara.hp > 0 && !mara.stunned)
 })
 test('A shoulder camera above a corner cannot shoot through the wall', () => {
   const { g, a } = play([{ x: 0, z: -0.52, w: 0.48, d: 0.19, height: 3 }])

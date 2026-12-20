@@ -62,9 +62,35 @@ export async function checkMotion() {
       gloves.every((item) => !item.visible),
       label + ' still wearing gloves outside the ring'
     )
+    if (role === 'inspector') {
+      const sidearm = { raise: 0, pitch: 0, kick: 0, flash: 0 }
+      pose({ sidearm }, 4)
+      const gun = root.getObjectByName('Miliția / service pistol')
+      const flash = root.getObjectByName('Miliția / muzzle')
+      check(gun.visible && !flash.visible && point(flash.name).y < 1, 'Pistol not carried low during chase')
+      sidearm.raise = 1
+      pose({ sidearm })
+      const muzzle = point(flash.name)
+      check(muzzle.z < -0.75 && muzzle.y > 1.33 && muzzle.y < 1.56, 'Pistol does not line up with the sights')
+      check(point('LeftHand').distanceTo(point('RightHand')) < 0.15, 'Support hand misses the grip')
+      pose({ sidearm: { ...sidearm, kick: 1, flash: 1 } })
+      check(flash.visible && point(flash.name).y > muzzle.y + 0.08, 'No muzzle rise at discharge')
+      pose({ sidearm: { ...sidearm, pitch: -0.36 } })
+      check(!flash.visible && point(flash.name).y > muzzle.y + 0.16, 'Uphill aim inverted')
+      pose({ ...stance, punch: 0.43 })
+      check(!gun.visible, 'Pistol left in hand during melee')
+    }
     if (role !== 'ilie') continue
     pose({ fighting: true, punch: 0.43, combo: 3 })
     check(point('LeftFoot').z < -0.75, 'Street finisher lost its kick')
+    pose({ wardrobe: 'vacanta' })
+    const support = point('LeftFoot')
+    for (const reach of [0.61, 0.91, 1.18]) {
+      pose({ wardrobe: 'vacanta', beachKick: { phase: 0.25, reach } })
+      const kick = point('RightFoot')
+      check(Math.abs(kick.z + reach - 0.41) < 0.06 && Math.abs(kick.y - 0.25) < 0.04, 'Missed beach ball')
+      check(point('LeftFoot').distanceTo(support) < 0.02, 'Supporting foot slid on the sand')
+    }
     for (const weapon of ['pulse', 'scatter', 'arc']) {
       const ready = { aim: 1, weapon, strafe: -2.36 }
       pose(ready, 2.36)

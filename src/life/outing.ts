@@ -1,5 +1,6 @@
 import { inPass } from '../carpati.ts'
 import { validCheckpoint, validPose } from '../checkpoint.ts'
+import { checkpointWriter } from '../checkpoint-writer.ts'
 import { atSea } from '../litoral.ts'
 import { metroStops } from '../metro-stops.ts'
 import { isChallenge } from '../night/venues.ts'
@@ -14,13 +15,7 @@ import { Shift, type Timecard } from './shift.ts'
 
 export const outingKey = 'after-hours:outing:v1'
 type Pin =
-  | { glass: number }
-  | { station: Station }
-  | { stop: string }
-  | { venue: string }
-  | Point
-  | 'homecoming'
-  | 'car'
+  { glass: number } | { station: Station } | { stop: string } | { venue: string } | Point | 'homecoming' | 'car'
 export type Bookmark = {
   start: Outing
   state: Save
@@ -42,6 +37,21 @@ export type Bookmark = {
   fruit?: Ticket
   shift?: Timecard
   slot: number
+}
+export type OutingSummary = Pick<Bookmark, 'start' | 'state' | 'hour' | 'metro' | 'ration' | 'fruit' | 'shift'>
+
+export function outingSummary(g: Simulation, state: Save = g.state): OutingSummary | undefined {
+  const l = g.life
+  if (!l.quick) return
+  return {
+    start: l.quick,
+    state,
+    hour: l.hour,
+    metro: l.metro?.station,
+    ration: l.lines[0].ticket,
+    fruit: l.lines[1].ticket,
+    shift: l.shift?.timecard,
+  }
 }
 
 const stationKeys = Object.keys(stations) as Station[]
@@ -101,7 +111,7 @@ export function readOuting(raw = storage.getItem(outingKey)): Bookmark | undefin
 
 /** The origin decides which game to restore. The picture and season follow
  * the traveller, who may now be on a different side of the country. */
-export function chapterOf(b: Bookmark): Outing | 'metro' | 'capital' {
+export function chapterOf(b: OutingSummary): Outing | 'metro' | 'capital' {
   if (b.metro !== undefined && Number.isInteger(b.metro) && metroStops[b.metro]) return 'metro'
   const p = b.state.driving ? b.state.car : b.state.hero
   if (inPass(p)) return 'pass'
@@ -122,7 +132,7 @@ const holidayLocations = [
   ['seaClub', 'Salvamar'],
 ] as const
 
-export function activityOf(b: Bookmark, pocket: Pocket) {
+export function activityOf(b: OutingSummary, pocket: Pocket) {
   if (chapterOf(b) === 'metro') return 'metro'
   if (b.state.driving) return 'car'
   if (b.shift?.sequence === pocket.book.shifts && (b.shift.line === 'press' || b.shift.line === 'inspection'))
@@ -137,35 +147,35 @@ export function activityOf(b: Bookmark, pocket: Pocket) {
   return held ? 'held' : 'onFoot'
 }
 
-export function locationOf(b: Bookmark) {
+export function locationOf(b: OutingSummary) {
   if (b.metro !== undefined && Number.isInteger(b.metro) && metroStops[b.metro]) return metroStops[b.metro].name
   const p = b.state.driving ? b.state.car : b.state.hero
   if (atSea(p)) return holidayLocations.find(([id]) => distance(p, stations[id]) < 14)?.[1] ?? 'Costinești'
   if (distance(p, stations.peco) < 30) return 'PECO'
-  if (distance(p, stations.stove) < 12) return 'Scara B'
+  if (distance(p, stations.stove) < 12 || distance(p, stations.neighbour) < 6) return 'Scara B'
   return stops.find((s) => distance(p, s.landing) < 42)?.name ?? district(p)
 }
 
 /** The street state and the household ledger have different lifetimes.
  * Keep enough information to resume a trip without snapshotting or
  * rewinding wages, groceries, achievements or album entries. */
-export function saveOuting(g: Simulation, cab: () => boolean) {
-  let previous = storage.getItem(outingKey)
-  let stale = false
+export function saveOuting(g: Simulation, cab: () => boolean, loaded?: Bookmark) {
+  // Continue can spend several seconds loading the city. Compare against
+  // the selected bookmark even if another tab saved while it was loading.
+  const previous = loaded ? JSON.stringify(loaded) : storage.getItem(outingKey)
+  const write = checkpointWriter(outingKey, previous, () =>
+    g.notice('Outing saved in another tab   /   Here for this session only', 6)
+  )
   return (state: Save) => {
     const l = g.life
-    if (!g.testDrive || !l.quick || stale || g.transfer) return
-    if (storage.getItem(outingKey) !== previous) {
-      stale = true
-      g.notice('Outing saved in another tab   /   Here for this session only', 6)
-      return
-    }
+    // A door animation leaves state.driving and both street poses at
+    // their last committed values. A pause can safely resume from there.
+    const summary = outingSummary(g, state)
+    if (!g.testDrive || !summary) return
     const lift = l.mountain.ride && l.mountain.landing(l.mountain.ride)
     const trip = l.moving?.kind === 'bus' ? l.moving : undefined
     const b: Bookmark = {
-      start: l.quick,
-      state: trip && !trip.cut ? { ...state, hero: trip.place } : state,
-      hour: l.hour,
+      ...summary,
       firstPerson: g.firstPerson,
       strolling: g.strolling,
       cab: cab(),
@@ -180,14 +190,9 @@ export function saveOuting(g: Simulation, cab: () => boolean) {
         ? { channel: l.home.wireless.channel, time: l.home.wireless.time }
         : undefined,
       pin: lift?.target ? { station: lift.target } : address(g),
-      metro: l.metro?.station,
-      ration: l.lines[0].ticket,
-      fruit: l.lines[1].ticket,
-      shift: l.shift?.timecard,
       slot: g.action.slot,
     }
-    previous = JSON.stringify(b)
-    storage.setItem(outingKey, previous)
+    write(b)
   }
 }
 
@@ -211,15 +216,7 @@ export function resumeOuting(g: Simulation, b: Bookmark) {
   if (l.sunday.phase) return
   if (g.state.driving) g.cue('enter')
   if (!g.state.driving && !g.state.stars && g.hero.hp > 0) {
-    if (
-      b.metro !== undefined &&
-      Number.isInteger(b.metro) &&
-      metroStops[b.metro] &&
-      g.pocket.book.metro & (1 << b.metro)
-    ) {
-      l.platform(b.metro, true)
-      return
-    }
+    if (l.resumeMetro(b.metro)) return
     const shift = b.shift && Shift.resume(b.shift, g.pocket.book.shifts)
     if (shift && distance(g.hero, stations[shift.line]) < 1.3) {
       l.shift = shift

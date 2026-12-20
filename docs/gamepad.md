@@ -11,6 +11,10 @@ The game accepts controllers the browser reports with the [standard Gamepad mapp
 - Move the map pointer with **RS** and click **RS** to set GPS. **LT / RT** zoom around the pointer. At high zoom, hold the pointer at an edge to pan. Click **LS** to fit the city.
 - Hold **View** on foot to see shortcuts. While holding it, press **A** for buses, **X** for the camera, **B** to cancel a run or clear GPS, **LB** for achievements and **RB** to recharge. With a portable radio from Unirea, **View + Y** switches it on or off and **View + →** changes songs. Pirate radio and VHS shortcuts appear as you unlock them.
 
+## Scara B
+
+Press **A** to read the bill, compare the serial numbers and open the dispatch console. In the stairwell use D-pad left and right to play the pattern printed for each floor. **B** closes the sheet. For the tower, press **A** as the needle reaches each green band. If an officer takes aim, move across the sightline or press **B** to dodge the shot.
+
 ## In the street
 
 | Action | Controller |

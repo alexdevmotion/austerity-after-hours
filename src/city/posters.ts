@@ -132,7 +132,7 @@ export function printAtlas() {
     rect(4, h - 29, w - 8, 20, yellow)
     pentagram(101, h / 2, 80, yellow)
     word('PUNCT DE CONTROL', 514, 118, 92, 638, paper)
-    word('COTROCENI   /   MINISTERUL DE-ACCELERĂRII', 510, 209, 36, 630, yellow)
+    word('COTROCENI   /   MINISTERUL NORMEI DIGITALE', 510, 209, 36, 630, yellow)
     rect(866, 56, 131, 177, red)
     word('06', 932, 152, 134, 116, paper)
     wear(w, h)
@@ -170,7 +170,7 @@ export function printAtlas() {
       rect(0, 0, w, h, [paper, '#d7c6a0', red, '#d4c7a6'][i])
       const ink = i === 2 ? paper : i === 3 ? '#1c3439' : black
       word(
-        ['DIRECȚIA DE APROVIZIONARE', 'SECTORUL 6  /  BUCUREȘTI', 'MINISTERUL DE-ACCELERĂRII', 'RADIO LIBER'][i],
+        ['DIRECȚIA DE APROVIZIONARE', 'SECTORUL 6  /  BUCUREȘTI', 'MINISTERUL NORMEI DIGITALE', 'RADIO LIBER'][i],
         w / 2,
         29,
         18,
@@ -245,11 +245,11 @@ export function printAtlas() {
   paint(prints.recorder, (w, h) => {
     rect(0, 0, w, h, '#dedfdb')
     rect(0, 0, 21, h, red)
-    word('RECORDER', w * 0.52, h * 0.5, 90, w - 53, black)
+    word('CONTABILITATE', w * 0.52, h * 0.5, 90, w - 53, black)
   })
   paint(prints.lan, (w, h) => {
     rect(0, 0, w, h, '#152824')
-    word('CURTEA STARTUP   /   LAN', w * 0.5, h * 0.54, 45, w - 35, '#83ecce')
+    word('REPARAȚII TV   /   NICU', w * 0.5, h * 0.54, 45, w - 35, '#83ecce')
   })
   paint(prints.terminal, (w, h) => {
     rect(0, 0, w, h, '#102326')

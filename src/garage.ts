@@ -7,7 +7,7 @@ import { bestEscape } from './storage.ts'
 import { papers, type Job } from './plan/districts.ts'
 
 const body = [
-  'Builders House • Escape car',
+  'Scara B • Intervenții termice',
   'Family estate',
   'Three-door hatchback',
   'Five-door liftback',

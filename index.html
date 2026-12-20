@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1417">
-  <meta name="description" content="Drive a red Dacia through București ’89, take a factory shift, or fight to reopen Builders House in this open-world adventure.">
-  <title>Austerity — After Hours</title>
+  <meta name="description" content="Bucharest, 2039. The Party put hot water on rations. Steal a meter, hijack the Telejurnal and bring it back to Scara B. An open-world Romanian satire.">
+  <title>Grand Theft Austerity</title>
   <link rel="icon" href="/star.svg">
-  <link rel="preload" href="/src/materials/capital/decembrie.webp" as="image">
+  <link rel="preload" href="/src/materials/cota.webp" as="image">
 </head>
 <body>
   <canvas id="world" aria-label="Bucharest game world"></canvas>
@@ -18,21 +18,21 @@
     Click or press a key for sound
   </button>
   <div id="intro" hidden>
-    <div><small>București &nbsp; / &nbsp; 20:46</small>Cotroceni
-      <p>President Georgescu has outlawed independent builders.<br>The Ministry of National De-Acceleration has sealed Builders House.</p>
+    <div><small>București &nbsp; / &nbsp; 20 decembrie 2039</small>Cotroceni
+      <p>Fifty years after the Revolution, the Party is back. So are ration cards.<br>There’s an app now. It says you’ve had a hot shower.</p>
     </div>
     <b>Press any key to skip</b>
   </div>
-  <main id="menu" class="decembrie">
+  <main id="menu">
     <div id="winterPoster" aria-hidden="true"></div>
     <div id="embers" aria-hidden="true"></div>
     <div class="location"><i></i>București<span></span>România</div>
     <div class="menu-body">
-      <div id="front">
-        <h1>Austerity<em>After Hours</em></h1>
+      <div id="front" hidden>
+        <h1><em>Grand Theft</em> Austerity</h1>
         <nav>
-          <button id="start" class="primary">New game</button>
-          <button id="new" hidden>New game</button>
+          <button id="start" class="primary">New story</button>
+          <button id="new" hidden>New story</button>
           <button id="lifeMenu">București ’89</button>
           <button id="nightMenu">After dark</button>
           <button id="garage">Garage</button>
@@ -44,10 +44,10 @@
         </nav>
       </div>
       <div id="panel" hidden><h2></h2><section></section><button id="back">← &nbsp; Back</button></div>
-      <div id="loading" role="status" hidden><h2>After Hours</h2><p></p><i></i></div>
+      <div id="loading" role="status"><h2>Grand Theft Austerity</h2><p>Loading</p><i></i></div>
     </div>
     <footer><span><kbd>↵</kbd> Select</span><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span></footer>
-    <div id="chapter">Take back Builders House</div>
+    <div id="chapter">București 2039 &nbsp; / &nbsp; S-a dat apă!</div>
   </main>
   <section id="showroom" aria-label="Garage" hidden></section>
   <section id="jobs" aria-label="Street jobs" hidden></section>

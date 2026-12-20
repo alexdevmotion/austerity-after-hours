@@ -2,8 +2,9 @@ import * as T from 'three'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
-import { Forms } from './forms.ts'
+import { waterMeter } from './meter.ts'
 import { inspector } from './militia/index.ts'
+import { servicePistol, type DutyPose } from './militia/sidearm.ts'
 import { induction } from './induction.ts'
 import { StreetSpanner } from './spanner-motion.ts'
 import { SignalGrip } from './signal-motion.ts'
@@ -62,6 +63,9 @@ export type PersonAction = {
   disco?: DiscoStep
   /** Root centred at the towel surface. Head at −Z, feet at +Z. */
   towel?: boolean
+  /** Progress from the towel pose to standing, facing the feet. */
+  towelRise?: number
+  beachKick?: { phase: number; reach: number }
   cargo?: Cargo
   bag?: boolean
   plate?: boolean
@@ -78,6 +82,7 @@ export type PersonAction = {
   heavy?: boolean
   /** Held in Ilie's right hand, including the third melee contact. */
   wrench?: boolean
+  sidearm?: DutyPose
   signal?: boolean
   /** The signal pistol can be carried low or raised to the eye. */
   signalAim?: boolean
@@ -334,30 +339,6 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
   }
   variants.set(swatch, mat)
   return mat
-}
-
-const ink = 0x242623,
-  pewter = 0x767975,
-  sun = 0xe59a43
-function lastServer() {
-  const f = new Forms()
-  f.box(ink, 0, 0, 0, 0.48, 0.207, 0.348)
-  for (const s of [-1, 1]) {
-    f.box(pewter, s * 0.221, 0, 0, 0.032, 0.222, 0.357, 0.5)
-    f.box(0x32353a, 0, s * 0.044, -0.177, 0.393, 0.078, 0.024)
-    f.box(0x303435, s * 0.244, 0, -0.008, 0.025, 0.122, 0.06)
-    f.rod(pewter, [s * 0.261, -0.057, -0.008], [s * 0.261, 0.057, -0.008], 0.008)
-    for (const v of [-1, 1]) {
-      f.rod(pewter, [s * 0.261, v * 0.057, -0.008], [s * 0.228, v * 0.057, -0.008], 0.008)
-      f.rod(ink, [s * 0.223, v * 0.085, -0.178], [s * 0.223, v * 0.085, -0.184], 0.006)
-    }
-    for (let k = 0; k < 6; k++) f.box(0x393e3f, 0, s * 0.042, -0.1 + k * 0.041, 0.49, 0.053, 0.012)
-    for (let k = 0; k < 14; k++) f.box(0x121414, -0.153 + k * 0.023, 0.105, -0.044, 0.014, 0.003, 0.13)
-    for (let i = 0; i < 14; i++)
-      f.box(i < 3 ? 0x58ffca : 0x070817, -0.168 + i * 0.025, s * 0.044, -0.191, 0.011, 0.046, 0.004, i < 3 ? 2 : 0)
-    f.box(sun, s * 0.185, 0.109, 0, 0.013, 0.008, 0.337)
-  }
-  return f.mesh()
 }
 
 // Drop the pack, harness and rigid knee pads for driving and work. Only indices change, so the face
@@ -1182,11 +1163,42 @@ function limbRig(actor: T.Object3D) {
       water.row(time, activity)
     }
   }
+  /** After planting the left shoe, take the right instep through the
+   * lower half of the ball. Contact is a quarter of the way through. */
+  function beachKick({ phase, reach }: NonNullable<PersonAction['beachKick']>, summer: boolean) {
+    capture()
+    const weight = smooth(phase, 0, 0.09) * (1 - smooth(phase, 0.43, 1))
+    const strike = smooth(phase, 0.08, 0.25)
+    const follow = smooth(phase, 0.25, 0.56)
+    const lean = clamp(reach - 0.94, 0, 0.24) * strike * weight
+    if (lean) {
+      anklePose(0)
+      actor.position.z -= lean
+      actor.position.y -= lean * 0.2
+      point.z -= lean / actor.scale.z
+      point.y += (lean * 0.2) / actor.scale.y
+      pole.set(0.18, 0.3, 1)
+      solve(limbs[0].leg, smooth(lean, 0, 0.04), true)
+    }
+    const z = T.MathUtils.lerp(-0.2, clamp(reach - 0.41 - lean, 0.24, 0.62), strike) + 0.14 * follow
+    point.set(-0.13 + 0.084 * strike, 0.2 + 0.072 * strike + 0.21 * follow + lean * 0.2, z)
+    foot.setFromEuler(ankle.set((summer ? shoePitch : -1.147) - 0.24 * follow, 0.32, Math.PI, 'YXZ'))
+    pole.set(-0.16, 0.41, 1)
+    solve(limbs[1].leg, weight, true)
+    spine.rotateZ(-0.14 * weight)
+    chest.rotateY((0.18 - 0.31 * strike) * weight)
+    head.rotateX(0.27 * weight)
+  }
   let restOnMat: ReturnType<typeof sunbather> | undefined
-  function towel(time: number, seed: number) {
+  function towel(time: number, seed: number, rise = 0) {
     restOnMat ??= sunbather(actor, bone('Hips'), limbs, { point, foot, pole, solve })
     capture()
     restOnMat(time, seed)
+    if (rise) {
+      const t = smooth(rise, 0, 1)
+      actor.position.multiplyScalar(1 - t)
+      for (const [b, q] of source) b.quaternion.slerp(q, t)
+    }
   }
   function volley(
     action: VolleyAction,
@@ -1213,6 +1225,35 @@ function limbRig(actor: T.Object3D) {
     solve(limbs[1].arm, 1, true)
     wrench.flex(limbs[1].arm[2].quaternion)
     wrench.close()
+  }
+  function armed(gun: ReturnType<typeof servicePistol>, pose: DutyPose, gait: Footwork, t: number) {
+    capture()
+    const { raise, kick, pitch, flash } = pose
+    const low = 1 - raise
+    const step = gait.move * Math.sin(gait.cycle * Math.PI * 2)
+    const level = 1.46 - 0.49 * Math.sin(pitch) + 0.046 * kick + 0.006 * Math.sin(t * 3)
+    const reach = 0.49 * Math.cos(pitch) - 0.056 * kick
+    spine.rotateX(0.095 * raise)
+    head.rotateX((pitch - 0.041 * kick) * raise)
+    gun.flash.visible = flash > 0
+    gun.flash.material.opacity = flash
+    // The closed crowd hands have a single rigid joint. Solve the right
+    // wrist to the grip first, then bring the left in below the frame.
+    point.set(
+      -0.3 * low - 0.064 * raise,
+      (0.984 + 0.054 * step) * low + level * raise,
+      (0.181 + 0.059 * step) * low + reach * raise
+    )
+    foot.setFromEuler(
+      ankle.set((-0.861 + 0.127 * step) * low - pitch * raise + kick * 0.24, Math.PI, 0.091 * low, 'YXZ')
+    )
+    foot.multiply(gun.inverse)
+    pole.set(-0.66, -0.91, -0.34)
+    solve(limbs[1].arm, 1, true)
+    point.set(0.05, level - 0.035, reach - 0.006)
+    foot.setFromEuler(ankle.set(-1.32 - pitch + 0.17 * kick, Math.PI - 0.46, 0.084, 'YXZ'))
+    pole.set(0.74, -0.89, -0.38)
+    solve(limbs[0].arm, raise, true)
   }
   function signal(pistol: SignalGrip, gait: Footwork, time: number, look: number) {
     capture()
@@ -1459,8 +1500,10 @@ function limbRig(actor: T.Object3D) {
     afloat,
     disco,
     towel,
+    beachKick,
     fight,
     wield,
+    armed,
     signal,
     perform,
     attend,
@@ -1489,6 +1532,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const near = actor.children.find((o) => o instanceof T.SkinnedMesh && o.name !== 'Distant') as T.SkinnedMesh
   const standing = near.geometry
   const streetSoles = !beach && (hero || extra) ? fitSoles(standing, near.skeleton) : undefined
+  let fightingSoles: typeof streetSoles
   const driver = hero ? seatedCostume(standing) : undefined
   const far = actor.getObjectByName('Distant') as T.SkinnedMesh | undefined
   const tone = profile?.coat ?? (extra ? coats[Math.floor(seed * 0.77) % coats.length] : 0xffffff)
@@ -1541,7 +1585,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const left = actor.getObjectByName('LeftHand')!
   const palmL = new T.Vector3(),
     palmR = new T.Vector3()
-  const rack = hero ? lastServer() : undefined
+  const rack = hero ? waterMeter() : undefined
   if (rack) {
     rack.castShadow = rack.receiveShadow = true
     rack.scale.x = 0.932
@@ -1551,6 +1595,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const cuff = hero ? induction(hand) : undefined
   let spanner: StreetSpanner | undefined
   let launcher: SignalGrip | undefined
+  let sidearm: ReturnType<typeof servicePistol> | undefined
   const stance = hero ? pulseStance(actor) : undefined
   let rig: ReturnType<typeof limbRig> | undefined
   let gloves: ReturnType<typeof ringGloves> | undefined
@@ -1684,7 +1729,8 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
         ? clamp(Math.max(aim, fire * 0.95), 0, 1)
         : 0
     const lateral = action.strafe ?? 0
-    const active = !water && !volley && !!(action.fighting || punch || action.guard || action.dodge)
+    const active =
+      !water && !volley && !!(action.fighting || punch || action.guard || action.dodge || action.sidearm?.raise)
     const grounded = (1 - air) * (1 - sit) * (1 - fall) * (1 - flinch)
     gait.update(time, stride, root.rotation.y, active, grounded, action)
     const { cycle, move: pace, run } = gait
@@ -1831,7 +1877,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
       rig.disco(t, seed, disco, !!skirt)
     } else if (towel) {
       rig ??= limbRig(actor)
-      rig.towel(t, seed)
+      rig.towel(t, seed, action.towelRise)
     } else if (volley) {
       rig ??= limbRig(actor)
       rig.volley(volley, action.volleyPhase ?? 0, jump, t, gait, action.serving)
@@ -1844,7 +1890,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
         boxing,
         point * move * (1 - fight) * grounded,
         recoil,
-        soles ?? fitSoles(standing, near.skeleton),
+        soles ?? (fightingSoles ??= fitSoles(standing, near.skeleton)),
         wrench ? spanner : undefined
       )
     } else if (!carry && !point && (action.immersion ?? 0) > 0.4 && amount > 0) {
@@ -1892,10 +1938,20 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
       rig ??= limbRig(actor)
       rig.sand(soles!, dance ? 0 : 1 - smooth(move, 0.015, 0.69), dance, t, seed)
     }
+    if (hero && action.beachKick && free && !air && grounded > 0.99) {
+      rig ??= limbRig(actor)
+      rig.beachKick(action.beachKick, holidayWear)
+    }
     if (wrench && spanner) {
       rig ??= limbRig(actor)
       rig.wield(spanner, gait, t, boxing, action.dodge ?? 0)
     }
+    if (uniform && action.sidearm && !sit && !fall && !punch && !action.takeover) {
+      sidearm ??= servicePistol(hand)
+      sidearm.mesh.visible = true
+      rig ??= limbRig(actor)
+      rig.armed(sidearm, action.sidearm, gait, t)
+    } else if (sidearm) sidearm.mesh.visible = false
     if (pistol) {
       rig ??= limbRig(actor)
       rig.signal(pistol, gait, t, action.pitch ?? 0)
@@ -1958,6 +2014,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     }
     if (near.morphTargetInfluences) {
       const face = near.morphTargetInfluences
+      if (uniform) face[7] = sidearm?.mesh.visible ? 1 : fight
       // At the held half-wave the family can release the shutter on any
       // frame. Keep the eyes open only for this last part of the greeting.
       const posing = tudor && action.gaze && !action.speaking && action.task === 'greet'

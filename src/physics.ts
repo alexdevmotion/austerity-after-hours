@@ -34,7 +34,10 @@ export class Actor implements Pose {
   fixture: Fixture
   private attached = true
   private grouped = false
-  private opening: Fixture | null = null
+  private opening: { fixture: Fixture; x: number; z: number; w: number; d: number } | null = null
+  get openDoor() {
+    return this.opening
+  }
   reserved = false
   // The home Dacia never belongs to the traffic pool. At its doors it
   // still needs the same space as a car claimed from passing traffic.
@@ -67,7 +70,7 @@ export class Actor implements Pose {
   yaw = 0
   constructor(
     world: World,
-    readonly kind: Role | Motor | Cargo | 'wall',
+    readonly kind: Role | Motor | Cargo | 'ball' | 'wall',
     readonly w: number,
     public d: number,
     public height: number,
@@ -78,9 +81,9 @@ export class Actor implements Pose {
     ground?: Body
   ) {
     this.motor = kind in chassis
-    this.prop = kind in cargo
+    this.prop = kind in cargo || kind === 'ball'
     this.person = !this.motor && !this.prop && kind !== 'wall'
-    this.round = this.person || kind === 'drum' || kind === 'cone'
+    this.round = this.person || kind === 'drum' || kind === 'cone' || kind === 'ball'
     this.material = this.person ? 'person' : kind
     this.x = p.x
     this.z = p.z
@@ -98,18 +101,33 @@ export class Actor implements Pose {
       fixedRotation: this.person || kind === 'tram',
       bullet: this.motor || kind === 'hero',
       angularDamping: this.prop ? 3.2 : 1.45,
-      linearDamping: this.prop ? 2.5 : 0,
+      linearDamping: kind === 'ball' ? 1.15 : this.prop ? 2.5 : 0,
       userData: this,
     })
     this.fixture = this.body.createFixture(shapeOf(w, d, this.round), {
       density: mass / (this.round ? (Math.PI * w * w) / 4 : w * d),
       friction: this.person ? 0.015 : this.prop ? 0.44 : 0.28,
-      restitution: this.motor ? 0.18 : this.prop ? 0.24 : 0,
+      restitution: this.motor ? 0.18 : kind === 'ball' ? 0.72 : this.prop ? 0.24 : 0,
     })
   }
   private mount() {
     const shape = new Rect(this.w / 2, this.d / 2, this.body.getLocalPoint(plane(this)), -this.yaw)
     return this.body.createFixture(shape, { friction: 0.28, userData: this })
+  }
+  /** A sunbather covers the length of a towel until they get up. Keep
+   * the same mass and velocity when changing between the two footprints. */
+  recline(on: boolean) {
+    if (!this.person || this.round === !on) return
+    const mass = this.body.getMass()
+    this.body.destroyFixture(this.fixture)
+    this.round = !on
+    this.d = on ? 1.62 : this.w
+    this.height = on ? 0.77 : 1.81
+    if (on) this.body.setAngle(-this.yaw)
+    this.fixture = this.body.createFixture(shapeOf(this.w, this.d, this.round), {
+      density: mass / (on ? this.w * this.d : (Math.PI * this.w * this.w) / 4),
+      friction: 0.015,
+    })
   }
   get active() {
     return this.grouped ? this.attached : this.body.isActive()
@@ -128,6 +146,15 @@ export class Actor implements Pose {
   }
   get top() {
     return this.lift + this.height * (1 - this.down * 0.77)
+  }
+  /** Only a new spawn can return a defeated NPC to play. Ilie and the
+   * boxing rounds have their own explicit recovery and reset sequences. */
+  get dead() {
+    return this.hp <= 0 && this.person && this.kind !== 'hero'
+  }
+  injure(damage: number) {
+    // Story contacts and shopkeepers can stagger, but must remain available.
+    this.hp = Math.max(this.kind === 'friend' ? 1 : 0, this.hp - damage)
   }
   /** Shared by the chassis, its occupants and people wading on foot. */
   get sink() {
@@ -160,15 +187,18 @@ export class Actor implements Pose {
   // This light fixture belongs to the chassis, so pedestrians go around them
   // and a side impact can still push the whole car during the animation.
   protectDoor(side: number, pair = false) {
-    if (this.opening) this.body.destroyFixture(this.opening)
+    if (this.opening) this.body.destroyFixture(this.opening.fixture)
+    this.opening = null
+    if (!side) return
     const b = doorSpace(this, pair)
-    this.opening = side
-      ? this.body.createFixture(new Rect((b.w - 0.02) / 2, b.d / 2, vec(side * b.x, b.z), 0), {
-          friction: 0.15,
-          restitution: 0.12,
-          density: 0,
-        })
-      : null
+    const x = side * b.x,
+      w = b.w - 0.02
+    const fixture = this.body.createFixture(new Rect(w / 2, b.d / 2, vec(x, b.z), 0), {
+      friction: 0.15,
+      restitution: 0.12,
+      density: 0,
+    })
+    this.opening = { fixture, x, z: b.z, w, d: b.d }
   }
   reset(p: Pose = empty()) {
     if (this.opening) this.protectDoor(0)
@@ -205,8 +235,13 @@ export class Actor implements Pose {
     this.panic = Math.max(0, this.panic - dt)
     this.stunned = Math.max(0, this.stunned - dt)
     this.fallen = Math.max(0, this.fallen - dt)
-    this.down = clamp(this.down + (this.fallen > 0 ? 3.9 : -1.85) * dt, 0, 1)
-    if (this.hp <= 0 && this.person && !this.fallen && !this.down) this.hp = 100
+    this.down = clamp(this.down + (this.dead || this.fallen > 0 ? 3.9 : -1.85) * dt, 0, 1)
+    if (this.dead) {
+      // No walking controller will brake the final impulse. A fast
+      // impact loses speed in the air, then scrubs off on the pavement.
+      const speed = this.speed
+      if (speed) this.seek(0, 0, this.lift ? Math.max(8, speed) : Math.max(21, speed * 4), dt)
+    }
   }
   private propShape(upright: boolean) {
     const [, d, h, mass] = cargo[this.kind as Cargo]
@@ -261,7 +296,7 @@ export class Actor implements Pose {
     this.body.setLinearVelocity(vec(v.x + (vx - v.x) * a, v.y + (vz - v.y) * a))
   }
   walk(yaw: number, speed: number, dt: number, facing = yaw, grounded = this.lift === 0) {
-    if (this.fall?.rolling) return
+    if (this.dead || this.fall?.rolling) return
     if (this.stunned || this.down || this.fall) {
       this.seek(0, 0, this.fall ? (this.lift > 0 ? 8 : 21) : 13, dt)
       return
@@ -316,6 +351,12 @@ export class Physics {
     this.world.on('pre-solve', (contact) => {
       const a = who(contact.getFixtureA()),
         b = who(contact.getFixtureB())
+      // A falling body still stops at walls. Traffic and walkers can pass
+      // over it without dragging it along or causing a second impact.
+      if ((a.dead && b.kind !== 'wall') || (b.dead && a.kind !== 'wall')) {
+        contact.setEnabled(false)
+        return
+      }
       // Only a fully prone impact victim can pass under a chassis. The
       // initial hit and standing characters always take real contact.
       const prone = a.motor ? b : b.motor ? a : null
@@ -417,6 +458,11 @@ export class Physics {
     else if (b.lamp !== undefined) this.scenery.attach(a, { id: 'lamp:' + b.lamp, kind: 'pole' })
     return a
   }
+  ball(p: Pose, diameter: number, mass: number) {
+    const a = new Actor(this.world, 'ball', diameter, diameter, diameter, mass, p)
+    this.actors.push(a)
+    return a
+  }
   actor(kind: Motor | Role | Cargo, p: Pose = empty(), floor = 0, style = 0) {
     const v = kind === 'dacia' || (kind === 'car' && style !== 0) ? vehicles[style] : null
     const [w, d, h, kg] = v
@@ -453,7 +499,11 @@ export class Physics {
     return events
   }
   each(x1: number, z1: number, x2: number, z2: number, fn: (a: Actor, f: Fixture) => boolean) {
-    this.world.queryAABB(new AABB(vec(x1, z1), vec(x2, z2)), (fixture) => fn(who(fixture), fixture))
+    // Keep resting bodies visible without obstructing aim, navigation or doors.
+    this.world.queryAABB(new AABB(vec(x1, z1), vec(x2, z2)), (fixture) => {
+      const a = who(fixture)
+      return a.dead || fn(a, fixture)
+    })
   }
   fits(p: Point, w: number, d: number, yaw: number, round: boolean, floor: number, ...ignore: Actor[]) {
     if (floor === 0 && !drySite(p, w, d, yaw, round)) return false
@@ -551,7 +601,7 @@ export class Physics {
       Math.min(start.z, end.z) - margin,
       Math.max(start.x, end.x) + margin,
       Math.max(start.z, end.z) + margin,
-      (a) => {
+      (a, fixture) => {
         if (ignore(a) || !onFloor(a, floor)) return true
         let min = 0,
           max = hit.t
@@ -585,8 +635,12 @@ export class Physics {
             z = rx * s + rz * c,
             vx = dx * c - dz * s,
             vz = dx * s + dz * c
-          if (!slab(x, vx, -a.w / 2 - pad, a.w / 2 + pad) || !slab(z, vz, -a.d / 2 - pad, a.d / 2 + pad))
-            return true
+          // The person leaves the solver while getting in. Keep oncoming
+          // drivers braking for the door that now occupies the same space.
+          const door = fixture !== a.fixture && purpose === 'solid' ? a.openDoor : undefined
+          const w = (door?.w ?? a.w) / 2 + pad,
+            d = (door?.d ?? a.d) / 2 + pad
+          if (!slab(x - (door?.x ?? 0), vx, -w, w) || !slab(z - (door?.z ?? 0), vz, -d, d)) return true
           if (purpose === 'shot' && (a.kind === 'car' || a.kind === 'dacia')) {
             const hull = shotProfile(a.style)
             if (hull) {

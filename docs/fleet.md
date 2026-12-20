@@ -2,7 +2,7 @@
 
 Open **Garage** from the title or pause menu. Pick a body, drag to rotate, use the mouse wheel to zoom, **D** to open or close the door and **X** to preview a collision. A test drive always starts with an intact vehicle. The three starts share the same street geometry and handling.
 
-In the Garage, **F** jumps to the six fast cars and **C** jumps to the nine classics. Press the same key again to return to the top. **Home** selects the Builders 1300 and **End** selects the Dacia 1310 A.C.R. Use **↑** and **↓** to change cars, then **Enter** to drive.
+In the Garage, **F** jumps to the six fast cars and **C** jumps to the nine classics. Press the same key again to return to the top. **Home** selects the Scara B 1300 and **End** selects the Dacia 1310 A.C.R. Use **↑** and **↓** to change cars, then **Enter** to drive.
 
 - **Sunset** gives you the opening light over Cotroceni.
 - **Night** switches on the late-game sky and lighting without advancing the campaign.
@@ -14,7 +14,7 @@ In the Garage, **F** jumps to the six fast cars and **C** jumps to the nine clas
 
 | Garage slot | Body | Game mass | Speed cap | On the road |
 | --- | --- | ---: | ---: | --- |
-| 01 | Builders Dacia 1300 | 995 kg | 130 km/h | Yellow and violet escape car with a loaded roof rack |
+| 01 | Dacia 1300 · Scara B | 995 kg | 130 km/h | Yellow and violet escape car with a loaded roof rack |
 | 02 | Dacia 1300 | 955 kg | 130 km/h | Lighter civilian four-door saloon |
 | 03 | Dacia Break | 1,060 kg | 126 km/h | Long glazed load bay and estate tailgate |
 | 04 | Dacia Liberta | 970 kg | 130 km/h | Shorter five-door rear with a sloping hatch |

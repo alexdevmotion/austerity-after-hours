@@ -187,7 +187,7 @@ function artwork() {
     g.stroke()
   })
   card('tape', '#e5dac0', () => pen('Balul bobocilor   1988', 24, 33, 38))
-  card('master', '#f2dbc5', () => pen('Desene  +  Evacuări', 15, 30, 39, 206))
+  card('master', '#f2dbc5', () => pen('Desene  +  Scutiri', 15, 30, 39, 206))
   card('spare', '#adac9b', () => pen('TELEJURNAL  (gol)', 15, 33, 36, 206))
   card('subtitled', '#c4b8a0', () => text('DUBLAT   LA   4', black, 73, 30, 37, 128))
   card('transfer', '#d2ded0', () => text('NU   ȘTERGE!', rust, 73, 30, 37, 124))

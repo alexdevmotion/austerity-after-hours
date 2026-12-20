@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { beats, onAir, reports, storyBeat } from '../../src/story.ts'
 import test from 'node:test'
 import { Wireless } from '../../src/life/wireless.ts'
 import { Gloria } from '../../src/audio/wireless.ts'
@@ -19,7 +20,7 @@ import { kiosks } from '../../src/world.ts'
 
 const json = (name) => JSON.parse(readFileSync(new URL('../../src/audio/' + name + '.json', import.meta.url)))
 const tracks = json('plan'),
-  extras = { ...json('tricolor'), ...json('shortwave'), ...json('nina') },
+  extras = { ...json('tricolor'), ...json('shortwave'), ...json('nina'), ...json('story') },
   shoppers = json('shoppers'),
   voices = json('voices'),
   bank = json('field')
@@ -38,6 +39,7 @@ function studio() {
     ctx: { currentTime: 0, createStereoPanner: node, createBiquadFilter: node },
     radioReady: true,
     shoppersReady: true,
+    storyReady: true,
     ready: true,
     bus: node,
     background: node(),
@@ -123,13 +125,14 @@ test('Doina answers the landline with the actual milk and fruit stock, and Anica
       const f = studio()
       const locals = new Neighbours(f, voices)
       const book = { ration, fruit, packed: false }
-      const house = new Home({ g: { pocket: { book } } })
+      const house = new Home({ g: { state: {}, pocket: { book } } })
       const { speaker, text: counter } = house.form('phone')
       assert.equal(locals.update({ speaker, counter }, false), true)
       names.add(f.events.at(-1).key)
-      assert.equal(f.events[0].key, 'unlatch')
+      assert.equal(f.events[0].key, 'fxPhoneDown')
       locals.update(undefined, false)
-      assert.equal(f.events.at(-1).key, 'frame')
+      assert.equal(f.events.at(-1).key, 'fxPhoneDown')
+      assert.ok(f.events[0].rate > f.events.at(-1).rate)
       for (const packed of [false, true]) {
         book.packed = packed
         const greet = house.form('neighbour')
@@ -138,6 +141,39 @@ test('Doina answers the landline with the actual milk and fruit stock, and Anica
       }
     }
   assert.equal(names.size, 4)
+})
+
+test('both endings, all story beats, tower cuts and alerts have matching takes within the subtitle window', () => {
+  const spoken = json('story-lines')
+  const cuts = json('story')
+  const lines = [
+    ...Object.values(beats).map(({ line }) => line),
+    storyBeat('free', 'block').line,
+    ...onAir.map(([, line]) => line),
+    ...reports,
+    'Mara|Am strâns bani de amendă. Hai, Ilie, încă o dată!',
+  ]
+  assert.deepEqual(Object.values(spoken).sort(), lines.sort())
+  assert.deepEqual(Object.keys(cuts), Object.keys(spoken))
+  let end = 0
+  for (const [key, line] of Object.entries(spoken)) {
+    const [at, duration] = cuts[key]
+    assert.ok(at - end > 0.1 && duration > 1 && duration <= (key.startsWith('storyAir') ? 5.85 : 6.36), key)
+    end = at + duration
+    const f = studio()
+    const booth = new Neighbours(f, voices)
+    const scene = { line, speaker: line.split('|')[0] }
+    f.radioReady = false
+    assert.equal(booth.update(scene, true), false)
+    assert.equal(booth.update(scene, false), true)
+    assert.equal(f.events.at(-1).key, key)
+    clock(f, duration + 0.03)
+    assert.equal(booth.update(scene, false), false)
+    assert.equal(booth.update(scene, false), false)
+    assert.equal(f.events.length, 1)
+  }
+  const bytes = readFileSync(new URL('../../src/audio/story.mp3', import.meta.url)).length
+  assert.ok(Math.abs(bytes / 10000 - end) < 0.3)
 })
 
 test('a neighbour speaks once per turn and a new turn retires the previous source immediately', () => {
@@ -684,7 +720,7 @@ test('the line, till and factory sound different, and named character cues do no
   assert.ok(play('till').includes('cash'))
   assert.ok(play('well').includes('wet6'))
   assert.ok(play('tin').includes('pan'))
-  assert.equal(play('knock').filter((clip) => clip === 'frame').length, 3)
+  assert.equal(play('knock').filter((clip) => clip === 'fxKnock').length, 3)
   const cast = new CharacterMusic()
   f.events.length = 0
   cast.update(f, 'Mara')
@@ -725,13 +761,10 @@ test('the shutter and film wind sound through the master mute while the street i
   }
   streetCue(f, {}, 'shutter', 1)
   assert.deepEqual(
-    f.events.filter((e) => bank[e.key]).map((e) => e.key),
-    ['unlatch', 'frame']
+    f.events.map((e) => e.key),
+    ['fxCamera']
   )
-  const teeth = f.events.filter((e) => e.key === 'noise' && e.at > 1.22 && e.at < 1.52)
-  assert.equal(teeth.length, 10)
-  assert.ok(teeth[1].at - teeth[0].at > teeth[5].at - teeth[4].at)
-  assert.ok(f.events.at(-1).at > 1.6)
+  assert.ok(f.events[0].length > 0.6 && f.events[0].length < 0.85)
 })
 
 test('the rotary return and ringback finish before Doina answers, and hanging up cancels them', () => {
@@ -743,7 +776,8 @@ test('the rotary return and ringback finish before Doina answers, and hanging up
     assert.ok(ring && ring.end > f.ctx.currentTime + 1)
     locals.dial(ring)
     assert.ok(locals.update({ speaker, counter }, false))
-    assert.ok(f.events.some((e) => e.key === 'sine' && e.hz === 422))
+    const bell = f.events.findLast((e) => e.key === 'fxPhone')
+    assert.ok(bell && bell.at + bell.length < ring.end)
     return ring
   }
   const speech = () => f.events.filter((e) => e.key === 'phoneMilkFruit')

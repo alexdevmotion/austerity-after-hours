@@ -18,10 +18,37 @@ import { doorPoint, hailSpeed } from '../src/motor.ts'
 import { angle, distance, forward, local, street } from '../src/world.ts'
 import { AvenueTraffic, periodRegistration, tangent } from '../src/streets/capital.ts'
 import { Traffic } from '../src/streets/traffic.ts'
+import { offCamera } from '../src/streets/visibility.ts'
 import { FlyingSquad } from '../src/streets/intercept.ts'
 
 const dt = 1 / 60
 const noop = () => {}
+
+test('A replacement pedestrian enters outside the current view on the beltway and the avenues', () => {
+  for (const [start, end, yaw] of [
+    [orbitalRoad(0, 9.3), orbitalRoad(127, 9.3), Math.PI / 2],
+    [landmarks.press, { x: 127, z: landmarks.press.z }, 0],
+  ]) {
+    const space = new Physics()
+    const t = new Traffic(space)
+    t.cars.length = 0
+    const hero = space.actor('hero', start)
+    const step = (frame) => {
+      t.update(dt, frame * dt, hero, 0, false, noop, undefined, false, yaw)
+      space.step(dt)
+    }
+    for (let i = 0; i < 3; i++) step(i)
+    const crowd = t.walkers.map((p) => p.actor).filter((a) => a.active)
+    for (const a of crowd) a.injure(100)
+    hero.place(end)
+    const retained = crowd.filter((a) => distance(a, hero) < 116)
+    step(3)
+    const replacements = crowd.filter((a) => a.active && a.hp)
+    assert.ok(retained.length && replacements.length)
+    assert.ok(retained.every((a) => a.active && !a.hp))
+    assert.ok(replacements.every((a) => offCamera({ ...end, yaw }, a, false)))
+  }
+})
 
 test('Each landmark receives a period street fleet, a crowd and all seven new registrations', () => {
   const space = new Physics()

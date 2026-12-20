@@ -97,11 +97,18 @@ export function combatReadout() {
     const street = available && !b && !g.life.active && !g.night.gallery && !g.night.result
     const incoming =
       street && g.pursuers.find((p) => p.person && p.punch && p.punch < 0.46 && reachable(g, p, 2.33))
-    const hint = b?.hint || (incoming ? 'Guard now' : a.riposte && available ? 'Counter now' : '')
+    const gun = !incoming && (street || (g.state.driving && !g.transfer)) && g.traffic?.sidearms.aim
+    let hint = b?.hint || ''
+    if (incoming) hint = 'Guard now'
+    else if (gun) {
+      if (g.state.driving) hint = 'Pistol   /   Keep moving'
+      else hint = gun.committed ? 'Z   /   Dodge shot' : 'Pistol   /   Take cover'
+    } else if (!hint && a.riposte && available) hint = 'Counter now'
     cue.hidden = !hint
     if (hint) {
-      cue.classList.toggle('alarm', hint === 'Guard now')
-      cue.style.setProperty('--closing', String(b?.warning ?? 0))
+      cue.classList.toggle('alarm', !!gun || hint === 'Guard now')
+      cue.classList.toggle('sighted', !!gun)
+      cue.style.setProperty('--closing', String(gun ? gun.elapsed / gun.duration : (b?.warning ?? 0)))
       write(
         cue,
         hint === 'Guard now'
@@ -113,16 +120,17 @@ export function combatReadout() {
     }
     const marked = a.sight.marked
     const foe =
-      street &&
-      (incoming ||
-        marked ||
-        (a.locked?.kind === 'inspector' && a.locked) ||
-        g.pursuers.find((p) => p.kind === 'inspector' && reachable(g, p, 6.45)))
+      (gun && gun.officer) ||
+      (street &&
+        (incoming ||
+          marked ||
+          (a.locked?.kind === 'inspector' && a.locked) ||
+          g.pursuers.find((p) => p.kind === 'inspector' && reachable(g, p, 6.45))))
     threat.hidden = true
     flank.hidden = true
     if (
       !b &&
-      available &&
+      (available || gun) &&
       foe &&
       foe.active &&
       foe.hp > 0 &&
@@ -136,20 +144,25 @@ export function combatReadout() {
         threat.hidden = false
         threat.style.left = clamp(50 + 50 * frame.x, 7, 93) + '%'
         threat.style.top = clamp(50 - 50 * frame.y, 6, 76) + '%'
-        threat.classList.toggle('winding', !!incoming)
+        threat.classList.toggle('winding', !!incoming || !!gun)
         threat.classList.toggle('marked', foe === marked)
         threat.querySelector('b')!.style.transform = 'scaleX(' + Math.min(1, foe.hp / 100) + ')'
-      } else if (foe === marked || reachable(g, foe, 6.45)) {
-        const theta = angle(bearing(g.hero, foe) - g.viewYaw)
+      } else if (gun || foe === marked || reachable(g, foe, 6.45)) {
+        camera.getWorldDirection(frame)
+        const theta = angle(bearing(g.state.driving ? g.car : g.hero, foe) - Math.atan2(-frame.x, -frame.z))
         flank.hidden = false
         flank.classList.toggle('left', theta > 0)
         flank.classList.toggle('marked', foe === marked)
-        flank.classList.toggle('attack', !!incoming)
+        flank.classList.toggle('attack', !!incoming || !!gun)
         const rear = Math.abs(theta) > 2.28
         write(flank.querySelector('b')!, rear ? 'Behind' : theta > 0 ? 'Left' : 'Right')
         write(
           flank.querySelector('small')!,
-          foe === marked ? 'Locked' : (document.documentElement.dataset.pad ? 'View + ←' : 'Tab') + ' · Face'
+          gun
+            ? 'Pistol'
+            : foe === marked
+              ? 'Locked'
+              : (document.documentElement.hasAttribute('data-pad') ? 'View + ←' : 'Tab') + ' · Face'
         )
       }
     }

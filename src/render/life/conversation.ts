@@ -7,7 +7,7 @@ import type { Page } from '../../life/counters.ts'
 import { place, type Lot } from '../../life/places.ts'
 import { recipients } from '../../life/sunday.ts'
 import { unireaFloor } from '../../outer-capital.ts'
-import { clamp } from '../../world.ts'
+import { clamp, forward, sites } from '../../world.ts'
 
 type Spot = [x: number, depth: number, height: number]
 type Portrait = [lot: Lot, eye: Spot, subject: Spot, fov: number]
@@ -26,6 +26,7 @@ const portraits: Partial<Record<Page, Portrait>> = {
   landing: ['alimentara', [20.47, 14.4, 1.8], [22.989, 16.91, 1.47], 43],
   phone: ['alimentara', [15.302, 23.124, 1.813], [16.637, 24.269, 0.936], 33],
   television: ['alimentara', [11.24, 24.27, 1.531], [12.046, 26.914, 1.24], 38],
+  pipes: ['alimentara', [20.87, 24.36, 1.57], [21.37, 27.72, 1.35], 40],
   neighbour: ['alimentara', [20.931, 24.498, 1.526], [20.877, 27.775, 1.356], 36],
   ration: ['alimentara', [-5.21, 15.15, 1.66], [-6.46, 18, 1.42], 33],
   fruit: ['alimentara', [8.38, 9, 1.75], [9.67, 12.13, 1.42], 35],
@@ -124,6 +125,34 @@ export function conversation(g: Simulation, cam: T.PerspectiveCamera, hero: T.Gr
     return
   }
   if (!panel) return
+  if (panel === 'bill' || panel === 'register' || panel === 'valves') {
+    // Look past the contact into the street. The camera has to work from
+    // either side of the seal, regardless of how Ilie approached it.
+    if (panel === 'valves') {
+      // Both handwheels should sit to the left of the allocation slip.
+      cam.position.set(sites.desk.x - 5.3, 7.31, sites.desk.z - 0.3)
+      cam.lookAt(sites.desk.x + 1.7, 6.86, sites.desk.z)
+      cam.focus = 7
+      cam.fov = 39
+    } else {
+      const actor = g.cast[panel === 'bill' ? 0 : 1]
+      if (!actor.active || actor.down || actor.fall) return
+      const eye = forward(actor.yaw + (panel === 'bill' ? 0.18 : -0.25), 2.64)
+      cam.position.set(actor.x + eye.x, 1.54, actor.z + eye.z)
+      cam.lookAt(actor.x, 1.29, actor.z)
+      cam.focus = 2.64
+      cam.fov = 35
+    }
+    cam.rotateY(
+      -Math.atan(
+        Math.tan((Math.PI * cam.fov) / 360) * clamp(cam.aspect, 1.25, 2.26) * (panel === 'valves' ? 0.455 : 0.42)
+      )
+    )
+    cam.updateProjectionMatrix()
+    cam.updateMatrixWorld()
+    hero.visible = false
+    return
+  }
   if (panel === 'waybill' && g.life.sunday.receipt) {
     const { pos: p, name } = recipients[g.life.sunday.receipt.route]
     const sign = Math.cos(p.yaw)

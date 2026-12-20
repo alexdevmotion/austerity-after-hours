@@ -1,6 +1,14 @@
-# Sound in After Hours
+# Sound in Grand Theft Austerity
 
 Enter the game to start audio. A click or keypress at the title gives the browser permission to play. The audio files are local. The game makes no voice or music service requests.
+
+See [Ce Ne Enervează](recorder.md) for the recorded radio clips, their event triggers and source credits.
+
+## Scara B
+
+Mama asks Ilie to change the channel. The water announcement follows her line, then the hosts of Ce Ne Enervează greet the neighbourhood. Street loudspeakers later order the neighbours to stop knocking on the heating pipes. At apartment 17 the lower note comes from the left pipe and the higher one from the right. Every floor replies when its sequence is complete. A final cascade replaces the usual mission chime. The printed arrows and labels show every note when sound is off.
+
+Listen for the metallic click when an inspector draws a pistol. A shot has a separate crack and impact. The red on-screen warning works with audio off.
 
 ## Radio Plan
 
@@ -8,14 +16,14 @@ Take a car out of the garage and listen to the first preset. **Shift + R** goes 
 
 Buy the transistor radio at the Unirea electrical counter to keep listening on foot. **H** switches it on or off. **Shift + H** tunes to the next song. The pocket set has a smaller, thinner sound than the dashboard. The pirate station, the rooftop party and an urgent pursuit take precedence over it.
 
-Radio Plan has four original pieces with Romanian introductions and a fifth instrumental piece. The music alone runs for four minutes and 51 seconds. The radio in the flat can tune directly to *Cântecul tricolorului*, which follows *Planul la difuzor* in the normal rotation.
+Radio Plan has four original pieces with Romanian introductions and a fifth instrumental piece. The music alone runs for about four minutes and 53 seconds. The radio in the flat can tune directly to *Cântecul tricolorului*, which follows *Planul la difuzor* in the normal rotation.
 
 | Programme | Arrangement |
 | --- | --- |
-| *Marșul schimbului doi* | A factory dedication in F major. Trumpets answer the horns over two marching snares, with a quieter wordless choral section in B-flat before the brass return. |
-| *Ultimul tramvai* | A late tram ride with the fictional band Unda Scurtă. A tenor saxophone, muted trumpet and FM piano trade phrases over finger bass and a gated snare. The last chorus moves up a semitone. |
-| *Sârba de la Obor* | A free opening for violin and hammered strings gives way to two-beat dance music. A clarinet answers the fiddle as the band builds from 131 to 142 beats per minute. |
-| *Planul la difuzor* | The factory choir promises to work hard. Then the lights go out, the band falls silent and the production figures keep rising on the loudspeaker. Listen for the lower voices joining in on the repeat. |
+| *Marșul schimbului doi* | A factory dedication for brass band and marching drums. |
+| *Ultimul tramvai* | A late tram ride with the fictional band Unda Scurtă. A saxophone carries the melody over an electric piano and bass. |
+| *Sârba de la Obor* | A fast folk dance for fiddle, clarinet and hammered strings. |
+| *Planul la difuzor* | After a drum roll, the factory choir promises to work hard. The lights go out and production figures keep rising on the loudspeaker. |
 | *Cântecul tricolorului* | A side drum calls in a small wind band. The trumpet gives the tune to the clarinet for the second phrase. Listen for the flute an octave above the band as the tempo broadens into the final chord. |
 
 Walk up to a radio kiosk, a shop counter or the production line. The narrow, directional sound of the little loudspeaker comes from the same programme as the dashboard. Pirate the kiosk to silence it. Returning to the car, leaving the map or switching the sound back on resumes the song at the last audible position. During a major pursuit the driving score takes over. The announcer leaves a gap for story dialogue and yields immediately to an urgent call.
@@ -26,7 +34,7 @@ Walk up to a radio kiosk, a shop counter or the production line. The narrow, dir
 
 The melody of *Cântecul tricolorului* predates the regime. [Familia Paul Leu’s account](https://no14plusminus.wordpress.com/2011/10/25/cantecul-tricolorului-printre-secole/) cites pages 8–9 of Ciprian Porumbescu’s 1880 Vienna collection. [Romania’s Law 33 of 28 October 1977](https://legislatie.juridice.ro/act/83b12b3d0649) later credited Porumbescu for the music of the state anthem. The game uses the [single melodic line](https://no14plusminus.wordpress.com/wp-content/uploads/2011/10/22.jpg) in a new instrumental arrangement. The harmony, drum call, wind parts and performance were made for the game. There are no lyrics or archival recordings.
 
-The other pieces, including the opening, carousel, concert, village supper and church rehearsal, were written for the game. The characters, choir and Radio Plan are fictional. The announcer and passing remarks use the same offline Romanian speech model as the VHS tapes.
+The other pieces, including the opening, carousel, concert, village supper and church rehearsal, were written for the game. The characters, choir and Radio Plan are fictional. The announcer, local characters and VHS narrator speak Romanian.
 
 ### Shortwave in the flat
 
@@ -40,9 +48,9 @@ The shortwave setting carries a separate bulletin about Timișoara on 20 Decembe
 
 Walk from the B.T.T. counter to the Obelisk with the portable radio switched off. The sound comes from seven poles along the strand. Turn towards the water to hear the breakers and an occasional gull. Walk inland and the loudspeakers fade. The inspiration was the local beach relay described in [Melania Cincea’s interview with Andrei Partoș](https://putereaacincea.ro/andrei-partos-costinesti-era-o-insula-irepetabila-a-unor-generatii/). Radio Vacanța Mamaia had a separate over-the-air service. [LaPunkt’s oral history](https://www.lapunkt.ro/2015/09/radio-vacanta-costinesti-magie-nostalgie-libertate/) and a [summer 1988 report on page four](https://bibliotecadeva.ro/periodice/scinteiatin/1988/08/scinteia_tineretului_1988_08_12203.pdf#page=4) informed the beach games, announcements and dance floor.
 
-*Ultimul tren spre mare* is an original 88-second song in D major at 120 BPM. An FM piano and a clipped octave bass line make room for a sung refrain about the last train and two window seats. A saxophone takes the middle verse. The fictional presenter calls for a volleyball player and asks about Cătălin’s lost key. Return it to hear the follow-up in an instrumental break. A one-leu dedication at the booth cues a message for Dana and the four-bar lead-in to the last chorus. The request waits for the current phrase to finish. If your own receiver is on, it goes quiet for the dedication and chorus, then returns to the same station. Walk out of range and the beach programme waits for you to come back.
+*Ultimul tren spre mare* is an original 88-second song about the last train and two window seats. The fictional presenter calls for a volleyball player and asks about Cătălin’s lost key. Return it to hear the follow-up in an instrumental break. A one-leu dedication at the booth cues a message for Dana and the lead-in to the last chorus. The request waits for the current phrase to finish. If your own receiver is on, it goes quiet for the dedication and chorus, then returns to the same station. Walk out of range and the beach programme waits for you to come back.
 
-At Discoteca Ring, the beach relay gives way to *Ora de bronz*, an original E-minor dance track. Its 16 bars at 128 BPM last exactly 30 seconds. Each new dance starts at the first kick, even if the club loop was playing when you walked in. At the court, the announcer yields to each rally. The same ball sounds different against fingertips, a palm and soft sand. A short referee’s whistle marks a point.
+At Discoteca Ring, the beach relay gives way to *Ora de bronz*, an original dance track. Its 16 bars at 128 BPM last exactly 30 seconds. Each new dance starts at the first kick, even if the club loop was playing when you walked in. At the court, the announcer yields to each rally. The same ball sounds different against fingertips, a palm and soft sand. A short referee’s whistle marks a point.
 
 ### Out on the water
 
@@ -52,7 +60,7 @@ At the boat club, listen for a wooden keel dragging over sand. Both oars dip tog
 
 ## Cîntarea României at Sala Palatului
 
-Join the fictional I.T.B. workers’ orchestra at the outdoor stage. *Hora tramvaielor* starts with four taps and a tram bell. Play **A**, **S**, **D** or **Space** as each note reaches the matching key. The four keys also respond to touch. A, S and D each sound one course of the țambal. Space adds a two-handed roll. Miss a note and the band keeps playing without your part. The violin starts the tune, the clarinet takes it up, and the players join forces for the last eight bars.
+Join the fictional I.T.B. workers’ orchestra at the outdoor stage. *Hora tramvaielor* starts with a four-beat count-in. Play **A**, **S**, **D** or **Space** as each note reaches the matching key. The four keys also respond to touch. A, S and D each sound one course of the țambal. Space adds a two-handed roll. Miss a note and the band keeps playing without your part. The pitches follow the band’s changes in D minor.
 
 At 120 beats per minute, four count-in beats, 40 bars in 2/4 and four closing beats take 44 seconds. The first note lands at two seconds and the last at 41. The game accepts a tap up to 220 ms early or late. Within 98 ms of the beat it counts as perfect. Each correct tap earns one of 60 notes. An extra tap costs half a note.
 
@@ -70,7 +78,7 @@ Listen for the fridge motor, the buzz when the television warms up and the alter
 
 ## A photograph at the village gate
 
-Bring the red Dacia from the CEC draw to Dad at Satul Nou. *La poartă* is a 20.4-second instrumental reprise of the village colind *La fereastra dinspre sat*. Piano and harp leave room for Dad to remember his application and the newspaper. Clarinet and violin answer him. An open fifth dies away into the winter yard. The final pose waits for the shutter.
+Bring the red Dacia from the CEC draw to Dad at Satul Nou. The 20.4-second instrumental *La poartă* dips for each of Dad’s three lines about his application and the newspaper. The final pose waits for the shutter.
 
 ## Below ground on the M2
 
@@ -82,15 +90,15 @@ The platform calls the direction. On board, the driver gives the next stop and c
 
 A [June 1989 article in Scînteia tineretului, page 2](https://www.bibliotecadeva.ro/periodice/scinteiatin/1989/06/scinteia_tineretului_1989_06_12461.pdf#page=2) describes the one-leu coin at the gate and records the warning “Atenție, se închid ușile!” A [1988 journey in Luceafărul, page 4](https://www.bibliotecadeva.ro/periodice/luceafarul/1988/01/luceafarul_1988_01_4.pdf#page=4) names the two ends of the line, Pipera and Depoul I.M.G.B. The playable section covers four stops between them.
 
-The sound design draws on the IVA Arad specifications in [Metrorex’s 2023 report, page 25](https://www.metrorex.ro/storage/documents/1734954377raport-metrorex-2023-RO.pdf#page=25) for series-parallel control and the transition from electrical to pneumatic braking. [Monitorul Oficial 881 bis, page 59](https://upload.wikimedia.org/wikipedia/commons/9/95/Monitorul_Oficial_al_Rom%C3%A2niei._Partea_I_2007-12-21%2C_nr._881bis.pdf#page=59) gives the 2.2 m wheelbase, rotary converter and pneumatic doors. The train, ventilation and escalator sounds are original synthesis. The station staff, drivers and travellers are fictional. All announcements were made for the game.
+The sound design draws on the IVA Arad specifications in [Metrorex’s 2023 report, page 25](https://www.metrorex.ro/storage/documents/1734954377raport-metrorex-2023-RO.pdf#page=25) for series-parallel control and the transition from electrical to pneumatic braking. [Monitorul Oficial 881 bis, page 59](https://upload.wikimedia.org/wikipedia/commons/9/95/Monitorul_Oficial_al_Rom%C3%A2niei._Partea_I_2007-12-21%2C_nr._881bis.pdf#page=59) gives the 2.2 m wheelbase, rotary converter and pneumatic doors. ElevenLabs supplied the train, ventilation and escalator sounds. The station staff, drivers and travellers are fictional. All announcements were made for the game.
 
 ## Sunday at PECO
 
 Pull up behind the three cars near Uzina 23 August. Listen for “Cine e ultimul?” from the left and the reply from the right. The next driver wonders which number plates can go out on Sunday. The attendant waves you forward, asks for the petrol coupon and wishes you “Drum bun!” as the pump stops. **Space** moves up one place and skips any unfinished conversation. The Romanian captions still run with sound off.
 
-At the pump, press **E** to start. A motor hums under the chatter of the register. A pawl clicks every quarter litre, with a deeper clunk as the whole number rolls over. Stop with **E** after at least five litres or wait for all ten. A short falling interval marks the reserve once per trip. At the destination, the dispatcher stamps the waybill over a four-note piano figure.
+At the pump, press **E** to start. A motor hums under the chatter of the register. A pawl clicks every quarter litre, with a deeper clunk as the whole number rolls over. Stop with **E** after at least five litres or wait for all ten. A short falling interval marks the reserve once per trip. At the destination, the dispatcher stamps the waybill.
 
-The four people are fictional. All six lines were written for this scene. The motor, liquid flow, loose cover, counter and latch were synthesized for the game. The queue also uses the existing car recordings. The reserve and delivery cues are musical feedback.
+The four people are fictional. All six lines were written for this scene. The motor, counter and latch use ElevenLabs effects alongside the original car recordings.
 
 ## Out in the city
 
@@ -98,9 +106,9 @@ The four people are fictional. All six lines were written for this scene. The mo
 - The queues, shops, factory, apartment block and village share 49 recorded lines for thirteen fictional characters. The music makes room for the exchange through Doina’s call for ration cards. The queue displays Romanian dialogue and English translations even with the sound off. Closing the counter cuts the line short. Pausing mid-sentence keeps its place.
 - Walk up to the pigeons outside Ateneul Român. Listen for the slap of feathers and the softer flutter between strokes, spreading out from the flock as it rises. Their unhurried flight back to the feeding ground is quiet.
 - Listen for the drawer and its bell when you pay. A folded newspaper, a sweet in a wrapper and a bite of food have different sounds. The voices in the café, at the paperwork counter and on the factory floor come from people within earshot. Walking away or starting a conversation cuts them short.
-- A steam whistle opens the shift. The press cycles over the 50 Hz hum of the machinery. Its impact follows the downward stroke of the ram. The inspection station clicks and a rejected casting falls into a tray. A clear pair of high notes signals a correct decision. Two low beating tones signal an error. The time clock and cash drawer mark payday.
+- A steam whistle opens the shift. The press cycles over the hum of the machinery. Its impact follows the downward stroke of the ram. The inspection station clicks and a rejected casting falls into a tray. A clear pair of high notes signals a correct decision. Two low beating tones signal an error. The time clock and cash drawer mark payday.
 - In the village, close sounds of an animal foraging give way to a short fiddle tune at the fade. A fire, a pan and the guests’ calls then take over. The sound follows the shared winter meal described in [AGERPRES’s account of Ignat](https://agerpres.ro/documentare/2020/12/20/documentar-traditii-si-obiceiuri-in-ziua-de-ignat-20-decembrie--630062).
-- Boots break through the snow, a dog answers from the next yard and hens stir near the coop. Approach the church on foot between peals of the bells to hear *La fereastra dinspre sat*, an original wordless colind. One singer starts and six others join in three parts. The music follows the position of the church doors. A call or a radio interrupts the rehearsal. [UNESCO’s description of colindat](https://ich.unesco.org/en/RL/colindat-group-singing-in-romania-and-republic-of-moldova-00865) records the daily village rehearsals leading up to Christmas Eve.
+- Boots break through the snow, a dog answers from the next yard and hens stir near the coop. Approach the church on foot between peals of the bells to hear *La fereastra dinspre sat*, an original wordless colind. The music follows the position of the church doors. A call or a radio interrupts the rehearsal. [UNESCO’s description of colindat](https://ich.unesco.org/en/RL/colindat-group-singing-in-romania-and-republic-of-moldova-00865) records the daily village rehearsals leading up to Christmas Eve.
 - Stand by the runway at Băneasa. The two propellers beat against each other, with position and pitch following the visible aircraft. At Portul Liber the gulls answer a low ship horn. A waltz plays beside the Luna Park carousel, and the bell and crowd react to the boxing match.
 - Listen for a different musical entrance for each of the regulars. At 23 August, Sandu has a low plucked bass, Nelu gets three clipped string notes and Paula’s piano starts with a double tap. Tanti Veta has a rising fiddle phrase. The cues leave space between exchanges.
 
@@ -112,9 +120,9 @@ The four people are fictional. All six lines were written for this scene. The mo
 - Take one side of the car off the asphalt. Tyre noise changes on gravel and long grass, and the spray turns to a displacing wake in the shallows. Walk into the river to hear the footfalls change again.
 - A broken tree cracks and rustles. A snapped signal spits electrical arcs. Barriers and stalls have separate impact sounds. The force and direction of the hit affect the sound in the stereo field.
 
-- A four-note station call accompanies the opening. The Ministry airs six original Romanian addresses through street loudspeakers, including the order to surrender the yellow Dacia and an interrupted transmission.
+- A short station signature introduces the water announcement. The Ministry airs six original Romanian addresses through street loudspeakers, including the order to surrender the yellow Dacia and an interrupted transmission.
 - Listen for eighteen satirical notices between conversations. Try the horn on a quiet stretch, run through the city or visit Obor, Gara de Nord, Cotroceni and Piața Victoriei. Each of the six performance cars also provokes a different reaction. Short captions follow the announcements. Urgent messages can interrupt them, and liberation silences the Ministry.
-- At the counter, seven clicks feed the ticket through the printer. The stamp lands a quarter of a second later.
+- Listen for the stamp when the clerk finishes your paperwork.
 - On foot, leather and wet boot layers follow the character's gait. Jumping breaks the cadence. In a car, drive one side through a puddle and listen for the tyre wash to shift toward that side. The sound and the wheel spray sample the same water pattern as the road.
 - Both Dacia 1300s use the original four engine recordings. The Tico shifts early with a quick clutch and a higher horn. The DAC and Roman pull away with a diesel clatter and a slower clutch. Brake to a stop from road speed to hear them vent compressed air.
 - The Lăstun idles unevenly. The two-stroke Trabant sputters when you lift off the throttle at speed. The municipal Logan has a smoother intake, the Volga has a paired horn and the forestry ARO carries a coarse diesel note into top gear.
@@ -122,43 +130,51 @@ The four people are fictional. All six lines were written for this scene. The mo
 - The fleet uses model-specific shift points and ratios. Two nearby vehicles can pass at once. Their engines and tires follow them through the stereo field. Wheel slip, engine damage, a stall and a repair have distinct sounds.
 - Press **C** while driving to hear the road from the driver's seat. The glass muffles traffic and low engine vibrations carry through the dashboard. Rain taps on the roof and fades as the shower passes. The wipers follow the same 2.4-second cycle as the animation and fall quiet when they park. Switching views keeps the radio playing.
 - The street hiss and roof taps follow the rain intensity in `src/life/weather.ts`. On dry stretches, wind and tyres remain audible. A passing shower leaves the village snow crunch and muffled winter ambience independent of the drizzle.
-- At four and five stars, listen for the patrol helicopter. Its four-blade rhythm follows the rotor speed on screen. The pitch changes during a flyby, the sound pans as you turn, and buildings muffle the air wash.
-- The Miliția Dacia alternates between two short tones. The Ministry van has a slower rising and falling call. Each tracks the nearest active vehicle of its type. Both recede during a search. A radio chirp marks a new sighting and a falling fifth accompanies the all-clear.
-- At a roadblock, the intercepted Miliția warning pans towards the **open** side of the road. Traffic and music fade back while the officer speaks. At four and five stars a faster rhythm takes over the regular stations, keeping time with the original track until the patrols lose sight of you.
-- Turning off the car radio leaves the engine, traffic and physical impacts audible. The opening string motif builds into short bow strokes during pursuit. The party switches to a fast hora in D harmonic minor.
-- Pause, map and photo mode fade the city, including reverberation. An archive tape can play over the quiet map. In photo mode, the shutter clicks twice and the film advance winds the next frame. The Sound option silences all three.
+- At four and five stars, listen for the patrol helicopter. The pitch changes during a flyby, the sound pans as you turn, and buildings muffle the air wash.
+- The Miliția Dacia alternates between two short tones. The Ministry van has a slower rising and falling call. Each tracks the nearest active vehicle of its type. Both recede during a search. A radio call marks a new sighting. A separate cue signals the all-clear.
+- At a roadblock, the intercepted Miliția warning pans towards the **open** side of the road. Traffic and music fade back while the officer speaks. At four and five stars the regular stations give way to the pursuit score.
+- Turning off the car radio leaves the engine, traffic and physical impacts audible. The city has a quieter street theme on foot. The rooftop party has its own horă.
+- Pause, map and photo mode fade the city, including reverberation. An archive tape can play over the quiet map. In photo mode, the shutter clicks and the film advances. The Sound option silences these effects too.
 
 ## Planul Cincinal
 
 The registered typewriter uses individual typebar strikes, a bell and a ratcheting carriage return. The transformer, taxi meter, video deck and rally finish each have a separate cue. When the crew has finished speaking, listen for a short pirate report on the job you just completed.
 
-Each lost VHS has a Romanian voice-over. One dubber reads all eight accounts and the hidden ninth recording over tape hiss and the hum of a borrowed VCR. Open **M** then **V** and choose a discovered tape to replay it. Leaving the archive, choosing another recording or muting the game stops playback.
+Each lost VHS has a Romanian voice-over. Listen to all eight accounts and the hidden ninth recording over tape hiss and the hum of a borrowed VCR. Open **M** then **V** and choose a discovered tape to replay it. Leaving the archive, choosing another recording or muting the game stops playback.
 
-Recovering the eighth tape tunes in **Radio 89,9**. Its eight transmissions interrupt an original 120 BPM track with a two-oscillator keyboard, a plucked 3+3+2 figure and a clarinet response. Leave it playing for just over three minutes to hear the full sequence. Use **R** in a car or **U** on foot. Switching the portable receiver off restores your previous car preset.
+Recovering the eighth tape tunes in **Radio 89,9**. Its eight transmissions interrupt an original 120 BPM track recorded for the pirate station. Leave it playing for just over three minutes to hear the full sequence. Use **R** in a car or **U** on foot. Switching the portable receiver off restores your previous car preset.
 
 Press **I** on the map once you've found a tape. The projector starts with a tracking fault. Centre the signal using **←** and **→** to hear the recording. The ninth dub triggers a short clap and its two courtyard reflections during the pause after the third sentence. The windows answer in the projected image.
 
 ## Voices and recordings
 
-The Romanian radio links, TV announcements, metro calls, lost-property replies, shop dialogue, queue exchanges, telephone replies, neighbourhood calls, bulletins and tape narration use the [Romanian Piper voice ro_RO-mihai-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/ro/ro_RO/mihai/medium/MODEL_CARD). Its model card identifies the speech datasets as CC0. The voices were synthesized offline. WORLD analysis and resynthesis give the choir and several speaking roles their own timing, pitch and vowel sounds. The game ships the finished recordings and captions. It contains no voice model or imitation of a historical speaker.
+The 224 spoken cues for the fictional cast use Gemini 3.8 Flash TTS, 3.8 Flash Lite TTS, 3.1 Flash TTS Preview and 2.5 Flash Preview TTS. They include 25 story lines covering the tower broadcast, both endings and pursuit reports. The 58 [Ce Ne Enervează extracts](recorder.md) use the original programme recordings and voices.
 
-The scores combine original synthesis with individual instrumental notes from Versilian Studios’ [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) and [Versilian Community Sample Library](https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e). The țambal courses are synthesized. The [sound credits](../public/audio/NOTICES.txt) list the CC0 instrument libraries and each Freesound recording, including the applause, street sounds, household effects, footsteps and animals.
+ElevenLabs Music v2.5 supplied the new scores, songs, station signatures and event cues. ElevenLabs Sound Effects v3 supplied the new action, street, weather and location effects. The instrumental *Cântecul tricolorului*, original vehicle recordings and interactive layers such as engine harmonics, pipe puzzles and live țambal strikes remain in the mix. See the [sound credits](../public/audio/NOTICES.txt) for the retained recordings and instrument samples.
 
 ## Editing audio
 
-The spanner in `src/audio/iron.ts` uses original procedural synthesis. Four short mono buffers share the same steel resonances and loose sliding jaw. They render at 24 kHz between frames or on first use and then stay cached for the session. They need no audio download.
+The game and both builds use local files. For an audio edit, keep the source recordings outside the game. Install FFmpeg with libmp3lame and run the packer from the project root using uv.
 
-`src/audio/bottles.ts` synthesizes the two positional bottle cues from resonances and filtered noise. Nina’s separate greeting loads only at her counter. Run `uv run scripts/audio/nina.py /tmp/after-hours-audio` to rebuild `nina.mp3`, `nina.json` and `nina-lines.json` together. The game checks the speaker and the complete Romanian text before playback.
+```sh
+uv run scripts/audio/recast.py /path/to/mono-wavs /path/to/original-bank-cache --eleven /path/to/elevenlabs-masters --strict --output /path/to/staging
+```
 
-The four original signal pistol sounds in `src/audio/flare.ts` share the spanner’s resonator and friction synthesis in `src/audio/equipment.ts`. They render locally on first use and during idle time, using about 425 KiB of mono audio with no extra downloads. `flareFire` and `flareBloom` have independent positions, distance filtering and a 60 m cutoff. The burst fades the whistle while preserving the launch transient, even in a single frame. `flareLoad` starts 0.2 s after firing if the pistol is still drawn and another cartridge is available. It runs at a fixed speed to match the 1.65 s reload. Holstering with `flareDraw` stops the hand sounds while the flare continues. Pause and mute cancel all four cues so a delayed latch cannot play on resume.
+Name each dry mono WAV after its cue key. The family photograph uses `tata0` through `tata2`, the shortwave bulletin uses `shortwaveC0` through `shortwaveC4` and the story uses the keys in `src/audio/story-lines.json`. Supply all 224 on every full pass. The packer caches the source banks on the first run. Reuse that cache to avoid transcoding a previous render. Start a fresh cache after changing a source bank.
 
-The pigeons in `src/audio/wings.ts` use a 24 kHz mono loop of three uneven strokes. Five voices share it at slightly different speeds and positions. One `wings` action at the flock’s position is enough for the entire takeoff. The loop is synthesized locally from filtered noise.
+[The edit list](../scripts/audio/eleven.py) maps named MP3 masters to game sounds. It trims heel contacts, crossfades loop boundaries, matches loudness and lowers the family score under Dad’s lines. The packer fits dialogue to its caption window with pitch-preserving tempo adjustments. Copy each finished MP3 and its matching JSON index into `src/audio` together. [Rebuild the programme extracts](recorder.md) separately.
 
-Web Audio decodes the street and Radio Plan banks and the instrumental anthem when sound starts. The M2, PECO, the resort and the milk queue each load a separate bank on first use. The family recording loads on approach to the village. Stereo placement, sound propagation from lightning, Doppler shift, indoor filtering and reflections run in the game. The first 100 ms of each bank contain a synchronization signal for MP3 decoder differences. This section is never played.
+Web Audio decodes the street, Radio Plan, score, story, Ce Ne Enervează and instrumental anthem banks when sound starts. Other locations load on demand. A sync pulse at 50 ms accounts for MP3 decoder offsets and stays outside the playable regions. Each index entry gives a start time and stored duration in seconds. An optional third value of 0.5 marks speech stored at twice normal speed.
 
-Rebuild the coastal programme separately with `uv run scripts/audio/summer.py /tmp/after-hours-audio`. Pass `--proof /tmp/after-hours-mix` for the solo parts. Keep `summer.mp3`, `summer.json` and `summer-notices.json` together in `src/audio`. The 24 kHz mono bank takes 1.36 MiB on disk and 13.1 MiB decoded. The announcer reads the script in `summer-lines.ts`. The singer’s vowel timings and two harmony parts live in `scripts/audio/summer_voice.py`. The dance clock in `beach.ts` uses seconds from beat zero and a new take number for each attempt. The two sung sections begin at 16 and 64 seconds. Run `node --experimental-transform-types --test scripts/audio/summer.test.mjs` to check the cues, positions, paid requests and synchronized playback.
+Equipment, bottles, water sports and pigeons share cuts in the street bank. If a cue arrives before decoding completes, the game can synthesize it locally. Positional effects still follow the listener. For example, the flare launch and burst have separate origins, and a nearby wall cuts the whistle short. Holstering the pistol stops the reload without silencing the flare.
 
-The original bank decodes at 32 kHz, keeping its size near 46 MiB even on 48 kHz hardware. Radio Plan, the concert and the neighbourhood effects decode at 24 kHz and add about 53 MiB. Each cut gives a start time and stored duration in seconds. A third value of 0.5 marks a band-limited voice stored at twice normal speed. The clip player applies that rate to the duration and resume position. Continuous engine layers stay at full rate.
+The dance clock in `beach.ts` uses seconds from beat zero and a new take number for each attempt. The two sung sections of *Ultimul tren spre mare* begin at 16 and 64 seconds. Run `node --experimental-transform-types --test scripts/audio/summer.test.mjs` to check the cues, positions, paid requests and synchronized playback.
+
+### Rebuilding the original source banks
+
+The following scripts recreate the earlier arrangements and scratch voices, including Piper readings. They overwrite individual banks. Work in a separate copy or back up the finished banks first. After rebuilding the sources, apply the full mastering pass above before packaging the game.
+
+The original coastal generator is `uv run scripts/audio/summer.py /tmp/after-hours-audio`. Pass `--proof /tmp/after-hours-mix` for the solo parts. Keep `summer.mp3`, `summer.json` and `summer-notices.json` together. The announcer reads the script in `summer-lines.ts`.
 
 To recut the sound bank, install FFmpeg with libmp3lame and run the following command at the project root. `uv` prepares the offline authoring dependencies. The cache holds downloaded sources, a Romanian voice model and synthesized speech takes.
 
@@ -214,7 +230,7 @@ Run `node --experimental-transform-types --test scripts/audio/check.mjs` to chec
 
 Pass `SoundScene.waterSport` while swimming or rowing. The animation supplies `kind` (`swim` or `boat`), `phase` and `effort` from zero to one, `fast`, `speed` in metres per second and proximity to the wreck in `wreck` from zero to one. The oars lift at phase 0.46. Breaststroke and crawl breaths land at 0.39 and 0.72. Send `pushboat`, `landboat`, `buoy` and `lifeguard` through the usual positional action channel.
 
-The twelve original effects in `src/audio/water-sounds.ts` are synthesized at 24 kHz. They use just under 1.1 MiB of decoded mono audio and work during or without a download. The continuous wash uses the existing coastal recording. Run `node --experimental-transform-types --test scripts/audio/water.test.mjs scripts/audio/summer.test.mjs` to check the phase crossings, acoustic transitions and mute behaviour.
+The twelve water effects have individual recordings in the street bank. The continuous wash uses the coastal recording. Run `node --experimental-transform-types --test scripts/audio/water.test.mjs scripts/audio/summer.test.mjs` to check phase crossings, acoustic transitions and mute behaviour.
 
 ## Fleet recordings
 

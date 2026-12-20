@@ -217,7 +217,7 @@ export function createView(canvas: HTMLCanvasElement) {
       if (i < localCount) v.z = 0
       else if (inside) {
         // Reuse the outside light budget. The red emergency supply gives way
-        // to warm work lights and the cool spill from the server racks.
+        // to warm work lights and the cool spill from the dispatch cabinets.
         const live = g.state.stage === 'free',
           pulse = 0.95 + 0.05 * Math.sin(t * 21.2)
         v.z = 0
@@ -367,7 +367,7 @@ export function createView(canvas: HTMLCanvasElement) {
     renderer.setRenderTarget(pipeline.screen)
     renderer.render(scene, camera)
     if (broadcast) {
-      tv ??= telecast(renderer, pipeline.screen.texture, grain)
+      tv ??= telecast(renderer, pipeline.screen.texture, grain, g.state.supply === 'block')
       tv.show(broadcast)
     } else {
       if (tv) {

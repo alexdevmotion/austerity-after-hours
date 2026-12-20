@@ -20,26 +20,21 @@ const idle = new Set(),
 function course(style, late = false) {
   const heavy = vehicles[style].heavy
   const lead = late ? 12 : heavy ? 18 : 15,
-    cornerSpeed = late ? 21 : heavy ? 10 : 15
+    cornerSpeed = late ? 22 : heavy ? 10 : 15
   const entry = 202.2 + lead,
     exit = 2.2 - lead
-  let gate = null,
-    leg = 0
+  let leg = 0
   return (g) => {
     const { car, speed } = g
-    gate ??= g.traffic.dispatch.intercept
+    const gate = g.traffic.dispatch.intercept
     // The relief tents collapse on impact. Brake in the forecourt instead
     // of relying on the first tent to hold a driver at full throttle.
     if (late && car.x > -284) return brake
     if (!leg && car.z < entry) leg = 1
     if (leg === 1 && car.x > exit) leg = 2
-    let lane = 202.2
-    if (gate && car.x > gate.x - Math.max(52, speed * 2.7)) {
-      // Hold the opening through the junction and return to the nearest
-      // inner lane. Avoid cutting across the entire boulevard afterward.
-      const gap = style === 21 ? 4 : 4.85
-      lane = gate.z + gate.side * (car.x < gate.x + 8 ? gap : 2.2)
-    }
+    // The warning clears when the rear bumper is through. Return to the
+    // eastbound lane then, even if the opening was on the oncoming side.
+    const lane = gate && car.x > gate.x - Math.max(52, speed * 2.7) ? gate.z + gate.side * 4.85 : 202.2
     const look = Math.max(7, speed * 0.66)
     const target =
       leg === 0
@@ -47,8 +42,11 @@ function course(style, late = false) {
         : leg === 1
           ? Math.atan2(-look, car.z - lane)
           : Math.atan2(car.x - 2.2, look)
-    // Ease off the wheel before the nose lines up with the lane.
-    const delta = angle(target - car.yaw + car.body.getAngularVelocity() * 0.145 + g.steer * 0.135)
+    // At boulevard speeds the wheel unwinds faster. A loaded truck
+    // takes the junction at 10 m/s and still needs the longer lead.
+    const delta = angle(
+      target - car.yaw + car.body.getAngularVelocity() * (heavy ? 0.145 : 0.08) + g.steer * (heavy ? 0.135 : 0.05)
+    )
     const keys = new Set()
     if (Math.abs(delta) > 0.058) keys.add(delta > 0 ? 'ArrowLeft' : 'ArrowRight')
     let limit = cornerSpeed

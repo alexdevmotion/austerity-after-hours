@@ -5,6 +5,7 @@ import { signalEffects } from './signal.ts'
 import { inductionLight } from './induction.ts'
 import { fragments } from './fragments.ts'
 import { breakEffects } from './break-effects.ts'
+import { groundY } from './carpati/grade.ts'
 
 type Piece = {
   p: T.Vector3
@@ -40,6 +41,7 @@ export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
   const line = new T.Vector3()
   let last = 0
   let run: Simulation | undefined
+  let lastRound = -1
   const bits: Piece[] = []
   const dummy = new T.Object3D()
   let reuse = 0
@@ -79,6 +81,7 @@ export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
     signals(g, cuff ?? emitter)
     if (reset) {
       bits.length = 0
+      lastRound = -1
       run = g
     }
     const dt = clamp(g.time - last, 0, 0.14)
@@ -86,6 +89,13 @@ export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
     debris(g, dt)
     scenery(g)
     const floor = g.state.upstairs ? 5.1 : 0
+    const round = g.traffic?.sidearms.shot
+    if (round?.spark && lastRound !== round.time) {
+      lastRound = round.time
+      const p = round.end
+      const ground = groundY(p)
+      burst(p.x, ground + p.y, p.z, ground, 13, 4.7, sparks, true)
+    }
     if (traces(g, camera, reset, cuff) && g.action.feedback) {
       const { at, result } = g.action.feedback
       if (result !== 'Dodge' && result !== 'Block')
