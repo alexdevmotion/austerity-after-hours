@@ -1,3 +1,4 @@
+import { speakerName } from './cast.ts'
 import { monitor } from './render/protocol.ts'
 import { passAt } from './carpati/terrain.ts'
 import { groundY } from './render/carpati/grade.ts'
@@ -428,7 +429,7 @@ export class Hud {
     }
     this.controls(g)
     const [speaker, line] = g.dialogue.split('|')
-    put('speaker', speaker)
+    put('speaker', speakerName(speaker))
     put('line', line || '')
     put('translation', queueEnglish(g.dialogue) ?? '')
     show('dialogue', g.lineEnd > g.time && g.winEnd <= g.time && g.tuning < 0)

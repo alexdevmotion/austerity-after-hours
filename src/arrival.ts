@@ -1,3 +1,4 @@
+import { cast } from './cast.ts'
 import { garageName, type DriveMode } from './fleet.ts'
 import { outingPhotos } from './life/menu.ts'
 import { activityOf, chapterOf, locationOf, type Bookmark } from './life/outing.ts'
@@ -93,8 +94,7 @@ function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
     image: cover,
     title: 'S-a dat apă!',
     area: 'București 2039  /  Canal 0',
-    detail:
-      'Scara B has cold taps and a bill for 972 m³ of hot water. Look around with the mouse and follow the gold diamond.',
+    detail: `${cast.ilie} has cold taps and a bill for 972 m³ of hot water. Look around with the mouse and follow the gold diamond.`,
     keys: [
       ['WASD', 'Move'],
       ['E', 'Interact'],

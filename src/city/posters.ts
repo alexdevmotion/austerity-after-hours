@@ -1,3 +1,4 @@
+import { cast } from '../cast.ts'
 import { atlasInk } from '../render/ink.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { random, type Tile } from './atlas.ts'
@@ -249,7 +250,7 @@ export function printAtlas() {
   })
   paint(prints.lan, (w, h) => {
     rect(0, 0, w, h, '#152824')
-    word('REPARAȚII TV   /   NICU', w * 0.5, h * 0.54, 45, w - 35, '#83ecce')
+    word(`REPARAȚII TV   /   ${cast.nicu.toUpperCase()}`, w * 0.5, h * 0.54, 45, w - 35, '#83ecce')
   })
   paint(prints.terminal, (w, h) => {
     rect(0, 0, w, h, '#102326')

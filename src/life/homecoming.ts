@@ -1,3 +1,4 @@
+import { surname } from '../cast.ts'
 import { familyCaptions, familyDuration } from '../audio/family-lines.ts'
 import { landmarks } from '../outer-capital.ts'
 import { familyPrint, keepFamilyPrint } from '../photo/album.ts'
@@ -71,7 +72,7 @@ export class Homecoming {
     if (g.waypoint !== homecoming && !this.nearby) return
     if (this.print && this.nearby) {
       return {
-        label: 'Familia Agatinei   /   Satul Nou',
+        label: `Familia ${surname}   /   Satul Nou`,
         title: 'Tata și cu mine',
         hint: 'One print above the radio, one at home beside the telephone.',
       }
@@ -81,7 +82,7 @@ export class Homecoming {
       : this.nearby
         ? 'Stop and press E to meet Dad at the gate.'
         : 'Drive the red 1300 to Satul Nou for a family portrait.'
-    return { label: 'Familia Agatinei   /   Satul Nou', title: 'S-o vadă și tata', hint }
+    return { label: `Familia ${surname}   /   Satul Nou`, title: 'S-o vadă și tata', hint }
   }
   invite() {
     this.invited = true

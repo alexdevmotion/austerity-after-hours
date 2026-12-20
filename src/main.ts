@@ -4,6 +4,7 @@ import { roadBlur } from './render/comfort.ts'
 import { watchController } from './controller/watch.ts'
 import { storage } from './storage.ts'
 import './base.css'
+import './home.css'
 import './achievements/menu.css'
 import { Sound } from './audio.ts'
 import { arrival, painted } from './arrival.ts'
@@ -64,25 +65,32 @@ let muted = storage.getItem('muted') === 'true'
 let sensitivity = Number(storage.getItem('sensitivity') || 1)
 const labels = ['Performance', 'Balanced', 'Cinema']
 
-for (let i = 0; i < 32; i++) {
+for (let i = 0; i < 24; i++) {
   const spark = document.createElement('i')
   spark.style.left = 35 + 65 * Math.random() + '%'
   spark.style.animationDuration = 7 + 10 * Math.random() + 's'
   spark.style.animationDelay = -20 * Math.random() + 's'
   $('embers').appendChild(spark)
 }
+const headlines: Record<string, string> = {
+  start: 'Apa caldă a revenit. Deocamdată, doar în aplicație.',
+  new: 'Istoria se rescrie. Datoriile la întreținere rămân.',
+  lifeMenu: 'Au sosit portocalele. Coada era deja aici.',
+  nightMenu: 'Circulația se interzice la ora 22. Cursele încep la 22 și un minut.',
+  garage: 'Noua Dacie pornește la sfert. De oră.',
+  streetJobs: 'Planul pe următorii cinci ani se predă vineri.',
+  endDrive: 'Se încheie programul. Mulțumim pentru orele suplimentare.',
+  achievements: 'Depășirea planului se premiază cu un plan mai mare.',
+  controls: 'Mișcarea e liberă. Direcția se aprobă.',
+  settings: 'Volumul se poate reduce. La facturi încă se lucrează.',
+}
 function poster(button: HTMLElement) {
-  const winter = button === december
+  const winter = button === december || !!game?.sim.life.quick
   menu.classList.toggle('decembrie', winter)
-  $('chapter').textContent =
-    (
-      {
-        lifeMenu: 'România 1989   /   Free roam',
-        garage: 'Autobaza   /   Test drive',
-        nightMenu: 'După stingere   /   Night events',
-        streetJobs: 'Planul cincinal   /   Street jobs',
-      } as Record<string, string>
-    )[button.id] ?? 'București 2039   /   S-a dat apă!'
+  const date = $<HTMLTimeElement>('dateline')
+  date.dateTime = winter ? '1989' : '2039-12-20'
+  date.textContent = winter ? 'România 1989' : '20 decembrie 2039'
+  $('chapter').textContent = headlines[button.id] ?? headlines.start
 }
 choices.addEventListener('focusin', (event) => {
   if (event.target instanceof HTMLButtonElement) poster(event.target)
@@ -91,12 +99,12 @@ function home(focus?: HTMLElement) {
   const driving = game?.sim.testDrive ?? false
   const event = game?.sim.night.quick
   const outing = game?.sim.life.quick
-  $('endDrive').textContent = outing ? 'End outing' : event ? 'End event' : 'End test drive'
+  $('endLabel').textContent = outing ? 'End outing' : event ? 'End event' : 'End test drive'
   menu.hidden = false
   menu.classList.toggle('paused', campaignStarted || driving)
   front.hidden = false
   panel.hidden = loading.hidden = true
-  start.textContent = driving
+  $('startLabel').textContent = driving
     ? outing
       ? 'Resume outing'
       : event
@@ -471,11 +479,14 @@ window.addEventListener('keydown', (e) => {
     if (!panel.hidden) home(previous)
     else if (campaignStarted || game?.sim.testDrive) play()
   }
-  const buttons = Array.from(menu.querySelectorAll('button')).filter((b) => b.offsetWidth > 0)
-  if (['ArrowUp', 'ArrowDown'].includes(e.key)) {
+  const across = e.key === 'ArrowLeft' || e.key === 'ArrowRight'
+  const row = across ? document.activeElement?.closest('#front .options') : menu
+  if (row && (across || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     e.preventDefault()
+    const buttons = Array.from(row.querySelectorAll('button')).filter((b) => b.offsetWidth > 0)
     const i = buttons.indexOf(document.activeElement as HTMLButtonElement)
-    buttons[(i + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus()
+    const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1
+    buttons[(i + step + buttons.length) % buttons.length]?.focus()
   }
 })
 home()

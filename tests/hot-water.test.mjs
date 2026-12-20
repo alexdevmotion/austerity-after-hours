@@ -6,6 +6,20 @@ import { stations, stopByKey } from '../src/life/places.ts'
 import { basins, fountainStops, halfChannel, riverZ } from '../src/city/riverPath.ts'
 import { beats, meterSerial, onAir, storyBeat } from '../src/story.ts'
 import { Announcer } from '../src/audio/broadcast.ts'
+import { speakerName } from '../src/cast.ts'
+import { presentFile } from '../src/paperwork.ts'
+
+test('Campaign credits and the certificate use the same names without changing recorded cues', () => {
+  const name = (line) => speakerName(line.split('|')[0])
+  assert.equal(name(beats.load.line), 'Ilie Bolojănescu')
+  assert.equal(presentFile(0, 2).paper.name, 'ILIE BOLOJĂNESCU')
+  assert.equal(name(beats.hold.line), 'Ilie Bolojănescu · în direct')
+  assert.equal(beats.nicu.title, 'Find Nicușor Dănescu')
+  assert.match(beats.evade.line, /^Nicu, antenistul\|/)
+  assert.equal(name(beats.evade.line), 'Nicușor Dănescu, antenistul')
+  assert.equal(speakerName('Mara · administrator de bloc'), 'Mara Scărescu · administrator de bloc')
+  assert.equal(speakerName('Canal 0'), 'Canal 0')
+})
 
 function session() {
   const saved = [],

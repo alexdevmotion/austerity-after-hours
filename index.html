@@ -7,7 +7,7 @@
   <meta name="description" content="Bucharest, 2039. The Party put hot water on rations. Steal a meter, hijack the Telejurnal and bring it back to Scara B. An open-world Romanian satire.">
   <title>Grand Theft Austerity</title>
   <link rel="icon" href="/star.svg">
-  <link rel="preload" href="/src/materials/cota.webp" as="image">
+  <link rel="preload" href="/src/materials/apometru.webp" as="image">
 </head>
 <body>
   <canvas id="world" aria-label="Bucharest game world"></canvas>
@@ -24,30 +24,108 @@
     <b>Press any key to skip</b>
   </div>
   <main id="menu">
-    <div id="winterPoster" aria-hidden="true"></div>
+    <div class="cover" aria-hidden="true">
+      <div id="winterPoster"></div>
+      <i class="beacon"></i>
+    </div>
     <div id="embers" aria-hidden="true"></div>
-    <div class="location"><i></i>București<span></span>România</div>
     <div class="menu-body">
       <div id="front" hidden>
-        <h1><em>Grand Theft</em> Austerity</h1>
-        <nav>
-          <button id="start" class="primary">New story</button>
-          <button id="new" hidden>New story</button>
-          <button id="lifeMenu">București ’89</button>
-          <button id="nightMenu">After dark</button>
-          <button id="garage">Garage</button>
-          <button id="streetJobs">Street jobs</button>
-          <button id="endDrive" hidden>End test drive</button>
-          <button id="achievements" aria-keyshortcuts="K">Achievements</button>
-          <button id="controls">Controls</button>
-          <button id="settings">Settings</button>
+        <div class="location" lang="ro">
+          <i aria-hidden="true"></i>
+          București
+          <span></span>
+          <time id="dateline" datetime="2039-12-20">20 decembrie 2039</time>
+        </div>
+        <h1>
+          Grand Theft Austerity
+          <span lang="ro">S-a dat apă!</span>
+        </h1>
+        <nav aria-label="Main menu">
+          <div class="modes">
+            <button id="start" class="primary">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z" />
+              </svg>
+              <span id="startLabel">New story</span>
+            </button>
+            <button id="new" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" /></svg>
+              New story
+            </button>
+            <button id="lifeMenu" lang="ro">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9Z" />
+              </svg>
+              București ’89
+            </button>
+            <button id="nightMenu">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M20.8 14.8A9.2 9.2 0 0 1 9.2 3.2 9.2 9.2 0 1 0 20.8 14.8ZM17.5 2v6m-3-3h6" />
+              </svg>
+              After dark
+            </button>
+            <button id="garage">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2 17v-6l3-6h14l3 6v6ZM3 10h18M5 13.5h2m10 0h2M4 17v3m16-3v3" />
+              </svg>
+              Garage
+            </button>
+            <button id="streetJobs">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h20v13H2ZM8 7V4h8v3M2 11l10 3 10-3m-10 2v3" /></svg>
+              Street jobs
+            </button>
+            <button id="endDrive" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3H3v18h9M8 12h13m-5-5 5 5-5 5" /></svg>
+              <span id="endLabel">End test drive</span>
+            </button>
+          </div>
+          <div class="options">
+            <button id="achievements" aria-keyshortcuts="K">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M6 3h12v5c0 9-12 9-12 0ZM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 3v5m-5 1h10" />
+              </svg>
+              Achievements
+            </button>
+            <button id="controls">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M7 5h10q4 0 5 10c1 6-3 6-6 1H8c-3 5-7 5-6-1Q3 5 7 5ZM6 11h4m-2-2v4m7-1h.1m2.8-2.5h.1" />
+              </svg>
+              Controls
+            </button>
+            <button id="settings">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 5h9m4 0h5M3 12h3m4 0h11M3 19h11m4 0h3" />
+                <circle cx="14" cy="5" r="2" />
+                <circle cx="8" cy="12" r="2" />
+                <circle cx="16" cy="19" r="2" />
+              </svg>
+              Settings
+            </button>
+          </div>
         </nav>
       </div>
       <div id="panel" hidden><h2></h2><section></section><button id="back">← &nbsp; Back</button></div>
       <div id="loading" role="status"><h2>Grand Theft Austerity</h2><p>Loading</p><i></i></div>
     </div>
-    <footer><span><kbd>↵</kbd> Select</span><span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span></footer>
-    <div id="chapter">București 2039 &nbsp; / &nbsp; S-a dat apă!</div>
+    <aside id="bulletin" lang="ro">
+      <strong>
+        <svg aria-hidden="true" viewBox="0 0 30 25"><path d="M2 12.5h12m-4-9 7 9-7 9M18 3l7 9.5-7 9.5" /></svg>
+        Telejurnal
+      </strong>
+      <p id="chapter"></p>
+    </aside>
+    <footer>
+      <span>
+        <kbd>↵</kbd>
+        Select
+      </span>
+      <span>
+        <kbd>↑</kbd>
+        <kbd>↓</kbd>
+        Navigate
+      </span>
+    </footer>
   </main>
   <section id="showroom" aria-label="Garage" hidden></section>
   <section id="jobs" aria-label="Street jobs" hidden></section>

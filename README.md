@@ -2,15 +2,15 @@
 
 **București, 20 decembrie 2039.** Pe scara B nu curge apă caldă de o lună. În aplicație, Ilie de la 16 a consumat 972 m³. La contestație a primit o poză cu robinetul deschis. Al lor.
 
-[**Play offline**](play/Grand-Theft-Austerity.zip) · [Single HTML file](play/Austerity.html) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
+[**Play offline**](play/Grand-Theft-Austerity.zip) · [Single HTML file](play/Austerity.html) · [15-second teaser](social/teaser/Grand-Theft-Austerity-Doar-ma-uit.mp4) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
 
-![Ilie with the water meter, the Dacia and the neighbours on their balconies](src/materials/cota.webp)
+![The main menu shows Ilie Bolojănescu holding the stolen meter as a yellow Dacia outruns the Miliția](docs/progress/scara-b/menu.webp)
 
 ## S-a dat apă!
 
-Fifty years after the Revolution, the Party is back. So are ration cards. You play Ilie Agatinei, the man billed for a swimming pool in Primăverii. The neighbours are on your side. The Miliția has the faster car.
+Fifty years after the Revolution, the Party is back. So are ration cards. You play Ilie Bolojănescu, the man billed for a swimming pool in Primăverii. The neighbours are on your side. The Miliția has the faster car.
 
-Choose **New story**. Click the street to look around. Follow the gold marker to Mara at the Ministry gate and press **E** to read the maintenance bill. Look for its serial number under the stairs. The game saves each new objective. Dialogue is in Romanian, with controls and objectives in English.
+Click **New story** to start with mouse look. Follow the gold marker to Mara Scărescu at the Ministry gate and press **E** to read the maintenance bill. Look for its serial number under the stairs. The game saves each new objective. Dialogue is in Romanian, with controls and objectives in English.
 
 The [story guide](docs/scara-b.md) covers the four acts and both endings. Open **Garage** to try any of the vehicles right away. **București ’89** takes you into the earlier world, with its own saved outing.
 
@@ -102,7 +102,7 @@ Use a keyboard and mouse or a [standard gamepad](docs/gamepad.md). Press **Esc**
 
 | Key | Action |
 | --- | --- |
-| Move the mouse | Clicking Play or Resume captures the pointer. After a keyboard start, click the game once to look around. If capture is blocked, drag to look or click to retry. |
+| Move the mouse | Clicking New story, Continue or Resume captures the pointer. After a keyboard start, click the game once to look around. If capture is blocked, drag to look or click to retry. |
 | W A S D · L · Shift | Move relative to the camera · Toggle walk and jog · Sprint |
 | C | First or third person on foot, cabin or chase view in a car, take a free seat on a train |
 | Arrows | Turn and tilt the camera on foot. Steer, accelerate, brake and reverse in a vehicle. |
@@ -177,4 +177,4 @@ A standalone game based on Alex Constantin's [Grand Theft Austerity](https://git
 
 The television wall and satirical cuts draw on [Recorder Talks, Ce ne enervează #46](https://www.youtube.com/watch?v=9rkZQB15JQQ) and [#43](https://www.youtube.com/watch?v=zJFbYezkC-Y). Canal 0 uses original graphics, a live game camera, a new musical signature and original jokes. The [Ce Ne Enervează radio preset and event reactions](docs/recorder.md) use 58 original recordings recovered from the earlier game with the show’s approval. Press **R** once from Radio Plan in a car to tune in.
 
-The AFI district is stylized from [office building references](https://www.iopartners.com/en/property/afi-park-1) and [the complex and mall entrance](https://danya-cebus.com/project/afi-park-romania/). The [title illustration](src/materials/cota.webp) was created with the built-in image generator using [this prompt](docs/cota-art.md). The playable street and fleet are real-time 3D scenes. See the [software and texture notices](public/NOTICES.txt), [character credits](public/people/NOTICE.txt) and [audio credits](public/audio/NOTICES.txt).
+The AFI district is stylized from [office building references](https://www.iopartners.com/en/property/afi-park-1) and [the complex and mall entrance](https://danya-cebus.com/project/afi-park-romania/). The built-in image generator produced the [menu illustration](src/materials/apometru.webp) and the [campaign loading artwork](docs/cota-art.md). The playable street and fleet are real-time 3D scenes. See the [software and texture notices](public/NOTICES.txt), [character credits](public/people/NOTICE.txt) and [audio credits](public/audio/NOTICES.txt).

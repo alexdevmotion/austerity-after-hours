@@ -1,10 +1,3 @@
-#menu nav:has(:focus-visible) button:hover:not(:focus-visible) {
-  color: var(--cream);
-}
-#menu nav:has(:focus-visible) button:hover:not(:focus-visible)::before,
-#menu nav:has(:focus-visible) button:hover:not(:focus-visible)::after {
-  display: none;
-}
 #panel.controls {
   display: grid;
   width: min(86vw, 133vh);

@@ -1,3 +1,4 @@
+import { surname } from '../cast.ts'
 import type { Choice, Form } from './counters.ts'
 import type { Life } from './life.ts'
 import type { Station } from './places.ts'
@@ -129,7 +130,7 @@ export function passbook(life: Life, page: BookPage): Form {
       ],
     }
   return {
-    issuer: 'Familia Agatinei   /   Blocul 32',
+    issuer: `Familia ${surname}   /   Blocul 32`,
     title: step === 3 ? 'Am cîștigat!' : step === 4 ? 'Dacia tatei' : 'Libretul tatei',
     text:
       step === 1

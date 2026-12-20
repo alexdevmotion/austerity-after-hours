@@ -1,8 +1,8 @@
-# Grand Theft Austerity title illustration
+# Grand Theft Austerity campaign illustration
 
-[Menu artwork](../src/materials/cota.webp) · [Earlier title study](blackout-art.md)
+[Campaign loading artwork](../src/materials/cota.webp) · [Current menu artwork](../src/materials/apometru.webp) · [Earlier title study](blackout-art.md)
 
-The built-in image generator produced the illustration for the 2039 campaign. The game places the live title, menu buttons, save state and control hints on top of it. The illustrated sign belongs to the scene. The wordmark and navigation stay sharp as the window changes size.
+The built-in image generator produced the original title illustration for the 2039 campaign. It now appears while the campaign loads. The [main menu](progress/scara-b/menu.webp) uses a separate illustration, a vector wordmark and live controls.
 
 ## Generation prompt
 

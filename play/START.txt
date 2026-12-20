@@ -1,7 +1,7 @@
 GRAND THEFT AUSTERITY    /    S-A DAT APĂ!
 București, 20 decembrie 2039
 
-Ilie n-are apă caldă. Conform aplicației, a consumat 972 m³.
+Ilie Bolojănescu n-are apă caldă. Conform aplicației, a consumat 972 m³.
 Se caută cetățeanul care s-a spălat.
 
 Extract both files and open Austerity.html in a desktop browser with WebGL 2
@@ -13,10 +13,10 @@ Click New story to play the 2039 campaign and capture the mouse. If you
 start with the keyboard, click the game once to look around. Esc pauses
 and releases the mouse. If capture is blocked, drag to look or click again.
 
-Follow the gold marker to Mara by the gate. Press E to read the bill, compare the
-serial number and find the meter. B opens the bus map on foot. On the TV
-tower, press E when the needle reaches the green band. Save points are
-automatic. You can play other modes without losing the story.
+Follow the gold marker to Mara Scărescu by the gate. Press E to read the
+bill, compare the serial number and find the meter. B opens the bus map on
+foot. On the TV tower, press E when the needle reaches the green band.
+Save points are automatic. You can play other modes without losing the story.
 
 At two stars an officer on foot can draw a pistol. A car can take hits from
 three stars. Take cover or dodge when the sights lock. Guarding with G only

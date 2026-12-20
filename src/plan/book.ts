@@ -1,3 +1,4 @@
+import { cast } from '../cast.ts'
 import type { Simulation } from '../simulation.ts'
 import { destinations, timetable } from '../life/transit.ts'
 import { fountainStops } from '../city/riverPath.ts'
@@ -494,8 +495,7 @@ export class FieldBook {
           (found ? r.found : r.hint) +
           '</button>'
       }
-      info =
-        '<p><b>B</b> &nbsp; Biroul de repartizare · AFI Park 1<br><b>A</b> &nbsp; Alex, contabilul &nbsp; &nbsp; <b>N</b> &nbsp; Nicu, antenistul</p>'
+      info = `<p><b>B</b> &nbsp; Biroul de repartizare · AFI Park 1<br><b>A</b> &nbsp; ${cast.alex}, contabilul &nbsp; &nbsp; <b>N</b> &nbsp; ${cast.nicu}, antenistul</p>`
     } else {
       const help = g.canOrder
         ? 'Pick a car for kerbside delivery. Existing damage stays.'

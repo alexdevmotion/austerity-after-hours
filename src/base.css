@@ -86,93 +86,6 @@ body {
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 45%, transparent 58%, #000b102b 100%);
 }
-#menu {
-  background:
-    linear-gradient(90deg, #01070c80, #01070c40 33%, transparent 52%),
-    linear-gradient(transparent 84%, #040c11b5),
-    url(./materials/cota.webp) 58% 47% / cover no-repeat #091419;
-  --pad: clamp(32px, 6.4vw, 190px);
-  --nav: min(28vw, 41vh);
-}
-#menu.paused {
-  background: linear-gradient(90deg, #061114f5, #061114b3 42%, #06111449);
-  backdrop-filter: blur(7px) saturate(0.72);
-}
-#menu.paused :is(#embers, #chapter) {
-  display: none;
-}
-#embers {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  overflow: hidden;
-}
-#embers i {
-  position: absolute;
-  display: block;
-  bottom: -5px;
-  width: 3px;
-  height: 2px;
-  background: #ffbe7b;
-  box-shadow: 0 0 7px 1px #ff692e99;
-  animation: float-ash linear infinite both;
-}
-@keyframes float-ash {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  13%,
-  62% {
-    opacity: 0.9;
-  }
-  38% {
-    opacity: 0.52;
-  }
-  100% {
-    transform: translate3d(-12vw, -62vh, 0) rotate(350deg) scale(0.38);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #embers i {
-    display: none;
-  }
-}
-.menu-body {
-  position: absolute;
-  left: var(--pad);
-  top: 49%;
-  transform: translateY(-50%);
-}
-#front {
-  filter: drop-shadow(0 2px 6px #040911a8);
-}
-h1 {
-  font: 900 min(10.6vw, 18.1vh)/0.88 var(--big);
-  letter-spacing: -0.023em;
-  text-transform: uppercase;
-  width: max-content;
-  margin: 0 0 5.7vh -0.025em;
-  color: var(--cream);
-  mask-image: linear-gradient(#000a, #000b), var(--distress);
-}
-h1 em {
-  display: flex;
-  align-items: center;
-  gap: 0.32em;
-  font: 900 0.47em/1.05 var(--big);
-  letter-spacing: 0.105em;
-  padding: 0 0 0.025em 0.09em;
-  color: var(--red);
-}
-h1 em:before,
-h1 em:after {
-  content: '';
-  height: 0.095em;
-  flex: 1;
-  background: currentColor;
-}
-nav,
 #panel section {
   display: flex;
   flex-direction: column;
@@ -192,22 +105,11 @@ button {
   position: relative;
   isolation: isolate;
 }
-nav {
-  gap: 0.42vh;
-}
-nav button {
-  width: var(--nav);
-  min-width: min(86vw, max(185px, 8.85em));
-  font-size: clamp(18px, min(5.6vw, 3.2vh), 42px);
-  white-space: nowrap;
-}
-button:is(:hover, :focus-visible),
-nav:not(:has(button:is(:hover, :focus-visible))) .primary {
+button:where(:not(#front button)):is(:hover, :focus-visible) {
   color: #080f11;
   outline: none;
 }
-button:is(:hover, :focus-visible):before,
-nav:not(:has(button:is(:hover, :focus-visible))) .primary:before {
+button:where(:not(#front button)):is(:hover, :focus-visible):before {
   content: '';
   position: absolute;
   inset: 0;
@@ -215,42 +117,6 @@ nav:not(:has(button:is(:hover, :focus-visible))) .primary:before {
   z-index: -1;
   clip-path: polygon(0 1%, 100% 0, 100% 76%, 96% 100%, 0 99%);
 }
-nav button:is(:hover, :focus-visible):after,
-nav:not(:has(button:is(:hover, :focus-visible))) .primary:after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: 0.82em;
-  width: 0.45em;
-  height: 0.45em;
-  border-top: 0.13em solid currentColor;
-  border-right: 0.13em solid currentColor;
-  transform: translateY(-50%) rotate(45deg);
-}
-nav button.primary {
-  font-weight: 900;
-}
-#menu.paused h1 {
-  font-size: min(9vw, 14.7vh);
-  margin-bottom: 5vh;
-}
-/* A checkpoint or an active outing adds a ninth row. Leave the same
- * clearance for the location above the wordmark and the controls below. */
-nav:has(:where(#new, #endDrive):not([hidden])) button {
-  padding-block: 0.305em;
-}
-#streetJobs {
-  font-weight: 900;
-  color: var(--gold);
-}
-#streetJobs:is(:hover, :focus-visible),
-#lifeMenu:is(:hover, :focus-visible),
-#nightMenu:is(:hover, :focus-visible) {
-  color: var(--ink);
-}
-#chapter,
-.location,
-#menu > footer,
 #loading p {
   display: flex;
   align-items: center;
@@ -258,52 +124,6 @@ nav:has(:where(#new, #endDrive):not([hidden])) button {
   font-size: clamp(11px, 1.52vh, 19px);
   font-weight: 800;
   letter-spacing: 0.13em;
-}
-.location,
-#menu > footer,
-#chapter {
-  position: absolute;
-  left: var(--pad);
-}
-.location {
-  top: 5.7vh;
-  letter-spacing: 0.23em;
-}
-.location i {
-  width: 1.55em;
-  height: 1.55em;
-  clip-path: polygon(50% 0, 62% 36%, 100% 36%, 69% 59%, 81% 96%, 50% 73%, 19% 96%, 31% 59%, 0 36%, 38% 36%);
-  background: var(--red);
-  margin-right: 0.85em;
-}
-.location span {
-  width: 2.5em;
-  height: 1px;
-  background: #d3d5ca99;
-  margin: 0 1em;
-}
-#menu > footer,
-#chapter {
-  bottom: 5.4vh;
-}
-#chapter {
-  left: auto;
-  right: 4.7vw;
-  text-shadow: 0 2px 6px #000;
-  letter-spacing: 0.17em;
-}
-#chapter:before {
-  content: '';
-  margin-right: 1em;
-  width: 0.58em;
-  height: 0.58em;
-  display: block;
-  transform: rotate(45deg);
-  background: var(--red);
-}
-#menu > footer {
-  gap: 1.5em;
-  color: #d5dbd8;
 }
 kbd {
   display: inline-flex;
@@ -456,140 +276,12 @@ h2,
   padding: 0.48em 0.62em;
 }
 @media (max-aspect-ratio: 5/4) {
-  #menu {
-    background-position: 65% center;
-    --nav: min(41vw, 38vh);
-  }
-  #menu:not(.paused):before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, #041018c9, #04101866 42%, transparent 76%);
-    pointer-events: none;
-  }
-  h1 {
-    font-size: min(11.4vw, 14.1vh);
-  }
-  #chapter {
-    display: none;
-  }
   #panel,
   #panel.controls {
     width: 84vw;
   }
   #panel.controls section {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-aspect-ratio: 4/5) {
-  #menu:not(.paused) {
-    background-size:
-      100% 100%,
-      100% 100%,
-      auto 71%;
-    background-position:
-      center,
-      center,
-      87% top;
-  }
-  #menu {
-    --pad: 7vw;
-  }
-  #menu:not(.paused):before {
-    background: linear-gradient(#050c0f70, transparent 14%, #050c0fa6 30%, #061014 71%);
-  }
-  .menu-body {
-    top: auto;
-    bottom: 11vh;
-    transform: none;
-  }
-  h1 {
-    font-size: min(18.8vw, 11.8vh);
-    margin-bottom: 3.8vh;
-  }
-  #menu nav button {
-    font-size: clamp(14px, 3vh, 32px);
-    padding-block: 0.265em;
-  }
-}
-
-/* The press building and the grocery sign remain visible beside the title. */
-#winterPoster {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, #04132048, transparent 47%),
-    linear-gradient(transparent 84%, #040c11a8),
-    url(./materials/capital/decembrie.webp) 62% 47% / cover no-repeat #09121b;
-  opacity: 0;
-  transition: opacity 0.32s ease;
-}
-#menu.paused #winterPoster {
-  display: none;
-}
-#menu.decembrie #winterPoster {
-  opacity: 1;
-}
-#menu.decembrie #embers i {
-  animation-name: december-flakes;
-  background: #e3e9ee;
-  box-shadow: 0 0 5px #fff3da88;
-  bottom: auto;
-  top: -6px;
-  border-radius: 100%;
-}
-@keyframes december-flakes {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  14%,
-  58% {
-    opacity: 0.78;
-  }
-  100% {
-    transform: translate3d(-14vw, 105vh, 0) scale(0.5);
-  }
-}
-@media (min-aspect-ratio: 5/4) {
-  #menu:not(.paused) h1 {
-    font-size: min(8.35vw, 14.8vh);
-  }
-  #menu:not(.paused) {
-    --pad: clamp(35px, 5.75vw, 168px);
-  }
-}
-@media (min-aspect-ratio: 21/10) {
-  #winterPoster {
-    background-position: right center;
-    background-size:
-      100% 100%,
-      100% 100%,
-      auto 108%;
-  }
-  #menu:not(.paused) {
-    --nav: 42vh;
-  }
-}
-@media (max-aspect-ratio: 5/4) {
-  #winterPoster {
-    background-position: 82% center;
-  }
-  #menu.decembrie:not(.paused):before {
-    background: linear-gradient(90deg, #010d1af0, transparent 83%);
-    z-index: 1;
-  }
-  #menu.decembrie :is(.menu-body, .location, footer) {
-    z-index: 2;
-  }
-}
-@media (max-aspect-ratio: 4/5) {
-  #winterPoster {
-    background-position: 92% center;
-  }
-  #menu.decembrie:not(.paused):before {
-    background: linear-gradient(#050c0f55, transparent 22%, #070d14ce 56%, #040c13ef);
   }
 }
 @media (max-height: 590px) and (orientation: landscape) {
@@ -611,37 +303,5 @@ h2,
   }
   #preset {
     font-size: 0.93em;
-  }
-  #menu {
-    --nav: clamp(178px, 31vw, 42vh);
-  }
-  #menu .menu-body {
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
-  }
-  #menu:not(.paused) h1,
-  #menu.paused h1 {
-    font-size: 13vh;
-    margin-bottom: 4vh;
-  }
-  #menu .location {
-    top: 3.5vh;
-  }
-  #menu > footer,
-  #chapter {
-    bottom: 3.4vh;
-  }
-  #menu nav button {
-    font-size: max(12px, 3.4vh);
-    padding-block: 0.24em;
-  }
-  #menu nav {
-    gap: 0.29vh;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #winterPoster {
-    transition: none;
   }
 }

@@ -1,3 +1,4 @@
+import { cast } from '../cast.ts'
 import { mailedPrint, printAt } from '../photo/album.ts'
 import { illustration, greetings } from './desks.ts'
 import { garageName } from '../fleet.ts'
@@ -153,7 +154,7 @@ export function cardHome(m: Mountain, reply: boolean) {
       <p>Tanti Anica,<br>${card[1]}<br><i>Cu drag, Ilie</i></p>
       <div>
         <div class="meterPost"><span>CÎRȚIȘOARA<br>14.VII.89</span><strong>R.S.R.<br>1</strong></div>
-        <b>Anica Toader</b>
+        <b>${cast.anica}</b>
         <b>Bl. 32, sc. B</b>
         <b>et. 4, ap. 17</b>
         <b>București</b>

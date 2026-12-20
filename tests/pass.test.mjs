@@ -547,6 +547,6 @@ test('The photo mailed from Cârțișoara survives a retake and the addressed si
   assert.ok(cardHome(m, true).includes(b))
   values.clear()
   const fallback = cardHome(m, true)
-  assert.ok(fallback.includes('Anica Toader'))
+  assert.ok(fallback.includes('Anica Toderescu'))
   assert.ok(!fallback.includes('<img'))
 })

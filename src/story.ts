@@ -1,3 +1,4 @@
+import { cast } from './cast.ts'
 import { sites, type Point } from './world.ts'
 
 export const acts = ['Lista de întreținere', 'Bazinul electoral', 'Duș în direct', 'Marea repartizare']
@@ -43,7 +44,7 @@ type Beat = { title: string; hint: string; verb?: string; line: string; heat?: n
 export const beats: Record<Stage, Beat> = {
   brief: {
     title: 'The bill for Scara B',
-    hint: 'Walk over to Mara by the red seal. Press E to see the bill.',
+    hint: `Meet ${cast.mara} by the red seal. Press E to see the bill.`,
     verb: 'Read the maintenance bill',
     line: 'Mama|Ilie, ia dă pe Canal 0. Suntem la televizor! Zic că avem apă caldă.',
   },
@@ -67,13 +68,13 @@ export const beats: Record<Stage, Beat> = {
   },
   alex: {
     title: 'Follow the bill',
-    hint: 'Meet Alex, the bookkeeper, on foot in Piața Victoriei.',
+    hint: `Meet ${cast.alex}, the bookkeeper, on foot in Piața Victoriei.`,
     verb: 'Compare the meter rolls',
     line: 'Alex, contabilul|Sunt la Victoriei. Adu-mi seria. Am lista de la avizier și lista care nu se pune la avizier.',
   },
   nicu: {
-    title: 'Find Nicu at Universitate',
-    hint: 'Bring the pool invoice to the TV repair yard on foot.',
+    title: `Find ${cast.nicu}`,
+    hint: 'Bring the pool invoice to the TV repair yard at Universitate on foot.',
     verb: 'Put the pool on TV',
     line: 'Alex, contabilul|Felicitări, Ilie. Aveți piscină la bloc. Bazinul e în Primăverii. La voi e doar factura.',
     heat: 2,

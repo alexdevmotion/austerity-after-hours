@@ -1,3 +1,4 @@
+import { speakerName } from '../cast.ts'
 import { carnet, finishCard, liftStub, cardHome, cardFront } from '../carpati/papers.ts'
 import '../carpati/papers.css'
 import { passStrip } from '../carpati/hud.ts'
@@ -78,7 +79,7 @@ function writeForm(g: Simulation, form: Form) {
     '<h2>' +
     form.title +
     '</h2>' +
-    (form.speaker ? '<b>' + form.speaker + '</b>' : '') +
+    (form.speaker ? '<b>' + speakerName(form.speaker) + '</b>' : '') +
     '<p>' +
     form.text +
     '</p>'

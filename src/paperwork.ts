@@ -1,3 +1,4 @@
+import { cast } from './cast.ts'
 import { distance, pos, type Point } from './world.ts'
 
 /** These are the ticket machine and the open side of the produce counter,
@@ -35,7 +36,7 @@ const invoice = {
 const certificate = {
   office: 'GHIȘEUL UNIC  •  S6',
   id: 'EXISTĂ',
-  name: 'ILIE AGATINEI',
+  name: cast.ilie.toUpperCase(),
   copy: 'Se adeverește că titularul a fost văzut personal. De două ori.',
   stamp: 'APROBAT',
 }
