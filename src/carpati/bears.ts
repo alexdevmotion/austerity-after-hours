@@ -100,6 +100,7 @@ export class Bears {
   private nextStrike = 0
   private nextRoar = 0
   private nextSnarl = 0
+  private nextDisplay = 0
   private survey = 0
   private warned = false
   private settled = false
@@ -130,7 +131,7 @@ export class Bears {
       b.den = undefined
     }
     if (colony) for (const den of colony) den.quiet = 0
-    this.nextStrike = this.nextSnarl = this.nextRoar = this.nextProwl = this.survey = 0
+    this.nextStrike = this.nextDisplay = this.nextSnarl = this.nextRoar = this.nextProwl = this.survey = 0
     this.mauling = this.settled = false
   }
 
@@ -354,6 +355,28 @@ export class Bears {
       // A cliff or a parapet is in the way. Leave the chase to another.
       if (time > b.until && gap > 5) {
         this.turn(b, 'flee', time, 7)
+        continue
+      }
+      // A trailing bear breaks off to display within sight. The leader
+      // never waits, even when only one bear is tracking a walker.
+      if (
+        !driving &&
+        time > this.nextDisplay &&
+        gap > 13 &&
+        gap < 17 &&
+        this.pack.some(
+          (other) =>
+            other.mood === 'charge' &&
+            other.actor.active &&
+            other.actor.hp > 0 &&
+            !other.actor.stunned &&
+            distance(other.actor, prey) < gap - 1
+        )
+      ) {
+        this.nextDisplay = time + 12
+        this.turn(b, 'warn', time, 1.06)
+        this.face(a, target, dt)
+        this.roar(g, a)
         continue
       }
       // Prowlers can skip the distant warning. Let the closest approach

@@ -75,6 +75,34 @@ test('A closing hunter gives a positional warning without pausing or stacking ca
   assert.ok(distance(a, g.hero) < 12)
 })
 
+test('One trailing hunter rears within sight while the leader keeps closing', () => {
+  const g = hike()
+  let display, firstHit, down
+  for (let i = 0; i < 60 * 16 && !down; i++) {
+    g.step(idle, dt)
+    for (const b of g.bears.pack) {
+      if (!b.actor.active || b.mood !== 'warn' || distance(b.actor, g.hero) > 17) continue
+      if (!display) {
+        display = b
+        assert.ok(
+          g.bears.pack.some(
+            (other) =>
+              other.mood === 'charge' &&
+              other.actor.active &&
+              distance(other.actor, g.hero) < distance(b.actor, g.hero)
+          )
+        )
+      }
+      assert.equal(b, display)
+    }
+    if (g.hero.hp < 100) firstHit ??= i * dt
+    if (!g.hero.hp) down = i * dt
+  }
+  assert.ok(display)
+  assert.ok(firstHit >= 6 && firstHit <= 8)
+  assert.ok(down >= 13 && down <= 15)
+})
+
 test('A walker is hunted down, then rescued without a fine, an arrest or a star', () => {
   const g = hike()
   let hunters = 0,

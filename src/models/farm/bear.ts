@@ -6,12 +6,12 @@ const { lerp, clamp } = T.MathUtils
 const coat = 0x4d3a2b,
   back = 0x5f4936,
   silver = 0x7d674f,
-  belly = 0x33271f,
-  sock = 0x271d18,
+  belly = 0x403025,
+  sock = 0x3c2b21,
   snout = 0x826950,
   skin = 0x17110f,
   claw = 0xb8a68a,
-  tooth = 0xf1e6cb,
+  tooth = 0xd3bd94,
   gum = 0x572929
 
 type Limb = { hip: P; bend: P; foot: P; name: string; front: boolean; side: number }
@@ -39,21 +39,24 @@ const pelvisAt: P = [0, 0.84, 0.5],
   headAt: P = [0, 1.0, -0.97]
 
 const trunk: Section[] = [
-  [-0.81, 0.87, 0.2, 0.22],
-  [-0.66, 0.925, 0.32, 0.36],
-  [-0.46, 0.945, 0.39, 0.446],
-  [-0.29, 0.902, 0.407, 0.446],
-  [0.04, 0.79, 0.4, 0.398],
-  [0.31, 0.8, 0.39, 0.38],
-  [0.57, 0.816, 0.38, 0.39],
+  [-1.09, 0.958, 0.176, 0.16],
+  [-0.97, 0.93, 0.23, 0.219],
+  [-0.82, 0.9, 0.295, 0.301],
+  [-0.66, 0.913, 0.341, 0.377],
+  [-0.46, 0.941, 0.39, 0.441],
+  [-0.29, 0.919, 0.407, 0.44],
+  [0.04, 0.826, 0.4, 0.417],
+  [0.31, 0.807, 0.39, 0.401],
+  [0.57, 0.814, 0.38, 0.38],
   [0.79, 0.78, 0.286, 0.316],
   [0.92, 0.735, 0.14, 0.186],
   [0.95, 0.77, 0.001, 0.001],
 ]
+const blend = (from: number, to: number, t: number) => new T.Color(from).lerp(new T.Color(to), t).getHex()
 const fur = ([, y, z]: P) => {
-  const edge = y + 0.03 * Math.cos(z * 17) + 0.02 * Math.sin(z * 41)
-  if (edge > 1.17 && z < -0.12) return silver
-  return edge > 0.98 ? back : edge < 0.58 ? belly : coat
+  const edge = y + 0.023 * Math.cos(z * 17) + 0.012 * Math.sin(z * 41)
+  if (edge < 0.77) return blend(sock, coat, smooth(edge, 0.13, 0.77))
+  return blend(coat, z < -0.12 ? silver : back, smooth(edge, 0.77, 1.41))
 }
 
 /** One vertex-painted skin at two levels of detail. The bones are always
@@ -67,8 +70,8 @@ function hide(near: boolean) {
   const head = f.joint('Head', headAt, neck)
   const jaw = f.joint('Jaw', [0, 0.945, -1.08], head)
   const teeth = f.joint('Teeth', [0, 0.914, -1.38], head)
-  const ears = [-1, 1].map((s) => f.joint('Ear' + s, [s * 0.158, 1.112, -1.036], head))
-  const eyes = [-1, 1].map((s) => f.joint('Eye' + s, [s * 0.106, 1.04, -1.231], head))
+  const ears = [-1, 1].map((s) => f.joint('Ear' + s, [s * 0.163, 1.107, -1.058], head))
+  const eyes = [-1, 1].map((s) => f.joint('Eye' + s, [s * 0.111, 1.04, -1.226], head))
   const legs = limbs.map((l) => {
     const upper = f.joint(l.name, l.hip, l.front ? chest : pelvis)
     const lower = f.joint(l.name + 'Knee', l.bend, upper)
@@ -79,12 +82,13 @@ function hide(near: boolean) {
     if (!near) return
     for (let i = 0; i < count; i++) {
       const u = rand(),
-        [x, y, z] = at(u, 0.05 + 0.9 * rand())
+        v = 0.05 + 0.9 * rand(),
+        [x, y, z] = at(u, v)
       const c = Math.cos(tau * u),
         s = Math.sin(tau * u)
-      const w = 0.006 + 0.011 * rand(),
+      const w = 0.002 + 0.006 * rand(),
         l = length * (0.45 + 0.55 * rand())
-      const dye = vertical && y < 0.54 ? sock : fur([x, y + 0.16 * (rand() - 0.5), z])
+      const dye = fur([x, y + 0.03 * (rand() - 0.5), z])
       if (vertical)
         f.tuft(
           [x + w * s, y, z + w * c],
@@ -93,60 +97,70 @@ function hide(near: boolean) {
           dye,
           [c, 0.1, -s]
         )
-      else
+      else {
+        // Follow the slope of the hide so guard hairs share its lighting.
+        const [dx, dy, dz] = at(u, v + 0.001)
+        const slope = ((x - dx) * c + (y - dy) * s) / (dz - z)
+        const k = 1 / Math.hypot(1, slope)
         f.tuft(
           [x + w * s, y - w * c, z],
           [x - w * s, y + w * c, z],
-          [x + l * c * 0.42, y + l * (s * 0.52 - 0.3), z + l * 0.8],
+          [x + l * c * 0.29 + w * (rand() - 0.5), y + l * (s * 0.43 - 0.28), z + l * 0.86],
           dye,
-          [c, s, 0]
+          [c * k, s * k, slope * k]
         )
+      }
     }
   }
 
-  f.skin = ([, , z]) => [pelvis, chest, smooth(-z, -0.36, 0.26)]
-  f.volume(trunk, fur, near ? 22 : 9, near ? 2 : 1)
-  shag(sections(trunk), 2190, 0.108, false)
+  // One continuous hide from the occiput to the tail.
+  f.skin = ([, , z]) =>
+    z < -0.84
+      ? [neck, head, smooth(-z, 0.84, 0.99)]
+      : z < -0.46
+        ? [chest, neck, smooth(-z, 0.46, 0.84)]
+        : [pelvis, chest, smooth(-z, -0.36, 0.26)]
+  f.volume(trunk, fur, near ? 24 : 10, near ? 3 : 1)
+  shag(sections(trunk), 2910, 0.112, false)
   f.skin = pelvis
   f.oval([0, 0.88, 0.95], [0.05, 0.075, 0.05], coat, near ? 8 : 4)
 
-  // A heavy ruff joins the hump to the back of the skull.
-  const ruff: Section[] = [
-    [-1.09, 0.958, 0.176, 0.16],
-    [-0.97, 0.933, 0.238, 0.23],
-    [-0.84, 0.897, 0.292, 0.318],
-    [-0.68, 0.895, 0.337, 0.369],
-    [-0.54, 0.915, 0.364, 0.404],
-    [-0.4, 0.92, 0.33, 0.35],
-    [-0.3, 0.88, 0.27, 0.3],
-  ]
-  f.skin = ([, , z]) => (z < -0.84 ? [neck, head, smooth(-z, 0.84, 0.99)] : [chest, neck, smooth(-z, 0.54, 0.8)])
-  f.volume(ruff, fur, near ? 18 : 8, near ? 2 : 1)
-  shag(sections(ruff), 1320, 0.13, false)
-
   f.skin = head
   const face = ([x, y, z]: P) => {
-    if (y < 0.923 && z < -1.2) return skin
-    if (z < -1.263) return y < 0.95 ? 0x594334 : snout
-    if (Math.abs(x) > 0.075 && z < -1.165 && y < 1.07) return sock
-    return y > 1.09 ? back : coat
+    const lip = smooth(0.934 - y, 0, 0.041)
+    const bridge = smooth(-z - Math.abs(x) * 0.45, 1.116, 1.405)
+    return blend(blend(y > 1.085 ? back : coat, snout, bridge), skin, lip)
   }
   const skull: Section[] = [
-    [-1.432, 0.967, 0.077, 0.061],
-    [-1.391, 0.965, 0.103, 0.077],
-    [-1.303, 0.973, 0.107, 0.079],
-    [-1.25, 0.984, 0.125, 0.09],
-    [-1.19, 1.002, 0.174, 0.143],
+    [-1.441, 0.953, 0.066, 0.046],
+    [-1.406, 0.952, 0.091, 0.068],
+    [-1.355, 0.954, 0.103, 0.078],
+    [-1.293, 0.967, 0.111, 0.074],
+    [-1.242, 0.982, 0.135, 0.082],
+    [-1.187, 1.002, 0.178, 0.142],
     [-1.09, 0.998, 0.211, 0.188],
     [-0.976, 0.976, 0.205, 0.177],
     [-0.88, 0.94, 0.105, 0.124],
   ]
   f.volume(skull, face, near ? 20 : 8, near ? 3 : 1)
-  f.oval([0, 0.999, -1.429], [0.069, 0.044, 0.044], skin, near ? 14 : 5, 0.49)
+  // Broad nasal pad with a flat front and a narrower lower edge.
+  f.volume(
+    [
+      [-1.47, 0.991, 0.052, 0.027],
+      [-1.462, 0.996, 0.073, 0.035],
+      [-1.44, 0.998, 0.078, 0.039],
+      [-1.406, 0.995, 0.054, 0.032],
+    ],
+    ([, y]) => (y > 1.006 ? 0x463c36 : 0x2a211e),
+    near ? 14 : 5,
+    1,
+    false,
+    0.29
+  )
   if (near) {
     // The cheek fringe blends the edge of the skull into the ruff.
     const cheek = sections(skull)
-    shag((u, v) => cheek(u, 0.59 + 0.38 * v), 420, 0.067, false)
+    shag((u, v) => cheek(u, 0.59 + 0.38 * v), 320, 0.046, false)
     // Stretch the dark corners of the mouth between the two jaws.
     f.skin = ([, y]) => [jaw, head, smooth(y, 0.894, 0.94)]
     f.oval([0, 0.917, -1.2], [0.098, 0.06, 0.137], 0x220e10, 12, 0.09)
@@ -154,22 +168,22 @@ function hide(near: boolean) {
     f.oval([0, 0.914, -1.334], [0.091, 0.028, 0.092], gum, 10, 0.36)
     for (const s of [-1, 1]) {
       f.skin = head
-      f.oval([s * 0.034, 1.001, -1.464], [0.017, 0.012, 0.009], 0x040303, 7, 0.13)
+      f.oval([s * 0.039, 0.997, -1.472], [0.021, 0.012, 0.006], 0x030202, 9, 0.05, [0, -s * 0.34, s * 0.29])
       f.skin = teeth
       f.tube(
         [
-          [s * 0.067, 0.915, -1.388],
-          [s * 0.071, 0.87, -1.391],
-          [s * 0.063, 0.844, -1.375],
+          [s * 0.058, 0.902, -1.375],
+          [s * 0.059, 0.868, -1.371],
+          [s * 0.054, 0.838 + s * 0.003, -1.357],
         ],
-        0.018,
-        tooth,
+        0.015,
+        ([, y]) => blend(tooth, 0x855937, smooth(y, 0.852, 0.897)),
         0.002,
         8,
         0.48
       )
       for (let j = 0; j < 3; j++)
-        f.oval([s * (0.009 + j * 0.017), 0.89, -1.408 + j * 0.003], [0.009, 0.013, 0.011], tooth, 4, 0.4)
+        f.oval([s * (0.009 + j * 0.017), 0.887, -1.397 + j * 0.003], [0.009, 0.013, 0.011], tooth, 4, 0.4)
     }
   }
   f.skin = jaw
@@ -186,13 +200,13 @@ function hide(near: boolean) {
     near ? 2 : 1
   )
   if (near) {
-    f.oval([0, 0.913, -1.298], [0.06, 0.02, 0.104], 0x923e42, 10, 0.4)
+    f.oval([0, 0.909, -1.298], [0.06, 0.02, 0.104], 0x923e42, 10, 0.4)
     for (const s of [-1, 1])
       f.tube(
         [
-          [s * 0.048, 0.89, -1.388],
-          [s * 0.05, 0.922, -1.39],
-          [s * 0.046, 0.937, -1.38],
+          [s * 0.043, 0.899, -1.376],
+          [s * 0.044, 0.922, -1.379],
+          [s * 0.041, 0.935, -1.37],
         ],
         0.013,
         tooth,
@@ -203,14 +217,29 @@ function hide(near: boolean) {
   }
   for (const [i, s] of [-1, 1].entries()) {
     f.skin = ears[i]
-    f.oval([s * 0.17, 1.142, -1.026], [0.05, 0.058, 0.032], coat, near ? 10 : 5, 0.05, [0.25, -0.6 * s, -0.46 * s])
-    if (near) f.oval([s * 0.18, 1.145, -1.047], [0.033, 0.036, 0.014], sock, 8, 0.04, [0.25, -0.6 * s, -0.46 * s])
+    // A cupped pinna, with the rim projecting ahead of its hollow.
+    f.patch(
+      (u, v) => {
+        const r = Math.sin(Math.PI * v)
+        const dx = 0.058 * r * Math.cos(tau * u)
+        const dy = 0.072 * r * Math.sin(tau * u)
+        return [
+          s * (0.187 + dy * 0.38) + dx,
+          1.155 + dy,
+          -1.05 + dx * s * 0.49 + 0.037 * Math.max(0, 2 * v - 1) - 0.028 * Math.sin(Math.PI * Math.min(1, 2 * v)),
+        ]
+      },
+      (_, u, v) => (v < 0.24 ? sock : v < 0.48 ? back : coat),
+      near ? 14 : 6,
+      near ? 7 : 3
+    )
     f.skin = eyes[i]
-    f.oval([s * 0.106, 1.04, -1.231], [0.017, 0.011, 0.014], 0x090604, near ? 8 : 4, 0.78)
+    f.oval([s * 0.111, 1.04, -1.226], [0.021, 0.014, 0.015], 0x633816, near ? 9 : 4, 0.8)
     if (near) {
-      f.oval([s * 0.11, 1.043, -1.244], [0.0045, 0.0035, 0.003], 0xffbd66, 4, 0.86)
+      f.oval([s * 0.115, 1.04, -1.239], [0.01, 0.011, 0.006], 0x100905, 7, 0.76)
+      f.oval([s * 0.119, 1.045, -1.244], [0.005, 0.004, 0.003], 0xffdb91, 5, 1)
       f.skin = head
-      f.oval([s * 0.104, 1.064, -1.21], [0.061, 0.021, 0.032], belly, 10, 0.04, [0, -0.45 * s, 0.21 * s])
+      f.oval([s * 0.105, 1.062, -1.202], [0.063, 0.023, 0.036], coat, 10, 0.04, [0, -0.45 * s, 0.21 * s])
     }
   }
 
@@ -224,7 +253,6 @@ function hide(near: boolean) {
         : y > 0.26
           ? [lower, upper, smooth(y, 0.38, 0.6)]
           : [foot, lower, smooth(y, 0.09, 0.2)]
-    const dye = (p: P) => (p[1] < 0.3 ? sock : p[1] < 0.55 ? belly : fur(p))
     const rows: Section[] = front
       ? [
           [0.05, base[2], 0.085, 0.09, x],
@@ -246,8 +274,8 @@ function hide(near: boolean) {
           [0.84, hip[2], 0.145, 0.24, x * 0.88],
           [0.98, 0.54, 0.06, 0.12, x * 0.76],
         ]
-    f.volume(rows, dye, near ? 13 : 6, near ? 2 : 1, true)
-    shag(sections(rows, true), 210, 0.07, true)
+    f.volume(rows, fur, near ? 13 : 6, near ? 2 : 1, true)
+    shag(sections(rows, true), 265, 0.086, true)
     f.skin = foot
     const reach = front ? 0.135 : 0.175
     f.oval([x, 0.058, base[2] - 0.05], [0.115, 0.067, reach], sock, near ? 12 : 6)
@@ -447,7 +475,7 @@ export function bear() {
     )
     jaw.rotation.x =
       -0.62 * roar * (0.88 + 0.12 * Math.sin(time * 31)) -
-      (0.34 + 0.075 * Math.sin(stride - 0.6)) * run * (1 - roar) -
+      (0.39 + 0.065 * Math.sin(stride - 0.6)) * run * (1 - roar) -
       0.07 * nose * (1 + Math.sin(time * 8)) -
       0.18 * fall
     // The upper lip draws back as the jaw drops.
@@ -455,7 +483,7 @@ export function bear() {
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1
       const flick = smooth(Math.sin(time * 1.7 + i * 2.1 + seed), 0.94, 1) * Math.sin(time * 34)
-      ears[i].rotation.set(1.08 * Math.max(roar, run) + 0.2 * flick, 0, s * 0.16 * flick)
+      ears[i].rotation.set(0.69 * Math.max(roar, run) + 0.2 * flick, 0, s * 0.16 * flick)
       eyes[i].scale.y = Math.max(
         0.08,
         1 - 0.92 * Math.max(daze, fall, smooth(Math.sin(time * 1.1 + seed), 0.99, 1))

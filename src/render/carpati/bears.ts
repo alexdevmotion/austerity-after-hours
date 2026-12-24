@@ -43,7 +43,7 @@ export function wildBears(scene: T.Scene) {
         // Each den keeps its own animal, whoever in the pack plays it.
         const tone = hash(den, 41)
         m.coat(tone < 0.56 ? 0 : tone < 0.8 ? 1 : 2)
-        m.scale = 0.9 + 0.28 * hash(den, 43)
+        m.scale = 1 + 0.1 * hash(den, 43)
         m.paw = den % 2 ? 1 : -1
         m.root.scale.setScalar(m.scale)
         m.rear = m.roar = m.daze = m.fall = 0

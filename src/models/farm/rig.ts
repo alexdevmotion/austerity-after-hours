@@ -56,17 +56,18 @@ function surfaceMaterial() {
         #ifdef BEAR_COAT
         // Comb down the flanks and back along the ridge in bind space.
         vec2 st = vec2(hair.z + .54*hair.x, hair.y + .37*hair.x);
-        float tone = texture2D(uFibre,.048*st).b;
-        st.x += .022*tone - .31*st.y;
-        st.y += .018*tone + .28*hair.z;
-        float clump = texture2D(uFibre,st*vec2(.26,.066)).r;
-        float fibre = texture2D(uFibre,st*vec2(1.12,.17)).g;
-        // Short facial hair runs outwards from the bridge of the nose.
-        float face = smoothstep(.96,1.21,-hair.z);
-        vec2 muzzle = vec2(hair.x, hair.y + .36*abs(hair.x) - .48*hair.z);
-        fibre = mix(fibre,texture2D(uFibre,muzzle*vec2(.75,1.35)).r,face);
-        float surface = (1.32*(fibre-.5)+.66*(1.-face)*(clump-.5)+.37*(tone-.5)) * (1.-hair.w);
-        diffuseColor.rgb *= max(.22,1.+surface) * (.54+.46*smoothstep(.12,.67,hair.y));
+        float clump = texture2D(uFibre,st*vec2(.24,.085)).r;
+        st.x += .018*clump - .31*st.y;
+        st.y += .28*hair.z;
+        // Blend samples, never coordinates. Interpolating the two
+        // projections stretches the fibres across the neck and shoulders.
+        float ridge = max(smoothstep(.94,1.25,-hair.z),smoothstep(.97,1.34,hair.y));
+        vec2 bridge = vec2(hair.x+.24*hair.z, hair.y + .36*abs(hair.x) - .56*hair.z);
+        float flank = texture2D(uFibre,st*vec2(1.05,.24)).g;
+        float guard = texture2D(uFibre,bridge*vec2(1.25,.78)).b;
+        float fibre = mix(flank,guard,ridge);
+        float surface = (1.14*(fibre-.5)+.46*(clump-.5)) * (1.-hair.w);
+        diffuseColor.rgb *= max(.28,1.+surface);
         #else
         vec2 st = vec2(hair.y + .37*hair.x, hair.z + .79*hair.x);
         vec2 comb = vec2(st.x+.041*sin(st.y*6.4),st.y*.39);
@@ -96,11 +97,17 @@ function surfaceMaterial() {
           `
         float edge=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
         #ifdef BEAR_COAT
-        edge *= .36;
-        #endif
+        // Keep the grazing light warm on fur. Only exposed skin and enamel reflect.
+        outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse
+          + diffuseColor.rgb*(.18+.23*edge)
+          + smoothstep(.12,.7,hair.w)*(reflectedLight.directSpecular+reflectedLight.indirectSpecular);
+        outgoingLight += vec3(.083,.032,.006)*smoothstep(.77,.8,hair.w)
+          + vec3(.9,.78,.54)*step(.97,hair.w);
+        #else
         outgoingLight+=diffuseColor.rgb*(.106+.32*edge)+vec3(.039,.042,.053)*edge;
         float reflection=pow(max(0.,dot(normal,normalize(vec3(.18,.32,1.)))),81.);
         outgoingLight+=vec3(.58,.65,.71)*reflection*hair.w;
+        #endif
         #include <opaque_fragment>
       `
         )
