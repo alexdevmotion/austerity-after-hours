@@ -10,6 +10,7 @@ import { assemble } from './aro-body.ts'
 import { tyre } from './aro-running.ts'
 import { driverSeat } from './aro-cab.ts'
 import { haze } from './bodies/haze.ts'
+import { cabShift } from './bodies/seat.ts'
 import { Outfit, type Leaf } from './bodies/outfit.ts'
 
 const factory = new Map<boolean, ReturnType<typeof assemble>>()
@@ -91,7 +92,7 @@ export function makeAro(detailed: boolean, style = 15) {
   const patch = detailed ? roadLight(root, axle, size.w, size.d, 0.743) : null
   if (helm && gear) {
     helm.name = 'Steering wheel'
-    helm.position.set(-size.seatX, size.seatY + 0.899, size.seatZ - 0.365)
+    helm.position.set(-size.seatX, size.seatY + 0.899, size.seatZ - 0.365).add(new T.Vector3(...cabShift(style)))
     helm.rotation.x = -0.442
     body.add(helm)
     for (const { s, geometry } of gear.treads) {
@@ -167,7 +168,7 @@ export function makeAro(detailed: boolean, style = 15) {
     summer = false
   ) {
     if (!helm || (!active && !cabin)) return
-    cabin ??= driverSeat(body, helm, panes, finish.cabin)
+    cabin ??= driverSeat(body, helm, panes, finish.cabin, style)
     cabin(active, speed, steer, time, load, damage, summer)
   }
   return { root, body, helm, animate, cockpit, dressing: () => outfit.dressing }

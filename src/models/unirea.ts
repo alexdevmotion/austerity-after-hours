@@ -218,7 +218,8 @@ function undercoat(body: T.BufferGeometry) {
 }
 
 const pressed = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
-/** Hair flattens under a flat cap. Leave out what the crown covers. */
+/** Hair flattens under a flat cap. Leave out the hair and the scalp that
+ * the crown covers. */
 function underCap(mesh: T.SkinnedMesh) {
   const body = mesh.geometry
   const found = pressed.get(body)
@@ -228,8 +229,10 @@ function underCap(mesh: T.SkinnedMesh) {
   const skull = boneInverses[bones.findIndex((b) => b.name === 'Head')]
   const v = new T.Vector3()
   const hidden = Uint8Array.from({ length: position.count }, (_, i) => {
-    const hair = uv1.getX(i) > 0.075 && uv1.getX(i) < 0.149
-    return Number(hair && v.fromBufferAttribute(position, i).applyMatrix4(skull).y > 0.098)
+    const part = uv1.getX(i)
+    if (part < 0.075 || part > 0.36) return 0
+    const { x, y } = v.fromBufferAttribute(position, i).applyMatrix4(skull)
+    return Number(Math.abs(x) < 0.12 && y > (part < 0.149 ? 0.098 : 0.108))
   })
   const g = new T.BufferGeometry()
   for (const [name, attr] of Object.entries(body.attributes)) g.setAttribute(name, attr)

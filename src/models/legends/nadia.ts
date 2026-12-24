@@ -62,7 +62,7 @@ function coachSuit(mesh: T.SkinnedMesh) {
   let geo = sewn.get('nadia')
   if (geo) return geo
   const p = new Pattern(mesh, 'Vera')
-  p.colour = { ...p.colour, width: 0.8, body: 0.77, arm: 0.76, leg: 0.83, complexion: 0xd39b78 }
+  p.colour = { ...p.colour, width: 0.8, body: 0.77, arm: 0.76, leg: 0.83, complexion: 0xcb9079 }
   jacket(p, national)
   neck(p, 0.047)
   for (const side of ['Left', 'Right']) {

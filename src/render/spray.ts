@@ -189,6 +189,8 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
     for (let k = 0; k < (player ? 4 : 2); k++) {
       const side = k % 2 ? 1 : -1
       const rear = k < 2
+      const wheel = player ? run!.motor.chassis?.wheels[rear ? k + 2 : k - 2] : undefined
+      const scrub = wheel ? clamp(wheel.slip - 0.9, 0, 1) : +drift
       const pt = local(car, side * tires.tread, rear ? tires.rear : tires.front)
       const x = pt.x - age * v.x,
         z = pt.z - age * v.y
@@ -203,9 +205,7 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
       const force =
         power *
         (tires.tread > 0.9 ? 1.24 : 1) *
-        (dirt
-          ? (0.54 + soil * 0.23 + (drift ? 0.29 : 0)) * (rear ? 1 : 0.68)
-          : (drift ? 0.62 : 0.27) + 0.56 * water)
+        (dirt ? (0.54 + soil * 0.23 + 0.29 * scrub) * (rear ? 1 : 0.68) : 0.27 + 0.35 * scrub + 0.56 * water)
       const drops = player ? 1 + Math.round(power * (dirt ? (rear ? 1.8 : 0.55) : 3 * water)) : 0
       const floor = groundY(pt)
       for (let j = 0; j <= drops; j++) {

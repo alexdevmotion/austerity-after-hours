@@ -336,7 +336,11 @@ void main(){
   }
   vec2 beam=mat2(cos(car.z),sin(car.z),-sin(car.z),cos(car.z))*(p-car.xy);
   float ahead=-beam.y-lights.y;
-  base+=vec3(1.,.77,.44)*mix(lamps.x,lamps.y,smoothstep(-.16,.16,beam.x))*smoothstep(-.6,.56,ahead)*exp(-max(0.,ahead)*.137)*exp(-square((abs(beam.x)-lights.x)/(.71+abs(ahead)*.24)))*(.47+fine)*1.24;
+  // Light from the lamp on this side, and what a dead one lets in from the other.
+  vec2 pair=beam.x<0.?lamps.xy:lamps.yx;
+  vec2 lobes=(abs(beam.x)+vec2(-lights.x,lights.x))/(.71+abs(ahead)*.24);
+  float pools=pair.x*exp(-lobes.x*lobes.x)+max(0.,pair.y-pair.x)*exp(-lobes.y*lobes.y);
+  base+=vec3(1.,.77,.44)*pools*smoothstep(-.6,.56,ahead)*exp(-max(0.,ahead)*.137)*(.47+fine)*1.24;
   for(int i=0;i<3;i++){
     base+=pool(p,fire[i].xy,fire[i].z,vec3(1.,.24,.033))*(.48+.38*wear);
   }

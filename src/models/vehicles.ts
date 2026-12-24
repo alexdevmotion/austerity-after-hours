@@ -35,11 +35,13 @@ import {
   isCivilian,
   registration as roadRegistration,
   roadSlot,
+  vehicles,
 } from '../fleet.ts'
 import { ministry, tramBody, vanMirrors } from './vehicles/service.ts'
 import { vanCabin } from './vehicles/van-cab.ts'
 import { haze } from './vehicles/bodies/haze.ts'
 import { Outfit } from './vehicles/bodies/outfit.ts'
+import { plaques, seated } from './vehicles/bodies/seat.ts'
 import type { pecoStyles } from '../peco-site.ts'
 
 const glazing = makeEnamel(0.44)
@@ -202,6 +204,10 @@ function roadVehicle(
     tram = kind === 'tram'
   if (!profiles.has(registration)) profiles.set(registration, profile(registration))
   const p = profiles.get(registration)!
+  const { seatX, seatY, seatZ } = vehicles[seated(style)] ?? p.size
+  /** The cabin of a borrowed body, at the seat of the car that wears it. */
+  const room =
+    style === registration ? p : { ...p, name: plaques[style], size: { ...p.size, seatX, seatY, seatZ } }
   const shell = queue ? undefined : edition
   const key = (shell ?? '') + kind + registration
   if (!cache.has(key)) cache.set(key, fabricate(kind, p, shell))
@@ -262,9 +268,9 @@ function roadVehicle(
   let upholstery: T.Mesh | undefined
   const hull = assemble(body, kind, queue ? { ...source, steel: vacantShell(source.steel) } : source)
   if (queue) {
-    const room = new Coach()
-    seats(p, room)
-    upholstery = new T.Mesh(p.press(room.finalize()), finish.mat)
+    const chairs = new Coach()
+    seats(p, chairs)
+    upholstery = new T.Mesh(p.press(chairs.finalize()), finish.mat)
     upholstery.name = 'Seats'
     body.add(upholstery)
   }
@@ -303,7 +309,7 @@ function roadVehicle(
   const helmGeometry = queue ? (sharedHelm ??= steeringWheel()) : gear?.helm
   const helm = helmGeometry ? new T.Mesh(helmGeometry, finish.mat) : null
   if (helm) {
-    const size = van ? ministryVan : p.size
+    const size = van ? ministryVan : room.size
     helm.name = 'Steering wheel'
     helm.position.set(-size.seatX, 0.899 + size.seatY, size.seatZ - 0.365)
     helm.rotation.x = -0.442
@@ -448,7 +454,7 @@ function roadVehicle(
     measured = outfit.card
     cabin ??= van
       ? vanCabin(body, helm, glass, finish.cabin)
-      : makeCabin(p, body, helm, glass, finish.cabin, prize, measured)
+      : makeCabin(room, body, helm, glass, finish.cabin, prize, measured)
     cabin(active, speed, steer, time, load, panelDamage, summer, stageSeconds)
   }
   return { root, animate, body, helm, cockpit, signal: finish.signal, dressing: () => outfit.dressing }

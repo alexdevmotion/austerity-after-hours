@@ -44,18 +44,18 @@ test('Shots over the bonnet and boot can still enter the sloping glass in either
     const front = across(-4, 4),
       rear = across(4, -4)
     assert.ok(front.actor === car && front.t > 0.38 && front.t < 0.44)
-    assert.ok(rear.actor === car && rear.t > 0.34 && rear.t < 0.4)
+    assert.ok(rear.actor === car && rear.t > 0.31 && rear.t < 0.37)
     assert.ok(!across(-4, 4, 0.83).actor, 'grazing the side glass')
     assert.ok(!across(-4, -0.92).actor, 'short shot above the bonnet')
-    // The cruiser mesh meets this tangent 0.413 m from the centreline.
-    // A flat screen would register a hit 0.26 m before the actual glass.
+    // The cruiser mesh meets this tangent 0.537 m from the centreline.
+    // A flat screen would register a hit 0.1 m before the actual glass.
     for (const sign of [-1, 1]) {
-      const tangent = shoot(space, at(car, 3 * sign, 1.2, -0.64), at(car, 0, 1.2, -0.64), 0)
-      assert.ok(tangent.actor === car && Math.abs(3 * (1 - tangent.t) - 0.413) < 0.05)
+      const tangent = shoot(space, at(car, 3 * sign, 1.2, -0.6), at(car, 0, 1.2, -0.6), 0)
+      assert.ok(tangent.actor === car && Math.abs(3 * (1 - tangent.t) - 0.537) < 0.05)
     }
     // A real hit can enter through the top without moving in X or Z.
     const vertical = shoot(space, at(car, 0, 2, -1.51), at(car, 0, 0, -1.51))
-    assert.ok(vertical.actor === car && vertical.y > 0.8 && vertical.y < 0.96)
+    assert.ok(vertical.actor === car && vertical.y > 0.88 && vertical.y < 1)
     assert.equal(shoot(space, at(car, 0, 0.7, 0), at(car, 0, 2, 0)).t, 0)
   }
 })

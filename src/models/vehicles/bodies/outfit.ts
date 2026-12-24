@@ -81,7 +81,7 @@ export class Outfit {
       [leaf.steel, leaf.glazing, leaf.transfers].filter((m): m is T.Mesh => !!m)
     )
     this.rig = this.refit()
-    if (this.fitted) spray(car.finish, style, edition)
+    if (this.fitted) spray(car.finish, style, edition, plate)
   }
 
   /** True while the baked body is on its way. */

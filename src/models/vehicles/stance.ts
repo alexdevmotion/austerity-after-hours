@@ -12,7 +12,12 @@ const vertexShader = /* glsl */ `
   varying vec2 ground;
   void main(){
     ground=position.xz;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    vec4 seen=modelViewMatrix*vec4(position,1.);
+    // A cambered road rises five centimetres through this level patch. Coming
+    // that much closer along the line of sight moves nothing on the screen.
+    float height=-dot(modelViewMatrix[3].xyz,normalize(modelViewMatrix[1].xyz));
+    seen.xyz*=1.-.05/max(.35,height);
+    gl_Position=projectionMatrix*seen;
   }`
 const fragmentShader = /* glsl */ `
   varying vec2 ground;

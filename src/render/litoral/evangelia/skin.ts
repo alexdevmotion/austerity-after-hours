@@ -316,10 +316,11 @@ uniform sampler2D rustA;float soak;
 /** Beach sand with rust in it, darker where the hold's water reaches. */
 const drifted = /*glsl*/ `
  {float a=texture2D(rustA,vPlate*.19).b,b=texture2D(rustA,vPlate*.83+.3).b,c=texture2D(rustA,vPlate*5.3).b;
- float above=vShip.y-vShip.z*${list.toFixed(3)}-.05;
- soak=1.-smoothstep(.03,.34,above+(a-.5)*.3+(b-.5)*.12);
- vec3 dry=vTone*(.72+.38*b)*(.7+.62*c);
- dry=mix(dry,dry*vec3(.86,.58,.4),smoothstep(.5,.74,a*.7+b*.3)*.8);
+ float above=vShip.y-vShip.z*${list.toFixed(3)}-.24;
+ a=smoothstep(.3,.7,a);b=smoothstep(.3,.7,b);c=smoothstep(.25,.75,c);
+ soak=1.-smoothstep(.04,.3,above+(a-.5)*.22+(b-.5)*.1);
+ vec3 dry=vTone*(.66+.4*b)*(.72+.5*c);
+ dry=mix(dry,dry*vec3(.82,.56,.4),smoothstep(.45,.95,a*.65+b*.35)*.7);
  diffuseColor.rgb=dry*mix(1.,.42,soak);}`
 const grains = /*glsl*/ `
 #ifdef USE_NORMALMAP

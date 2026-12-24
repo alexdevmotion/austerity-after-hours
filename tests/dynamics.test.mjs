@@ -1,6 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { TyreEar } from '../src/audio/tyres.ts'
 import { passLane } from '../src/carpati/motoring/course.ts'
+import { passAt } from '../src/carpati/terrain.ts'
 import { PlayerKeys } from '../src/controller/input.ts'
 import { sampleGround, patch } from '../src/dynamics/ground.ts'
 import { Pilot } from '../src/dynamics/pilot.ts'
@@ -339,4 +341,36 @@ test('One step of the player costs well under a fifth of a millisecond', () => {
     best = Math.min(best, (performance.now() - from) / 100)
   }
   assert.ok(best < 0.12, best.toFixed(3) + ' ms')
+})
+
+test('Tyres sing on dry asphalt, hiss in the rain, dig on grass, and a kerb knocks once per axle', () => {
+  const listen = (place, speed, plan, rain = 0) => {
+    const space = new Physics(),
+      car = space.actor('car', place, 0, dacia),
+      train = new Powertrain(),
+      ear = new TyreEar()
+    train.rain = rain
+    car.body.setLinearVelocity({ x: -Math.sin(place.yaw) * speed, y: -Math.cos(place.yaw) * speed })
+    const heard = { squeal: 0, grit: 0, thumps: 0 }
+    for (let i = 0; i < 90; i++) {
+      train.step(car, new Set(plan(i)), dt, false)
+      space.step(dt)
+      const { squeal, grit, thump } = ear.read(train.chassis, dt)
+      heard.squeal += squeal / 90
+      heard.grit = Math.max(heard.grit, grit)
+      heard.thumps += thump > 0.1
+    }
+    return heard
+  }
+  const street = { x: 2, z: 285, yaw: 0 }
+  const slide = (i) => (i < 45 ? ['ArrowLeft', 'Space'] : [])
+  const cruise = listen(street, 22, () => [])
+  assert.ok(cruise.squeal < 0.005 && cruise.thumps < 2, JSON.stringify(cruise))
+  const dry = listen(street, 16, slide)
+  assert.ok(dry.squeal > 0.2 && !dry.grit, JSON.stringify(dry))
+  assert.ok(listen(street, 16, slide, 1).squeal < dry.squeal * 0.4)
+  const verge = listen({ ...passAt(500, 18), yaw: passAt(500).yaw }, 14, slide)
+  assert.ok(verge.grit > 0.3 && verge.squeal < 0.1, JSON.stringify(verge))
+  const kerb = listen({ ...street, yaw: -0.5 }, 12, () => [])
+  assert.ok(kerb.thumps >= 2 && kerb.thumps < 9, JSON.stringify(kerb))
 })

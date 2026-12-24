@@ -1,3 +1,4 @@
+import { Color } from 'three'
 import { Forms, type P } from './forms.ts'
 import type { Resident } from './residents.ts'
 import { officeHair } from './office.ts'
@@ -8,6 +9,9 @@ const tau = Math.PI * 2
 const brass = 0xc99747
 const ink = 0x26212a
 const linen = 0xf0ead8
+
+/** Caps came in the greys and browns of the mill, with a hint of dye. */
+const wool = (accent: number) => new Color(accent).lerp(new Color(0x3d3833), 0.72).getHex()
 
 /** The brim is curved in both directions. The side edges roll around
  * the head instead of cutting through the temples when the wearer nods. */
@@ -362,7 +366,7 @@ export function headwear(f: Forms, p: Resident) {
   else if (outfit === 'farmer') lambskin(f)
   else if (outfit === 'postman') cap(f, true, coat, key === 'ana')
   else if (key === 'ana' || (key === 'ema' && variant % 2 === 0)) batic(f, accent)
-  else if (key === 'anton' || key === 'commuter') cap(f, false, accent, false)
+  else if (key === 'anton' || key === 'commuter') cap(f, false, wool(accent), false)
   if ((key === 'anton' && outfit !== 'farmer') || (key === 'ana' && outfit === 'clerk' && variant === 0))
     spectacles(f, key === 'ana')
 }

@@ -3,14 +3,20 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { grainPixels, grainSize, puddle, roadSound } from '../src/render/pavement.ts'
 import { roadSpray } from '../src/render/spray.ts'
-import { tireMarks } from '../src/effects.ts'
+import { tireMarks } from '../src/render/marks.ts'
 import { riverZ } from '../src/city/riverPath.ts'
 import { fitment } from '../src/render/fitment.ts'
 import { vanStyle, vehicles } from '../src/fleet.ts'
 
+const corner = () => ({ slip: 0, slideX: 0, slideZ: 0, grounded: true, wet: 0, surface: 'asphalt' })
+/** Four wheels that roll, or a rear axle on the handbrake. */
+function skid(g, locked) {
+  for (const p of g.motor.chassis.wheels.slice(2)) Object.assign(p, { slip: +locked * 3, slideX: -locked * 9 })
+}
 function drive() {
+  const motor = { load: 0, chassis: { heave: 0, pitch: 0, roll: 0, wheels: [0, 1, 2, 3].map(corner) } }
   const car = { style: 7, x: -298, z: 219, yaw: 0, speed: 20, active: true, velocity: { x: 0, y: -20 } }
-  return { car, state: { driving: true, car, style: car.style }, player: car, time: 0 }
+  return { car, motor, state: { driving: true, car, style: car.style }, player: car, time: 0 }
 }
 
 test('Contacts match the reflective stretch on the AFI run and pan toward the wet side', () => {
@@ -119,10 +125,10 @@ test('Tracks require a skid on asphalt, follow each rear tyre on grass and never
   }
   move(-298, 219)
   assert.equal(move(-298, 218), 0)
-  g.skid = true
+  skid(g, true)
   move(-298, 217)
   assert.equal(move(-298, 216), 2)
-  g.skid = false
+  skid(g, false)
   move(423, 46)
   assert.equal(move(423, 45), 4)
   assert.notEqual(mesh.instanceColor.getX(0), mesh.instanceColor.getX(2))
@@ -156,7 +162,7 @@ test('A mixed shore samples both sides independently and an open channel emits n
   assert.ok(instanceCount > 0)
   for (let i = 0; i < instanceCount; i++) assert.ok(contact.getX(i) < g.car.x)
   const river = drive()
-  river.skid = true
+  skid(river, true)
   Object.assign(river.car, { x: -41, z: riverZ(-41) })
   assert.deepEqual(roadSound(river.car, 7, true), { water: 1, pan: 0, loose: 0 })
   tracks(river)
@@ -171,7 +177,7 @@ test('A warm engine in the snow produces pale exhaust and displaced powder inste
   const scene = new T.Scene(),
     spray = roadSpray(scene, new T.Texture()),
     g = drive()
-  g.motor = { load: 0.63 }
+  g.motor.load = 0.63
   Object.assign(g.car, { x: 300, z: 1085, d: 4.3, hp: 100 })
   spray(g)
   const geo = scene.children[0].geometry

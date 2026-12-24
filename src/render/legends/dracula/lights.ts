@@ -349,6 +349,15 @@ export function lighting(scene: T.Scene, quality: number) {
           )
           torch.target.position.set(count.x, f + 1.62, count.z)
         }
+        if (n.scene?.name === 'wake') {
+          // The candle by the frame, on the face next to it.
+          const { count } = n
+          const f = footing(count)
+          torch.color.setHex(0xffc486)
+          torch.intensity = 7
+          torch.position.set(count.x + 1.9, f + 1.95, count.z + 0.75)
+          torch.target.position.set(count.x, f + 1.5, count.z)
+        }
         carried.room = hero.room.id
         const wick = held?.flame ?? torch.position
         carried.x = wick.x

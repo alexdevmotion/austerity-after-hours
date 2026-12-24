@@ -110,8 +110,8 @@ const shots: Partial<Record<SceneName, readonly Cut[]>> = {
   // nothing that happens to him may be lost in a cut.
   midnight: [
     { at: 0, eye: [5.5, 1.28, 6.9], look: [5.2, 1.3, 11], fov: 40, eye2: [5.4, 1.22, 7.5], fov2: 38 },
-    // From behind the counter: his back, and the moon he leaves by.
-    { at: 8.6, eye: [1.7, 1.6, 11.5], look: [8.6, 2.7, 9.2], fov: 46, look2: [9.4, 5, 6.6], fov2: 52 },
+    // At his elbow, low: the coat comes apart against the moon he leaves by.
+    { at: 8.6, eye: [3.75, 1.05, 11.6], look: [6.3, 2.05, 10], fov: 50, look2: [8.2, 3.1, 8], fov2: 56 },
   ],
   wake: [
     {

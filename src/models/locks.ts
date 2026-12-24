@@ -80,7 +80,7 @@ export class Locks {
   get length() {
     return this.index.length
   }
-  add({ path, half, taper, tint, shade, root = 0.36, phase }: Lock) {
+  add({ path, half, taper, tint, shade, root = 0.56, phase }: Lock) {
     const { xyz, rgb, lock, index, centre } = this
     const along = path.length - 1
     const start = lock.length / 4
@@ -101,7 +101,7 @@ export class Locks {
           p.z + centre.z + wide.z * u * w + up.z * arch
         )
         // Dark at the root and in the fold beneath each edge.
-        const light = shade * (root + (1.08 - root) * smooth(s, 0, 0.42)) * (1 - 0.34 * u * u)
+        const light = shade * (root + (1.08 - root) * smooth(s, 0, 0.42)) * (1 - 0.2 * u * u)
         rgb.push(tint.r * light, tint.g * light, tint.b * light)
         // The last number is the distance in from the edge of the lock.
         lock.push(u * half, s, phase, (1 - Math.abs(u)) * w)
@@ -163,7 +163,7 @@ function strands(sway: { value: T.Vector3 }) {
           `#include <normal_fragment_maps>
           vec3 across, down;
           axes(normal, chart.dx, chart.dy, across, down);
-          normal = emboss(normal, relief.xy * vec2(.6, 0.), chart);
+          normal = emboss(normal, relief.xy * vec2(.4, 0.), chart);
           gHair = 1.;
           gStrand = normalize(down + across * relief.x * .02 + vec3(0., 1e-6, 0.));
           gOpen = .45 + .55 * smoothstep(0., .5, vLock.y);`

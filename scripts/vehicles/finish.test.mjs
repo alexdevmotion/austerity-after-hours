@@ -197,9 +197,10 @@ function maneuver(style, hz) {
   car.animate(time, speed, 0.65, false, undefined, true)
   assert.equal(right.rotation.x, rotation, 'rendering another view cannot advance a wheel')
   for (let i = 0; i < hz; i++) tick(-16, 0, 0)
-  for (let i = 0; i < 2 * hz; i++) tick(0, 0, 0)
-  near(car.body.rotation.x, 0, 0.0001)
-  near(car.body.rotation.z, 0, 0.0001)
+  // Real springs at 1.2 to 2 Hz: a soft car needs three seconds to lie dead still.
+  for (let i = 0; i < 3 * hz; i++) tick(0, 0, 0)
+  near(car.body.rotation.x, 0, 0.00001)
+  near(car.body.rotation.z, 0, 0.00001)
   assert.ok(squat > 0.009 && dive < -0.014)
   return { dive, roll }
 }
@@ -208,8 +209,9 @@ test('Load transfer distinguishes sports, saloon, utility and truck bodies and s
   const sport = maneuver(20, 60),
     saloon = maneuver(8, 60),
     utility = maneuver(15, 60)
-  // An ARO sits on leaf springs. A family saloon wallows on soft coils.
-  assert.ok(sport.roll < utility.roll && utility.roll < saloon.roll)
+  // A soft Renault chassis and a tall ARO lean alike, far deeper than an M3.
+  assert.ok(sport.roll < saloon.roll * 0.4 && sport.roll < utility.roll * 0.4)
+  // The Dacia also nods deepest. The ARO is tall, but on stiff leaves.
   assert.ok(sport.dive > utility.dive && utility.dive > saloon.dive)
   for (const style of [9, 22, vanStyle]) {
     const slow = maneuver(style, 30)

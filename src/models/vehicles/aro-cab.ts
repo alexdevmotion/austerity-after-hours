@@ -8,6 +8,9 @@ import { dialAngle, dialScale, instruments } from './instruments.ts'
 import { rainFilm, sweep } from './rain.ts'
 import { rearGlass } from './cockpit.ts'
 import { wingGlass } from './mirrors.ts'
+import { mirrorFaces } from './bodies/cabin.ts'
+import { cardOf } from './bodies/roster.ts'
+import { cabShift, plaques } from './bodies/seat.ts'
 import { cream, forestGlass, forestryPaint, gold, green, Labels, mounting, roof, size, wind } from './aro-kit.ts'
 
 const shadow = 0x141718,
@@ -156,8 +159,8 @@ function pine(parent: T.Group) {
   }
 }
 
-function dash(parent: T.Group) {
-  const profile = { style: 15, vintage: true }
+function dash(parent: T.Group, name?: string) {
+  const profile = { style: 15, vintage: true, name }
   const f = new Coach(),
     faces = instruments(profile),
     decals = new Labels()
@@ -366,15 +369,20 @@ function windscreen(group: T.Group) {
   }
 }
 
-export function driverSeat(body: T.Group, helm: T.Mesh, panes: T.Mesh[], gate: { value: number }) {
+export function driverSeat(body: T.Group, helm: T.Mesh, panes: T.Mesh[], gate: { value: number }, style = 15) {
+  const [dx, dy, dz] = cabShift(style),
+    card = cardOf(style)
+  const faces = card?.mirrors && mirrorFaces(card)
+  for (const { at } of faces ?? []) at.splice(0, 3, at[0] - dx, at[1] - dy, at[2] - dz)
   const group = new T.Group()
   group.name = 'Cabin'
   group.visible = false
+  group.position.set(dx, dy, dz)
   body.add(group)
-  const gauges = dash(group),
+  const gauges = dash(group, plaques[style]),
     sway = pine(group),
     wipe = windscreen(group)
-  const reflect = wingGlass(mounting, body, group, true)
+  const reflect = wingGlass(mounting, body, group, true, faces)
   const road = helm.geometry,
     skin = helm.material,
     outer = panes.map((g) => g.material)
@@ -395,7 +403,8 @@ export function driverSeat(body: T.Group, helm: T.Mesh, panes: T.Mesh[], gate: {
   ) => {
     const change = active !== group.visible
     if (change) {
-      group.visible = crest.visible = active
+      group.visible = active
+      crest.visible = active && cardOf(style)?.master !== 'uaz469'
       gate.value = active ? 1 : 0
       helm.geometry = active ? wheel : road
       helm.material = active ? plastic : skin

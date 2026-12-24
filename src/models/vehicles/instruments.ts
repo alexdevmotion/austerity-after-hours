@@ -15,8 +15,10 @@ import {
   vanStyle,
 } from '../../fleet.ts'
 
-export type Dash = Pick<Profile, 'style'> &
-  Partial<Pick<Profile, 'taxi' | 'modern' | 'small' | 'vintage' | 'club' | 'pickup' | 'fit'>>
+export type Dash = Pick<Profile, 'style'> & {
+  /** On the radio panel, for a car that borrows this dashboard. */
+  name?: string
+} & Partial<Pick<Profile, 'taxi' | 'modern' | 'small' | 'vintage' | 'club' | 'pickup' | 'fit'>>
 
 const lettering = [
   'DACIA   1300',
@@ -296,7 +298,7 @@ function print(p: Dash) {
   pen.restore()
   fill('#231f1c', 0, 320, 450, 72)
   text(
-    p.style === vanStyle ? 'MINISTERUL     •     07 / 19' : lettering[p.style],
+    p.style === vanStyle ? 'MINISTERUL     •     07 / 19' : (p.name ?? lettering[p.style]),
     224,
     359,
     p.style === vanStyle ? 29 : p.style >= Dacia1100 ? 34 : p.club ? 49 : 43,
@@ -410,7 +412,7 @@ function print(p: Dash) {
   return map
 }
 
-const paint = new Map<number, T.MeshBasicMaterial>()
+const paint = new Map<string, T.MeshBasicMaterial>()
 export function instruments(p: Dash) {
   const vertices: number[] = [],
     uv: number[] = [],
@@ -442,10 +444,11 @@ export function instruments(p: Dash) {
       }
     },
     finish() {
-      let pigment = paint.get(p.style)
+      const key = p.style + (p.name ?? '')
+      let pigment = paint.get(key)
       if (!pigment) {
         pigment = new T.MeshBasicMaterial({ map: print(p), side: T.DoubleSide })
-        paint.set(p.style, pigment)
+        paint.set(key, pigment)
       }
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))

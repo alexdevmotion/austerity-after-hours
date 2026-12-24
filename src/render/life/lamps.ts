@@ -88,9 +88,9 @@ export function localLights() {
   const living = [
     bulb(place('alimentara', 21.2, 16.3), 2.93, 0xffc488, 21),
     bulb(place('alimentara', 20.5, 24.7), 2.82, 0xedc28c, 23),
-    bulb(place('alimentara', 4.95, 17.1), 2.05, 0xffc27c, 12),
-    bulb(place('alimentara', 5, 24.4), 2.27, 0xffc27c, 13),
-    bulb(place('alimentara', 12.5, 21.5), 2.4, 0xffc27c, 17),
+    bulb(place('alimentara', 4.95, 17.1), 2.05, 0xffc68a, 6.5),
+    bulb(place('alimentara', 5, 24.4), 2.27, 0xffc68a, 7),
+    bulb(place('alimentara', 12.5, 21.5), 2.4, 0xffc68a, 9),
     bulb(place('alimentara', 15.21, 23.89), 2.48, 0xff9f65, 7),
     bulb(place('alimentara', 7.05, 16.3), 0.9, 0x86b4ff, 1.2, 0.12),
   ]

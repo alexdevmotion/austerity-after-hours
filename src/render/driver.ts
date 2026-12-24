@@ -3,6 +3,7 @@ import { angle, clamp } from '../world.ts'
 import { bodyOf } from '../fleet.ts'
 import type { Simulation } from '../simulation.ts'
 import type { makeCar } from '../models/vehicles.ts'
+import { seated } from '../models/vehicles/bodies/seat.ts'
 import { cabinEye } from '../models/vehicles/cockpit.ts'
 import { truckEye } from '../models/vehicles/truck-cockpit.ts'
 import { driverHands } from '../models/driver.ts'
@@ -23,7 +24,8 @@ export class Driver {
   }
   aim(cam: T.PerspectiveCamera, g: Simulation, model: Automobile) {
     const type = bodyOf(g.state.style),
-      v = type === 9 || type === 10 ? truckEye(type) : cabinEye(type)
+      own = seated(g.state.style),
+      v = type === 9 || type === 10 ? truckEye(own) : cabinEye(own)
     const { body, helm } = model
     const yaw = clamp(angle(g.viewYaw - g.car.yaw), -1.49, 1.49)
     const pitch = clamp(g.pitch - 0.155 + v.pitch, -0.39, 0.79)
@@ -48,7 +50,7 @@ export class Driver {
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     this.rear ??= new Rearview()
-    this.rear.attach(model, type)
+    this.rear.attach(model, type, own)
     if (helm) {
       this.pair ??= driverHands()
       this.pair.update(helm, g.life.wardrobe)

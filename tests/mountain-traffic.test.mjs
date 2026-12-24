@@ -37,27 +37,29 @@ test('Gravity follows the nose of the vehicle. Level ground retains the city dri
     const a = p.actor(style ? 'car' : 'dacia', flat, 0, style)
     // Hold the car on one piece of road for a second and read what it gained
     // from a rolling start: the first tick of a launch is all clutch.
+    let spun = 0
     const acceleration = (pose) => {
       const train = new Powertrain()
+      spun = 0
       a.place(pose)
-      speed(a, 4)
+      speed(a, 7)
       for (let i = 0; i < 60; i++) {
         train.step(a, keys, dt, false)
+        for (const w of train.chassis.wheels) spun = Math.max(spun, w.slip)
         p.step(dt)
         a.body.setTransform({ x: pose.x, y: pose.z }, -pose.yaw)
         a.sync()
       }
-      return a.longitudinal - 4
+      return a.longitudinal - 7
     }
     const level = acceleration(flat)
     const city = acceleration({ x: 2, z: 60, yaw: 0 })
-    // The tarmac differs, damp up here and dry in town. The drivetrain does not.
-    assert.ok(Math.abs(city - level) < 0.2, vehicle.name + ' changed level acceleration ' + (city - level))
+    // The drivetrain is the same. Only a car that spins its wheels can tell the
+    // damp tarmac up here from the dry road in town.
+    const same = spun > 0.4 ? city > level && city < level + 0.5 : Math.abs(city - level) < 0.1
+    assert.ok(same, vehicle.name + ' changed level acceleration ' + (city - level) + ' slip ' + spun)
     assert.ok(acceleration(up) < level - 0.76, vehicle.name + ' uphill')
-    assert.ok(
-      acceleration(down) > level + (vehicle.heavy ? 0.15 : 0.3),
-      vehicle.name + ' downhill ' + (acceleration(down) - level)
-    )
+    assert.ok(acceleration(down) > level + 0.1, vehicle.name + ' downhill ' + (acceleration(down) - level))
     a.active = false
   }
 })

@@ -189,7 +189,7 @@ test('In the game a dent is worked out in small steps and appears whole', () => 
     frame(hit)
     assert.equal(mesh.geometry, rest, 'nothing half bent is ever shown')
     while (mesh.geometry === rest && frames < 400) frame(hit)
-    assert.ok(frames > 5 && frames < 400, `${frames} frames`)
+    assert.ok(frames > 1 && frames < 400, `${frames} frames`)
     for (const name of ['position', 'normal', 'strike'])
       assert.deepEqual(mesh.geometry.attributes[name].array, whole[name].array, name)
     // A second blow leaves the first shape standing until it is ready.

@@ -19,6 +19,7 @@ Walk around the windbreaks. Low gear can be stepped over. Hard impacts can knock
 - Request a dedication from Radio Vacanța and listen to the beach loudspeakers. Look for room 208’s key on the north beach overlooking the wreck. Find Cătălin by the obelisk.
 - Check in at Hotel Forum. Play doubles on the beach, find three chess problems by the lake and dance at Disco Ring. Your card keeps five stamps. The fifth pays 55 lei.
 - Join the swimming school, enter the regatta and row the lake slalom. Follow the marked buoys and the event controls on screen. Swim and rowing records are saved separately.
+- Swim or row to the wreck and climb the rope ladder at the stern. [Aboard the E. Evangelia](epava.md) describes the visit.
 - To leave by car, drive the blue Dacia 1310 TX across the western causeway to Satul Nou or take the northern road towards Universitate.
 
 The original youth resort informed the [water sports and swimming school in *Sportul*, 2 July 1985, p. 3](https://www.bibliotecadeva.ro/periodice/sportul/1985/07/sportul_1985_07_11054.pdf#page=3), [holiday architecture and dancing](https://arhitectura-1906.ro/2024/05/turism-agrement-si-dans-pe-litoral-in-perioada-1948-1989/) and [Andrei Partoș’s recollections of the beach radio](https://putereaacincea.ro/andrei-partos-costinesti-era-o-insula-irepetabila-a-unor-generatii/). The music and announcements in the game are new performances. [Notes on the resort](litoral-design.md) cover the landscape and buildings.

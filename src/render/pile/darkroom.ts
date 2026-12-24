@@ -61,7 +61,8 @@ export class Darkroom {
     sheet.frustumCulled = false
     this.scene.add(sheet)
   }
-  /** Keep the exposed frame. The canvas it came from is drawn over at once. */
+  /** Keep the exposed frame: the canvas it came from is drawn over at once.
+   * Returns the print, in the black and white of a bathroom laboratory. */
   expose(canvas: HTMLCanvasElement) {
     const c = document.createElement('canvas')
     c.width = 1024
@@ -70,20 +71,22 @@ export class Darkroom {
       want = c.width / c.height
     const w = wide > want ? canvas.height * want : canvas.width,
       h = wide > want ? canvas.height : canvas.width / want
-    c.getContext('2d')!.drawImage(
-      canvas,
-      (canvas.width - w) / 2,
-      (canvas.height - h) / 2,
-      w,
-      h,
-      0,
-      0,
-      c.width,
-      c.height
-    )
+    const ink = c.getContext('2d', { willReadFrequently: true })!
+    ink.drawImage(canvas, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h, 0, 0, c.width, c.height)
+    const image = ink.getImageData(0, 0, c.width, c.height)
+    const { data } = image
+    for (let i = 0; i < data.length; i += 4) {
+      const l = (0.34 * data[i] + 0.52 * data[i + 1] + 0.14 * data[i + 2]) / 255
+      const tone = 14 + 232 * Math.min(1, l * (1.32 - 0.32 * l))
+      data[i] = tone
+      data[i + 1] = tone * 0.965
+      data[i + 2] = tone * 0.88
+    }
+    ink.putImageData(image, 0, 0)
     this.print?.dispose()
     this.print = new T.CanvasTexture(c)
     this.uniforms.frame.value = this.print
+    return c
   }
   get ready() {
     return !!this.print

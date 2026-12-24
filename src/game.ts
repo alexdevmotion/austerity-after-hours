@@ -873,6 +873,7 @@ export class Game {
         yaw: g.viewYaw,
         vehicle: s.style,
         load: g.motor.load,
+        chassis: s.driving ? g.motor.chassis : undefined,
         surface: g.wading > 0 ? { water: 1, pan: 0 } : roadSound(g.player, s.style, s.driving),
         cabin: this.inCabin,
         open: g.life.convertible.open,

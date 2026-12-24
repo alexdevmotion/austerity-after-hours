@@ -8,7 +8,7 @@ import { random } from '../../city/atlas.ts'
 import { unpack } from './pack.ts'
 import { candlesAt, chairs, cloth as top, glassAt, places, type Spot } from './plan.ts'
 import { fir, garland, type Fir } from './fir.ts'
-import { sheet } from './surfaces.ts'
+import { settled, sheet } from './surfaces.ts'
 
 const { sin, cos, PI, min } = Math
 const lathe = (points: [number, number][], n = 20) =>
@@ -33,11 +33,11 @@ class Glasses {
   constructor() {
     const clear = new T.MeshStandardMaterial({
       name: 'Pahare',
-      color: 0xdfe9ec,
+      color: 0x3c4746,
       roughness: 0.03,
       metalness: 0,
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.24,
       depthWrite: false,
       side: T.DoubleSide,
       envMapIntensity: 2.4,
@@ -369,11 +369,12 @@ export class Dishes {
     this.tree = fir()
     this.lights = garland(this.tree)
     this.root.add(this.tree.root, this.lights.root)
+    await settled()
     this.ready = true
     this.shown = ''
     for (const [id, y, size, alpha] of [
-      ['sarmale', 0.16, 0.09, 0.34],
-      ['cafea', 0.09, 0.045, 0.3],
+      ['sarmale', 0.16, 0.085, 0.2],
+      ['cafea', 0.09, 0.045, 0.22],
     ] as const) {
       const p = places[id]
       const g = new T.Group()
@@ -399,12 +400,13 @@ export class Dishes {
       ])
       this.steam.add(g)
       this.puffs.push((time) => {
-        g.visible = !!this.parts.get(id)?.visible && this.hot
+        g.visible = !!this.parts.get(id)?.visible && (this.hot === id || this.hot === 'all')
         update(time, g.visible)
       })
     }
   }
-  hot = true
+  /** What came off the stove a moment ago. */
+  hot?: DishId | 'all'
   /** Where a dish belongs once it has been put down. */
   rest(id: DishId) {
     const { x, y, z } = places[id]

@@ -41,6 +41,18 @@ test('The sets of 1462 keep to theirs, and the hall loses its hotel', () => {
     assert.ok(!court.sheets.has(name), `${name} in 1462`)
   }
 })
+// One normal that is no number is one pixel, and the glow makes it a black square.
+test('Every corner of every set has a place and faces somewhere', () => {
+  const rooms = [...Object.keys(zones).map((z) => buildZone(z)), buildZone('hall', true)]
+  for (const m of [drawGround(), drawCamp(), drawCastle(), drawYard(), drawThen(), drawNow(), ...rooms])
+    for (const [name, g] of m.build()) {
+      for (const [kind, a] of Object.entries(g.attributes))
+        assert.ok(a.array.every(Number.isFinite), `${name} ${kind}`)
+      const { array } = g.attributes.normal
+      for (let i = 0; i < array.length; i += 3)
+        assert.ok(Math.hypot(array[i], array[i + 1], array[i + 2]) > 0.5, `${name} faces nowhere`)
+    }
+})
 test('Every shutter in the plan closes a window in the hall', () => {
   const closed = windows.filter((w) => w.shutter !== undefined)
   assert.deepEqual(

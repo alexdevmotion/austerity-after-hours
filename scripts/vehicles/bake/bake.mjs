@@ -30,6 +30,8 @@ const owner = {
   boot: parts.boot,
   bumper_f: parts.bumperFront,
   bumper_r: parts.bumperRear,
+  bumper_r_l: parts.bumperRear,
+  bumper_r_r: parts.bumperRear,
   door_l: parts.doorLeft,
   door_r: parts.doorRight,
   door_rl: parts.doorRearLeft,

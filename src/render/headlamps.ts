@@ -188,7 +188,11 @@ export const headlampShader = /* glsl */ `
         float power=axis.w<0.?1.-ground:1.;
         float specular=smoothstep(.67,.989,-forward);
         float strip=exp2(-offset*offset*4.9/(1.+.086*z));
-        float lit=mix(headPair[i].x,headPair[i].y,smoothstep(-.16,.16,x));
+        // Beyond the middle the beam of one lamp fades into that of the other.
+        // When one is dead, the light that crosses over is all there is.
+        vec2 lamp=x<0.?headPair[i].xy:headPair[i].yx;
+        float far=(abs(x)+axis.z)/(.56+z*.268);
+        float lit=lamp.x+max(0.,lamp.y-lamp.x)*exp2((spread.x*spread.x-far*far)*1.62);
         light+=lit*source.w*mask*power*(taper*(.29+1.88*incidence)+
           ground*specular*.37*strip*headMist*exp2(-.18*z));
       }

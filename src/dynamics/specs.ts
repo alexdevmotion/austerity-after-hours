@@ -30,7 +30,8 @@ type Row = {
   tread: keyof typeof treads
   /** Bounce frequency front and rear, Hz. Soft French cars sit near one. */
   ride: [number, number]
-  /** Anti-roll bars, as a share of the springs' own roll stiffness. */
+  /** Anti-roll bars, as a share of the springs' own roll stiffness. Below zero
+   * for springs that stand closer together than the wheels. */
   bars?: [number, number]
   /** Height of the roll centres. A beam axle carries a high one. */
   pivots?: [number, number]
@@ -59,6 +60,8 @@ type Row = {
 }
 const beam: [number, number] = [0.06, 0.27]
 const swing: [number, number] = [0.09, 0.13]
+/** Leaf springs sit well inboard of the wheels: a tall car leans on them. */
+const leaves = -0.4
 const size = (w: number, d: number, height: number, wheelbase: number, mass: number, top: number) => ({
   w,
   d,
@@ -239,7 +242,7 @@ const rows: Record<number, Row> = {
     cg: 0.7,
     tread: 'mud',
     ride: [1.6, 1.95],
-    bars: [0.35, 0],
+    bars: [0, leaves],
     pivots: [0.12, 0.38],
     travel: 0.12,
     real: { to50: 6.9, to100: 26 },
@@ -368,7 +371,7 @@ const rows: Record<number, Row> = {
     cg: 0.62,
     tread: 'mud',
     ride: [1.6, 1.8],
-    bars: [0.3, 0],
+    bars: [0.1, leaves],
     pivots: [0.12, 0.3],
     travel: 0.11,
     real: { to50: 6, to100: 22 },
@@ -628,6 +631,7 @@ const rows: Record<number, Row> = {
     cg: 0.75,
     tread: 'mud',
     ride: [1.6, 1.9],
+    bars: [leaves, leaves],
     pivots: [0.36, 0.38],
     travel: 0.12,
     size: size(1.785, 4.025, 1.95, 2.38, 1650, 29),
@@ -659,7 +663,7 @@ const rows: Record<number, Row> = {
     cg: 0.68,
     tread: 'mud',
     ride: [1.6, 1.9],
-    bars: [0.35, 0],
+    bars: [0, leaves],
     pivots: [0.12, 0.38],
     travel: 0.12,
     size: size(1.775, 4.033, 1.9, 2.35, 1580, 31.6),

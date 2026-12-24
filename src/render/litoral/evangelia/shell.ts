@@ -467,7 +467,7 @@ function sand(ship: Ship) {
     const z = -w + 2 * w * (1 - v)
     return [x, heightOf(f, x, z), z]
   }
-  y.play = 0.8
+  y.play = 0.16
   y.paint(0x94856a, 1, () =>
     y.sheetOf('sand', n, 34, (u, v) => {
       const p = at(u, v),

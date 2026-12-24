@@ -197,7 +197,7 @@ export const portraitColour = `
       float temple=smoothstep(.05,.07,abs(vHead.x))*smoothstep(-.03,.02,vHead.z)*(1.-smoothstep(.07,.11,vHead.y));
       vec3 curl=vec3(.03,.019,.0135)*(.5+1.75*sqrt(shade))*(.4+1.2*strand);
       fibre=mix(curl,vec3(.13,.115,.1)*(.35+1.3*strand),.62*temple*smoothstep(.35,.8,strand));
-      vec3 bristle=mix(vec3(.15,.092,.058),vec3(.31,.25,.19),smoothstep(.56,.72,strand)*.7)*(.45+1.2*strand);
+      vec3 bristle=mix(vec3(.105,.062,.038),vec3(.21,.155,.11),smoothstep(.6,.8,strand)*.5)*(.55+.9*strand);
       fibre=mix(fibre,bristle,.92*whisker);
     }else if(uTailored>.5){
       vec3 dye=uHair*clamp(.394+1.065*sqrt(shade),.37,1.26);

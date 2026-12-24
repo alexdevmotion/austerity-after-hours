@@ -4,6 +4,8 @@ import { engineReading } from '../../audio/engines.ts'
 import type { P } from '../forms.ts'
 import { black, clamp, Coach, iron, tau, tube } from './fabrication.ts'
 import { makeEnamel } from './enamel.ts'
+import { cabShift, plaques } from './bodies/seat.ts'
+import { cardOf } from './bodies/roster.ts'
 import { layout, mirrorPose, type Style, type Layout } from './truck-frame.ts'
 import { wingMirror } from './truck-cab.ts'
 import { TruckMarks, truckStencil } from './truck-decals.ts'
@@ -22,13 +24,24 @@ import {
   waterFace,
 } from './truck-instruments.ts'
 
-export function truckEye(style: Style) {
+export function truckEye(style: number) {
   const size = vehicles[style]
   return { x: -size.seatX, y: size.seatY + 1.213, z: size.seatZ - 0.022, pitch: 0.157, fov: 78 }
 }
 
-export function truckMirror(style: Style) {
-  return mirrorPose(layout(style))
+/** The left door mirror: that of the measured body, or the one built in code. */
+export function truckMirror(style: Style, model: number = style) {
+  const face = cardOf(model)?.mirrors?.l
+  if (!face) return mirrorPose(layout(style))
+  const { at, size, out } = face
+  return {
+    x: at[0] + out[0] * 0.0065,
+    y: at[1],
+    z: at[2] + out[2] * 0.0065,
+    w: size[0] * 2,
+    h: size[1] * 2,
+    yaw: Math.atan2(out[0], out[2]),
+  }
 }
 
 const carbon = 0x141616,
@@ -75,7 +88,7 @@ function cast(parent: T.Group, f: Coach, name: string) {
 
 /** Raised gauge bezels, heater controls, rocker switches and an analog FM radio.
  * Labels and scale markings live in one atlas. Only the two needles rotate. */
-function dashboard(parent: T.Group, l: Layout) {
+function dashboard(parent: T.Group, l: Layout, name?: string) {
   const { tipper, size, belt } = l
   const f = new Coach(),
     labels = new ConsolePrint(),
@@ -188,13 +201,13 @@ function dashboard(parent: T.Group, l: Layout) {
   labels.label(invoice, [1.073, 0.04, 0.031], 0.213, 0.101, 0.1)
   f.box(0x807558, 1.064, 0.094, 0.033, 0.081, 0.013, 0.004)
   cast(panel, f, 'Truck dashboard')
-  const script = new T.Mesh(labels.geometry(), instruments(tipper))
+  const script = new T.Mesh(labels.geometry(), instruments(tipper, name))
   script.name = 'Instrument faces'
   panel.add(script, new T.Mesh(glints.finalize(), illuminated))
   return { speed, rpm }
 }
 
-function cabinTrim(parent: T.Group, l: Layout) {
+function cabinTrim(parent: T.Group, l: Layout, mirror: boolean) {
   const { tipper, size, out, nose, belt, roof, hinge } = l
   const f = new Coach(),
     frameColor = tipper ? 0x56392d : 0x344442
@@ -288,7 +301,7 @@ function cabinTrim(parent: T.Group, l: Layout) {
       0.019
     )
   }
-  wingMirror(f, l, -1)
+  if (mirror) wingMirror(f, l, -1)
   const dress = driverLegs(f, tipper ? 9 : 10)
   const trim = cast(parent, f, 'Cab trim and switchgear')
   return (summer: boolean) => dress(trim.geometry, summer)
@@ -368,11 +381,13 @@ export function truckCabin(
   body: T.Group,
   helm: T.Mesh,
   panes: T.Mesh[],
-  gate: { value: number }
+  gate: { value: number },
+  model: number = style
 ) {
   const group = new T.Group()
   group.name = 'Cabin'
   group.visible = false
+  group.position.set(...cabShift(model))
   body.add(group)
   const windscreen = (clear ??= makeEnamel(0.068, true, undefined, true).mat)
   const street = panes.map((p) => p.material),
@@ -384,7 +399,7 @@ export function truckCabin(
   badge.name = 'Horn badge'
   helm.add(badge)
   const wheel = rim(l.tipper)
-  const meters = dashboard(group, l)
+  const meters = dashboard(group, l, plaques[model])
   const arms = blades(group, l)
   const wet = rainFilm(
     group,
@@ -403,7 +418,7 @@ export function truckCabin(
       arc: -1.368,
     }))
   )
-  const dress = cabinTrim(group, l)
+  const dress = cabinTrim(group, l, !cardOf(model)?.mirrors?.l)
   let gear = 0
   return function cockpit(
     active: boolean,
@@ -414,7 +429,8 @@ export function truckCabin(
     summer = false
   ) {
     if (active !== group.visible) {
-      group.visible = badge.visible = active
+      group.visible = active
+      badge.visible = active && model === style
       gate.value = active ? 1 : 0
       for (let i = 0; i < panes.length; i++) panes[i].material = active ? windscreen : street[i]
       helm.geometry = active ? wheel : outerWheel

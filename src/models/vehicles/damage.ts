@@ -371,7 +371,8 @@ export class DamageRig {
     const left = this.shown ? pace.budget - spent : Infinity
     this.shown = true
     let now = start
-    while (now - start < left) {
+    // A few steps in any case, so that a slow phone does not wait for its dent.
+    for (let i = 0; i < 4 || now - start < left; i++) {
       if (this.job.next().done) {
         this.job = undefined
         break

@@ -17,7 +17,7 @@ export const maker: Tile = [512, 512, 512, 115],
 export const invoice: Tile = [0, 768, 512, 256],
   instructions: Tile = [512, 768, 512, 256]
 
-function faces(tipper: boolean) {
+function faces(tipper: boolean, name = tipper ? 'DAC    26.280' : 'ROMAN    8.135 F') {
   const material = new T.MeshBasicMaterial({ side: T.DoubleSide })
   if (typeof document === 'undefined') return material
   const sheet = document.createElement('canvas')
@@ -92,7 +92,7 @@ function faces(tipper: boolean) {
       text('km', 0, 187, 20, dim)
     } else if (kind === 'tach') {
       text('× 100', 0, 86, 24, dim)
-      text(tipper ? 'DAC' : 'ROMAN', 0, 148, 34, warm)
+      text(name.split(' ')[0], 0, 148, 34, warm)
     }
     arc('#0f100f', 27)
     g.restore()
@@ -104,7 +104,7 @@ function faces(tipper: boolean) {
 
   rect('#1f211f', ...maker)
   for (const y of [523, 612]) rect(tipper ? '#b99051' : '#b8ab82', 523, y, 490, 4)
-  text(tipper ? 'DAC    26.280' : 'ROMAN    8.135 F', 767, 574, 63, '#e1d4ae', 456, 900)
+  text(name, 767, 574, 63, '#e1d4ae', 456, 900)
   rect('#26281e', ...radio)
   for (let i = 0; i <= 60; i++)
     rect(i % 5 === 0 ? warm : dim, 534 + 7.7 * i, 683, i % 5 === 0 ? 4 : 2, i % 5 === 0 ? 36 : 20)
@@ -163,10 +163,11 @@ function faces(tipper: boolean) {
   return material
 }
 
-const paint = new Map<boolean, T.MeshBasicMaterial>()
-export function instruments(tipper: boolean) {
-  if (!paint.has(tipper)) paint.set(tipper, faces(tipper))
-  return paint.get(tipper)!
+const paint = new Map<string, T.MeshBasicMaterial>()
+export function instruments(tipper: boolean, name?: string) {
+  const key = tipper + (name ?? '')
+  if (!paint.has(key)) paint.set(key, faces(tipper, name))
+  return paint.get(key)!
 }
 
 /** Every printed face and legend on the console shares a single draw. */

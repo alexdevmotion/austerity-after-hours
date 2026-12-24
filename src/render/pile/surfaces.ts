@@ -21,12 +21,20 @@ export const cast = { value: 0 }
 
 let loader: T.TextureLoader | undefined
 const kept = new Map<string, T.Texture>()
+const arriving: Promise<void>[] = []
+/** Resolves when every picture asked for so far is here, or will not come.
+ * One that hangs may not keep the family waiting. */
+export const settled = () => Promise.race([Promise.all(arriving), new Promise((late) => setTimeout(late, 12000))])
 export function sheet(name: string, kind: 'colour' | 'data' = 'colour', tile = true) {
   let t = kept.get(name)
   if (t) return t
   loader ??= new T.TextureLoader()
   const url = name === 'carpeta' ? deer : sheets[`../../materials/pile/${name}.webp`]
-  t = drawn ? loader.load(url) : new T.Texture()
+  if (drawn) {
+    let done = () => {}
+    arriving.push(new Promise((resolve) => (done = resolve)))
+    t = loader.load(url, done, undefined, done)
+  } else t = new T.Texture()
   if (tile) t.wrapS = t.wrapT = T.RepeatWrapping
   if (kind === 'colour') t.colorSpace = T.SRGBColorSpace
   t.anisotropy = 8
@@ -107,11 +115,13 @@ function lamplit(look: Look, charted: boolean) {
   if (arm) Object.assign(rest, { roughnessMap: arm, metalnessMap: arm })
   const m = new T.MeshStandardMaterial({ fog: false, envMapIntensity: 1, ...rest })
   m.defines = { ...m.defines, ...(charted ? { CHARTED: '' } : {}) }
+  // Asked for now, so that nobody walks into a black room.
+  const light = charted ? chart() : undefined
   m.onBeforeCompile = (s) => {
     s.uniforms.uGlow = glow
     s.uniforms.uCast = cast
     s.uniforms.uOpen = { value: 2.6 }
-    if (charted) s.uniforms.uChart = { value: chart() }
+    if (light) s.uniforms.uChart = { value: light }
     s.vertexShader = (vertexHead + s.vertexShader).replace(
       '#include <begin_vertex>',
       '#include <begin_vertex>' + vertexBody

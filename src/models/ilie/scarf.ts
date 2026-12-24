@@ -75,7 +75,7 @@ export function scarf(body: T.SkinnedMesh) {
   geo.setAttribute('knit', new T.BufferAttribute(knit, 3))
   geo.setIndex(index)
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.1, 0), 1.7)
-  const mat = new T.MeshStandardMaterial({ color: 0xcf2219, roughness: 0.93, side: T.DoubleSide })
+  const mat = new T.MeshStandardMaterial({ color: 0xbb2119, roughness: 0.93, side: T.DoubleSide })
   mat.onBeforeCompile = (shader) => {
     surface(shader)
     shader.vertexShader =

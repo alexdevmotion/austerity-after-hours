@@ -6,7 +6,7 @@ import type { Form } from '../../life/counters.ts'
 import { heading, toShip, toWorld, turnAboard, turnAshore } from './frame.ts'
 import { allFinds, camp, extras, finds, found, notes, patrol, remarks, verdict, type Spot } from './finds.ts'
 import { breach, deckAt, inboard, ladders, level, roomAt, type Room, type RoomId } from './plan.ts'
-import { throughBreach, Walker, type Foothold } from './walker.ts'
+import { footing, throughBreach, Walker, type Foothold } from './walker.ts'
 
 const rope = ladders[0]
 const { hypot, abs, exp, sin, cos, round } = Math
@@ -163,12 +163,19 @@ export class Epava {
     return true
   }
 
-  /** Straight to a spot aboard, in the ship's metres and her own heading.
-   * Scenes and tests start here. A visitor comes over the side. */
+  /** Straight to a spot aboard, in the ship's metres and her own heading. The
+   * feet find the nearest floor. Scenes and tests start here, a visitor
+   * comes over the side. */
   enter(x: number, y: number, z: number, yaw = 0) {
     if (!this.sport.sea) this.sport.visit()
     this.aboard = true
     this.leap = this.mark = undefined
+    for (const reach of [0.2, 1]) {
+      const at = footing(x, z, y + reach)
+      if (!at || at.y < y - 0.4) continue
+      y = at.y
+      break
+    }
     this.walker.put(x, y, z, yaw)
     this.room = roomAt(x, y + 0.3, z)
     this.g.viewYaw = angle(yaw + heading)

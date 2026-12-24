@@ -7,8 +7,8 @@ import { cast } from './surfaces.ts'
 
 /** Candelas for a full measure of each source, matched to the baked rooms so
  * that a face and the wallpaper behind it agree. */
-const power = { bec: 10, window: 26, candle: 2, tv: 0.5 }
-const warm = new T.Color(0xffc27c),
+const power = { bec: 5.4, window: 26, candle: 1.8, tv: 0.5 }
+const warm = new T.Color(0xffc68a),
   flame = new T.Color(0xff9a45),
   snow = new T.Color(0xc4d6ec),
   tube = new T.Color(0x86b4ff)
@@ -66,16 +66,26 @@ export class Stage {
     flat.update(0)
     flat.lamps(false)
     const maker = new T.PMREMGenerator(this.renderer)
-    const { autoUpdate, needsUpdate } = this.renderer.shadowMap
-    this.renderer.shadowMap.needsUpdate = false
+    // A lamp that has never drawn its shadow leaves the sampler without a depth
+    // texture, and WebGL then drops every surface that could receive one.
+    this.renderer.shadowMap.needsUpdate = true
     const position = this.plot.localToWorld(new T.Vector3(4.95, 1.32, -17.35))
     this.env = maker.fromScene(this.scene, 0, 0.1, 30, { size: 128, position }).texture
     maker.dispose()
-    Object.assign(this.renderer.shadowMap, { autoUpdate, needsUpdate })
     flat.lamps(true)
     Object.assign(flat.levels, levels)
     flat.mirror(this.env)
     this.scene.environment = this.env
+  }
+  /** Build the shaders of whatever is on the stage. They differ between the
+   * canvas and a picture that still has to be developed: this is the second. */
+  warm(camera: T.Camera) {
+    const before = this.renderer.getRenderTarget()
+    const target = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
+    this.renderer.setRenderTarget(target)
+    this.renderer.compile(this.scene, camera)
+    this.renderer.setRenderTarget(before)
+    target.dispose()
   }
   /** The bulb of the family camera, for one frame. */
   flash(camera: T.PerspectiveCamera) {

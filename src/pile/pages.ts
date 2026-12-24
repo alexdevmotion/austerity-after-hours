@@ -1,6 +1,6 @@
 import type { Choice, Form } from '../life/counters.ts'
 import { dishes, enough, goods, stringGoods, strings } from './goods.ts'
-import { ditch, caiet, filtru, first, second } from './lines.ts'
+import { ditch, caiet, filtru, first, second, third } from './lines.ts'
 import { amount, list, type Next } from './advice.ts'
 import type { Pile, pilePages } from './index.ts'
 
@@ -35,7 +35,7 @@ export function pilePage(pile: Pile, page: PilePage): Form {
         title: 'P.C.R.',
         speaker: 'Mama',
         text:
-          quote(pile.table.length || pile.loads.length ? second : first) +
+          quote(!pile.table.length && !pile.loads.length ? first : pile.missing.includes('oua') ? second : third) +
           ' ' +
           carrying +
           (pile.ready

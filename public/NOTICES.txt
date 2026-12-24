@@ -610,17 +610,66 @@ aro240: original work for this game
 
 aro244: original work for this game
 
+cielo: "Daewoo - Nexia\Cielo" by sMoKi, CC BY 4.0
+https://sketchfab.com/3d-models/daewoo-nexiacielo-90006f59fd594d2b95f1469f651491f1
+Changes: Sections and outlines measured from this model; all surfaces, lamps, bumpers, cabin, engine bay and wheels modelled anew.
+
+cv2: "Citroën 2 CV" by helijah, CC BY 4.0
+https://sketchfab.com/3d-models/citroen-2-cv-tsUhcbfiXRKN6XODFXz8jMHOWI9
+Changes: chevrons and plates removed; panels rescaled, subdivided, recut with real shut lines and folded; roof, lamps, grille, bumpers, wheels, glass seals, cabin, engine and underside modelled anew
+
 dac26280: original work for this game
+
+dacia1100: original work for this game
 
 dacia1300: "Renault 12" by boitaloran, CC BY 4.0
 https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
 Changes: Body panels, doors, glass and headlining cleaned, repaired, reshaped at the arches, reduced and refitted as a Dacia 1300; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
 
+dacia1300break: "Renault 12" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
+Changes: Front half, doors, lower flanks and front glass cleaned, reduced and refitted; roof levelled, new estate rear quarters, roof, tailgate and load bay modelled; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
+
 dacia1310: "Renault 12" by boitaloran, CC BY 4.0
 https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
 Changes: Body panels, doors, glass and headlining cleaned, reshaped at the arches, reduced and refitted as a Dacia 1310; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
 
-daciad6: original work for this game
+dacia1410cabrio: "Renault 12" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
+Changes: Body reshaped into an open two-door: roof and door frames removed, new windscreen frame, rear deck and folding hood modelled; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
+
+dacia1410sport: "Renault 12" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
+Changes: Body reshaped into a two-door coupe with longer doors, fixed quarters, lower roof and shorter tail; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
+
+daciad6: "Renault Estafette 800" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-estafette-800-81277ff6405e48939bde67f336ce03e0
+Changes: No geometry reused: the body cross-sections were measured from this model, then the whole van was modelled anew with kit_BODY2.py as a Dacia D6
+
+dacialiberta: original work for this game
+
+dacialogan: original work for this game
+
+dacianova: original work for this game
+
+daciapapuc: "Renault 12" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
+Changes: Front half, front doors and front glass cleaned, reduced and refitted; new cab back, bed, tailgate and roll bar modelled; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
+
+fiat125p: "LADA 2107 Low Poly" by Name's_Been_Classified, CC BY 4.0
+https://sketchfab.com/3d-models/lada-2107-low-poly-5959908e4e304234b22f3436291cb588
+Changes: from the lada2107 master, stretched: flat bonnet, grille band, lamps, window frames, trim and wheels are new; bumpers from the VAZ-2101 source; lettering and emblem removed
+fiat125p: "1971 Lada Vaz 2101" by Andrasfi Games, CC BY 4.0
+https://sketchfab.com/3d-models/1971-lada-vaz-2101-f0c95779843542f59744f6f83ebd1c74
+Changes: parts taken from this model
+
+fiat126p: "Fiat 126p" by 3DDomino, CC BY 4.0
+https://sketchfab.com/3d-models/fiat-126p-a8219363f44e4344abac4f2c23474f8f
+Changes: Used as a measured reference: sections were read off it, the width corrected to 1.377 m, and every panel, lamp, wheel, cabin, engine and floor modelled anew.
+
+gaz21: "Game-ready asset "GAZ 21 Volga"" by Daniel_Bakunin, CC BY 4.0
+https://sketchfab.com/3d-models/game-ready-asset-gaz-21-volga-12c336887d8d4abd908a464fc656cdfd
+Changes: shell refined and cut into panels with folded edges; new grille, lamps, window trim, seals, wheels, cabin, engine bay and underbody; mascot, emblems and plates removed
 
 gaz24: "Gaz 24 Volga" by assg709, CC BY 4.0
 https://sketchfab.com/3d-models/gaz-24-volga-6e87cb4fa6aa4a85b6afd4623a0c2dfb
@@ -630,24 +679,68 @@ gaz24cabrio: "Gaz 24 Volga" by assg709, CC BY 4.0
 https://sketchfab.com/3d-models/gaz-24-volga-6e87cb4fa6aa4a85b6afd4623a0c2dfb
 Changes: made into a four-door parade convertible from the gaz24 master: roof, upper door frames and rear window removed; new screen frame, waist rails, folded and raised hood
 
+kadett: "Daewoo - Nexia\Cielo" by sMoKi, CC BY 4.0
+https://sketchfab.com/3d-models/daewoo-nexiacielo-90006f59fd594d2b95f1469f651491f1
+Changes: Door, screen and roof sections shared with the cielo master; nose, tail, hatch, lamps and bumpers modelled from photographs.
+
+lada2101: "1971 Lada Vaz 2101" by Andrasfi Games, CC BY 4.0
+https://sketchfab.com/3d-models/1971-lada-vaz-2101-f0c95779843542f59744f6f83ebd1c74
+Changes: reduced from millions of faces, panels separated with their folded edges; new door leaves, grille, lamps, glass seals, wheels, cabin, engine bay and underbody; emblems and lettering removed
+
 lada2107: "LADA 2107 Low Poly" by Name's_Been_Classified, CC BY 4.0
 https://sketchfab.com/3d-models/lada-2107-low-poly-5959908e4e304234b22f3436291cb588
 Changes: one-piece shell cut into panels with folded edges, tail panel and boot lid rebuilt, wheel arches slimmed, lettering and emblem removed; new doors, lamps, seals, wheels, cabin, engine bay and underbody
+
+ladavfts: "LADA 2107 Low Poly" by Name's_Been_Classified, CC BY 4.0
+https://sketchfab.com/3d-models/lada-2107-low-poly-5959908e4e304234b22f3436291cb588
+Changes: from the lada2107 master: 2105 bonnet and grille, angular arches, chin spoiler, ducktail, spot lamps, cage, bucket seats and alloy wheels are new; lettering and emblem removed
 
 lastun: original work for this game
 
 man19280: original work for this game
 
+moskvich412: "Moskvich 412" by Alexander Bakhtin, CC BY 4.0
+https://sketchfab.com/3d-models/moskvich-412-b6eb96e28f184cf5a8098f68570f2314
+Changes: outer skin extracted, refined and cut into panels with folded edges; new grille, lamps, seals, trim, wheels, cabin, engine bay and underbody; emblem and plates removed
+
+niva: original work for this game
+
 oltcit: original work for this game
 
+renault4: "Renault 4L" by Emm, CC BY 4.0
+https://sketchfab.com/3d-models/renault-4l-bf8dd7b8eae54f2c9c40d8dfedaf79bb
+Changes: only the measured shape was used: smooth surfaces fitted to the lidar scan; all geometry modelled anew
+
+renault5turbo: "R5 Turbo Akira Shading" by quentin.cdt, CC BY 4.0
+https://sketchfab.com/3d-models/r5-turbo-akira-shading-1138c0bb968949b6be3530a08cc39461
+Changes: wing, splitter, roll cage, badges, plate and decals removed; panels rescaled, cleaned of hidden layers and reduced; lamps, grilles, seals, tyres, spare, engine and underside modelled anew
+
 roman8135: original work for this game
+
+skoda120: original work for this game
+
+sl107: "Mercedes 560sl R107" by FOXDUTY, CC BY 4.0
+https://sketchfab.com/3d-models/mercedes-560sl-r107-e00e9ce715504c73ae83c968b8315c51
+Changes: hardtop, star and lettering removed; shell rounded, rescaled and recut; European face, lamps, bumpers, screen, hood, wheels, cabin, engine and underside modelled anew
 
 spider: "Alfa Romeo Spider" by Nommoc, CC BY 4.0
 https://sketchfab.com/3d-models/alfa-romeo-spider-c7d2ea0a66094d1aa68c2715722a090b
 Changes: body cage smoothed, rescaled and recut; flanks, wheel arches, tail, lamps, screen, wheels, cabin, hood, engine and underside modelled anew; emblems and plates removed
 
+tico: "Tico car" by Jamshidbek, CC BY 4.0
+https://sketchfab.com/3d-models/tico-car-d9c29cddd29847b49682be539fa79cfc
+Changes: Sections and outlines measured from this model and scaled to the listed size; all surfaces, lamps, bumpers, cabin, engine bay and wheels modelled anew.
+
 trabant601: "Trabant" by haricsiko, CC BY 4.0
 https://sketchfab.com/3d-models/trabant-c39a112a1d8242e5a913141f703f2687
 Changes: Used as a measured reference: sections were read off it, the wheelbase corrected to 2.02 m, and every panel, lamp, wheel, cabin, engine and floor modelled anew.
+
+trabanttramp: "Trabant" by haricsiko, CC BY 4.0
+https://sketchfab.com/3d-models/trabant-c39a112a1d8242e5a913141f703f2687
+Changes: Front end measured from this model as for the 601; open body, hood, cabin and tail modelled anew from photographs.
+
+uaz469: original work for this game
+
+wartburg353: original work for this game
 
 (end of vehicle bodies)

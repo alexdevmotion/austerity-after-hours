@@ -293,7 +293,9 @@ export function draculaView(stage: Stage): LegendView {
       } else if (night) {
         cut = view.frame(night, camera, dt, d.time) || first
         const { scene: act, hero: man } = night
-        hero.root.visible = !night.hidden && (act ? act.name !== 'caught' : view.boom() > 0.7)
+        // The look into the portrait is through his own eyes.
+        const unseen = act?.name === 'caught' || act?.name === 'recall'
+        hero.root.visible = !night.hidden && (act ? !unseen : view.boom() > 0.7)
         if (act && act.name !== 'caught') {
           // A shot of a room Ilie may be nowhere near.
           camera.getWorldDirection(focus).multiplyScalar(4).add(camera.position)

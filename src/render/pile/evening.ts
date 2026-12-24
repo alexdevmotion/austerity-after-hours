@@ -201,7 +201,11 @@ export class Company {
       if (t < beats.table[0] + 0.1) who.now.stand = 0
       who.update(t, dt, cut || (t - dt < beats.quiet[0] && t >= beats.quiet[0]))
     })
-    this.glasses(t)
+    // Some people do not come out in photographs. Their glass does.
+    const exposing = !!scene.shutter && !scene.captured
+    const shy = this.places.find((p) => p.id === 'contele')
+    if (shy && exposing) shy.who.root.visible = false
+    this.glasses(t, exposing)
   }
 
   private behave(p: Place, i: number, t: number, speaker: Place | undefined, talking: boolean) {
@@ -264,7 +268,7 @@ export class Company {
     }
   }
 
-  private glasses(t: number) {
+  private glasses(t: number, exposing: boolean) {
     const { glasses } = this.dishes
     this.dishes.helpings.visible = t > cuts[2] && t < beats.quiet[0]
     for (let i = 0; i < 10; i++) {
@@ -280,7 +284,8 @@ export class Company {
         eats ? p.who.root.rotation.y : 0,
         eats ? smooth(p.who.wrist.y, 0.88, 1.1) : 0
       )
-      glasses.put(i, up > 0.35 ? p!.who.wrist : undefined, full, m ? 0.9 * smooth(m.drink, 0.5, 1) : 0)
+      const lifted = up > 0.35 || (exposing && p?.id === 'contele')
+      glasses.put(i, lifted ? p!.who.wrist : undefined, full, m ? 0.9 * smooth(m.drink, 0.5, 1) : 0)
     }
   }
 }

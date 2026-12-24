@@ -155,8 +155,9 @@ function crescent(m: Mason, y: number, r: number) {
           l = hypot(p[0], p[1] - y)
         return [p[0] * (1 - w(k) / l), y + (p[1] - y) * (1 - w(k) / l), 0]
       }
-      const quad = [pts[i], pts[i + 1], inner(i + 1), inner(i)]
-      m.face('gilt', s ? quad.reverse() : quad)
+      // The horns end in a point: three corners there, not four.
+      const patch = [pts[i], pts[i + 1], ...(i < n - 1 ? [inner(i + 1)] : []), ...(i ? [inner(i)] : [])]
+      m.face('gilt', s ? patch.reverse() : patch)
     }
   }
 }
@@ -648,7 +649,9 @@ export function drawCastle() {
     const x = mix(-38, 36, u)
     const p = crag(x, 1 - v)
     const a = new T.Vector3(...crag(x + 0.5, 1 - v)).sub(new T.Vector3(...p)),
-      b = new T.Vector3(...crag(x, 1 - v - 0.06)).sub(new T.Vector3(...p))
+      // Looking up the rock at its foot, or the slope is that of nothing.
+      down = 1 - v > 0.06 ? 1 : -1,
+      b = new T.Vector3(...crag(x, 1 - v - 0.06 * down)).sub(new T.Vector3(...p)).multiplyScalar(down)
     const n = a.cross(b).normalize()
     return { p, n: [n.x, n.y, n.z], t: [x, p[1] * 1.1] }
   })

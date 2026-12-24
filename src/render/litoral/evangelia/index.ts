@@ -91,7 +91,7 @@ export function wreckScene(scene: T.Scene, city: Block) {
   function* launch() {
     const ship = new Ship()
     yield* construct(ship)
-    const black = new T.MeshBasicMaterial({ color: 0x040303, side: T.DoubleSide })
+    const black = new T.MeshBasicMaterial({ color: 0x120e0b, side: T.DoubleSide })
     for (const [zone, yard] of ship.zones) {
       const group = new T.Group()
       group.name = 'Evangelia / ' + zone

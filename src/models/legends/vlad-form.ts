@@ -90,9 +90,40 @@ export function girth(geometry: T.BufferGeometry, use: (i: number) => boolean) {
   }
 }
 
+/** For every vertex the middle of the piece it belongs to, if that piece fits
+ * within `reach` of it: a stone, a plate, a loop. */
+function pieces(g: T.BufferGeometry, reach: number) {
+  const { position } = g.attributes
+  const up: number[] = [],
+    own: number[] = []
+  const known = new Map<string, number>()
+  const find = (n: number): number => (up[n] === n ? n : (up[n] = find(up[n])))
+  for (let i = 0; i < position.count; i++) {
+    const key = [0, 1, 2].map((k) => Math.round(position.getComponent(i, k) * 2e4)).join()
+    let n = known.get(key)
+    if (n === undefined) known.set(key, (n = up.push(up.length) - 1))
+    own.push(n)
+  }
+  const corners = g.index?.count ?? position.count
+  const at = (n: number) => find(own[g.index ? g.index.getX(n) : n])
+  for (let n = 0; n < corners; n += 3) up[at(n)] = up[at(n + 1)] = at(n + 2)
+  const boxes = new Map<number, T.Box3>()
+  const p = new T.Vector3()
+  own.forEach((n, i) => {
+    const root = find(n)
+    let box = boxes.get(root)
+    if (!box) boxes.set(root, (box = new T.Box3()))
+    box.expandByPoint(p.fromBufferAttribute(position, i))
+  })
+  const middles = new Map<number, T.Vector3>()
+  for (const [root, box] of boxes)
+    if (box.getSize(p).length() < reach * 2) middles.set(root, box.getCenter(new T.Vector3()))
+  return (i: number) => middles.get(find(own[i]))
+}
+
 /** Skin weights for a garment laid on a body: each point follows the nearest
- * vertex underneath it. What lies inside the sphere `stiff` is of metal and
- * follows as one piece the vertex under its centre. */
+ * vertex underneath it. Small pieces are of metal and stay in shape, and what
+ * lies inside the sphere `stiff` hangs together as one. */
 export function follow(
   garment: T.BufferGeometry,
   body: T.BufferGeometry,
@@ -106,11 +137,13 @@ export function follow(
   const joints = new Uint16Array(position.count * 4),
     weights = new Float32Array(position.count * 4)
   const p = new T.Vector3()
+  const middle = pieces(garment, 0.045)
   for (let i = 0; i < position.count; i++) {
     let best = near[0],
       gap = Infinity
     p.fromBufferAttribute(position, i)
     if (stiff?.containsPoint(p)) p.copy(stiff.center)
+    else p.copy(middle(i) ?? p)
     for (const n of near) {
       const d =
         (from.position.getX(n) - p.x) ** 2 +

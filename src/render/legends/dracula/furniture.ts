@@ -1116,15 +1116,15 @@ function coffin(m: Mason, w: number, d: number, h: number) {
   for (const z of [-0.8, 0.8]) {
     m.box('ashlar', 0, 0, z, 1.1, 0.42, 0.4, 0.05)
   }
-  const outline = (k: number): Flat[] => [
-    [-0.3 * k, d / 2 - 0.05],
-    [0.3 * k, d / 2 - 0.05],
+  const outline = (k: number, rim = 0): Flat[] => [
+    [-0.3 * k, d / 2 - 0.05 - rim],
+    [0.3 * k, d / 2 - 0.05 - rim],
     [(w / 2) * k, -d / 2 + 0.75],
-    [0.36 * k, -d / 2 + 0.04],
-    [-0.36 * k, -d / 2 + 0.04],
+    [0.36 * k, -d / 2 + 0.04 + rim],
+    [-0.36 * k, -d / 2 + 0.04 + rim],
     [(-w / 2) * k, -d / 2 + 0.75],
   ]
-  const [low, wide, inner] = [outline(0.86), outline(1), outline(0.9)]
+  const [low, wide, inner] = [outline(0.86), outline(1), outline(0.9, 0.05)]
   const y0 = 0.42,
     y1 = h
   for (let i = 0; i < 6; i++) {

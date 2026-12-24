@@ -149,10 +149,22 @@ const cast = new Map<
 >()
 let loading: Promise<void> | undefined
 
+/** Metres at which a citizen turns into the distant body. The close one has
+ * half as many triangles again as it used to, so Performance swaps sooner. */
+let portraitRange = 21
+let crowd: WeakRef<T.LOD>[] = []
+
 /** Call after preloadPeople and when the graphics preset changes. Only
  * Performance uses smaller maps. Originals stay available offline. */
 export function setCastQuality(quality: number) {
   setSurfaceQuality(quality)
+  const wanted = quality > 0 ? 21 : 16
+  crowd = crowd.filter((ref) => {
+    const far = ref.deref()?.levels[1]
+    if (far) far.distance *= wanted / portraitRange
+    return !!far
+  })
+  portraitRange = wanted
   for (const { material } of cast.values()) {
     setPortraitQuality(material.map, quality)
     setPortraitQuality(material.normalMap, quality)
@@ -394,7 +406,7 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
             // The scarf's ribs run around the neck.
             float turn=atan(vBind.x,vBind.z+.04)*.105;
             ${ribbing('vec2(vBind.y+.012*sin(turn*31.),turn)')}
-            diffuseColor.rgb=vec3(.62,.017,.011)*knitted*clamp(.34+2.05*sqrt(shade),.3,1.2);
+            diffuseColor.rgb=vec3(.5,.02,.016)*knitted*clamp(.34+2.05*sqrt(shade),.3,1.2);
           } else if(vFabric.y>.75) {
             float wear=smoothstep(.5,.9,stain)*.5+.3*(thread.r-.5);
             vec3 waxed=mix(vec3(.034,.093,.099),vec3(.11,.17,.155),wear);
@@ -414,7 +426,14 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
           '#include <alphatest_fragment>',
           `
         // Baked hair cards end in single hairs instead of a cut edge.
-        if(hair>.5) diffuseColor.a -= .55*(1.-relief.z)*(1.-smoothstep(2.,9.,vViewPosition.z));
+        if(hair>.5) {
+          // Brows are too narrow to lose as much of their edge.
+          float fray = vHead.z>.06&&vHead.y<.07 ? .22 : .55;
+          diffuseColor.a -= fray*(1.-relief.z)*(1.-smoothstep(2.,9.,vViewPosition.z));
+          // The scalp shows between the first hairs above the forehead.
+          float parting = smoothstep(0.,.04,vHead.z)*smoothstep(.055,.075,vHead.y);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.33,.2,.15),.7*parting*(1.-smoothstep(.32,.74,diffuseColor.a)));
+        }
         #include <alphatest_fragment>`
         )
         .replace(
@@ -1732,7 +1751,8 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
     far.receiveShadow = true
     far.material = near.material
     far.boundingSphere = near.boundingSphere
-    const lod = new T.LOD().addLevel(near, 0).addLevel(far, 21, 0.14)
+    const lod = new T.LOD().addLevel(near, 0).addLevel(far, portraitRange, 0.14)
+    crowd.push(new WeakRef(lod))
     actor.add(lod)
   }
   if (profile) {

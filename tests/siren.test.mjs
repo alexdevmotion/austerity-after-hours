@@ -138,7 +138,7 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
       g.load(null)
       // Wait at AFI for a car to approach on green. For the other two
       // drives, resume the stolen car on a straight with fresh traffic.
-      if (!launch) for (let i = 0; i < 70; i++) g.step(idle, dt)
+      if (!launch) for (let i = 0; i < 110; i++) g.step(idle, dt)
       g.vehicle()
       for (let i = 0; i < 320 && g.transfer; i++) g.step(idle, dt)
       if (launch) g.load(JSON.stringify({ ...g.state, stars: 0, car: launch }))

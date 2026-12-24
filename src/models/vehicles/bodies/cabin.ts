@@ -70,5 +70,5 @@ export function lineCabin(f: Coach, card: Card, cloth: number) {
 export const mirrorFaces = (card: Card): MirrorFace[] =>
   ([-1, 1] as const).flatMap((s) => {
     const face = card.mirrors?.[s < 0 ? 'l' : 'r']
-    return face ? [{ s, ...face }] : []
+    return face ? [{ s, ...face, at: [...face.at] }] : []
   })

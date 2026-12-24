@@ -158,9 +158,16 @@ function rally(k: Stage) {
   if (bonnet) k.sign('top', 'RALIUL FĂGĂRAȘULUI', onLid(false, -0.251, mid(bonnet), 0.516, 0.17))
   if (boot) k.sign('top', 'ECHIPAJ  •  23', onLid(true, -0.224, mid(boot), 0.455, 0.09))
   banner(k, 'D A C I A    •    A.C.R.', 0x164797)
+  // Lamps stand on the bumper. The sump guard climbs to the front apron, and
+  // the hooks, the fog lamp and the pipe hang from the bumpers.
   const nose = ends[0] + 2.12,
-    tail = ends[1] - 2.09
-  k.fit(rallyEquipment, (x, y, z) => [x, y, z + (z < -1.6 ? nose : z > 1.6 ? tail : 0)])
+    tail = ends[1] - 2.19
+  k.fit(rallyEquipment, (x, y, z) => {
+    if (z < -1.3 && y < 0.4) return [x, y - (0.11 * (z + 1.3)) / 0.86, nose + 0.07 - 1.3 + (z + 1.3) * 0.86]
+    if (z < -1.6) return [x, y, z + nose]
+    if (z > 1.6) return y < 0.45 ? [x, y + 0.09, z + tail - 0.04] : [x, y, z + tail + 0.052]
+    return [x, y, z]
+  })
 }
 
 /** A sun strip across the head of the windscreen. */

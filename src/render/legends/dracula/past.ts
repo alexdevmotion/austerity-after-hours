@@ -474,9 +474,9 @@ const lights: Record<Era, Light> = {
     sky: 0x9fb0cc,
     ground: 0x6a4c38,
     ambient: 1.5,
-    ray: 0xffc183,
-    power: 9,
-    haze: 0x6a5648,
+    ray: 0xffd3a6,
+    power: 7.4,
+    haze: 0x6a5a50,
     near: 10,
     far: 70,
   },
@@ -531,9 +531,8 @@ export function past(quality: number, look: Palette) {
         const c = cup(metal)
         c.position.set(x, y, z)
         into.add(c)
-        cups.push(c)
       }
-      const banner = dragonBanner(1.7, 2.55)
+      banner = dragonBanner(1.7, 2.55)
       banner.position.set(-3, 2.2, -4.66)
       then.add(banner)
     },
@@ -552,7 +551,7 @@ export function past(quality: number, look: Palette) {
     },
   ]
   const pieces = work.length
-  const cups: T.Object3D[] = []
+  let banner: T.Object3D | undefined
   const guards: Sentry[] = []
   let officer: ReturnType<typeof captain> | undefined
 
@@ -728,7 +727,7 @@ export function past(quality: number, look: Palette) {
       yard.visible = !outside
       then.visible = era !== 'now'
       now.visible = era === 'now'
-      cups[0].visible = era !== 'now'
+      if (banner) banner.visible = era === 'then'
       const heat = memory?.fires ?? [0, 0, 0]
       const blaze = era === 'wall' ? 1 : outside ? max(heat[0] * 0.4, heat[1] * 0.6, heat[2]) : 0
       const strong = era === 'wall' ? ablaze : heat

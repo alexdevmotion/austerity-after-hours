@@ -28,7 +28,9 @@ const costume = (name: string, years: number, female: boolean, props: Partial<Hu
 /** How the clothes hang. `box`, `sleeve`, `cuff`, `leg` and `hem` are the
  * least width of the pattern against the chest, the upper arm and the thigh.
  * `ease` and `slack` are extra cloth in the top and the trousers, `stiff`
- * the resistance to a fold, from a worn shirt at 0.3 to a wool coat at 6. */
+ * the resistance to a fold, from a worn shirt at 0.3 to a wool coat at 6.
+ * `keep` is the share of a lined jacket's own shape that survives. It takes
+ * the creases of the simulation and leaves the sagging. */
 export type Cut = {
   box: number
   sleeve: number
@@ -38,12 +40,13 @@ export type Cut = {
   ease: number
   slack: number
   stiff: number
+  keep?: number
 }
 const shirt: Cut = { box: 0.9, sleeve: 0.88, cuff: 0.72, leg: 0.9, hem: 0.78, ease: 0.055, slack: 0.05, stiff: 0.4 }
 const wool: Cut = { box: 0.93, sleeve: 0.92, cuff: 0.84, leg: 0.9, hem: 0.8, ease: 0.035, slack: 0.045, stiff: 3 }
 export const cuts: Record<string, Cut> = {
-  Ilie: { ...shirt, stiff: 1.2 },
-  Mara: { ...wool, box: 0.8, leg: 0.84, hem: 0.7 },
+  Ilie: { ...shirt, box: 0, sleeve: 0.8, cuff: 0.6, stiff: 1.2, keep: 0.94 },
+  Mara: { ...wool, box: 0, leg: 0.84, hem: 0.7, keep: 0.9 },
   Alex: shirt,
   Nicu: shirt,
   Inspector: { ...shirt, box: 0.86, stiff: 0.9 },
@@ -51,7 +54,7 @@ export const cuts: Record<string, Cut> = {
   Ana: { ...wool, box: 0.86 },
   Commuter: { ...shirt, stiff: 1 },
   Ema: { ...wool, box: 0.9, stiff: 2 },
-  Anton: { ...wool, box: 1, stiff: 5 },
+  Anton: { ...wool, box: 0.9, stiff: 5, keep: 0.85 },
   Vera: { ...shirt, box: 0.86, leg: 0.86 },
   Doru: { ...shirt, box: 0.94, stiff: 0.7 },
 }

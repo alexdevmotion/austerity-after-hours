@@ -170,6 +170,10 @@ export const second: Line = [
   'Bani am mai văzut. Ouă, nu. Du-te la Veta, că ea are găini.',
   'Money I’ve seen before. Eggs, no. Go to Veta, she has hens.',
 ]
+export const third: Line = [
+  'Se umple masa. Acum ne trebuie scaune.',
+  'The table is filling up. Now we need chairs.',
+]
 
 const everything = [
   ...Object.values(welcome),
@@ -189,6 +193,7 @@ const english = new Map<string, string>([
   morning,
   first,
   second,
+  third,
 ])
 export const teach = (lines: Iterable<Line>) => {
   for (const [ro, en] of lines) english.set(ro, en)

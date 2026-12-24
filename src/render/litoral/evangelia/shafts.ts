@@ -19,9 +19,9 @@ for (let i = 0; i < 4; i++)
       zone: 'hold',
       at: [hatch.x0 + 1 + i * 2.6, 6.2, (j - 1) * 3.1 + (i % 2) * 0.7],
       into: [0, -1, 0],
-      r: 0.7 + 0.35 * ((i * 7 + j * 3) % 3),
-      long: 8.5,
-      power: 0.5,
+      r: 0.5 + 0.3 * ((i * 7 + j * 3) % 3),
+      long: 9,
+      power: 1.05,
     })
 // The skylight's own bars cut one shaft into slats.
 for (let i = 0; i < 4; i++)

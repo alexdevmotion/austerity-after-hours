@@ -186,6 +186,35 @@ function recut(c: Character, verts: number[], cut: Cut, upper: boolean) {
     }
 }
 
+/** Take the slow drift out of a simulated sheet and leave its creases. */
+function pressShape(out: Float32Array, ids: number[], tris: number[], from: Float32Array, keep: number) {
+  const local = new Map(ids.map((i, k) => [i, k]))
+  const near = ids.map(() => new Set<number>())
+  for (let i = 0; i < tris.length; i += 3) {
+    const [a, b, c] = tris.slice(i, i + 3).map((t) => local.get(t)!)
+    near[a].add(b).add(c)
+    near[b].add(a).add(c)
+    near[c].add(a).add(b)
+  }
+  const moved = out.map((v, i) => v - from[ids[Math.floor(i / 3)] * 3 + (i % 3)])
+  let drift = moved.slice()
+  for (let pass = 0; pass < 24; pass++)
+    drift = drift.map((v, i) => {
+      const ring = near[Math.floor(i / 3)]
+      let sum = v
+      for (const j of ring) sum += drift[j * 3 + (i % 3)]
+      return sum / (ring.size + 1)
+    })
+  ids.forEach((i, k) => {
+    const d = [0, 1, 2].map((q) => moved[k * 3 + q] - keep * drift[k * 3 + q])
+    // Sleeves crease freely. On the chest several layers lie a few
+    // millimetres apart, and a deeper fold would push one through the next.
+    const free = smooth(Math.abs(from[i * 3]), 0.18, 0.27)
+    const most = Math.min(0.12 + 0.88 * free, (0.0025 + 0.0155 * free) / (Math.hypot(...d) || 1))
+    for (let q = 0; q < 3; q++) out[k * 3 + q] = from[i * 3 + q] + d[q] * most
+  })
+}
+
 export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Follow> {
   const m = c.mesh
   const cloth = new Set<number>()
@@ -278,9 +307,10 @@ export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Fol
   const cutPositions = Float32Array.from(m.positions)
   for (const [n, s] of sheets.entries()) {
     const file = await readFile(join(dir, n + '.o'))
-    const out = new Float32Array(file.buffer, file.byteOffset, file.byteLength / 4)
+    const out = new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength))
     place.clear()
     jobs[n].ids.forEach((i, k) => place.set(spot(cutPositions, i), k))
+    if (cut.keep && upper(s)) pressShape(out, jobs[n].ids, s.tris, cutPositions, cut.keep)
     for (const i of s.verts) {
       const k = place.get(spot(cutPositions, i))
       if (k === undefined) continue

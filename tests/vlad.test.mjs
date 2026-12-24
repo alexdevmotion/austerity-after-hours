@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { boneFrame, figure, morphs } from '../src/models/legends/vlad-body.ts'
 import { pearlCap } from '../src/models/legends/vlad-cap.ts'
+import { follow } from '../src/models/legends/vlad-form.ts'
 import { skirts } from '../src/models/legends/vlad-robe.ts'
 import { makeLooks } from '../src/models/legends/vlad-skin.ts'
 import { cup, dragonEmblem, sabre, scabbard, torch } from '../src/models/legends/vlad-things.ts'
@@ -141,6 +142,27 @@ test('The kaftan falls to the calf, lies over a raised knee and stays off the fl
     if (p.y < 0.86 && thigh.closestPointToPoint(p, true, q).distanceTo(p) < 0.07) inside++
   }
   assert.ok(inside <= 4, `${inside} points inside the leg`)
+})
+test('A stone on the cloth keeps its shape and the cloth under it bends', () => {
+  // A body whose every row of vertices belongs to another bone.
+  const body = new T.PlaneGeometry(0.4, 0.4, 40, 40)
+  const n = body.attributes.position.count
+  const joints = Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : Math.floor(i / 4 / 41)))
+  body.setAttribute('skinIndex', new T.Uint16BufferAttribute(joints, 4))
+  body.setAttribute(
+    'skinWeight',
+    new T.Float32BufferAttribute(
+      joints.map((_, i) => (i % 4 ? 0 : 1)),
+      4
+    )
+  )
+  const bones = (garment) => {
+    follow(garment, body, () => true)
+    const { skinIndex } = garment.attributes
+    return new Set(Array.from({ length: skinIndex.count }, (_, i) => skinIndex.getX(i))).size
+  }
+  assert.equal(bones(new T.IcosahedronGeometry(0.02, 1)), 1)
+  assert.ok(bones(new T.PlaneGeometry(0.02, 0.3, 1, 30)) > 20)
 })
 test('Both hands close on a hilt without tearing a finger', async () => {
   const file = await readFile(new URL('../src/models/people/commuter.glb', import.meta.url))

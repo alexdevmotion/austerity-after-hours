@@ -58,6 +58,9 @@ test('A scene can start in any room, with the sea around it and a way home', () 
     seen.add(roomAt(x, y + 0.3, z)?.id)
   }
   assert.ok(seen.size >= 10, [...seen].join())
+  // Half a metre under the planks still means on them.
+  ship.enter(34, deckAt(34) - 0.6, 5.2, -1.5)
+  assert.ok(Math.abs(ship.walker.y - deckAt(34)) < 0.3)
   g.life.aquatics.key('KeyX')
   for (let i = 0; i < 60; i++) g.step(new Set(), 1 / 60)
   assert.equal(ship.aboard, false)

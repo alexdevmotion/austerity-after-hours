@@ -56,10 +56,16 @@ function tree(position, index) {
   return { bounds: Float32Array.from(bounds), links: Int32Array.from(links), faces }
 }
 
+const trees = new WeakMap()
+function treeOf(solid) {
+  if (!trees.has(solid)) trees.set(solid, tree(solid.position, solid.index))
+  return trees.get(solid)
+}
+
 /** Share of the open sky at each vertex, 0 to 1. A surface further than
  * `range` metres away does not count and nearer ones count more. */
 export function occlusion(solid, points, normals, { rays = 40, range = 0.9, ground = 0.55 } = {}) {
-  const { bounds, links, faces } = tree(solid.position, solid.index)
+  const { bounds, links, faces } = treeOf(solid)
   const dirs = Array.from({ length: rays }, (_, i) => {
     const u = (i + 0.5) / rays,
       a = i * 2.399963229728653,

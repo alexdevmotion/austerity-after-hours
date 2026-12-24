@@ -31,7 +31,7 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
     stage.scene.updateMatrixWorld(true)
     stage.mirror()
     stage.light(0, apartment().levels, apartment().flare)
-    renderer.compile(stage.scene, camera)
+    stage.warm(camera)
     stage.strike()
     ready = true
   }
@@ -47,7 +47,7 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
         balcony.update(0, new T.Camera())
         balcony.root.updateMatrixWorld(true)
         // Its shaders are built now, not at midnight.
-        renderer.compile(stage!.scene, lens)
+        stage!.warm(lens)
       }
       balcony.root.visible = false
     }
@@ -61,6 +61,7 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
     stage!.strike()
     apartment().rooms.liv.visible = true
     apartment().flare.setRGB(0, 0, 0)
+    dishes().hot = undefined
     apartment().root.visible = dishes().root.visible = true
     if (balcony) balcony.root.visible = false
   }
@@ -105,7 +106,7 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
       }
       film(shots, t, stage!.plot, camera, calm.matches)
       flat.update(t, levels.tv > 0.02)
-      food.hot = scene.kind === 'dish' || t < 60
+      food.hot = scene.kind === 'dish' ? scene.dish : t < 60 ? 'all' : undefined
       food.update(t, levels.brad, levels.lumanari)
       stage!.light(t, levels, flare)
       if (scene.shutter && !scene.captured) stage!.flash(camera)
@@ -116,8 +117,7 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
       const { scene } = g.life.pile
       if (!scene?.shutter || scene !== playing || scene.captured || scene.time < shutterAt) return
       try {
-        darkroom?.expose(canvas)
-        g.life.pile.expose(smallPrint(canvas))
+        g.life.pile.expose(smallPrint(darkroom!.expose(canvas)))
       } catch (error) {
         console.error(error)
         g.life.pile.failed()

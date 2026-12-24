@@ -44,6 +44,8 @@ const lights = {
   dusk: { sky: 0xb9b6cc, ground: 0x8a7a74, fill: 1.15, sun: 0xffb271, power: 1.7, from: [-6, 2.6, 4], back: 0x8d7f7c },
   /** Behind the head, to read ears, hair and the outline of a coat. */
   rim: { sky: 0xb4bccd, ground: 0x7d746c, fill: 0.9, sun: 0xffc795, power: 3, from: [4, 3.4, -6], back: 0x5e5b5e },
+  /** One sodium lamp and a dark blue sky. */
+  night: { sky: 0x3b4766, ground: 0x2c2a33, fill: 0.55, sun: 0xffb066, power: 1.5, from: [2, 5, 2.4], back: 0x14161f },
 }
 export type Mood = keyof typeof lights
 

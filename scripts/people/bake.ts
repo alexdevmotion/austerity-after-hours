@@ -77,6 +77,10 @@ async function dressed(c: Character, body: MeshData) {
   portrait(original)
   // Spend the triangles where people look.
   lips.push(...original.groups[original.groups.length - 1].indices)
+  // A brow or a moustache is a few hundred loose cards, each smaller than
+  // that error. A full beard has enough of them to lose some.
+  for (const g of original.groups)
+    if (/^(Beard|Eyebrows)$/.test(original.materials[g.material].name) && g.indices.length < 3 * (hero ? 6000 : 3600)) lips.push(...g.indices)
   const atlas = await makeAtlas(c, lib)
   const parts = kit(c)
   const pos = Array.from(morphedPositions(original)),

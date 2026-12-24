@@ -76,7 +76,10 @@ export const manner = (): Manner => ({
 
 const joints = ['Spine', 'Spine2', 'Neck', 'Head']
 const reach = (): Reach => hand(0, 0, 0)
-const local = new T.Vector3()
+const local = new T.Vector3(),
+  aloft = new T.Vector3()
+/** Height of the hips above the floor in a kitchen chair. */
+const seated = 0.52
 
 /** Something carried in both hands: its middle in the metres of the plot. */
 export type Held = { at: T.Vector3; apart: number; grip: number }
@@ -96,13 +99,16 @@ export class Sitter {
   private readonly goalL = reach()
   private readonly goalR = reach()
   private last = -1
+  /** How much higher or lower this body sits to have the seat under it, and
+   * where that puts the mouth: a fork has to find it. */
+  private rise?: number
+  private mouth = 1.13
   private readonly pose: Choreography
   constructor(
     readonly id: GuestId | 'ilie',
     readonly body: Performer,
     /** Keeps ten people from chewing in step. */
-    readonly beat: number,
-    readonly tall = 1
+    readonly beat: number
   ) {
     this.root = body.root as T.Group
     this.pose = ({ actor, limbs, solver, bone, time }) => {
@@ -113,7 +119,7 @@ export class Sitter {
       const breath = sin(t * 1.4)
       const chew = m.eat * (0.5 + 0.5 * sin(t * 7.3)) * smooth(sin(t * 0.83), -0.1, 0.35)
       const bite = m.eat * smooth(sin(t * 0.83), 0.2, 0.85)
-      actor.position.set(0.006 * sin(t * 0.4), lerp(-0.44, -0.008, up), lerp(0.03, -0.06, up))
+      actor.position.set(0.006 * sin(t * 0.4), lerp(-0.44 + (this.rise ?? 0), -0.008, up), lerp(0.03, -0.06, up))
       const bow =
         0.42 * m.bend +
         0.1 * (1 - up) +
@@ -152,7 +158,7 @@ export class Sitter {
   }
   private hands(t: number) {
     const m = this.now
-    const { goalL: l, goalR: r, tall } = this
+    const { goalL: l, goalR: r } = this
     const up = m.stand
     const board = 0.835
     // At rest: forearms on the edge of the cloth, or folded when standing.
@@ -161,15 +167,7 @@ export class Sitter {
     if (m.eat > 0.01) {
       // The fork: down to the plate, a pause, and up.
       const lift = smooth(sin(t * 0.83), 0.2, 0.85)
-      set(
-        aim,
-        0.1 - 0.06 * lift,
-        lerp(board + 0.045, 1.13 * tall, lift),
-        lerp(-0.47, -0.25, lift),
-        0.9,
-        -0.55,
-        0.2
-      )
+      set(aim, 0.1 - 0.06 * lift, lerp(board + 0.045, this.mouth, lift), lerp(-0.47, -0.25, lift), 0.9, -0.55, 0.2)
       mix(r, aim, m.eat)
       set(aim, -0.13, board + 0.01, -0.46, -0.85, -0.5, 0.25)
       mix(l, aim, m.eat * 0.8)
@@ -189,7 +187,7 @@ export class Sitter {
       mix(r, aim, m.clap)
     }
     if (m.drink > 0.01) {
-      set(aim, 0.055, lerp(1.13, 1.5, up) * tall, lerp(-0.2, -0.2, up), 0.9, -0.35, 0.2)
+      set(aim, 0.055, lerp(this.mouth, 1.5, up), -0.2, 0.9, -0.35, 0.2)
       mix(r, aim, m.drink)
     }
     if (m.toast > 0.01) {
@@ -237,7 +235,13 @@ export class Sitter {
     const { x, y, z } = this.toBody(now.look)
     this.yaw = clamp(atan2(-x, -z), -1.15, 1.15)
     this.tilt = clamp(-atan2(y - eye, hypot(x, z)), -0.4, 0.5)
-    this.body.animate(time, 0, false, false, 0, { choreography: this.pose, indoors: true })
+    const act = () => this.body.animate(time, 0, false, false, 0, { choreography: this.pose, indoors: true })
+    act()
+    if (this.rise === undefined && now.stand < 0.01) {
+      this.rise = seated - this.height('Hips')
+      act()
+      this.mouth = this.height('Head') + 0.05
+    }
     this.last = time
     // The wrist again, in the metres of the plot.
     const { right } = this
@@ -246,6 +250,10 @@ export class Sitter {
       right.y,
       this.root.position.z - sin(this.root.rotation.y) * right.x + cos(this.root.rotation.y) * right.z
     )
+  }
+  private height(joint: string) {
+    const bone = this.root.getObjectByName(joint)
+    return bone ? bone.getWorldPosition(local).y - this.root.getWorldPosition(aloft).y : seated
   }
   /** Coming in from the hall. */
   walk(time: number, speed: number) {

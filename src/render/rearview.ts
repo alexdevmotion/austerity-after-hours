@@ -37,10 +37,11 @@ export class Rearview {
   constructor() {
     this.glass.name = 'Cabin / rear traffic'
   }
-  attach(model: ReturnType<typeof makeCar>, style: number) {
+  /** `style` built the cab, `seat` is the car whose place the driver has. */
+  attach(model: ReturnType<typeof makeCar>, style: number, seat = style) {
     if (model === this.model && this.glass.visible) return
     const truck = style === 9 || style === 10
-    const mirror = truck ? truckMirror(style) : rearGlass(style)
+    const mirror = truck ? truckMirror(style, seat) : rearGlass(seat)
     if (!mirror) return
     this.model = model
     model.body.userData.rearTexture = this.target.texture

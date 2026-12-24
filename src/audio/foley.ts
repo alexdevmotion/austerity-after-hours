@@ -9,6 +9,8 @@ import { EngineMix } from './engine-mix.ts'
 import { dacia, engineFor, engineHz, engineReading, nextGear } from './engines.ts'
 import { Field, clamp, variation, type Loop } from './field.ts'
 import { Turbo } from './turbo.ts'
+import { TyreEar } from './tyres.ts'
+import type { ChassisState } from '../dynamics/contract.ts'
 import type { MountainSound } from './mountain/calls.ts'
 import { Bore, hillMix, underRock } from './mountain/portal.ts'
 
@@ -37,6 +39,8 @@ export type Surroundings = {
   vehicle?: number
   load?: number
   surface?: { water: number; pan: number; loose?: number }
+  /** The wheels and springs of the car that the player drives. */
+  chassis?: ChassisState
   cabin?: boolean
   /** The top is folded, so nothing stands between the street and the seats. */
   open?: boolean
@@ -138,6 +142,7 @@ export class Foley {
   private wetRoad = false
   private skid: Loop
   readonly wreck: WreckSound
+  private readonly tyres = new TyreEar()
   private passing: [PassingCar, PassingCar]
   private rotor?: Loop
   private rotorFilter?: BiquadFilterNode
@@ -319,17 +324,27 @@ export class Foley {
       0.048,
       this.wetRoad ? 'wheelsWet' : 'streetTires'
     )
-    this.skid(driving && sliding ? 0.35 * clamp(v / 9) * (1 - 0.88 * dirt) : 0, 0.9 + v * 0.009, 0.09, 0.029)
+    const ear = driving && scene?.chassis ? this.tyres.read(scene.chassis, dt) : undefined
+    const squeal = ear ? 0.4 * ear.squeal : driving && sliding ? 0.35 * clamp(v / 9) * (1 - 0.88 * dirt) : 0
+    this.skid(squeal, (ear?.pitch ?? 0.9) * (truck ? 0.74 : 1) + v * 0.006, ear?.pan ?? 0.09, 0.029)
+    if (ear?.thump) {
+      // Springs, bump stops and everything loose in the boot.
+      const heft = truck ? 1.5 : small ? 0.72 : 1
+      const pitch = (truck ? 0.5 : small ? 0.94 : 0.76) * variation(0.12)
+      f.shot('bump', now, (0.05 + 0.24 * ear.thump) * heft, ear.side * 0.34, pitch, this.cabin.engine, 0.16)
+      if (ear.thump > 0.45)
+        f.shot('bang', now + 0.018, 0.07 * ear.thump * heft, ear.side * 0.3, 0.62, f.street, 0.12)
+    }
     // Stones tick against the wheel well. On rough grass the suspension's
     // lower knock comes forward. Route both through the existing cabin filter.
     if (driving && dirt && v > 1.2 && now >= this.gritAt) {
       const speed = clamp(v / 19)
-      const amount = dirt * speed * (sliding ? 1.2 : 1) * variation(0.39)
+      const amount = dirt * speed * (1 + (ear ? 1.4 * ear.grit : sliding ? 0.2 : 0)) * variation(0.39)
       const side = pan * 0.72 + (Math.random() - 0.5) * 0.96
       const at = now + 0.002
       f.shot('bump', at, (0.024 + 0.044 * soil) * amount, side, variation(0.33) * 0.87, this.cabin.engine, 0.11)
       f.shot('fxGravel', at + 0.014, 0.11 * amount, side, variation(0.16), this.cabin.engine, 0.18)
-      this.gritAt = now + (0.27 - 0.176 * speed) * variation(0.47)
+      this.gritAt = now + ((0.27 - 0.176 * speed) * variation(0.47)) / (1 + 1.2 * (ear?.grit ?? 0))
     }
   }
 

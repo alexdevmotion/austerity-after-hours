@@ -31,7 +31,7 @@ const colors = {
 const up = new T.Vector3(0, 1, 0)
 
 export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
-  pace.budget = 1.5
+  pace.budget = 2.4
   const debris = fragments(scene)
   const scenery = breakEffects(scene, grain)
   const wreckage = wrecks(scene, grain, scenery)

@@ -104,21 +104,21 @@ for (const [n, s] of sheets.entries()) {
     for (const j of ring) for (let k = 0; k < 3; k++) sum += ((to[j * 3 + k] - to[i * 3 + k]) * normal[i * 3 + k]) / l
     return sum / ring.size
   })
-  // Heavy wool keeps the flare it was pressed with, and a stride needs that
-  // room. Below the belt keep the creases but not the fall towards the legs.
+  // Heavy wool keeps the shape it was pressed with, and a stride needs the
+  // room in the skirt. Keep the creases but not the fall towards the body.
   const moved = to.map((v, i) => v - s.points[i])
   let drift = moved.slice()
-  if (n === 0)
-    for (let pass = 0; pass < 60; pass++)
-      drift = drift.map((v, i) => {
-        const ring = near[Math.floor(i / 3)]
-        let sum = v
-        for (const j of ring) sum += drift[j * 3 + (i % 3)]
-        return sum / (ring.size + 1)
-      })
+  for (let pass = 0; pass < 16; pass++)
+    drift = drift.map((v, i) => {
+      const ring = near[Math.floor(i / 3)]
+      let sum = v
+      for (const j of ring) sum += drift[j * 3 + (i % 3)]
+      return sum / (ring.size + 1)
+    })
   s.members.forEach((list, k) => {
-    const flare = n === 0 ? 0.92 * (1 - smooth(s.points[k * 3 + 1], 0.12, 0.42)) : 0
-    const d = [0, 1, 2].map((q) => moved[k * 3 + q] - flare * drift[k * 3 + q])
+    const crease = [0, 1, 2].map((q) => 0.75 * (moved[k * 3 + q] - drift[k * 3 + q]))
+    const most = Math.min(1, 0.011 / (Math.hypot(...crease) || 1))
+    const d = crease.map((v) => v * most)
     const light = Math.min(1.14, Math.max(0.5, 1 - 70 * cave[k]))
     for (const i of list) out.set([...d.map((v) => Math.round(v * 1e5)), Math.round(light * 1e4)], i * 4)
     known.push([...s.points.slice(k * 3, k * 3 + 3), ...d])

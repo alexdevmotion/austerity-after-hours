@@ -119,7 +119,7 @@ test('everything said has a subtitle and correct Romanian letters', () => {
     ...lines.peephole,
     ...Object.values(lines.caiet),
     ...Object.values(lines.filtru),
-    ...[lines.lost, lines.bus, lines.dark, lines.morning, lines.first, lines.second],
+    ...[lines.lost, lines.bus, lines.dark, lines.morning, lines.first, lines.second, lines.third],
   ]
   for (const [ro, en] of said) {
     assert.ok(en && inEnglish(ro) === en, ro)

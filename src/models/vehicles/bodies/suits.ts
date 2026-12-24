@@ -211,11 +211,14 @@ export const paintOf = (style: number, edition?: Edition) => {
   return { ...look, paint2: look.paint2 ?? seconds[style] }
 }
 
-/** Set the colours of one car. Its vertices only hold the shade. */
-export function spray(finish: ReturnType<typeof makeEnamel>, style: number, edition?: Edition) {
+/** Set the colours of one car. Its vertices only hold the shade. The number
+ * plate of a second car of a kind picks its colour. */
+export function spray(finish: ReturnType<typeof makeEnamel>, style: number, edition?: Edition, plate?: string) {
   const look = paintOf(style, edition)
   if (!look) return
-  finish.paint.set(look.paint)
-  finish.paint2.set(look.paint2 ?? look.paint)
+  const others = plate ? look.more : undefined
+  const paint = others ? others[Number(plate!.at(-1)) % others.length] : look.paint
+  finish.paint.set(paint)
+  finish.paint2.set(look.paint2 ?? paint)
   finish.flake.value = look.flake ?? 0
 }

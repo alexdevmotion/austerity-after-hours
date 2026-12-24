@@ -11,6 +11,7 @@ import { cargo } from './truck-cargo.ts'
 import { chassis, layout, Section, tyre, type Style, type Layout } from './truck-frame.ts'
 import { truckStencil } from './truck-decals.ts'
 import { haze } from './bodies/haze.ts'
+import { cabShift } from './bodies/seat.ts'
 import { Outfit } from './bodies/outfit.ts'
 
 function fabricate(spec: Layout, detailed: boolean) {
@@ -118,7 +119,7 @@ export function makeTruck(style: Style, detailed: boolean, model: number = style
   let patch: T.Vector2 | undefined
   if (helm) {
     helm.name = 'Steering wheel'
-    helm.position.set(-size.seatX, size.seatY + 0.863, size.seatZ - 0.39)
+    helm.position.set(-size.seatX, size.seatY + 0.863, size.seatZ - 0.39).add(new T.Vector3(...cabShift(model)))
     helm.rotation.x = -0.83
     helm.scale.setScalar(1.303)
     body.add(helm)
@@ -186,7 +187,7 @@ export function makeTruck(style: Style, detailed: boolean, model: number = style
     summer = false
   ) {
     if (!helm || (!active && !inside)) return
-    inside ??= truckCabin(style, spec, body, helm, panes, finish.cabin)
+    inside ??= truckCabin(style, spec, body, helm, panes, finish.cabin, model)
     inside(active, speed, steer, time, load, summer)
   }
   return { root, body, helm, animate, cockpit, dressing: () => outfit.dressing }

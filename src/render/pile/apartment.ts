@@ -3,16 +3,16 @@ import pack from '../../models/pile/apartament.bin?url'
 import { onAir } from '../life/programme.ts'
 import { bulbAt, candlesAt, frosted, ornament, papers, ringsAt, tv, type Pane } from './plan.ts'
 import { printed } from './papers.ts'
-import { glow, material, materials, sheet, sources, type Source } from './surfaces.ts'
+import { glow, material, materials, settled, sheet, sources, type Source } from './surfaces.ts'
 import { unpack } from './pack.ts'
 import { flames, gasRing, type Flames } from './flames.ts'
 
 /** Colour of each source, and what a full measure of it is worth. */
 const colour: Record<Source, [hex: number, power: number]> = {
-  bec: [0xffc27c, 3.1],
+  bec: [0xffc68a, 1.55],
   geam: [0xc4d6ec, 6],
   tv: [0x86b4ff, 0.75],
-  lumanari: [0xff9a45, 4.8],
+  lumanari: [0xff9a45, 4.2],
   gaz: [0x7f9cff, 0.7],
   brad: [0xffb070, 0.55],
 }
@@ -162,6 +162,7 @@ export class Apartment {
       m.matrixAutoUpdate = false
       this.rooms[room]?.add(m)
     }
+    await settled()
     this.ready = true
   }
   /** The family's own picture goes where another one used to hang. */
@@ -178,7 +179,6 @@ export class Apartment {
       const s = Math.max(592 / image.width, 412 / image.height)
       const w = 592 / s,
         h = 412 / s
-      c.filter = 'grayscale(1) sepia(.35) contrast(1.05)'
       c.drawImage(image, (image.width - w) / 2, (image.height - h) / 2, w, h, 24, 24, 592, 412)
       const map = new T.CanvasTexture(c.canvas)
       map.colorSpace = T.SRGBColorSpace
@@ -221,7 +221,7 @@ export class Apartment {
       0.07 + 1.08 * day + 0.09 * levels.bec,
       0.1 + 1.25 * day + 0.06 * levels.bec
     )
-    this.tube.color.setScalar(picture && levels.tv > 0.02 ? 1.35 * levels.tv : 0.012)
+    this.tube.color.setScalar(picture && this.tube.map && levels.tv > 0.02 ? 1.35 * levels.tv : 0.012)
     if (!this.tube.map && onAir.picture) {
       this.tube.map = onAir.picture
       this.tube.needsUpdate = true
