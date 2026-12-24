@@ -68,7 +68,12 @@ export const skyFragment = /*glsl*/ `
     vec2 v=n.xz/(h+.082);
     float mist=texture2D(grain, v*.002+vec2(time*.00029,.76)).g;
     float wisp=texture2D(grain,v*.009+vec2(time*.00064,.22)).b;
-    vec3 sheet=texture2D(clouds,uv+vec2(.000107*time,.0017*(mist-.5))).rgb;
+    // The panorama closes behind the city. Unwrap the step there, or that
+    // column of pixels picks the smallest mip and draws a line.
+    vec2 across=dFdx(uv),down=dFdy(uv);
+    across.x-=floor(across.x+.5);
+    down.x-=floor(down.x+.5);
+    vec3 sheet=textureGrad(clouds,uv+vec2(.000107*time,.0017*(mist-.5)),across,down).rgb;
     float l=dot(sheet,vec3(.29,.57,.14));
     float glow=smoothstep(.63,.91,l);
     float dense=1.-smoothstep(.449,.674,l);

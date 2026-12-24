@@ -13,6 +13,7 @@ import { bedrock, elevation, hash, noise, padDistance, viaducts } from '../../..
 import { smooth } from '../../../carpati/terrain/shore.ts'
 import { plantForest, undergrowth, type Cover, type Plant, type Species } from '../../flora/index.ts'
 import { saplings } from '../cabins/forecourts.ts'
+import { wideReach } from '../../air-shadow.ts'
 import { contact } from './contact.ts'
 import { outcrop, roadside } from './crags.ts'
 import { trailDistance } from './meadow.ts'
@@ -334,7 +335,7 @@ export function* woodland(root: T.Group, palette: Palette) {
       const d = mesh.boundingBox!.distanceToPoint(camera.position)
       mesh.visible = d < range * k
       if (!mesh.visible) continue
-      mesh.castShadow = d < 59 && range > 150
+      mesh.castShadow = range > 150 && d < (wideReach[quality] || 59)
       mesh.geometry = near && d < close * k ? near : far
     }
   }
