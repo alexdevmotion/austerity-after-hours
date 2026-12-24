@@ -237,5 +237,6 @@ export function resumeOuting(g: Simulation, b: Bookmark) {
     }
   }
   restorePin(g, b.pin)
+  l.pile.recall()
   if (!g.state.driving && !l.queue && Number.isInteger(b.slot) && b.slot > 0) g.action.equip(b.slot)
 }

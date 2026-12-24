@@ -11,6 +11,8 @@ import { dial } from './wireless.ts'
 import type { Form } from './counters.ts'
 import { pumpStrip, voucher } from './peco-strip.ts'
 import { concertStrip } from './concert-strip.ts'
+import { pileHud } from '../pile/ui/hud.ts'
+import { dishSheet } from '../pile/ui/sheet.ts'
 import { lineName, stationsPerShift } from './shift.ts'
 import { editions, postcards } from './press.ts'
 import { printAt } from '../photo/album.ts'
@@ -48,6 +50,7 @@ export const lifeView = `
       <div id="formHeading"></div>
       <div id="formDetails"></div>
       <div id="goodsList"></div>
+      <div id="favours" hidden></div>
       <div id="formMessage" role="status"></div>
       <footer><span><kbd>↑</kbd> <kbd>↓</kbd> Choose &nbsp; <kbd>E</kbd> Select &nbsp; <kbd>Esc</kbd> Close</span><button id="confirmCoat" data-choice="wear"><kbd>E</kbd> <strong></strong></button><b id="balance"></b></footer>
     </div>
@@ -58,6 +61,8 @@ export const lifeView = `
   </section>
   <div id="journey" hidden><div><span></span><b></b></div><small><kbd>Space</kbd> Skip</small></div>
 `
+/** In the order of the form's choices: favours always come last. */
+const choiceRows = () => [...node('goodsList').children, ...node('favours').children]
 const html = (str: string) => str.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
 const slip = (label: string, value: string) =>
   '<div class="subtotal"><span>' + html(label) + '</span><b>' + value + '</b></div>'
@@ -110,6 +115,7 @@ function writeForm(g: Simulation, form: Form) {
   }
   if (panel === 'pipes') detail += g.life.risers.print()
   else detail += allocationPrint(g.life)
+  if (panel === 'pcr' || panel === 'masa') detail += dishSheet(g.life.pile)
   if (panel === 'holiday' || (panel === 'camp' && b.holiday)) detail += passStub(g)
   if (panel === 'coupon') detail += voucher
   if (panel === 'waybill' && g.life.sunday.receipt) {
@@ -160,22 +166,34 @@ function writeForm(g: Simulation, form: Form) {
   if (form.stamp && panel !== 'mountains' && panel !== 'rallyResults')
     detail += '<div class="ticket-stamp">' + form.stamp + '</div>'
   node('formDetails').innerHTML = detail
-  node('goodsList').innerHTML = form.choices
-    .map(
-      ({ title, detail, badge }, i) =>
-        '<button data-choice="' +
-        i +
-        '"><kbd>' +
-        (i < 9 ? i + 1 : '·') +
-        '</kbd><span>' +
-        title +
-        '<small>' +
-        detail +
-        '</small></span>' +
-        (badge ? '<b>' + badge + '</b>' : '') +
-        '</button>'
-    )
-    .join('')
+  // Favours keep their own shelf under the counter's list, always in sight.
+  const shelf = panel !== 'pcr' && panel !== 'fire' && panel !== 'masa'
+  const list = (favours: boolean) =>
+    form.choices
+      .map(({ title, detail, badge, pile }, i) =>
+        (shelf && !!pile) !== favours
+          ? ''
+          : '<button data-choice="' +
+            i +
+            (pile ? '" data-pile="' + pile : '') +
+            '"><kbd>' +
+            (i < 9 ? i + 1 : '·') +
+            '</kbd><span>' +
+            title +
+            '<small>' +
+            detail +
+            '</small></span>' +
+            (badge ? '<b>' + badge + '</b>' : '') +
+            '</button>'
+      )
+      .join('')
+  node('goodsList').innerHTML = list(false)
+  const favours = list(true)
+  node('favours').hidden = !favours
+  const opens = form.choices.some((c) => c.pile === 'next')
+  node('favours').dataset.title = opens ? 'What this opens   /   G marks the first' : 'P.C.R.'
+  node('favours').dataset.padTitle = opens ? 'What this opens   /   X marks the first' : 'P.C.R.'
+  node('favours').innerHTML = favours
   node('balance').textContent =
     panel === 'bill'
       ? 'De plată 14 580 lei'
@@ -272,7 +290,7 @@ export function lifeHud() {
       return
     }
     before ??= active
-    const rows = l.panel === 'clothes' || l.panel === 'broadcast' ? [] : node('goodsList').children
+    const rows = l.panel === 'clothes' || l.panel === 'broadcast' ? [] : choiceRows()
     if (!inside || (moved && rows.length))
       ((rows[l.selected] ?? sheet) as HTMLElement).focus({ preventScroll: true })
   }
@@ -285,6 +303,7 @@ export function lifeHud() {
   const nautical = cadence(board)
   const seaside = resortStrip(board)
   const forecourt = pumpStrip(board)
+  const table = pileHud(board)
   const notes = concertStrip(board, (code) => {
     if (last?.life.concert) last.life.key(code)
   })
@@ -298,6 +317,7 @@ export function lifeHud() {
     notes(map ? undefined : l.concert)
     show.hidden = l.audience === undefined || map
     const blocked =
+      l.pile.active ||
       l.mountain.active ||
       !!l.mountain.rally ||
       l.holiday.active ||
@@ -312,27 +332,29 @@ export function lifeHud() {
       !!l.moving
     const mode = map
       ? ''
-      : l.mountain.ride
-        ? 'alpin'
-        : l.mountain.game
-          ? 'panou'
-          : l.mountain.rally && !l.panel
-            ? 'probe'
-            : l.legends.active
-              ? l.legends.active.key
-              : l.holiday.active
-                ? 'sea'
-                : l.audience !== undefined
-                  ? 'circus'
-                  : l.concert
-                    ? 'concert'
-                    : l.moving
-                      ? 'travel'
-                      : l.panel
-                        ? 'paper'
-                        : l.shift
-                          ? 'factory'
-                          : ''
+      : l.pile.active
+        ? 'masa'
+        : l.mountain.ride
+          ? 'alpin'
+          : l.mountain.game
+            ? 'panou'
+            : l.mountain.rally && !l.panel
+              ? 'probe'
+              : l.legends.active
+                ? l.legends.active.key
+                : l.holiday.active
+                  ? 'sea'
+                  : l.audience !== undefined
+                    ? 'circus'
+                    : l.concert
+                      ? 'concert'
+                      : l.moving
+                        ? 'travel'
+                        : l.panel
+                          ? 'paper'
+                          : l.shift
+                            ? 'factory'
+                            : ''
     if (board.dataset.scene !== mode) board.dataset.scene = mode
     sheet.hidden = !l.panel || map
     work.hidden = !l.shift || map
@@ -364,6 +386,7 @@ export function lifeHud() {
     }
     forecourt(l.sunday, blocked)
     wallet.hidden = !active || !!l.sunday.phase
+    table(l.pile, !active || !!q || !!l.sunday.phase)
     if (active) {
       const current = amount + ' lei'
       const value = wallet.querySelector('b')!
@@ -416,7 +439,7 @@ export function lifeHud() {
           const verb = p.owns(l.wardrobe) ? 'Wear ' + item.name : 'Buy ' + item.name + ' · ' + item.price + ' lei'
           node('confirmCoat').querySelector('strong')!.textContent = verb
         }
-        Array.from(node('goodsList').children).forEach((el, i) => {
+        choiceRows().forEach((el, i) => {
           el.setAttribute('aria-pressed', String(i === selection))
           if (i === selection) el.scrollIntoView({ block: 'nearest' })
         })

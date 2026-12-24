@@ -50,6 +50,7 @@ import { Residents } from './residents.ts'
 import { Sunday } from './sunday.ts'
 import { Homecoming, homecoming } from './homecoming.ts'
 import { Home } from './home.ts'
+import { Pile } from '../pile/index.ts'
 import { Concert, concertTitle } from './concert.ts'
 import { Convertible } from './convertible.ts'
 import { Directions } from './footpath.ts'
@@ -73,6 +74,7 @@ const contacts: Spot[] = [
   { id: 'neighbour', radius: 3.32, verb: 'Knock at No. 17' },
   { id: 'phone', radius: 2.19, verb: 'Telephone · Libret CEC' },
   { id: 'wireless', radius: 1.86, verb: 'Gloria 3 · Tune the radio' },
+  { id: 'masa', radius: 1.5, verb: 'Masa de Revelion' },
   { id: 'television', radius: 3.65, verb: 'TV · Evening programme' },
   { id: 'clothes', radius: 4.8, verb: 'Confecții · Try on clothes' },
   { id: 'fitting', radius: 3.2, verb: 'Changing room' },
@@ -133,6 +135,7 @@ export class Life {
   readonly family = new Homecoming(this)
   readonly sunday = new Sunday(this)
   readonly convertible: Convertible
+  readonly pile = new Pile(this)
   metro?: Metro
   quick?: Outing
   panel?: Page
@@ -177,6 +180,8 @@ export class Life {
   // a held queue place, a pursuit, or a timed event.
   private clockOrigin = 16 * 60 + 17
   get hour() {
+    const evening = this.pile?.hour
+    if (evening !== undefined) return evening
     return ((((this.clockOrigin + this.g.time + (this.metro?.elapsed ?? 0)) % 1440) + 1440) % 1440) / 60
   }
   get clockText() {
@@ -189,6 +194,7 @@ export class Life {
   get busy() {
     return !!(
       this.family.active ||
+      this.pile.active ||
       this.mountain.active ||
       this.holiday.active ||
       this.legends.active ||
@@ -439,6 +445,8 @@ export class Life {
             : 'Portocale',
         hint: 'Go to the back of the queue outside.',
       }
+    const errand = this.pile.status
+    if (errand) return errand
     const pass = this.mountain.status
     if (pass) return pass
     const glass = this.bottles.status
@@ -573,11 +581,13 @@ export class Life {
       return { label: (this.quick ? 'București ’89' : 'București') + '   /   ' + r.label, title: r.title, hint }
     }
     if (this.quick && !g.state.stars && !g.night.near)
-      return {
-        label: 'Orașul liber   /   București ’89',
-        title: 'Around the capital',
-        hint: 'B for the bus map. I for your bag.',
-      }
+      return (
+        this.pile.idle ?? {
+          label: 'Orașul liber   /   București ’89',
+          title: 'Around the capital',
+          hint: 'B for the bus map. I for your bag.',
+        }
+      )
   }
   reset() {
     this.mountain.reset()
@@ -593,6 +603,7 @@ export class Life {
     this.audience = undefined
     this.home.reset()
     this.family.reset()
+    this.pile.reset()
     this.residents.clear()
     this.beach.clear()
     this.panelTime = 0
@@ -627,6 +638,7 @@ export class Life {
     g.pitch = id === 'line' ? -0.042 : id === 'works' ? 0.079 : id === 'ignat' ? 0.131 : -0.036
     g.viewYaw = g.player.yaw
     if (id === 'ignat' && g.pocket.book.ignat) this.trackStation('table')
+    if (id === 'line') this.pile.greet()
   }
   pin(key: string) {
     const g = this.g
@@ -1063,6 +1075,7 @@ export class Life {
     const guest = this.legends.active
     if (guest) return code === 'KeyX' || code === 'Escape' ? guest.cancel() : guest.press(code)
     if (this.family.active) return this.family.key(code)
+    if (this.pile.active) return this.pile.press(code)
     const trip = this.moving
     if (trip) {
       if (
@@ -1106,6 +1119,7 @@ export class Life {
       this.rotation += (code === 'KeyA' || code === 'ArrowLeft' ? -1 : 1) * Math.PI * 0.25
       return
     }
+    if (this.pile.key(code)) return
     const n = this.form.choices.length
     const d = ['KeyW', 'KeyA', 'ArrowUp', 'ArrowLeft'].includes(code)
       ? -1
@@ -1124,6 +1138,7 @@ export class Life {
     if (this.holiday.active) return this.holiday.reset()
     if (this.legends.active) return this.legends.active.cancel()
     if (this.family.active) return this.family.finish()
+    if (this.pile.active) return this.pile.finish()
     if (this.sunday.phase) return this.sunday.stop()
     this.approaching = undefined
     if (this.panel) this.close()
@@ -1431,6 +1446,7 @@ export class Life {
     g.plan.track(null)
     g.state.health = g.hero.hp = 100
     this.seated = true
+    g.pocket.post('', 0, {}, { pile: { ...g.pocket.book.pile, spared: true } })
     g.cue('applause')
     g.notice('Masa din curte   /   Full health   ·   B for the bus home', 6)
     g.line('Tanti Veta|Lasă-l să mai crească. Azi mâncăm fasole.')
@@ -1498,6 +1514,7 @@ export class Life {
     }
     if (m.at >= m.duration) {
       this.moving = undefined
+      if (m.kind === 'bus') this.pile.rode()
       this.residents.update(g, 0)
       for (const queue of this.lines) queue.tick(0)
       if (m.kind === 'ignat') {
@@ -1510,6 +1527,7 @@ export class Life {
     this.g.motor.rain = rainfall(this.g)
     this.holiday.farewell()
     this.home.listening?.tick(dt)
+    this.pile.tick()
     this.sunday.tick(dt)
     this.convertible.tick(dt)
     this.residents.update(this.g, dt)

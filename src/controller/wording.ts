@@ -74,6 +74,7 @@ export function directions(text: string) {
     .replace('View + X, R, then Space', 'View + X, then X and A')
     .replace(/I {3}(Bag|Wardrobe|Open bag)/, '↑   $1')
     .replace('B   Free bus', 'View + A   Free bus')
+    .replace('B   Bus   ·   F   Car', 'View + A   Bus   ·   Y   Car')
     .replace('H   On or off', 'View + Y   On or off')
     .replace('Shift H   Next song', 'View + →   Next song')
     .replace('6 on foot   ·   W Drive', 'D-pad on foot   ·   RT Drive')

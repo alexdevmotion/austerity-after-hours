@@ -305,6 +305,27 @@ export const medals = {
     goal: 'Take a photograph on top of the wreck’s bridge.',
     hint: 'Climb from the chart room to the open deck above the wheel.',
   },
+  pila: {
+    title: 'Am o cunoștință',
+    goal: 'Bring home something money could not buy and put it on the table.',
+    hint: 'Open your bag and choose P.C.R. Every dish belongs to somebody you can help.',
+  },
+  tenEggs: {
+    title: 'Zece din zece',
+    goal: 'Get ten eggs from the village to No. 16 without breaking one.',
+    hint: 'The bus is smooth but curious. A car is private but has springs from 1969.',
+  },
+  revelion: {
+    title: 'Fără discurs',
+    goal: 'Hold New Year’s Eve at No. 16.',
+    hint: 'Seven dishes are enough. Whoever helped you has a chair.',
+  },
+  eleven: {
+    title: 'Masa plină',
+    goal: 'Put all eleven dishes on the table.',
+    hint: 'P.C.R. in your bag lists at least two people for each dish.',
+    total: 11,
+  },
 } as const
 
 export type Medal = keyof typeof medals
@@ -324,6 +345,7 @@ export const groups = [
   'Transfăgărășan',
   'Legende',
   'Evangelia',
+  'Revelion',
 ]
 export const groupSize = ids.length / groups.length
 export const tools = ['pulse', 'scatter', 'arc'] as const
@@ -533,6 +555,11 @@ export class Profile {
       this.nautical(g.pocket.book)
       this.wreck(g.pocket.book)
       this.summit(g.pocket.book)
+      const { table, evenings } = g.pocket.book.pile
+      if (table.some((s) => s.id !== 'paine' && s.id !== 'portocale')) this.mark('pila')
+      if (table.some((s) => s.id === 'oua' && s.left === 10)) this.mark('tenEggs')
+      if (evenings) this.mark('revelion')
+      this.mark('eleven', table.length)
       if (checks) this.mark('norm')
       if (ration || baskets) this.mark('provisions')
     }

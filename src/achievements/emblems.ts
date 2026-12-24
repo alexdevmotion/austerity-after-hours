@@ -4,6 +4,10 @@ import { groupSize, ids, type Medal } from './profile.ts'
 // to cut through the raised linework, even at the small in-game size.
 const waves = `<path d="M7 43q6 5 12 0t12 0 12 0 12 0M14 51q6 5 12 0t12 0 12 0" stroke="var(--glaze)" stroke-width="3.1"/>`
 const dies: Record<Medal, string> = {
+  pila: `<rect x="5" y="22" width="32" height="20" rx="10" stroke="var(--foil)" stroke-width="6"/><path d="M37 26a10 10 0 0 1 0 12h12a10 10 0 0 0 0-20H37a10 10 0 0 0-8 4" stroke-width="6" transform="translate(0 4)"/>`,
+  tenEggs: `<path d="M8 38c0-9 4-16 9-16s9 7 9 16-4 11-9 11-9-2-9-11Zm30 0c0-9 4-16 9-16s9 7 9 16-4 11-9 11-9-2-9-11Z" fill="var(--band)"/><path d="M21 34c0-13 5-22 11-22s11 9 11 22-5 15-11 15-11-2-11-15Z" fill="var(--foil)" stroke="var(--enamel)"/><path d="M4 55h56"/>`,
+  revelion: `<path d="m12 12 16 5-5 14q-3 6-9 4t-4-8Zm40 0-16 5 5 14q3 6 9 4t4-8Z" fill="var(--band)"/><path d="m15 35-5 16m-6-2 12 5m33-19 5 16m6-2-12 5"/><path d="M32 4v6m-8-4 3 5m13-5-3 5" stroke="var(--foil)"/>`,
+  eleven: `<circle cx="32" cy="32" r="29" stroke="var(--foil)" stroke-width="3"/><g fill="var(--foil)" stroke="none"><circle cx="32.0" cy="12.0" r="3.6"/><circle cx="42.8" cy="15.2" r="3.6"/><circle cx="50.2" cy="23.7" r="3.6"/><circle cx="51.8" cy="34.8" r="3.6"/><circle cx="47.1" cy="45.1" r="3.6"/><circle cx="37.6" cy="51.2" r="3.6"/><circle cx="26.4" cy="51.2" r="3.6"/><circle cx="16.9" cy="45.1" r="3.6"/><circle cx="12.2" cy="34.8" r="3.6"/><circle cx="13.8" cy="23.7" r="3.6"/><circle cx="21.2" cy="15.2" r="3.6"/></g><path d="M32 23v13m-5 5h10l-2-6h-6Z" stroke-width="3"/>`,
   freeKick: `<path d="M5 54V24h54v30M5 34h54M5 44h54M18 24v30M32 24v30M46 24v30" stroke-width="2"/><circle cx="32" cy="23" r="15" fill="var(--foil)" stroke="var(--enamel)" stroke-width="2.4"/><path d="m32 15 7 5-3 8h-8l-3-8Z" fill="var(--enamel)" stroke="none"/><path d="M32 15V8m7 12 7-3m-10 11 4 6m-12-6-4 6m1-14-7-3" stroke="var(--enamel)" stroke-width="2"/>`,
   longLob: `<path d="M40 54V34h20v20M40 44h20M50 34v20" stroke-width="2.4"/><path d="M6 52Q24-14 49 38" stroke="var(--glaze)" stroke-width="3" stroke-dasharray="6 4"/><circle cx="26" cy="12" r="7" fill="var(--foil)" stroke="var(--enamel)"/><path d="M3 56h58"/>`,
   perfectTen: `<path d="M6 48h52M14 48v10m36-10v10" stroke-width="5"/><path d="M32 45V29m0 0L15 18m17 11 17-11M32 45l-13-8" stroke="var(--foil)" stroke-width="4.6"/><circle cx="32" cy="19" r="5.5" fill="var(--foil)"/><path d="m45 5 1 3 3 .2-2.4 2 .8 3L45 11.500l-2.400 1.700.8-3-2.400-2 3-.2Z" fill="var(--band)" stroke="none"/>`,
@@ -235,6 +239,7 @@ const mount = [
       (_, i) => `<circle cx="64" cy="13.5" r="3.7" transform="rotate(${i * 30 + 15} 64 64)"/>`
     ).join('')}</g>
     <path d="M57 1h14v9H57Zm0 117h14v9H57Z" fill="var(--foil)"/>`,
+  `<circle cx="64" cy="64" r="59" fill="var(--band)"/><g fill="none" stroke="var(--foil)" stroke-width="3.4">${Array.from({ length: 16 }, (_, i) => `<path transform="rotate(${i * 22.5} 64 64)" d="M56 12q8-11 16 0"/>`).join('')}</g><circle cx="64" cy="64" r="48" fill="var(--glaze)"/>`,
 ]
 
 // The large certificate, small cabinet pins and HUD share the same dies.

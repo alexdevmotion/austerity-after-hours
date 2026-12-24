@@ -6,7 +6,7 @@ Ilie starts with 75 lei. His neighbours need food, the factory needs another pai
 
 Choose **București ’89** to enter at one of six addresses. From any of them you can reach every other one. **I** opens your bag and the family ledger. Pick a lead there for directions. **B** suggests a bus stop for your destination. Choose it with the arrows and press **E** to travel. You can also follow the route yourself, walk into a station or call a car with **T**.
 
-For the two summer trips, see [Munte și mare](holiday.md). The original campaign, street jobs, garage and evening events share this city. Starting an outing leaves your campaign checkpoint alone. Cash, clothes, keepsakes, completed errands, photographs and achievements stay with your browser profile. A new campaign leaves the household ledger intact. Take care with the decision at the pig pen.
+For the two summer trips, see [Munte și mare](holiday.md). For the New Year’s table that ties everything together, see [Pile, cunoștințe, relații](pile.md). The original campaign, street jobs, garage and evening events share this city. Starting an outing leaves your campaign checkpoint alone. Cash, clothes, keepsakes, completed errands, photographs and achievements stay with your browser profile. A new campaign leaves the household ledger intact. Take care with the decision at the pig pen.
 
 After reloading, choose **București ’89 → Continue outing**. The card shows the district and time. Your place in line, previous decisions on the factory floor, vehicle and Sunday delivery travel with you. A part in progress gets a new timer. In the metro you return to a platform with your fare paid. Short performances and timed events start over. Picking a new address replaces the previous outing.
 
@@ -78,7 +78,7 @@ After the cut, collect plates at the table. Visit Nea Petre at the gate, Lenuța
 - Take the **M2** between Unirii, Universitate, Romană and Victoriei. One leu covers the trip until you leave the underground. Check the platform benches and return lost property to the booth at the right station. [Station guide](metro.md)
 - At **Sala Palatului**, join the workers’ orchestra on țambal. Follow the four lanes with **A**, **S**, **D** and **Space**. The 60-note performance pays 30 to 135 lei above the qualifying score. At **Luna Park**, a 2 lei ticket buys a seat under the circus tent. [Music and voices](audio.md)
 - Stand at a landmark to collect its postcard with **E**. Use **P** to take out the camera, **R** to frame the subject, **F** to change film and **Space** for the shutter. The photo club pays 10 lei per first print and another 45 when all eight are in. Press **I** in the viewfinder for the album. [Landmark guide](expansion.md)
-- Try **After dark** for boxing, an occupied Ministry van, the sound wall and a 32-gate circuit. Win money for the household in any order. Press **K** to see all 48 achievements.
+- Try **After dark** for boxing, an occupied Ministry van, the sound wall and a 32-gate circuit. Win money for the household in any order. Press **K** to see all 56 achievements.
 
 ## The period behind the game
 

@@ -63,6 +63,7 @@ function modal(game: Game, p: Buttons) {
     if (p.hit(Y)) return tap('KeyR')
   } else if (g.plan.panel?.kind === 'press') return typewriter(p)
   else if (p.hit(A)) return tap('KeyE')
+  else if (l.panel && p.hit(X)) return tap('KeyG')
   if (p.arrow) tap(p.arrow)
 }
 

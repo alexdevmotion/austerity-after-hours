@@ -62,3 +62,12 @@ export function smallPrint(source: HTMLCanvasElement) {
   if (frame.startsWith('data:image/webp;') && frame.length < 98000) return frame
   return page.toDataURL('image/jpeg', 0.52)
 }
+export const revelionKey = prefix + 'revelion'
+export function revelionPrint() {
+  return readPrint(revelionKey)
+}
+export function keepRevelionPrint(data: string) {
+  if (!valid(data)) return
+  storage.setItem(revelionKey, data)
+  return storage.saved(revelionKey)
+}

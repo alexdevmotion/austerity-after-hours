@@ -10,6 +10,7 @@ import { peco } from '../peco-site.ts'
 import { circus } from '../outer.ts'
 import { metroStops } from '../metro-stops.ts'
 import { concertSpot } from './concert.ts'
+import { tableSpot } from '../pile/places.ts'
 import { local, start, type Pose } from '../world.ts'
 import type { SoundPlace } from '../audio.ts'
 import type { Delivery } from './pocket.ts'
@@ -55,6 +56,7 @@ export const stations = {
   television: place('alimentara', 12.14, 25.12),
   neighbour: place('alimentara', 20.48, 25.57),
   phone: place('alimentara', 15.34, 23.89),
+  masa: tableSpot,
   inspection: place('factory', -8, 13.9),
   press: place('factory', 8, 13.9),
   foreman: place('factory', -0.5, 3.75),
@@ -324,6 +326,7 @@ export const symbols = {
   music: 'M-4-10 10-13V5C10 12-1 13-1 7Q-1 2 6 2V-6L0-5V8C0 14-12 15-12 9Q-12 4-4 5Z',
   sea: 'M-14 3H14L9 10H-8ZM-3 0-3-13 9 0ZM-6 0H-12L-6-10Z',
   club: 'M0-13 4-4 14-4 6 2 9 12 0 6-9 12-6 2-14-4-4-4Z',
+  pila: 'M-13-2H-9Q-9-11 0-11Q9-11 9-2H13V1H11Q11 11 3 11H-3Q-11 11-11 1H-13ZM-6-2H6Q6-8 0-8Q-6-8-6-2Z',
   bag: 'M-12-5H-6Q-6-13 0-13Q6-13 6-5H12L10 11H-10ZM-3-5H3Q3-10 0-10Q-3-10-3-5Z',
   fuel: 'M-12 11H4V8H2V-2Q6-2 6 4C6 10 13 10 13 4V-7L8-12H5L10-6V3Q10 6 9 3Q9-6 2-6V-12H-10V8H-12ZM-7-9V-3H-1V-9Z',
 } as const

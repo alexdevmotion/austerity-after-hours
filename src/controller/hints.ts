@@ -239,6 +239,7 @@ function street(root: HTMLElement) {
   mark(root, '#wallet kbd', ['↑'])
   mark(root, '#nav kbd', ['View'])
   mark(root, '#journey kbd', ['A'])
+  mark(root, '#pileScene kbd', ['A'])
   mark(root, '#tuner kbd', ['A', 'B'])
   mark(root, '#frontRow kbd', ['B'])
   mark(root, '#televisor kbd', ['←', '→', 'A', 'Y', 'B'])
@@ -321,7 +322,7 @@ function street(root: HTMLElement) {
       if (heading && heading.firstElementChild !== oldForm) {
         oldForm = heading.firstElementChild
         copy(heading.querySelector('p'), activity)
-        root.querySelectorAll('#goodsList small').forEach((el) => copy(el, activity))
+        root.querySelectorAll('#goodsList small, #favours small').forEach((el) => copy(el, activity))
       }
       return
     }

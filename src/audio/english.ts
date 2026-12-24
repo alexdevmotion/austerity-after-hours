@@ -12,6 +12,7 @@ import { paceLines } from '../carpati/notes.ts'
 import { queueEnglish } from './queue-lines.ts'
 import { summerEnglish } from './summer-lines.ts'
 import { draculaEnglish } from '../legends/dracula/script.ts'
+import { pileEnglish } from '../pile/lines.ts'
 
 /** English for everything said in Romanian. Recorded lines are listed by
  * clip, so the compiler reports a new recording without a subtitle. */
@@ -652,4 +653,5 @@ export const inEnglish = (line: string) =>
   queueEnglish(line) ??
   summerEnglish(line) ??
   nadiaEnglish(words(line)) ??
+  pileEnglish(words(line)) ??
   draculaEnglish(line)

@@ -21,6 +21,8 @@ import type { Intercept } from './streets/intercept.ts'
 
 type MapData = {
   capital?: readonly CapitalPin[]
+  /** People who can help with the New Year's table. */
+  leads?: readonly Point[]
   layer?: 'metro' | 'capital' | 'night' | 'city' | 'plan' | 'tapes' | 'protocol'
   player: Point
   car: Point
@@ -823,6 +825,11 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     c.setLineDash([9 * unit, 7 * unit])
     stroke(c, 3 * unit, peach)
     c.restore()
+  }
+  for (const at of full ? (data.leads ?? []) : []) {
+    const p = project(at)
+    const { x, y } = place(p.x, p.y, gold)
+    badge(c, 'pila', x, y, unit * 23, gold)
   }
   // A paw print for each bear about. The ones on the hunt are ringed in red.
   for (const { actor, mood } of data.bears) {

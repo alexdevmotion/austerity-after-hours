@@ -4,6 +4,7 @@ import type { MountainPage } from '../carpati/mountain.ts'
 import type { LegendPage } from '../legends/index.ts'
 import type { HolidayPage } from '../litoral/holiday.ts'
 import type { PecoPage } from './sunday.ts'
+import type { PilePage } from '../pile/pages.ts'
 import { garageName } from '../fleet.ts'
 import { rentals, rentalFee } from './hire.ts'
 import { landmarks } from '../outer-capital.ts'
@@ -36,6 +37,7 @@ export type Page =
   | BookPage
   | PecoPage
   | LegendPage
+  | PilePage
   | 'marquee'
   | 'circus'
   | 'evening'
@@ -75,6 +77,8 @@ export type Choice = {
   title: string
   detail: string
   badge?: string
+  /** A row from the notebook: goods to take, a request to hear, a place to go next. */
+  pile?: 'take' | 'ask' | 'next'
   select: () => void
 }
 export type Form = {
@@ -98,7 +102,8 @@ const use = (id: Item, pot: boolean) => {
   return '+' + heal + ' health' + (id === 'coffee' || id === 'fizz' ? ' · sprint boost' : '')
 }
 
-export function counter(life: Life, page: Page): Form {
+export const counter = (life: Life, page: Page): Form => life.pile.extend(page, desk(life, page))
+function desk(life: Life, page: Page): Form {
   const g = life.g,
     pocket = g.pocket,
     b = pocket.book
@@ -144,6 +149,12 @@ export function counter(life: Life, page: Page): Form {
   }
   if (life.legends.hosts(page)) return life.legends.page(page)
   switch (page) {
+    case 'pcr':
+    case 'fire':
+    case 'masa':
+    case 'caiet':
+    case 'filtru':
+      return life.pile.page(page)
     case 'pipes':
       return life.risers.form(life)
     case 'bill':
@@ -312,6 +323,12 @@ export function counter(life: Life, page: Page): Form {
                 ? 'Use a purchase or open the family records.'
                 : 'The bag is empty. Try the milk queue or visit the cake shop at Universitate.',
         choices: [
+          to(
+            'pcr',
+            'P.C.R.',
+            'Pile, cunoștințe, relații · the New Year’s table',
+            life.pile.table.length + ' / 11'
+          ),
           ...inventory.map(food),
           to('holiday', 'Bilet la mare', 'Costinești · hotel, music & games', life.holiday.stamps + ' / 5'),
           to(

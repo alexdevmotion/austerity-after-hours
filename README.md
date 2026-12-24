@@ -26,7 +26,7 @@ For another way to get bread, collect the blue carriers between the shop doors a
 
 Ilie has a wool overcoat, a knitted scarf and a flat cap for the cold. The original courier jacket is in **I → Dulapul meu**.
 
-Six starting points lead into the same open city. You can take a bus for one leu, follow a lead on foot, ride Magistrala II or get behind the wheel of a Dacia. **I** opens your bag and ledger. **B** opens the bus map. **K** shows the 48 achievements.
+Six starting points lead into the same open city. You can take a bus for one leu, follow a lead on foot, ride Magistrala II or get behind the wheel of a Dacia. **I** opens your bag and ledger. **B** opens the bus map. **K** shows the 56 achievements.
 
 | Start | A lead to follow |
 | --- | --- |

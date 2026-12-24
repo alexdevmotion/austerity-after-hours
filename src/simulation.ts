@@ -1620,6 +1620,7 @@ export class Simulation {
       if (self === this.car && this.state.upstairs) continue
       if (wound) this.crushed(wound, false)
       if (self === this.car) {
+        if (this.state.driving) this.life.pile.jolt(speed * scale)
         this.shake = Math.max(this.shake, Math.min(0.23, speed * 0.009))
         if (
           speed > 19 &&
@@ -1666,6 +1667,7 @@ export class Simulation {
     const guest = this.life.legends.active
     if (guest) return guest.tick(keys, dt)
     if (this.life.family.active) return this.life.family.tick(dt)
+    if (this.life.pile.active) return this.life.pile.play(dt)
     if (this.life.metro) return this.life.metro.step(keys, dt)
     if (this.life.panel) return this.life.advancePanel(dt)
     if (this.life.moving) return this.life.transition(dt)

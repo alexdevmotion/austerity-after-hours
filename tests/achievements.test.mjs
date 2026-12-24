@@ -9,6 +9,8 @@ import { Archive } from '../src/plan/archive.ts'
 import { jobs, tapes } from '../src/plan/districts.ts'
 import { outerStops } from '../src/outer.ts'
 import { challenges, nightStart, venues } from '../src/night/venues.ts'
+import { dishes, goods } from '../src/pile/goods.ts'
+import { emptyPile } from '../src/pile/state.ts'
 import { Simulation } from '../src/simulation.ts'
 
 function run() {
@@ -237,6 +239,10 @@ test('Every award can be earned and restored independently of game saves', () =>
   g.pocket.post('Evangelia', 0, {}, { epava: 1023, leap: 90 })
   frame()
   assert.equal(book.count, 56)
+  const table = dishes.map((id) => ({ id, from: 'veta', left: goods[id].pieces }))
+  g.pocket.post('', 0, {}, { pile: { ...emptyPile(), table, evenings: 1 } })
+  frame()
+  assert.equal(book.count, 60)
   assert.equal(new Set(book.pending).size, ids.length)
   assert.equal(book.pending.length, ids.length)
   const restored = new Profile(writes.at(-1))
@@ -333,7 +339,7 @@ test('the ticket office restores prior bests silently and damaged or unfinished 
 
 test('the original pins keep their positions and the two new racks have eight distinct enamel dies', () => {
   assert.equal(groupSize, 4)
-  assert.equal(groups.length, 14)
+  assert.equal(groups.length, 15)
   assert.deepEqual(groups.slice(8), [
     'Litoral',
     'Nautic',
@@ -341,6 +347,7 @@ test('the original pins keep their positions and the two new racks have eight di
     'Transfăgărășan',
     'Legende',
     'Evangelia',
+    'Revelion',
   ])
   assert.equal(ids[31], 'prize')
   assert.deepEqual(ids.slice(32, 40), [

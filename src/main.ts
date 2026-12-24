@@ -23,6 +23,7 @@ import type { DriveMode } from './fleet.ts'
 import { openCity } from './life/menu.ts'
 import type { Bookmark } from './life/outing.ts'
 import { Pocket } from './life/pocket.ts'
+import { dishes } from './pile/goods.ts'
 import { routes, type Outing } from './life/places.ts'
 import { Archive, archiveKey } from './plan/archive.ts'
 import type { Job } from './plan/districts.ts'
@@ -109,13 +110,21 @@ function bulletin() {
     ? 'Scara B are apă caldă. Scara A are prosoape.'
     : 'S-a dat apă la toată lumea. Se caută vinovatul.'
 }
+/** Once there is something on the table at No. 16, the news has heard. */
+function newYear() {
+  const n = (game?.pocket ?? Pocket.open()).book.pile.table.length
+  return n ? `Masa de Revelion: ${n} din ${dishes.length}. Restul se dă prin cunoștințe.` : undefined
+}
 function poster(button: HTMLElement) {
   const winter = button === december || !!game?.sim.life.quick
   menu.classList.toggle('decembrie', winter)
   const date = $<HTMLTimeElement>('dateline')
   date.dateTime = winter ? '1989' : '2039-12-20'
   date.textContent = winter ? 'România 1989' : '20 decembrie 2039'
-  $('chapter').textContent = (button === start && bulletin()) || (headlines[button.id] ?? headlines.start)
+  $('chapter').textContent =
+    (button === start && bulletin()) ||
+    (button === december && newYear()) ||
+    (headlines[button.id] ?? headlines.start)
 }
 choices.addEventListener('focusin', (event) => {
   if (event.target instanceof HTMLButtonElement) poster(event.target)

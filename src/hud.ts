@@ -263,6 +263,7 @@ export class Hud {
     const data = {
       player: p,
       capital: mapStops,
+      leads: this.map ? g.life.pile.pins : undefined,
       car: s.car,
       yaw: g.viewYaw,
       driving: s.driving,

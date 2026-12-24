@@ -218,7 +218,7 @@ html[data-pad] #toast[data-pad-copy] {
 html[data-pad] #formHeading p[data-pad-copy] {
   margin-bottom: 0.75rem;
 }
-html[data-pad] #goodsList small[data-pad-copy]::before {
+html[data-pad] :is(#goodsList, #favours) small[data-pad-copy]::before {
   font-size: var(--pad-size);
 }
 html[data-pad] #marker span[data-pad-copy]::before {
@@ -365,7 +365,7 @@ html[data-pad] #concertStrip .jury button::after {
 html[data-pad] .family-frame footer[data-pad-copy]::before {
   font-size: clamp(11px, 1.78vh, 19px);
 }
-html[data-pad] #goodsList button kbd {
+html[data-pad] :is(#goodsList, #favours) button kbd {
   visibility: hidden;
   font-size: 0;
   flex: 0 0 calc(1.7 * var(--pad-size));
@@ -375,10 +375,13 @@ html[data-pad] #goodsList button kbd {
   margin: 0;
   border: 0;
 }
-html[data-pad] #goodsList button[aria-pressed='true'] kbd {
+html[data-pad] :is(#goodsList, #favours) button[aria-pressed='true'] kbd {
   visibility: visible;
 }
-html[data-pad] #goodsList button[aria-pressed='true'] kbd::before {
+html[data-pad] #favours[data-title]::before {
+  content: attr(data-pad-title);
+}
+html[data-pad] :is(#goodsList, #favours) button[aria-pressed='true'] kbd::before {
   content: 'A';
   font:
     800 var(--pad-size)/1 Barlow,

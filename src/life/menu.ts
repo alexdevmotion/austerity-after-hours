@@ -10,6 +10,8 @@ import {
 } from './outing.ts'
 import type { Simulation } from '../simulation.ts'
 import type { Pocket } from './pocket.ts'
+import { advise, localDishes } from '../pile/advice.ts'
+import { dishes, goods } from '../pile/goods.ts'
 import line from './prints/line.webp'
 import works from './prints/works.webp'
 import promenade from './prints/promenade.webp'
@@ -59,6 +61,22 @@ function progress(b: OutingSummary, pocket: Pocket) {
   }
   if (task === 'held') return 'Bag in line'
   return b.state.driving ? 'Behind the wheel' : 'Last stop'
+}
+
+/** One sentence on what comes next, so Continue is a promise and not a mystery. */
+function ahead(b: OutingSummary, pocket: Pocket) {
+  const [next] = advise(pocket.book, b.state.driving ? b.state.car : b.state.hero, 1)
+  const n = pocket.book.pile.table.length
+  return `<p class="tableNote"><b>Masa de Revelion ${n} / ${dishes.length}</b> ${next ? next.title + '. ' + next.detail : 'The table is full. The city stays open.'}</p>`
+}
+function forTable(id: Outing, pocket: Pocket) {
+  const here = localDishes(pocket.book, routes[id].goal)
+  return here.length
+    ? `<p class="tableNote"><b>Masa de Revelion</b> ${goods[here[0]].en}${here
+        .slice(1)
+        .map((id) => ', ' + goods[id].en.toLowerCase())
+        .join('')}</p>`
+    : ''
 }
 
 export function openCity(
@@ -147,8 +165,8 @@ export function openCity(
       for (const img of panel.querySelectorAll<HTMLElement>('[data-photo]'))
         img.classList.toggle('shown', img.dataset.photo === shown)
       panel.querySelector('#cityGuide')!.innerHTML = resume
-        ? `<small>${progress(resume, pocket)}</small><strong>${locationOf(resume)}</strong><p>A new start replaces this outing. You keep your money and belongings.</p>`
-        : `<small>${route.location}</small><strong>${route.label}</strong><p>${route.guide}</p>`
+        ? `<small>${progress(resume, pocket)}</small><strong>${locationOf(resume)}</strong>${ahead(resume, pocket)}<p>A new start replaces this outing. You keep your money and belongings.</p>`
+        : `<small>${route.location}</small><strong>${route.label}</strong><p>${route.guide}</p>${forTable(id, pocket)}`
     }
     b.onpointermove = (e) => {
       if (e.pointerType === 'mouse' && document.activeElement !== b) b.focus({ preventScroll: true })

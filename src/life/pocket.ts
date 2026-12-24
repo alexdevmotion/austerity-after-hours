@@ -1,6 +1,7 @@
 import { sectorCount } from '../carpati/rally.ts'
 import { bottleSites } from './places.ts'
 import { storage } from '../storage.ts'
+import { emptyPile, readPile } from '../pile/state.ts'
 import { atHome, department, rack, radioPrice, enamelPrice } from './unirea.ts'
 import type { Wardrobe } from '../models/people.ts'
 
@@ -100,6 +101,8 @@ const init = () => ({
   letter: 0,
   illustrated: false,
   answered: false,
+  // The New Year's table, what is on its way there and who has noticed.
+  pile: emptyPile(),
   history: [{ label: 'Avans · pay advance', lei: 75 }] as Entry[],
 })
 type Ledger = ReturnType<typeof init>
@@ -194,6 +197,7 @@ function parse(raw: string | null) {
     if (valid(data.parcel, 4) && data.parcel && !(clean.returned & (1 << (data.parcel - 1))))
       clean.parcel = data.parcel
     if (valid(data.portions, 7) && clean.ignat) clean.portions = data.portions
+    clean.pile = readPile(data.pile)
     clean.history = Array.isArray(data.history)
       ? data.history
           .filter(
