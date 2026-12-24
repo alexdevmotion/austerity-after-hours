@@ -1,7 +1,17 @@
 import * as T from 'three'
 import { gloss } from '../../gloss.ts'
 import { natural, surface, type Natural } from '../../natural.ts'
-import { carpet, damask, deskPlate, ledgerPage, pictureAtlas, spines, stencil, tiles } from './pictures.ts'
+import {
+  carpet,
+  damask,
+  deskPlate,
+  ledgerPage,
+  museumCards,
+  pictureAtlas,
+  spines,
+  stencil,
+  tiles,
+} from './pictures.ts'
 import { barSign, concrete, crest, dial, fare, leaded, stained, tariff, threshold } from './paint.ts'
 
 /** A photographed surface, or a plain finish that takes its colour from
@@ -57,11 +67,14 @@ const finishes: Record<string, Finish> = {
   wood: { from: 'planks', tile: 1.1, color: 0x8c7056, rough: 1.1, bump: 0.7, mirror: '.07' },
   crag: { from: 'crag', color: 0x9a9890 },
   rubble: { from: 'rubble', color: 0x8c8880 },
+  /** Trodden grass, for 1462. */
+  turf: { from: 'turf', color: 0x8d8c82 },
   damask: { map: silk, tile: 0.86, color: 0xffffff, rough: 0.78 },
   tiles: { map: tiles, tile: 0.6, color: 0xe8e4d8, rough: 0.3, mirror: '.12' },
   rug: { map: carpet, color: 0xffffff, rough: 1 },
   pictures: { map: pictureAtlas, color: 0xffffff, rough: 0.46 },
   books: { map: spines, color: 0xffffff, rough: 0.7 },
+  cards: { map: museumCards, color: 0xffffff, rough: 0.5 },
   page: { map: ledgerPage, color: 0xffffff, rough: 0.95 },
   deskplate: { map: deskPlate, color: 0xffffff, rough: 0.5 },
   stencil: { map: stencil, color: 0xffffff, rough: 0.9 },
@@ -78,7 +91,7 @@ const finishes: Record<string, Finish> = {
   mirror: { color: 0x2a2f33, rough: 0.05, metal: 0.9, mirror: '.94' },
   puddle: { color: 0x24221e, rough: 0.12, mirror: '.6' },
   dialback: { map: dial, color: 0x8a8a8a, rough: 0.8, glow: 0.5 },
-  moonpane: { map: () => leaded(false), tile: 0.56, color: 0x202833, rough: 0.2, glow: 0.7 },
+  moonpane: { map: () => leaded(false), tile: 0.56, color: 0x202833, rough: 0.5, glow: 0.7 },
   concrete: { map: concrete, tile: 3.2, color: 0xffffff, rough: 0.86, mirror: '.05' },
   fare: { map: fare, tile: 1, color: 0xffffff, rough: 0.8 },
   plaster: { color: 0xb8aa92, rough: 0.95 },

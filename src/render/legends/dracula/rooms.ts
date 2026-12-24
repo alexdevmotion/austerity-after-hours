@@ -2,12 +2,15 @@ import {
   doors,
   house,
   pieces,
+  plaques,
   rooms,
   shutters,
   type Area,
+  type Kind,
   type Room,
   type RoomId,
 } from '../../../legends/dracula/plan.ts'
+import { dressCourt } from './court.ts'
 import { furnish, picture, rug, type Sketch } from './furniture.ts'
 import { archway, grainAt, Mason, type Arch, type Hole, type V } from './mason.ts'
 
@@ -475,13 +478,13 @@ function balustrade(m: Mason, a: V, b: V, high = 1.02, pitch = 0.24) {
   }
 }
 
-function greatHall(m: Mason, shade: Shade) {
+function greatHall(m: Mason, shade: Shade, court: boolean) {
   const r: Area = { x0: 0, z0: -13, x1: 16, z1: 13 }
   const ids = zones.hall
   const top = 10.4
   shade.box = { ...r, y0: 0, y1: top }
   shade.loose = false
-  floorOf(m, r, 0, 'parquet', 1.1)
+  floorOf(m, r, 0, court ? 'flags' : 'parquet', 1.1)
   for (const side of ['n', 's', 'e', 'w'] as const) {
     const { a, b } = along(r, side)
     const holes = openings(ids, r, side)
@@ -750,19 +753,44 @@ function plain(m: Mason, r: Room, shade: Shade) {
   }
 }
 
-/** Furniture, then the things nobody walks into. */
-export function buildZone(zone: ZoneId): Mason {
+const hotel = new Set<Kind>(['counter', 'piano', 'television', 'stack', 'mirror', 'oak'])
+/** A card of the County Museum, typed, behind a sheet of celluloid. */
+function label(m: Mason, i: number) {
+  const w = 0.34,
+    h = 0.23,
+    n = plaques.length
+  m.box('wood', 0, -h / 2 - 0.012, 0.004, w + 0.024, h + 0.024, 0.014, 0.003)
+  m.face(
+    'cards',
+    [
+      [-w / 2, -h / 2, 0.0125],
+      [w / 2, -h / 2, 0.0125],
+      [w / 2, h / 2, 0.0125],
+      [-w / 2, h / 2, 0.0125],
+    ],
+    [
+      [0, 1 - (i + 1) / n],
+      [1, 1 - (i + 1) / n],
+      [1, 1 - i / n],
+      [0, 1 - i / n],
+    ]
+  )
+}
+/** Furniture, then the things nobody walks into. `court` is the great hall
+ * as it was in 1462, before anybody checked in. */
+export function buildZone(zone: ZoneId, court = false): Mason {
   const shade = new Shade()
   const m = new Mason(shade.tint)
   const sketch: Sketch = { m, shade }
-  if (zone === 'hall') greatHall(m, shade)
+  if (zone === 'hall') greatHall(m, shade, court)
   else for (const id of zones[zone]) plain(m, house(id), shade)
   if (zone === 'tower') towerRoom(m)
   for (const id of zones[zone]) {
     const r = house(id)
     shade.box = { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1, y0: min(r.y, r.y1 ?? r.y), y1: r.y + r.h }
     shade.loose = true
-    for (const p of pieces) if (p.room === id) m.at(p.x, r.y, p.z, p.yaw, () => furnish(sketch, p))
+    for (const p of pieces)
+      if (p.room === id && !(court && hotel.has(p.kind))) m.at(p.x, r.y, p.z, p.yaw, () => furnish(sketch, p))
   }
   shade.loose = false
   const wallPicture = (id: RoomId, side: Side, at: number, y: number, w: number, h: number, n: number) => {
@@ -771,9 +799,18 @@ export function buildZone(zone: ZoneId): Mason {
     m.at(x, r.y + y, z, facing[side], () => picture(m, n, w, h))
   }
   shade.box = { x0: -99, x1: 99, y0: -99, y1: 99, z0: -99, z1: 99 }
+  if (court) {
+    dressCourt(m, new Set(zones.hall))
+    m.at(9.2, 0.012, 1.2, 0, () => rug(m, 5.6, 9.2))
+    return m
+  }
+  plaques.forEach(({ room, card }, i) => {
+    if (zoneOf[room] === zone) m.at(card.x, card.y, card.z, card.yaw, () => label(m, i))
+  })
   if (zone === 'hall') {
-    // Eleven ancestors and the staff photograph, up the gallery.
-    ;[-7.3, -5.9, -2.6, 0.6, 2.2, 3.6, 5.1, 9.9, 11.4].forEach((z, i) =>
+    // Nine ancestors and the staff photograph, up the gallery. The founder
+    // hangs by Room 4, in a frame of his own.
+    ;[-7.3, -5.9, -2.6, 0.6, 2.2, 3.6, 5.1].forEach((z, i) =>
       wallPicture('gallery', 'w', z, 1.45, i % 3 === 1 ? 1.15 : 0.95, i % 3 === 1 ? 1.5 : 1.25, i)
     )
     wallPicture('hall', 'n', 9, 7, 2.5, 3.2, 9)

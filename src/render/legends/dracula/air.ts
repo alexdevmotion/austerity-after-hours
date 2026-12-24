@@ -21,15 +21,15 @@ float soft(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
 
 const kinds = { candle: 0, lantern: 1, fire: 2, bulb: 3, moon: 4 } as const
 /** Candle flames, lanterns and the log fire, each a card that turns to
- * the camera about the vertical. */
-export function fires(list: readonly Flame[]) {
+ * the camera about the vertical. `size` is half its width, metres. */
+export function fires(list: readonly (Flame & { size?: number })[]) {
   const g = new T.InstancedBufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
   g.setIndex([0, 1, 2, 0, 2, 3])
   const at = new Float32Array(list.length * 4),
     kind = new Float32Array(list.length * 2)
   list.forEach((f, i) => {
-    at.set([f.x, f.y, f.z, f.kind === 'fire' ? 1.5 : f.kind === 'bulb' ? 0.9 : 0.42], i * 4)
+    at.set([f.x, f.y, f.z, f.size ?? (f.kind === 'fire' ? 1.5 : f.kind === 'bulb' ? 0.9 : 0.42)], i * 4)
     kind.set(
       [f.kind === 'fire' ? 2 : f.kind === 'bulb' ? 3 : f.kind === 'lantern' ? 1 : 0, (i * 0.618) % 1],
       i * 2
@@ -38,17 +38,22 @@ export function fires(list: readonly Flame[]) {
   g.setAttribute('at', new T.InstancedBufferAttribute(at, 4))
   g.setAttribute('kind', new T.InstancedBufferAttribute(kind, 2))
   g.instanceCount = list.length
-  const uniforms = { time: { value: 0 }, lit: { value: new Array(list.length).fill(1) as number[] } }
+  const uniforms = {
+    time: { value: 0 },
+    lit: { value: new Array(list.length).fill(1) as number[] },
+    /** A wind that is not there, -1 to 1. */
+    lean: { value: 0 },
+  }
   const m = new T.ShaderMaterial({
     ...added,
     uniforms,
     vertexShader: /*glsl*/ `
-attribute vec4 at;attribute vec2 kind;uniform float lit[${list.length}];
+attribute vec4 at;attribute vec2 kind;uniform float lean,lit[${list.length}];
 varying vec2 vUv;varying vec3 vKind;
 void main(){
  vec3 right=vec3(viewMatrix[0][0],0.,viewMatrix[2][0]);right=normalize(right+vec3(1e-5,0.,0.));
  vUv=position.xy;vKind=vec3(kind,lit[gl_InstanceID]);
- vec3 p=at.xyz+(right*position.x+vec3(0.,position.y,0.))*at.w;
+ vec3 p=at.xyz+(right*(position.x+lean*.55*max(0.,position.y+.1))+vec3(0.,position.y,0.))*at.w;
  // Clear of the wall behind it.
  vec4 eye=viewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*eye;
@@ -97,8 +102,8 @@ void main(){
   return {
     mesh,
     uniforms,
-    move(i: number, x: number, y: number, z: number) {
-      place.setXYZ(i, x, y, z)
+    move(i: number, x: number, y: number, z: number, size = place.getW(i)) {
+      place.setXYZW(i, x, y, z, size)
       place.needsUpdate = true
     },
   }

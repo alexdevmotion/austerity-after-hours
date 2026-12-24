@@ -2,6 +2,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as T from 'three'
 import { doors, heightAt, house, shutters } from '../src/legends/dracula/plan.ts'
+import {
+  drawCamp,
+  drawCastle,
+  drawGround,
+  drawNow,
+  drawThen,
+  drawYard,
+} from '../src/render/legends/dracula/camp.ts'
 import { grounds, raiseCastle, weathered } from '../src/render/legends/dracula/castle.ts'
 import { Mason } from '../src/render/legends/dracula/mason.ts'
 import { buildZone, outlook, windows, zoneOf, zones } from '../src/render/legends/dracula/rooms.ts'
@@ -18,6 +26,19 @@ test('The castle keeps to its budget, outside and in every room', () => {
     const view = [...seen].reduce((n, z) => n + size[z], 0)
     // Room for Ilie, the Count, his cape, bats, lamps and shutters.
     assert.ok(view < 126_000, `${zone} sees ${view}`)
+  }
+})
+test('The sets of 1462 keep to theirs, and the hall loses its hotel', () => {
+  const field = [drawGround, drawCamp, drawCastle].reduce((n, draw) => n + draw().triangles, 0)
+  assert.ok(field > 40_000 && field < 80_000, `field ${field}`)
+  const yard = [drawYard, drawThen, drawNow].reduce((n, draw) => n + draw().triangles, 0)
+  assert.ok(yard < 4_000, `yard ${yard}`)
+  const court = buildZone('hall', true),
+    hotel = buildZone('hall')
+  assert.ok(court.triangles < 60_000, `court ${court.triangles}`)
+  for (const name of ['pictures', 'parquet', 'screen', 'page', 'cards']) {
+    assert.ok(hotel.sheets.has(name), `${name} in the hotel`)
+    assert.ok(!court.sheets.has(name), `${name} in 1462`)
   }
 })
 test('Every shutter in the plan closes a window in the hall', () => {

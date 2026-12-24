@@ -22,6 +22,47 @@ const spin = new T.Quaternion(),
   held = new T.Quaternion()
 const up = new T.Vector3(0, 1, 0)
 
+function turn(bone: T.Object3D, from: T.Vector3, onto: T.Vector3, weight: number) {
+  spin.setFromUnitVectors(from.normalize(), onto.normalize())
+  bone.getWorldQuaternion(world)
+  held.copy(bone.quaternion)
+  bone.parent!.getWorldQuaternion(above).invert()
+  bone.quaternion.copy(above.multiply(spin.multiply(world)))
+  if (weight < 1) bone.quaternion.copy(held.slerp(bone.quaternion, weight))
+  bone.updateWorldMatrix(false, true)
+}
+/** Two bones to a point in the world, bent towards the pole. Works on top of
+ * a pose that is already there. */
+export function solve(
+  first: T.Object3D,
+  second: T.Object3D,
+  end: T.Object3D,
+  target: T.Vector3,
+  pole: T.Vector3,
+  weight: number
+) {
+  if (weight < 0.01) return
+  a.setFromMatrixPosition(first.matrixWorld)
+  b.setFromMatrixPosition(second.matrixWorld)
+  c.setFromMatrixPosition(end.matrixWorld)
+  const l1 = a.distanceTo(b),
+    l2 = b.distanceTo(c)
+  to.subVectors(target, a)
+  const d = max(Math.abs(l1 - l2) + 0.01, min(to.length(), (l1 + l2) * 0.997))
+  to.normalize()
+  side.copy(pole).addScaledVector(to, -pole.dot(to)).normalize()
+  const cosine = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)
+  joint
+    .copy(a)
+    .addScaledVector(to, l1 * cosine)
+    .addScaledVector(side, l1 * Math.sqrt(max(0, 1 - cosine * cosine)))
+  goal.copy(a).addScaledVector(to, d)
+  turn(first, b.sub(a), joint.sub(a), weight)
+  b.setFromMatrixPosition(second.matrixWorld)
+  c.setFromMatrixPosition(end.matrixWorld)
+  turn(second, c.sub(b), goal.sub(b), weight)
+}
+
 /** What Ilie does with his hands on the night shift. Weights are 0 to 1. */
 export type Chore = 'crank' | 'fold' | 'search' | 'pull' | 'push'
 export type PorterPose = {
@@ -60,45 +101,6 @@ export function porter(root: T.Object3D) {
   const now = { crouch: 0, right: 0, left: 0, garlic: 0, bundle: 0, chore: 0, startled: 0 }
   const reach = [new T.Vector3(), new T.Vector3()]
 
-  function turn(bone: T.Object3D, from: T.Vector3, onto: T.Vector3, weight: number) {
-    spin.setFromUnitVectors(from.normalize(), onto.normalize())
-    bone.getWorldQuaternion(world)
-    held.copy(bone.quaternion)
-    bone.parent!.getWorldQuaternion(above).invert()
-    bone.quaternion.copy(above.multiply(spin.multiply(world)))
-    if (weight < 1) bone.quaternion.copy(held.slerp(bone.quaternion, weight))
-    bone.updateWorldMatrix(false, true)
-  }
-  /** Two bones to a point, bent towards the pole. */
-  function solve(
-    first: T.Object3D,
-    second: T.Object3D,
-    end: T.Object3D,
-    target: T.Vector3,
-    pole: T.Vector3,
-    weight: number
-  ) {
-    if (weight < 0.01) return
-    a.setFromMatrixPosition(first.matrixWorld)
-    b.setFromMatrixPosition(second.matrixWorld)
-    c.setFromMatrixPosition(end.matrixWorld)
-    const l1 = a.distanceTo(b),
-      l2 = b.distanceTo(c)
-    to.subVectors(target, a)
-    const d = max(Math.abs(l1 - l2) + 0.01, min(to.length(), (l1 + l2) * 0.997))
-    to.normalize()
-    side.copy(pole).addScaledVector(to, -pole.dot(to)).normalize()
-    const cosine = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)
-    joint
-      .copy(a)
-      .addScaledVector(to, l1 * cosine)
-      .addScaledVector(side, l1 * Math.sqrt(max(0, 1 - cosine * cosine)))
-    goal.copy(a).addScaledVector(to, d)
-    turn(first, b.sub(a), joint.sub(a), weight)
-    b.setFromMatrixPosition(second.matrixWorld)
-    c.setFromMatrixPosition(end.matrixWorld)
-    turn(second, c.sub(b), goal.sub(b), weight)
-  }
   const pole = new T.Vector3()
 
   return {

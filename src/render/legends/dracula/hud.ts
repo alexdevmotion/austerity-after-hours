@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { chapters, tasks, type Night } from '../../../legends/dracula/night.ts'
+import { chapters, tasks, wellFor, type Night } from '../../../legends/dracula/night.ts'
 import type { Dracula } from '../../../legends/dracula/index.ts'
+import { acts, cutAt, rampart, type Memory } from '../../../legends/dracula/memory.ts'
 import { subtitle } from '../../../subtitles.ts'
 import './hud.css'
 
@@ -95,6 +96,9 @@ export function nightStrip(root: HTMLElement) {
   let pad: boolean | undefined
   let beat = 0,
     last = 0
+  /** Behind a dip to black in the memory, and the act it covers. */
+  let veil = 0,
+    told = ''
 
   // -- Fingers --------------------------------------------------------------
   // Left half walks, right half looks, a tap does what E does.
@@ -173,11 +177,14 @@ export function nightStrip(root: HTMLElement) {
     let dark = 1 - n.time / 0.9
     if (s?.name === 'arrival') dark = max(dark, 1 - abs(s.time - 3.4) / 0.35)
     if (s?.name === 'caught') dark = max(dark, (s.time - 1.7) / 1.3)
-    if (s?.name === 'finale') dark = max(dark, 1 - (s.length - s.time) / 1.1)
+    if (s?.name === 'recall') dark = max(dark, 1 - (s.length - s.time - 0.3) / 0.6)
+    if (s?.name === 'wake') dark = max(dark, 1 - s.time / 0.9)
+    if (s?.name === 'finale')
+      dark = max(dark, 1 - s.time / 0.7, 1 - abs(s.time - wellFor) / 0.3, 1 - (s.length - s.time) / 1.1)
     return min(1, max(0, dark))
   }
-  function guide(n: Night, camera: T.PerspectiveCamera) {
-    const to = n.guide
+  type Lead = NonNullable<Night['guide']>
+  function guide(to: Pick<Lead, 'x' | 'y' | 'z' | 'last' | 'far'> | undefined, camera: T.PerspectiveCamera) {
     const near = !to || (to.last && to.far < 1.5)
     if (lead.hidden !== near) lead.hidden = near
     if (near) return
@@ -198,6 +205,92 @@ export function nightStrip(root: HTMLElement) {
     text(metres, round(to.far) + ' m')
   }
 
+  function listen(m: Memory) {
+    const alarm = m.dread
+    const chase = m.guards.some((g) => g.mood === 'chase') && !m.scene
+    flag(wary, 'on', !m.scene && alarm > 0.04)
+    flag(wary, 'chase', chase)
+    size(wary, '--alarm', m.scene ? 0 : alarm)
+    text(word, chase ? 'Fugi!' : m.asked ? 'Răspunde!' : 'Străjerul ascultă')
+    return chase
+  }
+  function speak(said: string) {
+    const bar = said.indexOf('|')
+    flag(speech, 'on', !!said)
+    if (!said) return
+    text(speaker, said.slice(0, bar))
+    const words = said.slice(bar + 1)
+    text(line, words)
+    text(english, subtitle(words))
+  }
+  /** 1462 on the same strip: three acts for hours, and a torch that needs no
+   * batteries. */
+  function relive(d: Dracula, m: Memory, camera: T.PerspectiveCamera | undefined) {
+    const { scene } = m
+    flag(el, 'scene', !!scene)
+    flag(el, 'visit', false)
+    flag(el, 'hush', false)
+    flag(el, 'past', true)
+    flag(el, 'camp', m.act === 'camp')
+    text(clock, '1462')
+    const at = acts.indexOf(m.act)
+    hours.forEach((h, i) => {
+      flag(h, 'gone', i < at)
+      flag(h, 'now', i === at)
+    })
+    text(title, m.title)
+    text(hint, m.hint)
+    const fresh = !scene && m.act === 'camp' && !m.lit
+    if (keys.hidden === fresh) keys.hidden = !fresh
+    if (fresh)
+      text(
+        keys,
+        pad
+          ? 'Left stick walk   RB run   LB crouch   X torch   A answer'
+          : 'WASD walk   Shift run   C crouch   F torch   E answer   Mouse or arrows look'
+      )
+    const chase = listen(m)
+    flag(torch, 'on', m.torch)
+    flag(torch, 'low', false)
+    text(torchName, 'Torch')
+    flag(crouch, 'on', m.crouching)
+    const loud = round(min(1, m.noise / 9) * noise.length)
+    noise.forEach((i, k) => flag(i, 'on', k < loud))
+    flag(wind, 'on', false)
+    speak(m.caption)
+    const offer = scene ? (scene.name === 'lapse' ? '' : 'Skip') : m.work ? '…' : m.prompt
+    if (use.hidden === !!offer) use.hidden = !offer
+    if (offer) text(verb, m.work ? 'Lighting it' : offer)
+    size(use, '--done', m.work ? min(1, m.work.time / m.work.length) : 0)
+    flag(use, 'busy', !!m.work)
+    if (!breath.hidden) breath.hidden = true
+    text(leave, m.lived ? 'Back to 1989' : d.asking > 0 ? 'Again to leave' : 'Leave')
+    if (duty.hidden !== !!scene) duty.hidden = !!scene
+
+    const dt = min(0.1, max(0, m.time - last))
+    last = m.time
+    const place = m.act + (scene?.name === 'well' ? 'well' : '')
+    if (place !== told || (scene?.name === 'lapse' && scene.time > scene.length - 0.12)) veil = 1
+    told = place
+    veil = max(0, veil - dt * 1.3)
+    let dark = veil
+    if (scene?.name === 'lapse') dark = max(dark, (scene.time - scene.length + 0.8) / 0.65)
+    if (scene?.name === 'oath') dark = max(dark, 1 - (scene.length - scene.time) / 0.7)
+    // A blink, and it is five centuries later.
+    if (scene?.name === 'well') dark = max(dark, 1 - abs(scene.time - cutAt) / 0.09, (scene.time - 8.5) / 0.8)
+    beat += dt * (0.9 + 1.5 * m.dread)
+    const throb = calm.matches ? 0 : max(0, sin(beat * 6.283)) ** 6 * m.dread * 0.2
+    size(gloom, '--dread', scene ? 0.3 : 0.24 + 0.5 * m.dread + throb)
+    size(gloom, '--red', chase || scene?.name === 'lapse' ? 0.34 + throb : 0)
+    size(curtain, '--shut', 0)
+    size(fade, '--dark', min(1, max(0, dark)))
+    const to = m.guide
+    if (camera && to) {
+      if (m.act === 'wall') to.z += rampart.z
+      guide(to, camera)
+    } else if (!lead.hidden) lead.hidden = true
+  }
+
   return (d: Dracula, camera: T.PerspectiveCamera | undefined, map: boolean) => {
     legend = d
     const n = d.night
@@ -209,6 +302,9 @@ export function nightStrip(root: HTMLElement) {
       pad = gamepad
       for (const t of tags) t.textContent = labels[t.parentElement!.dataset.input!][+pad]
     }
+    if (n.memory) return relive(d, n.memory, camera)
+    flag(el, 'past', false)
+    told = ''
     const { scene } = n
     const visit = n.mode === 'visit'
     flag(el, 'scene', !!scene)
@@ -222,7 +318,7 @@ export function nightStrip(root: HTMLElement) {
     })
     const task = n.task && tasks[n.task]
     if (visit) {
-      text(title, n.day ? 'Vizită de zi' : 'Vizită de seară')
+      text(title, n.day ? 'Vizită de zi' : n.late ? 'Vizită după miezul nopții' : 'Vizită de seară')
       text(hint, 'Look around. The way out is the porch, past the great hall.')
     } else if (task) {
       const left = n.task === 'shutters' ? n.open.filter((o) => o < 1).length : 0
@@ -263,15 +359,7 @@ export function nightStrip(root: HTMLElement) {
     size(wind, '--left', max(0, n.stamina))
     flag(wind, 'on', n.stamina < 0.97)
 
-    const said = n.caption
-    const bar = said.indexOf('|')
-    flag(speech, 'on', !!said)
-    if (said) {
-      text(speaker, said.slice(0, bar))
-      const words = said.slice(bar + 1)
-      text(line, words)
-      text(english, subtitle(words))
-    }
+    speak(n.caption)
 
     const act = n.act
     const offer = scene ? (scene.name === 'caught' ? '' : 'Skip') : act ? '…' : n.prompt
@@ -295,7 +383,7 @@ export function nightStrip(root: HTMLElement) {
     size(curtain, '--shut', n.hidden ? 1 : 0)
     if (n.hidden && curtain.dataset.veil !== n.hidden.veil) curtain.dataset.veil = n.hidden.veil
     size(fade, '--dark', shade(n))
-    if (camera && !scene && !n.hidden) guide(n, camera)
+    if (camera && !scene && !n.hidden) guide(n.guide, camera)
     else if (!lead.hidden) lead.hidden = true
   }
 }

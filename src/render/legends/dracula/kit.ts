@@ -2,6 +2,7 @@ import * as T from 'three'
 import { footing } from '../../../legends/dracula/plan.ts'
 import type { Night, TaskId } from '../../../legends/dracula/night.ts'
 import { porter, type Chore } from '../../../models/legends/dracula-porter.ts'
+import { cup } from '../../../models/legends/vlad-things.ts'
 import { garlic } from './furniture.ts'
 import { Mason } from './mason.ts'
 import { metres, type Palette } from './materials.ts'
@@ -12,10 +13,12 @@ const chores: Record<TaskId, Chore> = {
   linen: 'fold',
   vent: 'pull',
   bed: 'fold',
+  portrait: 'fold',
   ledger: 'search',
   receipts: 'search',
   crate: 'pull',
   shutters: 'push',
+  well: 'fold',
 }
 /** Elba, two R20 cells, chrome over tin. The lens looks along +Y. */
 function torch(m: Mason) {
@@ -102,6 +105,10 @@ export function belongings(scene: T.Scene, hero: T.Object3D, look: Palette) {
     return group
   }
   const items = { torch: make(torch), candle: make(candle), garlic: make(garlic), linen: make(linen) }
+  /** Out of the crate, and on its way back to the well. */
+  const prize = cup('gold')
+  prize.visible = false
+  scene.add(prize)
   const man = porter(hero)
   const ahead = new T.Vector3(),
     up = new T.Vector3(0, 1, 0)
@@ -117,13 +124,14 @@ export function belongings(scene: T.Scene, hero: T.Object3D, look: Palette) {
       const task = n.task
       const carrying = n.mode === 'shift' && n.chapter === 1 && (n.step === 1 || n.step === 2)
       const beam = n.torch && shot?.name !== 'finale'
+      const golden = n.dawn && shot?.name !== 'finale' && n.charm < 0.02
       man.pose(
         {
           crouch: h.crouch,
           torch: beam,
           candle: n.candle && !beam,
           garlic: n.charm,
-          bundle: carrying,
+          bundle: carrying || golden,
           chore: act ? (act.kind === 'cell' ? 'fold' : task && chores[task]) : undefined,
           startled: shot?.name === 'caught',
           yaw: shot ? h.yaw : n.yaw,
@@ -148,6 +156,10 @@ export function belongings(scene: T.Scene, hero: T.Object3D, look: Palette) {
       items.garlic.visible = here && n.charm > 0.02
       items.garlic.position.copy(left)
       items.garlic.rotation.set(0.25 * sin(phase), yaw, 0.3 * sin(phase * 0.83))
+      prize.visible = here && golden && !act
+      prize.position.copy(left)
+      prize.position.y -= 0.02
+      prize.rotation.y = yaw
       items.linen.visible = here && carrying && !act
       items.linen.position.copy(left)
       items.linen.position.y -= 0.03
@@ -156,6 +168,7 @@ export function belongings(scene: T.Scene, hero: T.Object3D, look: Palette) {
     },
     hide() {
       for (const item of Object.values(items)) item.visible = false
+      prize.visible = false
     },
   }
 }

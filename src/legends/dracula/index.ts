@@ -11,13 +11,15 @@ import { draculaStart } from './places.ts'
 import { script, type Line } from './script.ts'
 
 export const draculaPages = ['draculaResult'] as const
-type Station = 'innkeeper' | 'castleGate' | 'count'
+type Station = 'innkeeper' | 'castleGate' | 'castleWell' | 'count'
 
 /** One byte of the passbook. Bits 0-1: 1 took the garlic, 2 hired, 3 the
- * Count is an ally. Bits 3-5: last hour struck in an unfinished night.
- * Bit 6: that night is a repeat. */
+ * cup is back and Vlad is an ally. Bit 2: the portrait has told its story,
+ * so it may be cut short. Bits 3-5: last hour struck in an unfinished
+ * night. Bit 6: that night is a repeat. */
 export const castleStage = (byte: number) => byte & 3
 export const castleChapter = (byte: number) => Math.min((byte >> 3) & 7, chapters.length - 1)
+const livedBit = 4
 const hardBit = 64
 const wages = { first: 180, repeat: 90 }
 export const hourOf = (chapter: number) => String(chapters[chapter].from % 24).padStart(2, '0') + ':00'
@@ -77,8 +79,16 @@ export class Dracula implements Legend {
     if (panel === 'count' || (panel === 'draculaResult' && this.report?.won)) return 'desk'
     if (panel === 'innkeeper' || panel === 'draculaResult') return 'inn'
   }
-  private write(stage: number, chapter: number, hard = false) {
-    const castle = stage | (chapter << 3) | (hard ? hardBit : 0)
+  /** Whether 1462 has been told to the end. */
+  get lived() {
+    return !!(this.byte & livedBit)
+  }
+  /** Between midnight and morning he wears the cape. */
+  private get late() {
+    return this.life.hour <= 6.5
+  }
+  private write(stage: number, chapter: number, hard = false, lived = this.lived) {
+    const castle = stage | (lived ? livedBit : 0) | (chapter << 3) | (hard ? hardBit : 0)
     if (castle === this.byte) return
     const { pocket } = this.life.g
     // The first try may only pick up a change from another tab.
@@ -92,12 +102,14 @@ export class Dracula implements Legend {
     this.report = undefined
     this.saved = chapter
     this.write(Math.max(2, this.stage), chapter, hard)
-    this.open(new Night('shift', chapter, hard, 1431 + 97 * ++this.nights + g.pocket.book.castleNights))
+    const seed = 1431 + 97 * ++this.nights + g.pocket.book.castleNights
+    this.open(new Night('shift', chapter, hard, seed, false, false, this.lived))
   }
   visit() {
-    const { hour } = this.life
+    const { hour } = this.life,
+      { late, lived } = this
     this.life.close()
-    this.open(new Night('visit', 0, false, 1431, hour > 6.5 && hour < 18.5))
+    this.open(new Night('visit', 0, false, 1431, hour > 6.5 && hour < 18.5, late, lived))
   }
   private open(night: Night) {
     const { g } = this.life
@@ -117,6 +129,7 @@ export class Dracula implements Legend {
       this.saved = night.chapter
       this.write(Math.max(2, this.stage), night.chapter, night.hard)
     }
+    if (night.lived && !this.lived) this.write(this.stage, this.chapter, !!(this.byte & hardBit), true)
     if (night.over) this.settle(night)
   }
   private settle(night: Night) {
@@ -138,7 +151,7 @@ export class Dracula implements Legend {
     if (won) {
       const pay = (items: Parameters<typeof g.pocket.post>[2]) =>
         g.pocket.post('Hotel Castel Dracula · tura de noapte', lei, items, {
-          castle: 3,
+          castle: 3 | (this.byte & livedBit),
           castleNights: g.pocket.book.castleNights + 1,
         })
       // A full bag still gets the wages.
@@ -171,9 +184,10 @@ export class Dracula implements Legend {
   private leave() {
     const { g } = this.life
     const visit = this.night?.mode === 'visit'
+    const late = this.night?.late
     this.night = undefined
     this.asking = 0
-    this.say(visit ? 'farewell' : undefined)
+    this.say(visit ? (late ? 'farewellLate' : 'farewell') : undefined)
     if (!visit) g.notice('The night waits at ' + hourOf(this.chapter) + '   /   Ask at the desk', 5)
     g.save(g.state)
   }
@@ -188,7 +202,13 @@ export class Dracula implements Legend {
   press(code: string) {
     const { night } = this
     if (!night) return
-    if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter') {
+    const { memory } = night
+    if (memory) {
+      if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter')
+        memory.scene ? memory.skip() : memory.use()
+      else if (code === 'KeyF') memory.light()
+      else if (code === 'KeyC' && !memory.scene) memory.crouching = !memory.crouching
+    } else if (code === 'KeyE' || code === 'Enter' || code === 'NumpadEnter') {
       if (night.scene) night.skip()
       else if (night.leaving && !night.act) this.leave()
       else night.use()
@@ -197,7 +217,10 @@ export class Dracula implements Legend {
     else if (code === 'KeyC') night.crouching = !night.crouching
   }
   look(yaw: number, pitch: number) {
-    if (!this.night?.scene) this.night?.turn(yaw, pitch)
+    const { night } = this,
+      { memory } = night ?? {}
+    if (memory) memory.scene || memory.look(yaw, pitch)
+    else if (!night?.scene) night?.turn(yaw, pitch)
   }
   trigger(down: boolean) {
     if (down) this.press('KeyE')
@@ -216,10 +239,12 @@ export class Dracula implements Legend {
     keys.brake = p.down(LT)
     if (p.look.x || p.look.y) this.look(-p.look.x / 24, p.look.y / 34)
   }
-  /** Once asks, twice leaves. The hour struck last is kept. */
+  /** Once asks, twice leaves. The hour struck last is kept. A memory told
+   * before is only cut short, and the night goes on. */
   cancel() {
     const { night } = this
     if (!night) return
+    if (night.memory?.leave()) return this.life.g.cue('key')
     if (night.mode === 'visit' || this.asking) return this.leave()
     this.asking = 3
     this.life.g.cue('key')
@@ -244,7 +269,9 @@ export class Dracula implements Legend {
   get status() {
     const { life, stage } = this,
       { g } = life
-    const pinned = (['innkeeper', 'castleGate', 'count'] as const).find((id) => stations[id] === g.waypoint)
+    const pinned = (['innkeeper', 'castleGate', 'castleWell', 'count'] as const).find(
+      (id) => stations[id] === g.waypoint
+    )
     const near = distance(g.player, borgo.castle) < 70
     if (!pinned && !near) return
     const label = 'Pasul Bârgăului   /   Hotel Castel Dracula'
@@ -254,7 +281,7 @@ export class Dracula implements Legend {
         title: 'Întreabă la han',
         hint: 'Talk to Hermina at the bar.',
       }
-    if (stage === 3) return { label, title: 'La Conte, în vizită', hint: 'Go up to reception. You are staff now.' }
+    if (stage === 3) return { label, title: 'La Vlad, în vizită', hint: 'Go up to reception. You are staff now.' }
     if (!near) return { label, title: 'Portar pentru o noapte', hint: 'Follow the road up through the forest.' }
     return {
       label,
@@ -267,6 +294,7 @@ export class Dracula implements Legend {
   page(id: string): Form {
     if (id === 'innkeeper') return this.inn()
     if (id === 'castleGate') return this.gate()
+    if (id === 'castleWell') return this.well()
     if (id === 'count') return this.desk()
     return this.report?.won ? this.praise(this.report) : this.certificate()
   }
@@ -283,13 +311,13 @@ export class Dracula implements Legend {
     if (stage === 3)
       return {
         issuer,
-        title: 'Rația a sosit',
+        title: 'Cana e la fântână',
         speaker,
-        text: 'Eight bottles, on the first of the month, with a ribbon. He sent the director a thank-you card. The director has asked for a transfer to Tulcea.',
+        text: 'All gold, out in the open, and nobody has laid a finger on it. He sent the director a thank-you card. The director has asked for a transfer to Tulcea.',
         choices: [
           {
             title: 'Urc la castel',
-            detail: 'Visit the Count, or work another night',
+            detail: 'Visit Vlad, or work another night',
             badge: 'GPS',
             select: () => this.go('count'),
           },
@@ -302,8 +330,8 @@ export class Dracula implements Legend {
       speaker,
       text:
         stage === 0
-          ? 'The day porter ran off to Bistrița, and the Count has asked for one reliable person, for one night. He is a gentleman. But his blood ration has been running short since spring. Take three strings of garlic. And give him this parcel: it is his cap, mended.'
-          : 'Still here? It is getting dark. Three strings of garlic, held up at arm’s length. Mirrors distract him. He hears running, and he cannot stand the light.',
+          ? 'The day porter ran off to Bistrița, and the old porter wants one reliable person, for one night. The guidebook says his ancestor was Vlad Țepeș. In the village we say the ancestor is keeping well. Strict, but just. Take three strings of garlic, for tradition’s sake. And this parcel: it is his cap, mended.'
+          : 'Still here? It is getting dark. My grandmother had it in writing: if he is ever not himself, garlic at arm’s length. Mirrors distract him. He hears running, and he cannot stand the light.',
       choices: [
         {
           title: stage === 0 ? 'Iau usturoiul și coletul' : 'Plec acum',
@@ -324,7 +352,7 @@ export class Dracula implements Legend {
     return {
       issuer: 'O.J.T. Bistrița-Năsăud · categoria II',
       title: 'Hotel Castel Dracula',
-      text: 'Single room 47 lei. Double 71 lei. Coffin, foreign tourists only, 9 dollars. Hot water on Saturdays. No garlic, crosses or flash photography. Guests who have not returned by midnight are considered part of the inventory.',
+      text: 'Single room 47 lei. Double 71 lei. Coffin, foreign tourists only, 9 dollars. Hot water on Saturdays. From the guidebook: “The porter descends from Vlad Țepeș, national hero. Dracula is an imperialist slander, visiting hours 9 to 5.” Guests not back by midnight are considered part of the inventory.',
       stamp: 'I.T.H. · preț fix',
       choices: [
         {
@@ -337,9 +365,40 @@ export class Dracula implements Legend {
       ],
     }
   }
+  /** The gold cup of the voivode, or what the director left in its place. */
+  private well(): Form {
+    const gold = this.stage === 3
+    return {
+      issuer: 'Muzeul județean · obiect de patrimoniu',
+      title: 'Cana de la fântână',
+      text: gold
+        ? 'Cup of the voivode, gold, 15th century. No lock, no chain, no guard. Under “Condition”, the night porter has written in ink: “In its place.”'
+        : 'Drinking cup, aluminium, 250 ml, on a chain. The card reads: “Cup of the voivode, gold, 15th century. In five hundred years nobody has stolen it.” The card has not been changed. The cup has. The chain is new, from Thursday.',
+      stamp: gold ? 'Inventariat' : 'Nr. inv. 1 · aluminiu',
+      choices: [
+        {
+          title: gold ? 'Beau și o pun la loc' : 'Beau o gură de apă',
+          detail: gold ? 'Cold water, and a very old cup' : 'It tastes of canteen',
+          select: () => this.life.close(),
+        },
+        {
+          title: 'Intru la recepție',
+          detail: 'The great hall, across the courtyard',
+          badge: 'GPS',
+          select: () => this.go('count'),
+        },
+      ],
+    }
+  }
   private desk(): Form {
     const { stage, chapter } = this
-    const speaker = 'Contele · portar de noapte'
+    // An unfinished night resumes after midnight with whoever was on duty.
+    const cape = stage === 3 ? this.late : chapter > 1
+    const speaker = cape
+      ? 'Contele · tura de noapte'
+      : stage === 3 || this.lived
+        ? 'Vlad Țepeș · portar'
+        : 'Portarul · recepție'
     const issuer = 'Hotel Castel Dracula · Recepție'
     const resume = {
       title: 'De la ora ' + hourOf(chapter),
@@ -352,7 +411,9 @@ export class Dracula implements Legend {
         issuer,
         title: 'Bine ați revenit, colega',
         speaker,
-        text: 'You are one of the house. Walk about as you please. If you would care for a night on duty, I must warn you: the inspectors are coming, the papers have been moved, and I take my work seriously.',
+        text: cape
+          ? 'The cape is habit, nothing more. The oath holds and the cup is in its place. Walk about as you please. If you would care for a night on duty, the county borrows the cup for inventory now and then. You know what that does to me.'
+          : 'You are one of the house. Walk about as you please, nobody steals here. If you would care for another night on duty: the county wants the cup in Bistrița for one night, for inventory. The papers have been moved, and you know what happens at midnight.',
         choices: [
           { title: 'Mă plimb prin castel', detail: 'Visit all the rooms', select: () => this.visit() },
           ...(chapter ? [resume] : []),
@@ -372,12 +433,12 @@ export class Dracula implements Legend {
       text:
         stage === 2 && chapter
           ? 'There you are. No hard feelings, I hope. The certificate is valid for a free sandwich in any county. Shall we go on from where we stopped?'
-          : 'Night porter, second job, one night. Wind the clock, fetch the linen, close what must be closed. I shall be about until midnight. After midnight, I ask you to forgive me in advance. Sign here, please. In ink.',
+          : 'Night porter, second job, one night. Wind the clock, fetch the linen, dust the portrait. In this house nobody steals and everybody declares. I have held the post for some time, and I have never yet left it. Sign here, please. In ink.',
       choices: [
         ...(chapter ? [resume] : []),
         {
           title: chapter ? 'De la început' : 'Semnez',
-          detail: chapter ? 'A fresh night from 21:52' : 'Start the night shift · about six minutes',
+          detail: chapter ? 'A fresh night from 21:52' : 'Start the night shift · about eight minutes',
           badge: wages.first + '+ lei',
           select: () => this.start(0, false),
         },
@@ -426,17 +487,17 @@ export class Dracula implements Legend {
   private praise(r: Report): Form {
     const calm =
       r.chases === 0
-        ? 'He never once raised his voice.'
+        ? 'I am told I never once raised my voice.'
         : r.chases === 1
-          ? 'He gave chase once.'
-          : `He gave chase ${r.chases} times.`
+          ? 'I am told I gave chase once. I apologise.'
+          : `I am told I gave chase ${r.chases} times. I apologise for each.`
     return {
       issuer: 'Hotel Castel Dracula · Raport de tură',
-      title: r.hard ? 'Tură fără cusur' : 'Rația a fost aprobată',
-      speaker: 'Contele · portar de noapte',
+      title: r.hard ? 'Tură fără cusur' : 'Cana a fost restituită',
+      speaker: 'Vlad Țepeș · portar',
       text: r.hard
-        ? `The clock runs, the bed is made and you are still upright after ${r.minutes} minutes on duty. ${calm} You have a future in this trade, dear colleague.`
-        : `Eight bottles a month, as printed on the card, and director Pârvulescu will explain the other two hundred and eighty-eight in writing. ${calm} My house is your house. Real coffee, dear colleague: it was in the director’s cabinet.`,
+        ? `Inventory: cup, gold, one piece. Deficit: none. You are still upright after ${r.minutes} minutes on duty. ${calm} You have a future in this trade, comrade Ilie.`
+        : `The cup is at the well and the oath holds. Director Pârvulescu will explain the four thousand marks in writing. The gentleman from Rotterdam got a receipt and a soup. ${calm} My house is your house. Real coffee, comrade Ilie: it was in the director’s cabinet.`,
       stamp: '+' + r.lei + ' lei',
       choices: [
         { title: 'Mă plimb prin castel', detail: 'Visit the rooms by daylight', select: () => this.visit() },

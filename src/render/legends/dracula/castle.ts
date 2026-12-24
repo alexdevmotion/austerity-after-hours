@@ -181,7 +181,7 @@ function slits(m: Mason, x: number, z: number, r: number, list: readonly (readon
       ])
     })
 }
-function roundTower(
+export function roundTower(
   m: Mason,
   x: number,
   z: number,
@@ -255,7 +255,15 @@ function roundTower(
   )
 }
 /** A square tower with a hoarding under its pyramid roof. */
-function squareTower(m: Mason, x: number, z: number, w: number, h: number, roof: number, windows: Hole[][] = []) {
+export function squareTower(
+  m: Mason,
+  x: number,
+  z: number,
+  w: number,
+  h: number,
+  roof: number,
+  windows: Hole[][] = []
+) {
   const r = w / 2
   const c: Flat[] = [
     [x - r, z + r],
@@ -317,7 +325,7 @@ function squareTower(m: Mason, x: number, z: number, w: number, h: number, roof:
   spike(m, x, h + 3 + roof, z, 2)
 }
 /** A curtain wall with a walk on top: `a` to `b` seen from outside. */
-function curtain(m: Mason, a: Flat, b: Flat, h = 7.6, thick = 1.9) {
+export function curtain(m: Mason, a: Flat, b: Flat, h = 7.6, thick = 1.9, merlon = 0.95) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1])
   const dx = (b[0] - a[0]) / len,
     dz = (b[1] - a[1]) / len
@@ -337,7 +345,7 @@ function curtain(m: Mason, a: Flat, b: Flat, h = 7.6, thick = 1.9) {
   const inset = (p: Flat, k: number): Flat => [p[0] + dz * k, p[1] - dx * k]
   m.wall('masonry', inset(b, 0.5), inset(a, 0.5), h - 0.4, h + 0.3)
   corbels(m, a, b, h - 0.15, 0.42, 1.3)
-  m.crenels('masonry', inset(a, 0.12), inset(b, 0.12), h + 0.1, 0.62, 0.95, 1.15, 0.8)
+  m.crenels('masonry', inset(a, 0.12), inset(b, 0.12), h + 0.1, 0.62, merlon, 1.15, 0.8)
   m.at(a[0], 0, a[1], Math.atan2(-dz, dx), () => {
     // Sloped buttresses, so the wall has weight from below.
     const n = Math.round(len / 8.5)
@@ -962,6 +970,59 @@ function buildChapel(m: Mason) {
   }
 }
 
+/** Where the well of the yard stands, in the frame of the castle. */
+export const well = { x: -13, z: -6.4, yaw: 0.3, rim: 1.02 } as const
+/** Ring, windlass, roof and bucket, about the origin. */
+export function drawWell(m: Mason) {
+  m.turn(
+    'masonry',
+    0,
+    0,
+    0,
+    [
+      [1.35, 0],
+      [1.3, 0.85],
+    ],
+    18
+  )
+  m.turn(
+    'ashlar',
+    0,
+    0.85,
+    0,
+    [
+      [1.42, 0],
+      [1.42, 0.17],
+      [0.92, 0.17],
+      [0.92, -0.6],
+    ],
+    18
+  )
+  m.turnFace('void', 0, 0.3, 0, 0.93, 0, true)
+  for (const s of [-1, 1]) {
+    m.beam('planks', [s * 1.2, 0.9, 0], [s * 1.12, 3.1, 0], 0.17, 0.17, 0.02)
+    m.beam('planks', [s * 1.12, 2.4, 0], [s * 1.12, 3, 0.7], 0.09)
+    m.beam('planks', [s * 1.12, 2.4, 0], [s * 1.12, 3, -0.7], 0.09)
+  }
+  m.beam('planks', [-1.4, 2.2, 0], [1.4, 2.2, 0], 0.16, 0.16, 0.04)
+  m.beam('iron', [1.4, 2.2, 0], [1.4, 1.85, 0.2], 0.04)
+  m.slope([-1.6, 2.75, 1.15], [1.6, 2.75, 1.15], [1.6, 3.9, 0], [-1.6, 3.9, 0])
+  m.slope([1.6, 2.75, -1.15], [-1.6, 2.75, -1.15], [-1.6, 3.9, 0], [1.6, 3.9, 0])
+  m.beam('rope', [0.2, 2.2, 0.06], [0.2, 1.62, 0.06], 0.03)
+  m.turn(
+    'planks',
+    0.2,
+    1.26,
+    0.06,
+    [
+      [0.13, 0],
+      [0.17, 0.34],
+      [0.15, 0.34],
+      [0.12, 0.05],
+    ],
+    10
+  )
+}
 /** Courtyard ground, well, tree and what the tourist office added. */
 function buildYard(m: Mason) {
   // Cobbles, sunk and patched, with a flagged way from gate to door.
@@ -986,57 +1047,7 @@ function buildYard(m: Mason) {
     }
   }
   m.hue = [1, 1, 1]
-  // Well.
-  m.at(-13, 0, -6.4, 0.3, () => {
-    m.turn(
-      'masonry',
-      0,
-      0,
-      0,
-      [
-        [1.35, 0],
-        [1.3, 0.85],
-      ],
-      18
-    )
-    m.turn(
-      'ashlar',
-      0,
-      0.85,
-      0,
-      [
-        [1.42, 0],
-        [1.42, 0.17],
-        [0.92, 0.17],
-        [0.92, -0.6],
-      ],
-      18
-    )
-    m.turnFace('void', 0, 0.3, 0, 0.93, 0, true)
-    for (const s of [-1, 1]) {
-      m.beam('planks', [s * 1.2, 0.9, 0], [s * 1.12, 3.1, 0], 0.17, 0.17, 0.02)
-      m.beam('planks', [s * 1.12, 2.4, 0], [s * 1.12, 3, 0.7], 0.09)
-      m.beam('planks', [s * 1.12, 2.4, 0], [s * 1.12, 3, -0.7], 0.09)
-    }
-    m.beam('planks', [-1.4, 2.2, 0], [1.4, 2.2, 0], 0.16, 0.16, 0.04)
-    m.beam('iron', [1.4, 2.2, 0], [1.4, 1.85, 0.2], 0.04)
-    m.slope([-1.6, 2.75, 1.15], [1.6, 2.75, 1.15], [1.6, 3.9, 0], [-1.6, 3.9, 0])
-    m.slope([1.6, 2.75, -1.15], [-1.6, 2.75, -1.15], [-1.6, 3.9, 0], [1.6, 3.9, 0])
-    m.beam('rope', [0.2, 2.2, 0.06], [0.2, 1.62, 0.06], 0.03)
-    m.turn(
-      'planks',
-      0.2,
-      1.26,
-      0.06,
-      [
-        [0.13, 0],
-        [0.17, 0.34],
-        [0.15, 0.34],
-        [0.12, 0.05],
-      ],
-      10
-    )
-  })
+  m.at(well.x, 0, well.z, well.yaw, () => drawWell(m))
   // Curtain-wall stable: a lean-to for the handcart and the winter wood.
   m.at(-24, 0, -29.6, 0, () => {
     for (let i = 0; i <= 4; i++) m.beam('planks', [-7 + i * 3.5, 0, 2.4], [-7 + i * 3.5, 3, 2.4], 0.2, 0.2, 0.02)

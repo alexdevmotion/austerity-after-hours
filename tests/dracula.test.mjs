@@ -334,7 +334,7 @@ test('A thumb on the glass walks him like a stick', () => {
 
 test('Everything said in the castle has a subtitle and proper letters', () => {
   for (const [ro, en] of Object.values(script)) {
-    assert.match(ro, /^(Contele|Ilie|Hermina)\|/)
+    assert.match(ro, /^(Contele|Vlad|Portarul|Ilie|Hermina|Căpitanul|Boierii|Străjerul|Plăcuța)\|/)
     assert.doesNotMatch(ro, /[şţŞŢ]/, 'comma below, not a cedilla')
     assert.equal(draculaEnglish(ro), en)
     assert.equal(draculaEnglish(ro.split('|')[1]), en)

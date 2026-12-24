@@ -171,6 +171,14 @@
 #castleNight.visit ol {
   display: none;
 }
+/* 1462 has three acts, no batteries and no garlic. */
+#castleNight.past :is(li:nth-of-type(n + 4), .cell, [data-input='KeyG']),
+#castleNight.past:not(.camp) .kit {
+  display: none;
+}
+#castleNight.past .duty {
+  border-color: var(--brass);
+}
 
 /* How sure he is. */
 #castleNight .wary {

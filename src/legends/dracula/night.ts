@@ -1,6 +1,7 @@
 import { direction } from '../../controller/input.ts'
 import { angle, clamp, type Point } from '../../world.ts'
 import { Count } from './count.ts'
+import { Memory } from './memory.ts'
 import {
   clear,
   flames,
@@ -9,6 +10,7 @@ import {
   nearest,
   nodes,
   nooks,
+  plaques,
   roomOf,
   route,
   sees,
@@ -16,6 +18,7 @@ import {
   walk,
   type Body,
   type Nook,
+  type Plaque,
   type Room,
   type RoomId,
 } from './plan.ts'
@@ -41,18 +44,34 @@ export type Cue =
   | 'caught'
   | 'won'
   | 'step'
+  | 'turn'
+  | 'horn'
+  | 'ignite'
+  | 'blaze'
+  | 'hail'
+  | 'lapse'
+  | 'tin'
 export type Sound = Point & { cue: Cue; y: number }
-export type SceneName = 'arrival' | 'blackout' | 'midnight' | 'dawn' | 'caught' | 'finale'
-const lengths: Record<SceneName, number> = {
+export type SceneName = 'arrival' | 'blackout' | 'recall' | 'wake' | 'midnight' | 'dawn' | 'caught' | 'finale'
+export const lengths: Record<SceneName, number> = {
   arrival: 9.4,
   blackout: 7.2,
-  midnight: 11.6,
+  recall: 4.2,
+  wake: 9.4,
+  midnight: 9.8,
   dawn: 4.8,
   caught: 3.4,
-  finale: 17,
+  finale: 20.6,
 }
+/** Seconds into each scene at which he begins to change, and how long the
+ * change takes at its natural pace. */
+export const turnAt = { midnight: 0.7, finale: 6.4 } as const
+export const turnFor = 7.6
+/** The finale opens at the well and moves into the hall at this second. */
+export const wellFor = 5.2
 
-export type TaskId = 'clock' | 'linen' | 'vent' | 'bed' | 'ledger' | 'receipts' | 'crate' | 'shutters'
+export type TaskId =
+  'clock' | 'linen' | 'vent' | 'bed' | 'portrait' | 'ledger' | 'receipts' | 'crate' | 'shutters' | 'well'
 type Spot = Point & { room: RoomId; yaw: number }
 type Task = {
   title: string
@@ -109,8 +128,17 @@ export const tasks: Record<TaskId, Task> = {
     done: 'bed',
     spots: [spot('guest', -10.1, 8.2, west)],
   },
+  portrait: {
+    title: 'Portretul strămoșului',
+    hint: 'Dust the portrait in the gallery, next to the door of Room 4.',
+    verb: 'Dust the portrait',
+    time: 1.6,
+    noise: 1,
+    cue: 'cloth',
+    spots: [spot('gallery', 1.1, 10.75, west)],
+  },
   ledger: {
-    title: 'Registrul de rații',
+    title: 'Registrul de inventar',
     hint: 'Search the shelves in the library. He hears running and sees light.',
     verb: 'Search the shelf',
     time: 2.4,
@@ -124,7 +152,7 @@ export const tasks: Record<TaskId, Task> = {
     ],
   },
   receipts: {
-    title: 'Chitanțele directorului',
+    title: 'Chitanța directorului',
     hint: 'Search the director’s desk, off the gallery.',
     verb: 'Search the desk',
     time: 2.4,
@@ -156,17 +184,26 @@ export const tasks: Record<TaskId, Task> = {
     cue: 'shutter',
     spots: shutters.map((z) => spot('hall', 15.1, z, east)),
   },
+  well: {
+    title: 'Cana la fântână',
+    hint: 'Take the gold cup out through the vestibule and put it back at the well.',
+    verb: 'Put the cup back',
+    time: 0.5,
+    noise: 3,
+    cue: 'latch',
+    spots: [spot('vestibule', -12.5, 4.7, west)],
+  },
 }
 /** The night strikes in chapters. Each one ends when its work is done, so
  * the clock in the tower waits for the porter and not the reverse. */
 type Chapter = { from: number; to: number; tasks: readonly TaskId[] }
 export const chapters: readonly Chapter[] = [
   { from: 22, to: 23, tasks: ['clock'] },
-  { from: 23, to: 24, tasks: ['linen', 'vent', 'bed'] },
+  { from: 23, to: 24, tasks: ['linen', 'vent', 'bed', 'portrait'] },
   { from: 24, to: 26, tasks: ['ledger'] },
   { from: 26, to: 28, tasks: ['receipts'] },
   { from: 28, to: 30, tasks: ['crate'] },
-  { from: 30, to: 31, tasks: ['shutters'] },
+  { from: 30, to: 31, tasks: ['shutters', 'well'] },
 ]
 /** Batteries left about the house, as spots to pick up. */
 export const cells: readonly Spot[] = [
@@ -175,6 +212,8 @@ export const cells: readonly Spot[] = [
   spot('crypt', -26.4, -8.2, east),
   spot('landing', 3.4, -9.9, north),
 ]
+/** On a visit, these two bring 1462 back. */
+export const relics: readonly Spot[] = [spot('gallery', 1.1, 10.75, west), spot('crypt', -31.5, 1.2, west)]
 const speeds = { crouch: 1.25, walk: 2.35, run: 4.75 }
 export const sunSlope = 0.24
 const sunReach = 12.4
@@ -224,6 +263,8 @@ export class Night {
   /** The power is on until ten, and again by day. */
   power = true
   readonly sounds: Sound[] = []
+  /** The night of 1462, while the portrait tells it. The castle waits. */
+  memory?: Memory
   /** Set when an hour strikes, for the ledger. */
   struck = -1
   private seed: number
@@ -237,21 +278,27 @@ export class Night {
     /** Repeat nights: papers move, he is quicker and garlic is dear. */
     readonly hard = false,
     seed = 1431,
-    readonly day = false
+    readonly day = false,
+    /** A visit between midnight and morning. */
+    readonly late = false,
+    /** Whether the portrait has told its story before. */
+    public lived = false
   ) {
     this.seed = seed >>> 0 || 1
     this.count = new Count(this)
     this.chapter = clamp(Math.floor(chapter), 0, chapters.length - 1)
     this.garlic = hard ? 2 : 3
     if (mode === 'visit') {
-      this.count.capped = true
-      this.power = true
-      this.say(day ? 'visitDay' : 'visitNight', 6)
+      this.count.turn = Number(late)
+      this.greet()
       if (day) this.open.fill(1)
       return
     }
     if (this.chapter === 0) this.play('arrival')
     else this.resume()
+  }
+  private greet() {
+    this.say(this.day ? 'visitDay' : this.late ? 'visitLate' : 'visitNight', 6)
   }
   /** Seeded, so a test or a replay sees the same night twice. */
   chance() {
@@ -277,6 +324,7 @@ export class Night {
     this.yaw = yaw
     if (this.chapter < 2) return
     count.capped = false
+    count.turn = 1
     this.free()
     const lead: Line[] = ['ledgerLead', 'ledger', 'receipts', 'shutters']
     this.say(lead[this.chapter - 2], 6)
@@ -383,11 +431,19 @@ export class Night {
       this.say('welcome', 4.8)
     } else if (name === 'blackout') {
       this.say('power', 5.4)
+    } else if (name === 'recall') {
+      hero.yaw = west
+      this.say('mTouch', 4)
+    } else if (name === 'wake') {
+      Object.assign(hero, { x: 1.35, z: 10.95, yaw: 0.9, room: house('gallery') })
+      count.place(0.85, 9.55, house('gallery'), -2.5)
+      count.become('still')
+      this.say('mWake1', 4.4)
     } else if (name === 'midnight') {
-      count.place(4.6, 9.4, hall, -Math.PI / 2)
+      count.place(5.2, 11, hall, 0)
       count.become('still')
       this.sound('bell')
-      this.say('midnight1', 4.6)
+      this.say('midnight1', 4.4)
     } else if (name === 'caught') {
       count.yaw = Math.atan2(count.x - hero.x, count.z - hero.z)
       hero.yaw = angle(count.yaw + Math.PI)
@@ -405,7 +461,7 @@ export class Night {
       Object.assign(hero, { x: 11.6, z: 3.9, yaw: west })
       this.torch = false
       this.sound('won')
-      this.say('dawn1', 4.6)
+      this.say('dawn1', 4.8)
     }
   }
   /** Lines and moves at their moment in the scene, then what follows it. */
@@ -431,16 +487,22 @@ export class Night {
       }
       if (at(5.4)) this.say('clock', 5.4)
     } else if (s.name === 'midnight') {
-      if (at(1.4) || at(2.8) || at(4.2)) this.sound('bell')
-      if (at(4.6)) this.say('midnight2', 4.8)
-      if (at(6.6)) count.capped = false
-      if (at(8.7)) this.sound('bats', count)
-      if (s.time > 8.7) count.scatter = Math.min(1, count.scatter + dt * 1.1)
+      if (at(1.7) || at(3.4)) this.sound('bell')
+      if (at(turnAt.midnight)) this.sound('turn', count)
+      if (at(4.6)) this.say('midnight2', 5)
+      if (at(3)) count.capped = false
+      count.turn = clamp((s.time - turnAt.midnight) / turnFor, 0, 1)
+      if (at(8.5)) this.sound('bats', count)
+      if (s.time > 8.5) count.scatter = Math.min(1, count.scatter + dt * 1.1)
+    } else if (s.name === 'wake') {
+      if (at(4.6)) this.say('mWake2', 4.6)
     } else if (s.name === 'finale') {
-      if (at(4.6)) this.say('dawn2', 5.4)
-      if (at(10)) this.say('dawn3', 7)
-      if (s.time > 10.5) count.shield = Math.max(0, count.shield - dt)
-      if (s.time > 12) count.capped = true
+      if (at(1.6)) this.sound('bell')
+      if (at(wellFor + 0.3)) this.say('dawn2', 4.6)
+      if (at(turnAt.finale)) this.sound('turn', count)
+      if (at(14.4)) this.say('dawn3', 6)
+      if (s.time > wellFor + 0.6) count.shield = Math.max(0, count.shield - dt)
+      count.turn = 1 - clamp((s.time - turnAt.finale) / turnFor, 0, 1)
     } else if (s.name === 'caught') {
       count.shield = Math.min(1, Math.max(0, s.time - 1.3) * 1.5)
     }
@@ -455,12 +517,24 @@ export class Night {
     } else if (s.name === 'blackout') {
       // Clear of the piano, with room to look at the desk.
       hero.z = 10.9
+    } else if (s.name === 'recall') this.memory = new Memory(this.lived)
+    else if (s.name === 'wake') {
+      count.become('porter')
+      this.yaw = east
     } else if (s.name === 'midnight') {
-      count.scatter = 1
+      count.scatter = count.turn = 1
       this.free()
       this.say('ledgerLead', 6.4)
     } else if (s.name === 'caught') this.over = 'lost'
     else if (s.name === 'finale') this.over = 'won'
+  }
+  /** Out of the frame and back into 1989. */
+  private wake() {
+    this.memory = undefined
+    this.lived = true
+    this.captionEnd = 0
+    if (this.mode === 'shift') this.play('wake')
+    else this.say('mBack', 5)
   }
   /** The hour strikes: the next chapter, and somewhere to retry from. */
   private strike() {
@@ -478,7 +552,7 @@ export class Night {
   }
   /** Minutes past noon of the working day, so midnight does not wrap. */
   get minutes() {
-    if (this.mode === 'visit') return this.day ? 34 * 60 : 21 * 60 + 40
+    if (this.mode === 'visit') return this.day ? 34 * 60 : this.late ? 24 * 60 + 40 : 21 * 60 + 40
     if (this.scene?.name === 'arrival') return 21 * 60 + 52
     const { from, to } = chapters[this.chapter]
     return Math.floor((from + (to - from) * Math.min(0.99, this.progress)) * 60)
@@ -487,8 +561,13 @@ export class Night {
     const n = this.minutes
     return String(Math.floor(n / 60) % 24).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0')
   }
+  /** The work of this hour. On a repeat night the portrait keeps quiet. */
+  get duties(): readonly TaskId[] {
+    const all = chapters[this.chapter].tasks
+    return this.hard ? all.filter((id) => id !== 'portrait') : all
+  }
   get task(): TaskId | undefined {
-    return this.mode === 'shift' && !this.over ? chapters[this.chapter].tasks[this.step] : undefined
+    return this.mode === 'shift' && !this.over ? this.duties[this.step] : undefined
   }
   /** The spots of the task in hand. Papers move about on a repeat night. */
   get goals(): readonly Spot[] {
@@ -518,6 +597,14 @@ export class Night {
   private get cell() {
     return cells.findIndex((c, i) => !(this.cellsTaken & (1 << i)) && this.near(c, 1.1))
   }
+  private get relic() {
+    return this.mode === 'visit' ? relics.find((s) => this.near(s, 1.3)) : undefined
+  }
+  /** A museum card within reading distance. */
+  get plaque(): Plaque | undefined {
+    const { hero } = this
+    return plaques.find((p) => p.room === hero.room.id && Math.hypot(p.x - hero.x, p.z - hero.z) < 1.15)
+  }
   cellLeft(i: number) {
     return !(this.cellsTaken & (1 << i))
   }
@@ -536,7 +623,9 @@ export class Night {
     if (this.leaving) return 'Out to the courtyard'
     if (this.cell >= 0) return 'Take the batteries'
     if (this.nook && this.mode === 'shift') return this.nook.name
-    if (this.atDesk) return 'Talk to the Count'
+    if (this.relic) return this.relic.room === 'crypt' ? 'Touch the slab' : 'Touch the portrait'
+    if (this.plaque && this.count.mood !== 'chase') return 'Read the plaque'
+    if (this.atDesk) return this.late ? 'Talk to the Count' : 'Talk to Vlad'
     return ''
   }
   private begin(spot: Spot, length: number, kind: 'task' | 'cell', index: number) {
@@ -573,7 +662,14 @@ export class Night {
       this.yaw = angle(nook.out)
       this.pitch = 0.04
       this.sound('hide')
-    } else if (this.atDesk) this.say(this.day ? 'visitDay' : 'visitNight', 6)
+      return
+    }
+    const { relic, plaque } = this
+    if (relic) {
+      this.hero.yaw = relic.yaw
+      this.play('recall')
+    } else if (plaque && this.count.mood !== 'chase') this.say(plaque.line, 6.5)
+    else if (this.atDesk) this.greet()
   }
   private finish() {
     const { kind, index } = this.act!
@@ -590,14 +686,24 @@ export class Night {
     if (!id) return
     if (id === 'shutters') {
       this.open[index] = 1
-      if (this.open.every((o) => o >= 1)) this.play('finale')
+      if (this.open.some((o) => o < 1)) return
+      this.step++
+      // The whole hall is alight, and for a moment he sees nothing else.
+      this.count.repel('sun', 'sun')
+      this.say('well', 6)
       return
+    }
+    if (id === 'well') return this.play('finale')
+    if (id === 'portrait') {
+      this.step++
+      this.progress = Math.max(this.progress, 0.72)
+      return this.play('recall')
     }
     const { done } = tasks[id]
     if (done) this.say(done, 6.4)
     this.step++
     if (id === 'linen') this.say('bolt', 5.4)
-    if (this.step >= chapters[this.chapter].tasks.length) this.progress = Math.max(this.progress, 0.72)
+    if (this.step >= this.duties.length) this.progress = Math.max(this.progress, 0.72)
   }
   light() {
     if (this.scene || this.over || this.hidden) return
@@ -633,6 +739,12 @@ export class Night {
 
   // -- Clockwork ------------------------------------------------------------
   tick(keys: Input, dt: number) {
+    const { memory } = this
+    if (memory) {
+      memory.tick(keys, dt)
+      if (memory.over) this.wake()
+      return
+    }
     this.time += dt
     if (this.over) return
     if (this.time > this.captionEnd) this.caption = ''
@@ -651,7 +763,7 @@ export class Night {
       this.progress = Math.min(0.98, this.progress + dt / 130)
       return
     }
-    const done = this.step >= chapters[this.chapter].tasks.length
+    const done = this.step >= this.duties.length
     // Left alone, the hand creeps up to five to and waits there.
     this.progress += done ? dt / 5.5 : dt * Math.max(0, 0.92 - this.progress) * 0.021
     if (done && this.progress >= 1 && this.hero.speed >= 0) this.strike()

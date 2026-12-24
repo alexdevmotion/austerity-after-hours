@@ -1,12 +1,15 @@
 import * as T from 'three'
 import { borgo } from '../../../borgo.ts'
+import { wellFor } from '../../../legends/dracula/night.ts'
 import { footing, house, roomAt, type Room } from '../../../legends/dracula/plan.ts'
+import { cup } from '../../../models/legends/vlad-things.ts'
 import { groundY } from '../../carpati/grade.ts'
 import type { LegendView, Stage } from '../view.ts'
 import { added } from './air.ts'
 import { flock, type Flock } from './bats.ts'
-import { cast } from './cast.ts'
-import { dials, grounds, neon, raiseCastle, weathered } from './castle.ts'
+import { cast, wellEra } from './cast.ts'
+import { rimCup } from './camp.ts'
+import { dials, grounds, neon, raiseCastle, weathered, well } from './castle.ts'
 import { belongings } from './kit.ts'
 import { glimmer, type Glimmer } from './glimmer.ts'
 import { inn, type Inn } from './inn.ts'
@@ -16,8 +19,10 @@ import { lens } from './lens.ts'
 import { Mason } from './mason.ts'
 import { metres, palette, type Palette } from './materials.ts'
 import { neonSign } from './paint.ts'
+import { past, type Past, type Era } from './past.ts'
 
 const { castle } = borgo
+const up = new T.Vector3(0, 1, 0)
 
 /** The hotel on its rock, built a wing per frame once it comes over the
  * horizon and drawn from the capital's edge inwards. */
@@ -94,6 +99,17 @@ function exterior(stage: Stage, look: Palette) {
   const m = new T.Matrix4(),
     turn = new T.Matrix4(),
     size = new T.Matrix4()
+  /** At the well: whichever cup the county has at the moment. */
+  const cups = (['aluminium', 'gold'] as const).map((metal) => {
+    const c = cup(metal)
+    const [x, y, z] = rimCup
+    c.position
+      .set(x, y, z)
+      .applyAxisAngle(up, well.yaw)
+      .add(new T.Vector3(well.x, 0, well.z))
+    yard.add(c)
+    return c
+  })
   let shown = -1
   /** Set the tower clock. It is always right. */
   function wind(hour: number) {
@@ -118,7 +134,7 @@ function exterior(stage: Stage, look: Palette) {
   }
   return {
     root,
-    update(camera: T.PerspectiveCamera, t: number, hour: number, dusk: number) {
+    update(camera: T.PerspectiveCamera, t: number, hour: number, dusk: number, returned: boolean) {
       const far = Math.hypot(camera.position.x - castle.x, camera.position.z - castle.z)
       root.visible = !work && far < 1500
       if (work && far < 1300 && work.next().done) {
@@ -128,6 +144,8 @@ function exterior(stage: Stage, look: Palette) {
       if (!root.visible) return
       yard.visible = far < 210
       wind(hour)
+      const close = far < 60
+      cups.forEach((c, i) => (c.visible = close && Boolean(i) === returned))
       const night = Math.max(0, Math.min(1, (dusk - 0.25) / 0.5))
       look.get('glow').emissiveIntensity = (0.12 + 1.5 * night) * (0.96 + 0.04 * Math.sin(t * 7.3))
       look.get('stained').emissiveIntensity = 0.08 + 0.85 * night
@@ -161,11 +179,13 @@ export function draculaView(stage: Stage): LegendView {
   let pockets: ReturnType<typeof belongings> | undefined
   let strip: ReturnType<typeof nightStrip> | undefined
   let lastly: T.PerspectiveCamera | undefined
+  /** The field and the well of 1462, for as long as somebody remembers. */
+  let field: Past | undefined
   return {
     solids: solids.map((b) => ({ ...b, x: b.x + castle.x, z: b.z + castle.z })),
     overhangs: overhangs.map((b) => b.translate(new T.Vector3(castle.x, castle.y, castle.z))),
     update(g, camera, _detail, dusk) {
-      return outside.update(camera, g.time, g.life.hour, dusk)
+      return outside.update(camera, g.time, g.life.hour, dusk, g.life.legends.dracula.stage > 2)
     },
     room(g, camera, hero, dt) {
       const d = g.life.legends.dracula
@@ -176,6 +196,8 @@ export function draculaView(stage: Stage): LegendView {
           shown = undefined
           stage.scene.add(hero.root)
           pockets?.hide()
+          field?.dispose()
+          field = undefined
           camera.focus = 0
         }
         return
@@ -198,14 +220,54 @@ export function draculaView(stage: Stage): LegendView {
       inside ??= interior(stage.quality, look)
       players ??= cast(inside.scene, stage.quality)
       const { scene } = inside
-      if (hero.root.parent !== scene) scene.add(hero.root)
       const first = away || again
       lastly = camera
       away = false
       inside.build()
       let cut = first
       let stood: Room | undefined
-      if (night) {
+      const memory = night?.memory
+      const shot = night?.scene?.name
+      // The set goes up behind the black at the end of the look at him, and
+      // the well alone while the shutters are being opened.
+      const falling = shot === 'recall' && night!.scene!.length - night!.scene!.time < 0.3
+      if (memory || falling || (night?.dawn && shot !== 'caught')) {
+        field ??= past(stage.quality, look)
+        if (field.build(!night?.dawn) && falling) inside.raiseCourt()
+      } else if (field && shot !== 'recall') {
+        field.dispose()
+        field = undefined
+      }
+      if (night && field) {
+        let era: Era | undefined
+        if (memory?.scene?.name === 'well') era = wellEra(memory)
+        else if (memory && memory.act !== 'hall') era = memory.act
+        else if (shot === 'finale' && night.scene!.time < wellFor) era = 'dawn'
+        if (era) {
+          cut = (memory ? view.relive(memory, camera, dt, at) : view.frame(night, camera, dt, d.time)) || first
+          const torch = memory && players.relive(memory, field.scene, at, cut)
+          pockets?.hide()
+          hero.root.visible = era === 'dawn'
+          if (era === 'dawn') {
+            // Ilie, on the far side of the well, with one piece of inventory.
+            if (hero.root.parent !== field.scene) field.scene.add(hero.root)
+            hero.root.position.set(-1.05, 0, -0.75)
+            hero.root.rotation.set(0, Math.atan2(-1.5, -1.75), 0)
+          }
+          field.update(era, camera, at, dt, cut, memory, torch)
+          return field.scene
+        }
+      }
+      if (hero.root.parent !== scene) scene.add(hero.root)
+      if (memory) {
+        cut = view.relive(memory, camera, dt, at) || first
+        hero.root.visible = false
+        pockets?.hide()
+        players.relive(memory, scene, at, cut)
+        if (memory.scene) camera.getWorldDirection(focus).multiplyScalar(5).add(camera.position)
+        else focus.set(memory.hero.x, 1.2, memory.hero.z)
+        stood = house('hall')
+      } else if (night) {
         cut = view.frame(night, camera, dt, d.time) || first
         const { scene: act, hero: man } = night
         hero.root.visible = !night.hidden && (act ? act.name !== 'caught' : view.boom() > 0.7)
@@ -226,7 +288,13 @@ export function draculaView(stage: Stage): LegendView {
       }
       const where = stood ?? night?.hero.room ?? house('hall')
       const scale = stage.quality ? 620 : 420
+      // Every flame in the room feels him change.
+      const { flame, lean, cold } = players.frame
+      const turning = !memory && players.man.turn > 0 && players.man.turn < 1
+      Object.assign(inside.light.draught, turning ? { flame, cold } : { flame: 1, cold: 0 })
+      inside.lean.value = turning ? lean : 0
       inside.update(night, lit, where, camera, focus, scale, at, dt, cut, night && pockets)
+      if (turning) players.effects.lamp(inside.light.torch, players.man)
       return scene
     },
     camera() {},

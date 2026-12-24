@@ -561,6 +561,44 @@ export const spines = () =>
     },
     true
   )
+/** The County Museum's cards, in the order of `plaques`. */
+const cards = [
+  [
+    'VLAD ȚEPEȘ',
+    '1431–1476',
+    'Erou al luptei antiotomane.',
+    'Legenda „Dracula” este o',
+    'defăimare imperialistă.',
+  ],
+  ['ARMURĂ', 'sec. XV', 'A nu se încerca.', 'A nu se întreba', 'de mănușa stângă.'],
+  ['ORDINUL DRAGONULUI', '1431', 'De aici „Dracul”, iar fiul,', '„Drăculea”. Fără legătură', 'cu liliecii.'],
+  ['CRONICĂ SĂSEASCĂ', '1463', 'Conține calomnii la adresa', 'voievodului.', 'Nu se împrumută.'],
+  ['MORMÂNTUL VOIEVODULUI', 'sec. XV', 'Gol.', 'Exponatul se află', 'în restaurare.'],
+] as const
+export const museumCards = () =>
+  canvas(512, 346 * cards.length, (c, w) => {
+    cards.forEach(([title, year, ...lines], i) => {
+      const y = i * 346
+      c.fillStyle = '#d9cfb4'
+      c.fillRect(0, y, w, 346)
+      c.strokeStyle = '#6d1f1c'
+      c.lineWidth = 5
+      c.strokeRect(14, y + 14, w - 28, 318)
+      c.fillStyle = '#6d1f1c'
+      c.textAlign = 'center'
+      c.font = `800 52px ${sans}`
+      c.fillText(title, w / 2, y + 76, w - 60)
+      c.fillStyle = '#2b241b'
+      c.font = `700 32px ${sans}`
+      c.fillText(year, w / 2, y + 116)
+      c.font = `35px ${serif}`
+      lines.forEach((l, k) => c.fillText(l, w / 2, y + 172 + k * 46, w - 56))
+      c.font = `600 21px ${sans}`
+      c.globalAlpha = 0.7
+      c.fillText('MUZEUL JUDEȚEAN BISTRIȚA-NĂSĂUD', w / 2, y + 312)
+      c.globalAlpha = 1
+    })
+  })
 export const ledgerPage = () =>
   canvas(256, 320, (c, w, h) => {
     c.fillStyle = '#d6c9a6'

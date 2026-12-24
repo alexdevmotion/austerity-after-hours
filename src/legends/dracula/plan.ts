@@ -270,6 +270,34 @@ export const mirrors: readonly (Point & { room: RoomId })[] = [
   { room: 'guest', x: -5, z: 10.8 },
 ]
 
+/** The voivode’s portrait, on the gallery wall next to Room 4, and the slab
+ * in the crypt that bears his name. */
+export const portrait = { room: 'gallery', x: 0, z: 10.75 } as const
+export const slab = { room: 'crypt', x: -33.1, z: 1.2 } as const
+/** Cards of the county museum. `x` and `z` are where the reader stands. */
+export type Plaque = Point & {
+  room: RoomId
+  yaw: number
+  line: 'plaqueVlad' | 'plaqueDragon' | 'plaqueArmour' | 'plaqueChronicle' | 'plaqueTomb'
+  /** Where the card hangs, and the way it faces. */
+  card: { x: number; y: number; z: number; yaw: number }
+}
+const plaque = (
+  line: Plaque['line'],
+  room: RoomId,
+  x: number,
+  z: number,
+  yaw: number,
+  card: [number, number, number, number]
+): Plaque => ({ line, room, x, z, yaw, card: { x: card[0], y: card[1], z: card[2], yaw: card[3] } })
+export const plaques: readonly Plaque[] = [
+  plaque('plaqueVlad', 'gallery', 1.1, 10.75, E, [0.03, 6.42, 11.62, E]),
+  plaque('plaqueArmour', 'vestibule', -5, 5.1, N, [-4.1, 1.3, 6.37, N]),
+  plaque('plaqueDragon', 'hall', 1.6, 2.1, E, [0.03, 1.45, 2.1, E]),
+  plaque('plaqueChronicle', 'library', -7, -1.7, S, [-7.55, 0.86, -2.62, S]),
+  plaque('plaqueTomb', 'crypt', -31.5, 1.2, E, [-32.52, -3.74, 1.2, E]),
+]
+
 /** Candles, fire and the odd bulb: the lighting picks the nearest few. */
 export type Flame = Point & {
   room: RoomId
@@ -299,6 +327,7 @@ export const flames: readonly Flame[] = [
   flame('pantry', 0.35, 1.8, 25.6, 0.8, 4),
   flame('landing', 0.35, 7.2, -11, 1.5, 6),
   flame('gallery', 0.3, 7.2, 5.2, 1.7, 6.5),
+  flame('gallery', 0.3, 6.95, 9.35, 1.1, 3.6),
   flame('guest', -12.5, 6.34, 6.6, 1.1, 5),
   flame('office', -7.8, 6.5, -5.6, 1.1, 5),
   flame('tower', -1.9, 11.5, -26, 1.2, 6, 'lantern'),

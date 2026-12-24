@@ -8,15 +8,20 @@ import {
   heightAt,
   house,
   pieces,
+  portrait,
   roomAt,
   shutters,
+  slab,
   type Room,
 } from '../../../legends/dracula/plan.ts'
+import { dragonBanner, tombSlab } from '../../../models/legends/vlad-things.ts'
 import { beams, fires, motes, type Beam } from './air.ts'
+import { banners, crown } from './court.ts'
 import { gear, holder, keyRack, linenOn } from './furniture.ts'
 import { allFlames, bulbs, carried, lighting } from './lights.ts'
 import { archway, Mason, type V } from './mason.ts'
 import { metres, type Palette } from './materials.ts'
+import { voivodePortrait } from './vlad-portrait.ts'
 import { buildZone, outlook, windows, zoneOf, zones, type ZoneId } from './rooms.ts'
 
 const { PI, max, min } = Math
@@ -128,9 +133,10 @@ function leaf() {
   m.beam('iron', [w - 0.09, 2.0, 0.09], [w - 0.09, 2.6, 0.09], 0.03)
   return m
 }
-function chandelier() {
+/** The iron crown, with its candles. The wiring came later. */
+function chandelier(wired: boolean) {
   const m = new Mason()
-  const b = bulbs[0]
+  const b = crown
   m.at(b.x, b.y, b.z, 0, () => {
     for (const [r, y] of [
       [1.15, 0.1],
@@ -164,10 +170,12 @@ function chandelier() {
       }
     }
     m.beam('iron', [0, 1.45, 0], [0, 3.8, 0], 0.045)
+    if (!wired) return
     // The flex and the one bulb the plan allows.
     m.dyed([0.1, 0.1, 0.1], () => m.beam('polish', [0, 1.5, 0], [0, 0.12, 0], 0.014))
     m.box('brass', 0, 0.05, 0, 0.045, 0.09, 0.045, 0.01)
   })
+  if (!wired) return m
   // The others hang from a rose by their own wire, bare.
   for (const f of bulbs.slice(2)) {
     const r = house(f.room)
@@ -261,12 +269,49 @@ export function interior(quality: number, look: Palette) {
     holders(m, zone)
     emit(m, group)
     if (zone === 'tower') movement(group)
+    if (zone === 'crypt') {
+      const stone = tombSlab()
+      stone.position.set(slab.x, floors.cellar + 1.12, slab.z)
+      group.add(stone)
+    }
     if (zone === 'hall') {
-      emit(chandelier(), group)
+      const founder = voivodePortrait(1.15)
+      founder.position.set(portrait.x + 0.03, floors.gallery + 1.72, portrait.z)
+      founder.rotation.y = PI / 2
+      group.add(founder)
+      emit(chandelier(true), group)
       const rack = new Mason()
       rack.at(0, 1.5, 9.85, PI / 2, () => keyRack(rack))
       emit(rack, group)
     }
+  }
+  /** The great hall of 1462, built when the portrait is touched and struck
+   * when the story is over. */
+  let court: T.Group | undefined
+  let pennant: T.Mesh | undefined
+  function raiseCourt() {
+    if (court) return
+    court = new T.Group()
+    court.name = 'Sala mare / 1462'
+    court.visible = false
+    const m = buildZone('hall', true)
+    holders(m, 'hall')
+    emit(m, court)
+    emit(chandelier(false), court)
+    pennant ??= dragonBanner(1, 1.5)
+    for (const { x, y, z, yaw, w, h } of banners) {
+      const banner = pennant.clone()
+      banner.scale.set(w, h / 1.5, 1)
+      banner.position.set(x, y, z)
+      banner.rotation.y = yaw
+      court.add(banner)
+    }
+    scene.add(court)
+  }
+  function strikeCourt() {
+    court?.traverse((o) => (o as T.Mesh).geometry?.dispose())
+    court?.removeFromParent()
+    court = undefined
   }
   // The going train: wheels in mesh, so neighbours turn against each other.
   const wheels: { mesh: T.Object3D; rate: number }[] = []
@@ -398,9 +443,12 @@ export function interior(quality: number, look: Palette) {
   return {
     scene,
     light,
+    /** For the flame cards: how far they lean. */
+    lean: fire.uniforms.lean,
     get zone() {
       return zone
     },
+    raiseCourt,
     /** One room per frame, the great hall first. */
     build() {
       if (ready) return
@@ -424,12 +472,21 @@ export function interior(quality: number, look: Palette) {
       held?: { torch: T.Vector3; flame: T.Vector3 }
     ) {
       zone = zoneOf[place.id]
+      const then = !!n?.memory
+      if (then) raiseCourt()
+      else if (court && n?.scene?.name !== 'recall') strikeCourt()
       // Resumed halfway through the night: the room at hand cannot wait.
       raise(zone)
       const eye = camera.position
       const here = roomAt(eye.x, eye.z, eye.y - 1.2)
       survey(camera, here ? zoneOf[here.id] : zone, zone)
-      for (const [id, group] of groups) group.visible = shown.has(id)
+      if (then) {
+        shown.clear()
+        shown.add('hall')
+        for (const b of blinds) b.visible = true
+      }
+      for (const [id, group] of groups) group.visible = !then && shown.has(id)
+      if (court) court.visible = then
       if (!ready && zone !== 'hall') for (const id of outlook.get(zone)!) raise(id)
       light.update(n, day, zone, eye, focus, time, dt, cut, held)
       const { now } = light
@@ -447,7 +504,7 @@ export function interior(quality: number, look: Palette) {
       const hall = shown.has('hall')
       for (const mesh of leaves) mesh.visible = hall
       shutters.forEach((z, i) => {
-        const open = n ? (shift ? n.open[i] : 1) : 1
+        const open = n ? (shift && !then ? n.open[i] : 1) : 1
         swing[i] += (open - swing[i]) * (cut ? 1 : 1 - Math.exp(-dt * 5))
         const a = swing[i] * 1.95
         for (const s of [-1, 1]) {
@@ -458,7 +515,7 @@ export function interior(quality: number, look: Palette) {
         }
       })
       for (const mesh of leaves) mesh.instanceMatrix.needsUpdate = true
-      if (ridge) ridge.visible = !!n?.dawn || !!n?.day
+      if (ridge) ridge.visible = !then && (!!n?.dawn || !!n?.day)
 
       const { fall, colour, power, ground } = air.uniforms
       fall.value.set(now.rise, now.slope, 15)
@@ -475,7 +532,7 @@ export function interior(quality: number, look: Palette) {
             : max(0, gap - 0.25) / 0.75
         power.value[i] = seen ? now.dust * strength * through : 0
       })
-      air.update(camera, n && !n.hidden && !n.scene ? n.hero : undefined)
+      air.update(camera, n && !n.hidden && !n.scene ? (n.memory?.hero ?? n.hero) : undefined)
       dust.uniforms.centre.value.copy(eye)
       dust.uniforms.scale.value = scale
 
@@ -487,9 +544,9 @@ export function interior(quality: number, look: Palette) {
         if (bob) bob.rotation.z = wound ? 0.11 * Math.sin(time * PI) : 0
       }
       const made = !shift || n.chapter > 1 || (n.chapter === 1 && n.step > 2)
-      if (linen) linen.visible = made && shown.has('guest')
+      if (linen) linen.visible = made && !then && shown.has('guest')
       if (packs) {
-        packs.visible = !!shift
+        packs.visible = !!shift && !then
         cells.forEach((c, i) => {
           const r = house(c.room)
           const top = [0.68, 1.08, 1.32, 0.02][i]

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { sunSlope, type Night } from '../../../legends/dracula/night.ts'
 import { flames, footing, type Flame } from '../../../legends/dracula/plan.ts'
+import { torches } from './court.ts'
 import { outlook, zoneOf, type ZoneId } from './rooms.ts'
 
 const { sin, cos, max, min, hypot, exp } = Math
@@ -25,9 +26,16 @@ const pale: readonly Flame[] = [
 ]
 /** The candle Ilie carries once the batteries are gone. It moves. */
 export const carried: Flame = { room: 'hall', x: 0, y: 0, z: 0, power: 0.85, reach: 6, kind: 'candle' }
-export const allFlames = [...flames, ...bulbs, ...pale, carried]
+export const allFlames: readonly (Flame & { size?: number })[] = [
+  ...flames,
+  ...bulbs,
+  ...pale,
+  ...torches,
+  carried,
+]
+const old = new Set<Flame>(torches)
 
-type Hour = 'evening' | 'night' | 'dawn' | 'day' | 'morning'
+type Hour = 'evening' | 'night' | 'dawn' | 'day' | 'morning' | 'court'
 type Air = {
   /** Sun or moon, and how it falls: tangent of its height, drift south. */
   ray: number
@@ -72,6 +80,21 @@ const airs: Record<Hour, Air> = {
     haze: 0x0e1522,
     far: 42,
     dust: 0.042,
+  },
+  // 1462: a moon that knows its business, and pitch pine.
+  court: {
+    ray: 0x9db8ec,
+    power: 2.4,
+    rise: 0.62,
+    slope: 0.3,
+    sky: 0x6c6a80,
+    ground: 0x553420,
+    ambient: 1.15,
+    pane: 0x4a6aa4,
+    glass: 0.95,
+    haze: 0x17110e,
+    far: 56,
+    dust: 0.036,
   },
   dawn: {
     ray: 0xffbd82,
@@ -212,7 +235,10 @@ export function lighting(scene: T.Scene, quality: number) {
     pane: new T.Color(),
     haze: new T.Color(),
   }
-  const tone = new T.Color()
+  const tone = new T.Color(),
+    chill = new T.Color(0x3f5f9a)
+  /** What the change at midnight does to the flames and to the air. */
+  const draught = { flame: 1, cold: 0 }
   let fresh = true
   let reach: Reach = reaches.hall!
   let strength = 1
@@ -221,6 +247,7 @@ export function lighting(scene: T.Scene, quality: number) {
   const lit = new Array(allFlames.length).fill(1) as number[]
 
   function hourOf(n: Night | undefined, day: boolean): Hour {
+    if (n?.memory) return 'court'
     if (!n) return day ? 'morning' : 'evening'
     if (n.mode === 'visit') return n.day ? 'day' : 'evening'
     if (n.scene?.name === 'finale' || (n.dawn && n.scene?.name !== 'caught')) return 'dawn'
@@ -231,6 +258,7 @@ export function lighting(scene: T.Scene, quality: number) {
     torch,
     now,
     lit,
+    draught,
     get reach() {
       return reach
     },
@@ -260,7 +288,8 @@ export function lighting(scene: T.Scene, quality: number) {
       now.haze.lerp(tone.setHex(to.haze), k)
       for (const key of ['power', 'rise', 'slope', 'ambient', 'glass', 'far', 'dust'] as const)
         now[key] += (to[key] - now[key]) * k
-      soft.color.copy(now.sky)
+      const { flame, cold } = draught
+      soft.color.copy(now.sky).lerp(chill, 0.7 * cold)
       soft.groundColor.copy(now.ground)
       // Cellars never see the sky.
       const under = zone === 'cellar' || zone === 'crypt'
@@ -295,7 +324,9 @@ export function lighting(scene: T.Scene, quality: number) {
         const s = sin(n.yaw),
           c = cos(n.yaw),
           y = footing(hero) + 1.18 - 0.42 * hero.crouch
-        torch.intensity = n.torch && !n.hidden && !n.act ? 360 : 0
+        const turning = n.scene?.name === 'midnight' || n.scene?.name === 'finale'
+        torch.intensity = n.torch && !n.hidden && !n.act && !turning ? 360 : 0
+        torch.color.setHex(0xffe2b4)
         const lens = held?.torch
         if (lens) torch.position.set(lens.x - 0.24 * s, lens.y, lens.z - 0.24 * c)
         else torch.position.set(hero.x + 0.24 * c - 0.42 * s, y, hero.z - 0.24 * s - 0.42 * c)
@@ -323,23 +354,32 @@ export function lighting(scene: T.Scene, quality: number) {
         carried.x = wick.x
         carried.y = wick.y
         carried.z = wick.z
+        if (n.memory) {
+          // The hearth throws the council's shadows across the hall.
+          torch.color.setHex(0xff8a40)
+          torch.intensity = 150 * (0.88 + 0.07 * sin(time * 8.3) + 0.05 * sin(time * 14.1))
+          torch.position.set(1.25, 1.15, -1)
+          torch.target.position.set(9.2, 1.25, -0.6)
+        }
       } else torch.intensity = 0
 
       // Flames: the bright, the close and the visible.
-      const power = n ? n.power && !n.day : !day
+      const power = !n?.memory && (n ? n.power && !n.day : !day)
       const near = outlook.get(zone)!
       for (let i = 0; i < allFlames.length; i++) {
         const f = allFlames[i]
         lit[i] =
           f === carried
-            ? Number(!!n?.candle && !n.hidden)
-            : f.kind === 'bulb'
-              ? power
-                ? i === flames.length && sin(time * 31) > 0.985
-                  ? 0.4
-                  : 1
-                : 0
-              : 1
+            ? Number(!!n?.candle && !n.hidden && !n.memory)
+            : old.has(f)
+              ? Number(!!n?.memory)
+              : f.kind === 'bulb'
+                ? power
+                  ? i === flames.length && sin(time * 31) > 0.985
+                    ? 0.4
+                    : 1
+                  : 0
+                : flame
         const own = zoneOf[f.room]
         const d = min(
           hypot(f.x - focus.x, f.y - focus.y, f.z - focus.z),
@@ -385,7 +425,7 @@ export function lighting(scene: T.Scene, quality: number) {
           f.y + (f.kind === 'fire' ? 0.35 : 0.07),
           f.z + sway * sin(time * 6.1 + s)
         )
-        if (f.kind === 'fire') light.position.x += 0.55
+        if (f.kind === 'fire') light.position.x += f.x > 8 ? -0.55 : 0.55
         if (f === carried && n) {
           // Held at arm's length: it lights the room before his nose.
           light.position.x -= 0.4 * sin(n.yaw)
@@ -395,7 +435,7 @@ export function lighting(scene: T.Scene, quality: number) {
         if (f.kind === 'moon') light.color.copy(now.pane)
         else light.color.setHex(f.kind === 'bulb' ? 0xffd29a : f.kind === 'fire' ? 0xff8a40 : 0xffaa60)
         light.distance = f.reach * 1.9
-        light.intensity = 7.4 * f.power * flicker * p.weight
+        light.intensity = 7.4 * f.power * flicker * p.weight * (f.kind === 'bulb' || f.kind === 'moon' ? 1 : flame)
       }
       fresh = false
     },

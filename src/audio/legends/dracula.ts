@@ -1,3 +1,4 @@
+import { cutAt, stores, type Memory } from '../../legends/dracula/memory.ts'
 import { footing, type Room } from '../../legends/dracula/plan.ts'
 import type { Cue, Night, Sound } from '../../legends/dracula/night.ts'
 import type { Simulation } from '../../simulation.ts'
@@ -18,6 +19,16 @@ const prowl = [
 ] as const
 const pursuit = [62, 65, 69, 74, 73, 69, 64, 61, 62, 65, 70, 74, 76, 73, 69, 65]
 const pedal = [38, 38, 34, 36, 38, 41, 33, 33]
+/** Voices without words over an open fifth, for 1462. Low to high, one chord
+ * for eight seconds. */
+const vigil = [
+  [38, 50, 57, 62, 65],
+  [36, 48, 55, 60, 64],
+  [34, 46, 53, 58, 65],
+  [33, 45, 52, 57, 61],
+] as const
+/** Drums beyond the hill, in quavers: how hard each one falls. */
+const march = [1, 0, 0, 0.45, 0.8, 0, 0.35, 0] as const
 /** What he hums at the desk: a slow waltz, minor, slightly flat. */
 const waltz = [62, 69, 69, 61, 69, 69, 60, 67, 67, 58, 65, 64, 57, 64, 64, 62, 0, 0]
 
@@ -37,6 +48,7 @@ export class DraculaAudio implements LegendAudio {
   private fire?: Loop
   private playing = false
   private night?: Night
+  private past = false
   private next = { creak: 0, wolf: 0, tick: 0, beat: 0, bar: 0, chirp: 0 }
   private bar = 0
   private mood = ''
@@ -102,6 +114,7 @@ export class DraculaAudio implements LegendAudio {
     if (!this.playing) return
     this.playing = false
     this.night = undefined
+    this.past = false
     this.mood = ''
     this.gale?.(0, 1, 0, 0.12)
     this.whistle?.(0, 1, 0, 0.12)
@@ -131,6 +144,21 @@ export class DraculaAudio implements LegendAudio {
       // The walls are two metres thick.
       f.background.gain.setTargetAtTime(0.05, now, 0.25)
     }
+    const { memory } = night
+    if (this.past !== !!memory) {
+      this.past = !!memory
+      this.mood = ''
+      this.bar = 0
+      this.next.bar = this.next.beat = now + 0.3
+      this.robe!(0, 1, 0, 0.2)
+      this.whistle!(0, 1, 0, 0.4)
+      if (!memory) this.fire!(0, 1, 0, 0.4)
+    }
+    if (memory) {
+      night.sounds.length = 0
+      this.remember(memory, now)
+      return true
+    }
     this.weather(night, now)
     this.company(night, now, dt)
     for (const s of night.sounds) this.cue(s, night, now)
@@ -152,6 +180,144 @@ export class DraculaAudio implements LegendAudio {
     const d = hypot(dx, dz) + 1.6 * Math.abs(height)
     const side = (dx * cos(n.yaw) - dz * sin(n.yaw)) / max(1.5, d)
     return { d, level: 1 / (1 + (d / 4.5) ** 1.6), pan: max(-0.85, min(0.85, side)) }
+  }
+  /** 1462: canvas and fire in the wind, voices and drums a long way off. */
+  private remember(m: Memory, now: number) {
+    const { f } = this,
+      { hall, dry, howl, muffle } = this.house!
+    const { hero, scene, act } = m
+    const ear = (p: { x: number; z: number }) => {
+      const dx = p.x - hero.x,
+        dz = p.z - hero.z
+      const d = act === 'camp' ? hypot(dx, dz) : 0
+      const side = (dx * cos(m.yaw) - dz * sin(m.yaw)) / max(1.5, d)
+      return { level: 1 / (1 + (d / 7) ** 1.5), pan: act === 'camp' ? max(-0.85, min(0.85, side)) : 0 }
+    }
+    const tin = scene?.name === 'well' && scene.time > cutAt
+    const gust = 0.6 + 0.3 * sin(m.time * 0.31)
+    this.gale!((act === 'hall' ? 0.02 : 0.06) * gust, 0.9, 0, 0.4)
+    this.whistle!(act === 'wall' ? 0.4 * gust : 0, 1, 0.2, 0.5)
+    muffle.frequency.setTargetAtTime(act === 'hall' ? 320 : 620, now, 0.4)
+    howl.frequency.setTargetAtTime(380 + 160 * gust, now, 0.4)
+    let blaze = act === 'hall' ? 0.16 : act === 'wall' ? 0.2 : 0.05
+    if (act === 'camp') m.fires.forEach((heat, i) => (blaze += 0.5 * heat * ear(stores[i]).level))
+    this.fire!(tin ? 0 : min(0.7, blaze), 0.9, 0, 0.3)
+
+    for (const s of m.sounds) {
+      const { level, pan } = ear(s)
+      this.echo(s.cue, now + 0.01, level, pan, m)
+    }
+    m.sounds.length = 0
+
+    const { dread } = m
+    if (dread > 0.3 && now > this.next.beat) {
+      this.next.beat = max(now, this.next.beat + 0.9 - 0.45 * dread)
+      for (const [late, size] of [
+        [0, 1],
+        [0.14, 0.66],
+      ])
+        f.note('sine', now + late, 58, 0.16, 0.4 * dread * size, 0, 0.6, 0.008, dry)
+    }
+    if (tin || now < this.next.bar - 0.12) return
+    // One bar of drums at a time, one chord every four.
+    const beat = m.raid && act === 'camp' ? 0.24 : 0.5
+    const at = max(now + 0.02, this.next.bar)
+    this.next.bar = at + march.length * beat
+    const bar = this.bar++
+    const drums = act === 'hall' ? 0.1 : m.raid && act === 'camp' ? 0.42 : 0.2
+    march.forEach((hit, i) => {
+      if (!hit) return
+      f.note('sine', at + i * beat, 74, 0.5, drums * hit, -0.25, 0.52, 0.006, hall)
+      f.burst(at + i * beat, 130, 0.22, drums * hit * 0.8, -0.25, hall, 0.004)
+    })
+    if (bar % 4 === 0 || act === 'hall')
+      this.voices(
+        at,
+        vigil[(act === 'hall' ? bar : bar / 4) % vigil.length],
+        4 * march.length * beat,
+        act === 'hall'
+      )
+  }
+  /** Men humming in a stone room: every note three times over, out of tune
+   * by a hair, with the vowel swelling after the attack. */
+  private voices(at: number, chord: readonly number[], long: number, close: boolean) {
+    const { f } = this,
+      { organ } = this.house!
+    const level = close ? 0.03 : 0.016
+    const last = close ? long / 3.4 : long
+    chord.forEach((key, i) => {
+      for (const [bend, pan] of [
+        [0.9965, -0.4],
+        [1, 0.05],
+        [1.0042, 0.42],
+      ]) {
+        const pitch = hertz(key) * bend
+        f.note('triangle', at, pitch, last * 1.12, level * (i ? 1 : 1.5), pan, 1, last * 0.34, organ, true)
+        f.note('sine', at, pitch * 2, last, level * 0.42, pan, 1, last * 0.42, organ, true)
+        if (i > 1) f.note('sine', at, pitch * 3, last, level * 0.16, -pan, 1, last * 0.45, organ, true)
+      }
+    })
+  }
+  private echo(cue: Cue, at: number, level: number, pan: number, m: Memory) {
+    const { f } = this,
+      { hall, dry, organ } = this.house!
+    if (cue === 'step') {
+      const fast = m.hero.speed > 3.6,
+        soft = m.crouching ? 0.2 : fast ? 1 : 0.5
+      const stone = m.act !== 'camp'
+      const clip = ('step' + floor(random() * 6)) as 'step0'
+      f.shot(clip, at, 0.3 * soft, 0, variation(0.07) * (stone ? 0.98 : 0.8), stone ? hall : dry)
+      // Mail over a padded coat.
+      f.burst(at + 0.02, 5200, 0.06, 0.05 * soft, 0, dry, 0.01)
+    } else if (cue === 'bell') this.bell(at, 0.26)
+    else if (cue === 'horn')
+      for (const [late, key, long] of [
+        [0, 50, 1],
+        [1.05, 57, 2.6],
+      ])
+        for (const [k, size] of [
+          [1, 1],
+          [2, 0.6],
+          [3, 0.34],
+          [4, 0.16],
+        ])
+          f.note('sawtooth', at + late, hertz(key) * k * 0.5, long, 0.07 * size, 0.3, 1.004, 0.12, hall, true)
+    else if (cue === 'ignite') {
+      f.burst(at, 1700, 0.5, 0.2, 0, dry, 0.12)
+      f.burst(at + 0.2, 700, 0.8, 0.16, 0, dry, 0.3)
+    } else if (cue === 'blaze') {
+      f.burst(at, 240, 1.6, 0.8 * level + 0.1, pan, hall, 0.35)
+      f.burst(at + 0.1, 900, 1.1, 0.4 * level, pan, hall, 0.3)
+      for (let i = 0; i < 12; i++) f.burst(at + 0.3 + 2 * random(), 2600, 0.03, 0.2 * level, pan, hall, 0.001)
+    } else if (cue === 'hail') {
+      f.note('sawtooth', at, 190, 0.2, 0.05 * level, pan, 1.15, 0.03, hall)
+      f.note('sine', at, 98, 0.5, 0.3, 0, 0.8, 0.01, dry)
+    } else if (cue === 'spotted') {
+      for (const k of [38, 45, 50, 51]) this.pipe(at, hertz(k), 1.2, 0.07, 0.02, organ)
+      f.note('sine', at, 52, 0.5, 0.4, 0, 0.7, 0.005, dry)
+    } else if (cue === 'lapse') {
+      // The tape runs backwards for a moment.
+      for (let i = 0; i < 6; i++)
+        f.note('triangle', at + 0.12 * i, 220 * 1.3 ** i, 0.3, 0.05, 0.2 * (i % 2 ? 1 : -1), 0.7, 0.2, hall)
+      f.burst(at, 1200, 1.3, 0.24, 0, hall, 1.1)
+    } else if (cue === 'tin') this.tin(at)
+    else if (cue === 'latch') {
+      f.shot('unlatch', at, 0.4, pan, 0.8, hall)
+      f.burst(at + 0.3, 150, 0.4, 0.8, pan, hall, 0.01)
+    }
+  }
+  /** An aluminium cup against its chain. Nothing about it rings. */
+  private tin(at: number) {
+    const { dry } = this.house!
+    for (const [late, level] of [
+      [0, 1],
+      [0.13, 0.5],
+      [0.22, 0.25],
+    ]) {
+      this.f.note('square', at + late, 1480, 0.06, 0.05 * level, 0, 0.94, 0.001, dry)
+      this.f.note('triangle', at + late, 2330, 0.09, 0.12 * level, 0, 0.96, 0.001, dry)
+      this.f.burst(at + late, 3100, 0.05, 0.3 * level, 0, dry, 0.001)
+    }
   }
   private weather(n: Night, now: number) {
     const t = n.time
@@ -368,6 +534,30 @@ export class DraculaAudio implements LegendAudio {
         f.burst(at, 700, 0.8, 0.5, 0, hall, 0.2)
         f.note('sine', at + 0.9, 60, 0.7, 0.5, 0, 0.5, 0.01, dry)
       },
+      // Down a tritone and a semitone, while the candles lean over.
+      turn: () => {
+        const up = n.scene?.name === 'finale'
+        for (const [late, chord] of up
+          ? ([
+              [0, [38, 50, 53, 57]],
+              [2.6, [43, 50, 55, 59]],
+              [5.2, [38, 50, 57, 62, 66]],
+            ] as const)
+          : ([
+              [0, [50, 57, 62, 65]],
+              [2.5, [44, 56, 59, 62]],
+              [5, [38, 49, 53, 57, 62]],
+            ] as const))
+          for (const k of chord) this.pipe(at + late, hertz(k), 3.1, 0.055, 0.7, organ)
+        f.burst(at + 1, 300, 5.4, 0.3 * level, pan, hall, 2.6)
+        if (!up) for (const late of [2.2, 3.1, 3.9, 4.5]) f.burst(at + late, 1100, 0.5, 0.14, pan, hall, 0.2)
+      },
+      tin: () => this.tin(at),
+      horn: () => {},
+      ignite: () => {},
+      blaze: () => {},
+      hail: () => {},
+      lapse: () => {},
       won: () => {
         ;[38, 50, 57, 62, 66, 69, 74].forEach((k, i) =>
           this.pipe(at + 0.3 + i * 0.13, hertz(k), 7 - i * 0.13, 0.075, 0.5, organ)
@@ -394,10 +584,10 @@ export class DraculaAudio implements LegendAudio {
     const { organ } = this.house!
     const { count, scene } = n
     const mood = scene
-      ? ['midnight', 'arrival'].includes(scene.name)
-        ? scene.name === 'arrival'
-          ? 'hum'
-          : 'prowl'
+      ? ['midnight', 'arrival', 'wake', 'recall'].includes(scene.name)
+        ? scene.name === 'midnight'
+          ? ''
+          : 'hum'
         : ''
       : n.mode === 'visit' || !count.hungry
         ? 'hum'

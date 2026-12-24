@@ -55,7 +55,10 @@ export class Count implements Body {
   shield = 0
   /** How sure he is that somebody is there. He gives chase at 1. */
   alarm = 0
+  /** Wears the cap of the hotel: on duty, and a gentleman. */
   capped = true
+  /** 0 is Vlad and keeps his oath, 1 is the Count. */
+  turn = 0
   /** Where he last knew Ilie to be. */
   readonly trace = { x: 0, z: 0, room: house('hall') }
   reason?: Reason
@@ -274,7 +277,7 @@ export class Count implements Body {
       night.say('running', 4)
       this.talk = 13
     } else if (near && this.talk < 0) {
-      night.say((['polite1', 'polite2', 'polite3'] as const)[this.leg++ % 3], 5)
+      night.say((['polite1', 'polite2', 'polite4', 'polite3'] as const)[this.leg++ % 4], 5)
       this.talk = 19
     }
     if (near) {
