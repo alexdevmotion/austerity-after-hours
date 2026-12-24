@@ -1,3 +1,4 @@
+import { extras, found } from '../litoral/epava/finds.ts'
 import { courses as roadTrials } from '../carpati/rally.ts'
 import { readStory, stages } from '../story.ts'
 import { courses, type Trial } from '../litoral/waters.ts'
@@ -283,6 +284,27 @@ export const medals = {
     goal: 'Survive a night at Hotel Castel Dracula.',
     hint: 'Take the forest road northeast of the capital over the Borgo Pass.',
   },
+  stowaway: {
+    title: 'Inventar de epavă',
+    goal: 'Find the eight things worth finding aboard the E. Evangelia.',
+    hint: 'Swim or row to the wreck off Costinești. A rope ladder hangs at the stern.',
+    total: 8,
+  },
+  morningBell: {
+    title: 'Clopotul de dimineață',
+    goal: 'Ring the ship’s bell at sunrise.',
+    hint: 'It hangs over the forecastle of the wreck. Be there before seven.',
+  },
+  bowDive: {
+    title: 'Trambulina',
+    goal: 'Score nine or better for a jump from the bow of the wreck.',
+    hint: 'Take a run past the windlass. Tuck in the air, open up before the water.',
+  },
+  wreckAlbum: {
+    title: 'Vedere la mare',
+    goal: 'Take a photograph on top of the wreck’s bridge.',
+    hint: 'Climb from the chart room to the open deck above the wheel.',
+  },
 } as const
 
 export type Medal = keyof typeof medals
@@ -301,6 +323,7 @@ export const groups = [
   'Munții Făgăraș',
   'Transfăgărășan',
   'Legende',
+  'Evangelia',
 ]
 export const groupSize = ids.length / groups.length
 export const tools = ['pulse', 'scatter', 'arc'] as const
@@ -441,6 +464,12 @@ export class Profile {
       if (time <= goldTime(id)) this.collect('tripleGold', i)
     }
   }
+  private wreck({ epava = 0, leap = 0 }: Partial<Simulation['pocket']['book']>) {
+    this.mark('stowaway', found(epava))
+    if (epava & extras.sunrise) this.mark('morningBell')
+    if (epava & extras.portrait) this.mark('wreckAlbum')
+    if (leap >= 90) this.mark('bowDive')
+  }
   private summit(book: Partial<Simulation['pocket']['book']>) {
     if (book.crossings) this.mark('cable')
     if (book.samplers) this.mark('circuitBoard')
@@ -473,6 +502,7 @@ export class Profile {
     if (escaped) this.mark('getaway')
     if (times) {
       this.nautical(times)
+      this.wreck(times)
       this.summit(times)
     }
     this.pending.length = 0
@@ -501,6 +531,7 @@ export class Profile {
       if (Number.isInteger(mates) && mates >= 0 && mates <= 7) this.mark('checkmate', count(mates))
       if (dance >= 65) this.mark('ringDance')
       this.nautical(g.pocket.book)
+      this.wreck(g.pocket.book)
       this.summit(g.pocket.book)
       if (checks) this.mark('norm')
       if (ration || baskets) this.mark('provisions')

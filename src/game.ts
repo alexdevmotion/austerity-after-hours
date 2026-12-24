@@ -7,6 +7,8 @@ import { aquaticCamera } from './render/litoral/view.ts'
 import { atSea } from './litoral.ts'
 import { boardRise } from './render/footing.ts'
 import { waterPosture } from './render/litoral/waterline.ts'
+import { ShipLens } from './render/litoral/evangelia/lens.ts'
+import { Sailor } from './render/litoral/evangelia/sailor.ts'
 import { activityCamera, resortScenes } from './render/litoral/resort.ts'
 import { twilight } from './render/sky.ts'
 import { buildLitoral } from './city/litoral/index.ts'
@@ -153,6 +155,8 @@ export class Game {
   private readonly shoreAim = new T.Quaternion()
   private hands?: ReturnType<typeof firstPersonHands>
   private onFootView = false
+  private readonly deckLens = new ShipLens()
+  private readonly sailor = new Sailor()
   release!: () => void
   climate: ReturnType<typeof weather>
   private familyScene?: ReturnType<typeof familyScene>
@@ -425,6 +429,15 @@ export class Game {
       return
     }
     if (this.photo) this.club.move(g, this.keys, dt)
+    if (g.life.aquatics.ship.aboard) {
+      this.driver.hide()
+      this.eyes.reset()
+      this.arm.reset()
+      this.onFootView = this.deckLens.update(g, cam, this.hero.root, this.photo, this.photo ? this.club.lift : 0)
+      if (this.photo) this.club.compose(g, cam, this.hero.root)
+      return
+    }
+    this.deckLens.leave()
     this.onFootView =
       !this.photo &&
       this.establishing <= 0 &&
@@ -645,13 +658,14 @@ export class Game {
     const sink = (1 - seat) * g.hero.sink + seat * car.sink
     this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : groundY(p)) + p.y + g.hero.lift - sink, p.z)
     this.hero.root.rotation.set(seat * followRoad(p, p.yaw), p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
-    const guest = this.legends.hero(g)
+    const guest = this.legends.hero(g) ?? this.sailor.pose(g)
     if (guest) {
       const { x, y, z, yaw } = guest.pose
       this.hero.root.position.set(x, groundY(guest.pose) + y, z)
       this.hero.root.rotation.set(0, yaw, 0)
     }
-    const aquatic = g.life.aquatics.active ? waterPosture(this.hero.root, g) : undefined
+    const { aquatics } = g.life
+    const aquatic = aquatics.active && !aquatics.ship.aboard ? waterPosture(this.hero.root, g) : undefined
     const fitting = g.life.panel === 'clothes'
     this.hero.animate(
       g.time + g.life.legends.time + (fitting ? g.life.panelTime : 0),
@@ -837,6 +851,7 @@ export class Game {
         family: g.life.family.sound,
         keyReturned: g.pocket.book.hotelKey === 2,
         waterSport: g.life.aquatics.audio,
+        wreck: g.life.aquatics.ship.audible,
         mountain: {
           rally: g.life.mountain.rally,
           ride: g.life.mountain.ride,
@@ -979,7 +994,7 @@ export class Game {
     if (this.range.update(g, this.view.camera, this.detail)) this.view.warm()
     this.cabins.update(g, this.view.camera, this.detail)
     if (this.borgo.update(g, this.view.camera, this.detail)) this.view.warm()
-    this.resort(g, this.view.camera, this.hero)
+    this.resort(g, this.view.camera, this.hero, this.detail)
     if (this.legends.update(g, this.view.camera, this.detail, dusk)) this.view.warm()
     this.breath.update(g, this.view.camera, this.photo ? 0 : dt)
     this.pigeons(g, this.view.camera)

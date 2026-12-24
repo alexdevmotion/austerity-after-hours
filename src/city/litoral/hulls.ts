@@ -26,7 +26,17 @@ export const shipStations = [
   [68.64, 0.061, 9.62],
 ] as const
 
-type Station = readonly [length: number, halfBeam: number]
+export type Station = readonly [length: number, halfBeam: number]
+
+/** She settled on the sandbar leaning towards the beach. Everything built or
+ * walked in her own frame turns by this about the keel line first. */
+export const list = 0.038
+const lean = { c: Math.cos(list), s: Math.sin(list) }
+export const listed = ([x, y, z]: readonly [number, number, number]): [number, number, number] => [
+  x,
+  y * lean.c - z * lean.s,
+  y * lean.s + z * lean.c,
+]
 
 // Each [height, flare] pair is a vertex of the steel plating. Cameras
 // and moving bodies sample between the same ribs as the rendered shell.
@@ -55,7 +65,8 @@ export function wreckSide(i: number, side: number, row: number): [number, number
   return [x, height, width * side]
 }
 
-function horizontalSlice(height: number) {
+/** Half-breadth of the shell at each station, at a height above the keel. */
+export function horizontalSlice(height: number): Station[] {
   return ribs.map((rib, i) => {
     for (let j = 1; j < rib.length; j++) {
       const [top, b] = rib[j]
@@ -66,6 +77,22 @@ function horizontalSlice(height: number) {
     return wreckProfile(i, 1)
   })
 }
+
+/** What twenty winters left of the rails, on each side of the deck. `tops`
+ * has one entry per length between two stanchions. */
+export type Railing = { span: number; side: number; tops: boolean[] }
+export const railings: readonly Railing[] = (() => {
+  let seed = 19681015
+  const roll = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const left: Railing[] = []
+  for (const side of [-1, 1])
+    for (let span = 2; span < 18; span++) {
+      if (roll() < 0.24) continue
+      const count = Math.floor((shipStations[span + 1][0] - shipStations[span][0]) / 2.579)
+      left.push({ span, side, tops: Array.from({ length: count }, () => roll() > 0.15) })
+    }
+  return left
+})()
 
 export const keel = [
   [-2.147, 0.391],
@@ -101,9 +128,12 @@ const cameraHulls = Array.from({ length: Math.ceil((highest - shoulders) / step)
 
 function signedDistance(x: number, z: number, h: ReturnType<typeof hull>) {
   const { c, s, profile } = h
+  return outline((x - h.x) * c - (z - h.z) * s, (x - h.x) * s + (z - h.z) * c, profile)
+}
+/** Signed metres to a symmetrical outline, in its own frame. */
+export function outline(u: number, side: number, profile: readonly Station[]) {
   // Symmetry means only one side and half of each transom need projecting.
-  const u = (x - h.x) * c - (z - h.z) * s,
-    v = Math.abs((x - h.x) * s + (z - h.z) * c)
+  const v = Math.abs(side)
   const [start, a] = profile[0],
     [end, b] = profile[profile.length - 1]
   let min = Math.min((u - start) ** 2 + Math.max(0, v - a) ** 2, (u - end) ** 2 + Math.max(0, v - b) ** 2),

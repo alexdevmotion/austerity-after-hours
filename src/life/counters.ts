@@ -171,6 +171,7 @@ export function counter(life: Life, page: Page): Form {
     case 'seaClub':
     case 'lakeClub':
     case 'nauticalResult':
+    case 'logbook':
     case 'holiday':
     case 'camp':
     case 'forum':

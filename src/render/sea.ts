@@ -2,6 +2,7 @@ import * as T from 'three'
 import { terrainSize } from '../fringe.ts'
 import { windRipples } from './wind.ts'
 import { coast } from '../litoral.ts'
+import { wreckHull } from '../city/litoral/hulls.ts'
 import { airShader } from './air.ts'
 
 // Keep the grid anchored to the coast. The columns are fine enough for the
@@ -83,6 +84,16 @@ bool well(vec3 p){
   return abs(v.x)<width-.024;
 }`
 
+/** The sea stops at the plates of the E. Evangelia: her holds have still
+ * water of their own, and a visitor stands in it. */
+const wreckHold = /*glsl*/ `
+bool hold(vec2 p){
+  p-=vec2(${coast.wreck.x}.,${coast.wreck.z}.);
+  vec2 q=vec2(p.x*${Math.cos(wreckHull.yaw).toFixed(6)}-p.y*${Math.sin(wreckHull.yaw).toFixed(6)},
+    p.x*${Math.sin(wreckHull.yaw).toFixed(6)}+p.y*${Math.cos(wreckHull.yaw).toFixed(6)});
+  return q.x>-17.&&q.x<30.&&abs(q.y)<8.36;
+}`
+
 const seaFragment = /*glsl*/ `
 #include <common>
 #include <packing>
@@ -97,11 +108,12 @@ varying vec3 world;
 varying vec4 proj,water;
 varying float depth;
 ${dryWell}
+${wreckHold}
 void main(){
   vec2 p=world.xz;
   bool pond=p.x<1003.;
   float shore=pond ? texture2D(terrain,p/${terrainSize}.+.5).r*64.-32. : depth;
-  if(shore<.07||well(world))discard;
+  if(shore<.07||well(world)||hold(p))discard;
   vec3 eye=cameraPosition-world;
   float dist=length(eye);
   eye*=1./max(.0001,dist);

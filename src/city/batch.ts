@@ -182,6 +182,12 @@ export class Batch {
     return this.positions.length / 3
   }
 
+  /** Moves every vertex laid so far, in world metres. */
+  reshape(move: (p: Vec) => Vec) {
+    const { positions: a } = this
+    for (let i = 0; i < a.length; i += 3) [a[i], a[i + 1], a[i + 2]] = move([a[i], a[i + 1], a[i + 2]])
+  }
+
   quad(a: Vec, b: Vec, c: Vec, d: Vec, tint: Tint, tile: Tile = blank, shade = 1) {
     const n = this.count
     const [x, y, w, h] = tile

@@ -23,6 +23,10 @@ export const natural = {
   slates: 2,
   planks: 1.8,
   parquet: 1.5,
+  /** Bare rusted plate, and paint flaking off it. The height of the second
+   * is a field instead: raise a threshold through it and the paint goes. */
+  rust: 2.2,
+  flakes: 2,
 } as const
 export type Natural = keyof typeof natural
 export interface Surface {

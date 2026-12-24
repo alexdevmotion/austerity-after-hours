@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { wreckHull, wreckSide } from './hulls.ts'
+import { listed, wreckHull, wreckSide } from './hulls.ts'
 import { gullRig } from './gull-rig.ts'
 
 const tau = Math.PI * 2
@@ -44,10 +44,10 @@ export function gullPosition(out: T.Vector3, i: number, t: number) {
 const rail = [0.146, 0.332].map((t) => {
   const p = wreckSide(3, 1, 4),
     q = wreckSide(4, 1, 4)
-  const [u, h, v] = p.map((a, i) => a + (q[i] - a) * t)
+  const [u, h, v] = listed([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t + 1.23, p[2] + (q[2] - p[2]) * t])
   return new T.Vector3(
     wreckHull.x + u * wreckHull.c + v * wreckHull.s,
-    h + 1.218 + 0.012,
+    h,
     wreckHull.z - u * wreckHull.s + v * wreckHull.c
   )
 })

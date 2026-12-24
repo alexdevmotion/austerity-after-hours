@@ -1,5 +1,5 @@
-import { shipStations as stations, wreckHull, wreckSide as side } from './hulls.ts'
-import { random } from '../atlas.ts'
+import { toWorld } from '../../litoral/epava/frame.ts'
+import { railings, shipStations as stations, wreckHull, wreckSide as side } from './hulls.ts'
 import { type Batch, surface, type Vec } from '../batch.ts'
 import { art } from './paint.ts'
 import { lathe, turn } from './shape.ts'
@@ -112,7 +112,6 @@ function wheelhouse(g: Batch) {
 }
 
 function deckGear(g: Batch, detail: Batch) {
-  const rand = random(19681015)
   g.surface = surface.metal
   for (const [x, y, s] of [
     [-33.042, 6.34, -1],
@@ -153,23 +152,17 @@ function deckGear(g: Batch, detail: Batch) {
   g.box(-57.188, 7.859, 0, 8.47, 1.686, 8.184, 0x9e664e)
   g.box(-57.188, 8.745, 0, 8.935, 0.226, 9.51, 0xc1906f, true)
   g.box(-56.36, 9.568, 0, 3.225, 1.491, 3.04, iron)
-  for (const s of [-1, 1]) {
-    for (let i = 2; i < 18; i++) {
-      const p = side(i, s, 4),
-        q = side(i + 1, s, 4)
-      const length = q[0] - p[0],
-        count = Math.floor(length / 2.579)
-      const pos = (j: number, h: number): Vec => [
-        p[0] + (j * length) / count,
-        p[1] + (j * (q[1] - p[1])) / count + h,
-        p[2] + (j * (q[2] - p[2])) / count,
-      ]
-      if (rand() < 0.24 || !count) continue
-      for (let j = 0; j < count; j++) {
-        detail.strut(pos(j, 0.412), pos(j, 1.219), 0.058, iron)
-        if (rand() > 0.15) detail.strut(pos(j, 1.218), pos(j + 1, 1.218), 0.048, iron)
-      }
+  for (const { span, side: s, tops } of railings) {
+    const p = side(span, s, 4),
+      q = side(span + 1, s, 4)
+    const pos = (j: number, h: number): Vec => {
+      const t = j / tops.length
+      return [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]) + h, p[2] + t * (q[2] - p[2])]
     }
+    tops.forEach((whole, j) => {
+      detail.strut(pos(j, 0.412), pos(j, 1.219), 0.058, iron)
+      if (whole) detail.strut(pos(j, 1.218), pos(j + 1, 1.218), 0.048, iron)
+    })
   }
 }
 
@@ -288,4 +281,8 @@ export function evangelia(g: Batch, detail: Batch) {
   wheelhouse(g)
   deckGear(g, detail)
   plating(detail)
+  // Settled on the bar as the ship that is walked, so one replaces the other in place.
+  const { x, z, c, s } = wreckHull
+  for (const b of [g, detail])
+    b.reshape(([px, y, pz]) => toWorld(c * (px - x) - s * (pz - z), y, s * (px - x) + c * (pz - z)))
 }

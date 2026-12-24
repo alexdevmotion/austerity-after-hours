@@ -11,6 +11,8 @@ import { Wings } from './audio/wings.ts'
 import { VolleyAudio } from './audio/volley.ts'
 import { Summer } from './audio/beach.ts'
 import { WaterAudio } from './audio/water.ts'
+import { HullAudio } from './audio/epava.ts'
+import type { Epava } from './litoral/epava/index.ts'
 import { WildSounds } from './audio/wild.ts'
 import { inPass } from './carpati.ts'
 import { inBorgo } from './borgo.ts'
@@ -67,6 +69,8 @@ export type SoundScene = Surroundings & {
   counter?: string
   beach?: boolean
   waterSport?: WaterSport
+  /** The wreck, while somebody is aboard or has just left the hard way. */
+  wreck?: Epava
   keyReturned?: boolean
   /** Increment once for each paid request at the radio booth. */
   dedication?: number
@@ -189,6 +193,7 @@ export class Sound {
   private metro?: Underground
   private summer?: Summer
   private water?: WaterAudio
+  private hull?: HullAudio
   private wild?: WildSounds
   private mountain?: MountainAudio
   private borgo?: BorgoAudio
@@ -315,6 +320,7 @@ export class Sound {
       this.sound?.volley.pause()
       this.summer?.pause()
       this.water?.pause()
+      this.hull?.pause()
       this.mountain?.pause()
       this.borgo?.pause()
       this.guests?.pause()
@@ -402,6 +408,7 @@ export class Sound {
     if (silent || !resort) {
       this.summer?.pause()
       this.water?.pause()
+      this.hull?.pause()
     }
     const peco = !scene?.metro && !scene?.concert && !scene?.family ? scene?.peco : undefined
     if (peco && this.sound && (peco.phase !== 'drive' || this.forecourt.occupied)) {
@@ -538,6 +545,8 @@ export class Sound {
       if (!this.water && (scene.waterSport || seaDepth(x, z) > -30 || lakeDepth(x, z) > -15))
         this.water = new WaterAudio(f)
       this.water?.update(scene.waterSport, scene.player, scene.yaw, time)
+      if (scene.wreck) this.hull ??= new HullAudio(f)
+      this.hull?.update(scene.wreck)
       if (scene.waterSport) seaside = Math.max(seaside, 0.3)
     }
     const cable = alpine?.mountain?.ride

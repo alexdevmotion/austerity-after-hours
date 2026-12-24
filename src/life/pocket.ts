@@ -83,6 +83,10 @@ const init = () => ({
   // Dracula: story progress and the number of nights survived.
   castle: 0,
   castleNights: 0,
+  // The wreck: eight finds, the photograph and the bell at sunrise. Then
+  // the best jump from the bow, in tenths of a mark.
+  epava: 0,
+  leap: 0,
   // One strip of cumulative split stamps per A.C.R. stage. The last is
   // the finish time. Empty strips leave older household saves eligible.
   rallyRecords: Array.from({ length: 4 }, () => [] as number[]),
@@ -158,6 +162,8 @@ function parse(raw: string | null) {
     if (valid(data.hagi, 3)) clean.hagi = data.hagi
     if (valid(data.beam, 10000)) clean.beam = data.beam
     if (valid(data.castle, 255)) clean.castle = data.castle
+    if (valid(data.epava, 1023)) clean.epava = data.epava
+    if (valid(data.leap, 100)) clean.leap = data.leap
     if (valid(data.trailBook, 31)) clean.trailBook = data.trailBook
     if (valid(data.salvage, 3)) clean.salvage = data.salvage
     clean.rescueReturn = data.rescueReturn === true && clean.salvage === 3

@@ -207,11 +207,15 @@ export class Controller {
     keys.sprint = !drive && p.down(LS)
     if (mode === 'water') {
       keys.sprint ||= p.down(RT)
+      if (l.aquatics.ship.aboard) {
+        keys.brake = p.down(X)
+        if (p.hit(RB)) return tap('KeyV')
+      }
       keys.brake = p.down(LT)
       if (p.hit(RB)) return tap('KeyJ')
       if (p.hit(A)) return tap('KeyE')
       if (p.hit(B)) return tap('KeyX')
-      if (p.hit(X)) return tap('KeyR')
+      if (p.hit(X) && !l.aquatics.ship.aboard) return tap('KeyR')
       if (p.hit(Y) || p.hit(RS)) return tap('KeyC')
       return
     }

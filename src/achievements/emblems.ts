@@ -8,6 +8,10 @@ const dies: Record<Medal, string> = {
   longLob: `<path d="M40 54V34h20v20M40 44h20M50 34v20" stroke-width="2.4"/><path d="M6 52Q24-14 49 38" stroke="var(--glaze)" stroke-width="3" stroke-dasharray="6 4"/><circle cx="26" cy="12" r="7" fill="var(--foil)" stroke="var(--enamel)"/><path d="M3 56h58"/>`,
   perfectTen: `<path d="M6 48h52M14 48v10m36-10v10" stroke-width="5"/><path d="M32 45V29m0 0L15 18m17 11 17-11M32 45l-13-8" stroke="var(--foil)" stroke-width="4.6"/><circle cx="32" cy="19" r="5.5" fill="var(--foil)"/><path d="m45 5 1 3 3 .2-2.4 2 .8 3L45 11.500l-2.400 1.700.8-3-2.400-2 3-.2Z" fill="var(--band)" stroke="none"/>`,
   nightPorter: `<path d="M8 56V30l6-7 6 7v6h6V20l6-9 6 9v16h6v-6l6-7 6 7v26Z" fill="var(--band)" stroke-linejoin="round"/><path d="M28 56V46q4-6 8 0v10M14 35v5m36-5v5M32 24v5" stroke="var(--glaze)"/><path d="M3 12q6-5 9 0 2-3 3 0 3-5 9 0-5 0-6 4-4-2-9 0-1-4-6-4Z" fill="currentColor" stroke="none"/>`,
+  stowaway: `<path d="M4 38h11l4-8h20l3 8h18l-7 14H13Z" fill="var(--band)" stroke-linejoin="round"/><path d="M22 30V17h12v13M28 17V8m16 30V11l12 20M44 14 34 24" stroke-width="2.6"/><path d="M16 45h2m7 0h2m7 0h2m7 0h2" stroke="var(--foil)" stroke-width="4.4"/>${waves}`,
+  morningBell: `<path d="M10 47a22 22 0 0 1 44 0M32 17v-7M17 23l-5-5m35 5 5-5M8 36l-6-2m54 2 6-2" stroke="var(--glaze)" stroke-width="2.8"/><path d="M32 20q-10 0-11 15-.5 8-5 12h32q-4.5-4-5-12-1-15-11-15Z" fill="var(--foil)" stroke-linejoin="round"/><path d="M29 47a3.5 3.5 0 0 0 6 0" fill="currentColor"/><path d="M4 56h56"/>`,
+  bowDive: `<path d="M3 13h23l-7 14 4 30" stroke-width="4.4" fill="var(--band)" stroke-linejoin="round"/><path d="M8 19h9M9 26h6" stroke="var(--foil)"/><path d="M27 10q18-6 20 15" stroke="var(--glaze)" stroke-width="2.4" stroke-dasharray="4 5"/><circle cx="46" cy="43" r="4.3" fill="var(--foil)"/><path d="m45 37-3-8 7-8M44 30l-6-4" stroke-width="5"/><path d="M33 57q7-5 12-2 7-4 14 2"/>`,
+  wreckAlbum: `<path d="M9 9h46v46H9Z" fill="var(--foil)"/><path d="M14 14h36v28H14Z" fill="var(--glaze)" stroke="var(--enamel)" stroke-width="2"/><circle cx="41" cy="21" r="4" fill="var(--band)" stroke="none"/><path d="M15 36h34" stroke="var(--enamel)" stroke-width="2.4"/><path d="m18 36-2-5h8v-5h7v5h15l-4 5Z" fill="var(--enamel)" stroke="none"/><path d="M27 26v-6" stroke="var(--enamel)" stroke-width="2"/><path d="M19 48h17" stroke="var(--enamel)" stroke-width="2.4"/>`,
   cable: `<path d="M5 19 59 5M33 12v8m-7 0h14m-25 7 6-7h23l6 7 3 19-4 7H16l-4-7zM14 44h36M29 22v20M39 22v20"/><path d="m20 33 4-6m17 9 5-7" stroke="var(--glaze)"/>`,
   circuitBoard: `<path d="M11 35Q32 24 53 35L46 50Q32 42 18 50ZM25 31L23 45M39 31L41 45M28 52v6M36 52v6"/><path d="M34 4 22 17h9l-3 10 14-14h-9l4-9Z" fill="var(--foil)" stroke-width="1"/>`,
   saved: `<path d="M12 47 28 14l6 12 6-17 16 38Z"/><circle cx="31" cy="40" r="15" fill="var(--band)"/><path d="M31 32v16M23 40h16" stroke-width="6" stroke-linecap="square"/>`,
@@ -225,6 +229,12 @@ const mount = [
   `<path d="M5 81 30 21l17 12L64 4l21 31 16-11 22 56-23 27-36 17-34-17Z" fill="var(--band)"/><path d="M13 78 32 30l15 16 17-32 25 32 10-10 17 43L97 104l-33 11-35-12Z" fill="var(--glaze)"/>`,
   `<polygon points="${rays(12, 50, 62)}" fill="var(--band)"/><circle cx="64" cy="64" r="50" stroke="var(--foil)" stroke-width="9" stroke-dasharray="13.08997 13.08997" fill="var(--bevel)"/>`,
   `<path d="M64 3 79 19l21-5 2 22 21 8-9 20 9 20-21 8-2 22-21-5-15 16-15-16-21 5-2-22-21-8 9-20-9-20 21-8 2-22 21 5Z" fill="var(--band)"/><circle cx="64" cy="64" r="47" stroke-width="3" stroke="var(--foil)" fill="var(--glaze)"/>`,
+  `<circle cx="64" cy="64" r="60" fill="var(--foil)"/><circle cx="64" cy="64" r="54" fill="var(--band)"/>
+    <g fill="var(--foil)">${Array.from(
+      { length: 12 },
+      (_, i) => `<circle cx="64" cy="13.5" r="3.7" transform="rotate(${i * 30 + 15} 64 64)"/>`
+    ).join('')}</g>
+    <path d="M57 1h14v9H57Zm0 117h14v9H57Z" fill="var(--foil)"/>`,
 ]
 
 // The large certificate, small cabinet pins and HUD share the same dies.

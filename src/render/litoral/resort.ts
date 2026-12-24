@@ -16,6 +16,7 @@ import { court, matchShot } from './court.ts'
 import { waterline } from './waterline.ts'
 import { approach } from './bridges.ts'
 import { atlasInk } from '../ink.ts'
+import { wreckScene } from './evangelia/index.ts'
 
 type Model = ReturnType<typeof makePerson>
 
@@ -219,12 +220,14 @@ export function resortScenes(scene: T.Scene, city: Block) {
     balls = playground(scene),
     courts = court(scene, city),
     disco = ringScene(scene),
-    key = tag(scene, city)
+    key = tag(scene, city),
+    wreck = wreckScene(scene, city)
   let board: ReturnType<typeof garden> | undefined
-  return (g: Simulation, cam: T.PerspectiveCamera, hero: Model) => {
+  return (g: Simulation, cam: T.PerspectiveCamera, hero: Model, detail: number) => {
     north(cam.position)
     west(cam.position)
     water(g, cam)
+    wreck(g, cam, detail)
     const h = g.life.holiday,
       time = g.time + h.time
     if (!board && distance(cam.position, coast.chess) < 104) board = garden(scene, city.material)

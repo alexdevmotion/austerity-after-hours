@@ -7,6 +7,7 @@ import { Dance } from './ring.ts'
 import { GardenChess, studies } from './chess.ts'
 import { onCourt } from './beach.ts'
 import { Volleyball } from './volleyball.ts'
+import { finds, found } from './epava/finds.ts'
 
 export const beachStops = [
   { id: 'seaClub', radius: 4.39, verb: 'Salvamar · Swimming & regatta' },
@@ -20,7 +21,8 @@ export const beachStops = [
   { id: 'beach', radius: 5.21, verb: 'Join Dana · Beach volleyball' },
   { id: 'board', radius: 5.63, verb: 'Giant chess · Mate in two' },
 ] as const
-export type HolidayPage = (typeof beachStops)[number]['id'] | 'holiday' | 'plaja' | 'verdict' | 'nauticalResult'
+export type HolidayPage =
+  (typeof beachStops)[number]['id'] | 'holiday' | 'plaja' | 'verdict' | 'nauticalResult' | 'logbook'
 const pass = 'Bilet la mare'
 
 const arrowKeys: Record<string, string> = {
@@ -173,6 +175,8 @@ export class Holiday {
         return l.aquatics.page(page)
       case 'nauticalResult':
         return l.aquatics.receipt ?? this.page('holiday')
+      case 'logbook':
+        return l.aquatics.ship.page()
       case 'camp':
         return {
           issuer: 'Biroul de Turism pentru Tineret',
@@ -226,6 +230,12 @@ export class Holiday {
               b.swimTime && b.seaTime ? 'Stamped' : 'GPS'
             ),
             to('lakeClub', 'Baza nautică', 'Try the slalom on the lagoon', b.lakeTime ? 'Stamped' : 'GPS'),
+            to(
+              'seaClub',
+              'Epava E. Evangelia',
+              'Row out, climb the rope ladder at the stern and look around',
+              found(b.epava) + ' / ' + finds.length
+            ),
             { title: 'Sacoșa mea', detail: 'Return to your bag', select: () => l.show('bag') },
           ],
         }

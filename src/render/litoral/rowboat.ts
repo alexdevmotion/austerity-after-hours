@@ -5,7 +5,7 @@ import { oarlock, rowGrip, type RowPose } from '../../models/water-sports.ts'
 import type { Simulation } from '../../simulation.ts'
 import { swell } from '../../litoral/waters.ts'
 import { atlasInk } from '../ink.ts'
-import { clamp } from '../../world.ts'
+import { clamp, type Pose } from '../../world.ts'
 
 const white = 0xeedeb1,
   seaBlue = 0x25698d,
@@ -16,8 +16,11 @@ const white = 0xeedeb1,
 const seat = 0.3
 
 export function boatFrame(g: Simulation) {
-  const a = g.hero,
-    s = g.life.aquatics
+  const s = g.life.aquatics
+  return afloat(g.hero, s, s.phase, s.effort, s.steer)
+}
+/** A skiff riding the swell, with the nod of the stroke. */
+export function afloat(a: Pose, s: { time: number; sea: boolean }, phase = 0, effort = 0, steer = 0) {
   const { x, z } = a,
     yaw = a.yaw + Math.PI
   const c = Math.cos(yaw),
@@ -27,12 +30,12 @@ export function boatFrame(g: Simulation) {
     stern = h(0, -1.69),
     left = h(-0.686, 0),
     right = h(0.686, 0)
-  const beat = Math.sin(s.phase * Math.PI * 2) * s.effort
+  const beat = Math.sin(phase * Math.PI * 2) * effort
   const y = seat + (bow + stern + left + right) * 0.25 + 0.009 * beat
   const rotation = new T.Euler(
     (stern - bow) * 0.294 + 0.012 * beat,
     yaw,
-    (right - left) * 0.72 + 0.053 * s.steer,
+    (right - left) * 0.72 + 0.053 * steer,
     'YXZ'
   )
   return { x, y, z, rotation }
@@ -269,9 +272,16 @@ function plate(fleet: T.Group, side: number, map: T.Texture) {
   fleet.add(face)
 }
 
-export function rowingBoat(parent: T.Object3D, material: T.Material) {
+/** One wooden skiff with its lettering and a pair of sculls. */
+export function skiffModel(
+  parent: T.Object3D,
+  material: T.Material,
+  name: string,
+  letters: string,
+  paint = '#175073'
+) {
   const root = new T.Group()
-  root.name = 'Baza nautică · B.T.T. 14'
+  root.name = name
   parent.add(root)
   const g = new Batch()
   skiff(g)
@@ -280,12 +290,12 @@ export function rowingBoat(parent: T.Object3D, material: T.Material) {
   board.width = 512
   board.height = 112
   const ctx = atlasInk(board)
-  ctx.fillStyle = '#175073'
+  ctx.fillStyle = paint
   ctx.fillRect(0, 0, 512, 112)
   ctx.textAlign = 'center'
   ctx.fillStyle = '#f9ebce'
   ctx.font = '900 95px Barlow, sans-serif'
-  ctx.fillText('B.T.T.   14', 256, 88, 465)
+  ctx.fillText(letters, 256, 88, 465)
   const pennant = new T.CanvasTexture(board)
   pennant.colorSpace = T.SRGBColorSpace
   for (const s of [-1, 1]) plate(root, s, pennant)
@@ -294,14 +304,7 @@ export function rowingBoat(parent: T.Object3D, material: T.Material) {
     y = new T.Vector3(),
     z = new T.Vector3()
   const handles = [-1, 1].map(() => blade(material, root))
-  return (game: Simulation) => {
-    const w = game.life.aquatics
-    root.visible = !!(w.boat && w.region)
-    if (!root.visible) return
-    const frame = boatFrame(game)
-    root.position.set(frame.x, frame.y, frame.z)
-    root.rotation.copy(frame.rotation)
-    const row: RowPose = w.row
+  const row = (row: RowPose) => {
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1,
         l = oarlock(s),
@@ -315,5 +318,18 @@ export function rowingBoat(parent: T.Object3D, material: T.Material) {
       const recovery = clamp(Math.sin(((row.phase - 0.45) / 0.55) * Math.PI) * 1.32, 0, 1)
       handle.rotateY(-s * (0.22 + 1.09 * recovery))
     }
+  }
+  return { root, row }
+}
+export function rowingBoat(parent: T.Object3D, material: T.Material) {
+  const { root, row } = skiffModel(parent, material, 'Baza nautică · B.T.T. 14', 'B.T.T.   14')
+  return (game: Simulation) => {
+    const w = game.life.aquatics
+    root.visible = !!(w.boat && w.region)
+    if (!root.visible) return
+    const frame = boatFrame(game)
+    root.position.set(frame.x, frame.y, frame.z)
+    root.rotation.copy(frame.rotation)
+    row(w.row)
   }
 }

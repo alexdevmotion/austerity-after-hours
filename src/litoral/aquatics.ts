@@ -5,6 +5,7 @@ import type { Choice, Form } from '../life/counters.ts'
 import type { WaterSport } from '../audio.ts'
 import { stations } from '../life/places.ts'
 import { hullDistance } from '../city/litoral/hulls.ts'
+import { Epava } from './epava/index.ts'
 import {
   berth,
   channelDepth,
@@ -25,10 +26,16 @@ const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 -
  * never an empty rowboat in the middle of the shipping channel. */
 export class Aquatics {
   private readonly l: Life
+  /** The wreck, once somebody has climbed out of the water. */
+  readonly ship: Epava
   constructor(life: Life) {
     this.l = life
+    this.ship = new Epava(this)
   }
   private get g() {
+    return this.l.g
+  }
+  get sim() {
     return this.l.g
   }
   region?: Waterway
@@ -62,6 +69,7 @@ export class Aquatics {
   }
   /** Keep the walking lens until the shoulders lower into a swim. */
   get dive() {
+    if (this.ship.aboard) return 0
     if (this.boat) return 1
     const t = clamp((this.blend - 0.314) / 0.535, 0, 1)
     return t * t * (3 - 2 * t)
@@ -82,7 +90,7 @@ export class Aquatics {
     return this.phase <= 0.161 || this.phase >= 0.89
   }
   get audio(): WaterSport | undefined {
-    if (!this.active) return
+    if (!this.active || this.ship.aboard) return
     const a = this.g.hero
     const wreck = this.sea ? clamp(1 - hullDistance(a.x, a.z, true) / 36, 0, 1) : 0
     return {
@@ -95,6 +103,7 @@ export class Aquatics {
     }
   }
   get status() {
+    if (this.ship.aboard) return this.ship.status
     const c = this.course
     if (c)
       return {
@@ -113,7 +122,9 @@ export class Aquatics {
     }
   }
   get hint() {
+    if (this.ship.aboard) return this.ship.hint
     if (this.mark) return this.auto ? 'E|Steer by hand' : 'E|Follow the buoys'
+    if (this.ship.approach) return this.ship.invitation
     return this.boat ? 'X|Back to the boat club' : 'X|Back to the beach'
   }
   get receipt() {
@@ -128,6 +139,7 @@ export class Aquatics {
     this.timing = ''
     this.struck = -1
     this.result = undefined
+    this.ship.reset()
   }
   page(where: Berth): Form {
     const sea = where === 'seaClub',
@@ -256,6 +268,27 @@ export class Aquatics {
     this.effort = clamp(a.speed / 3.05, 0, 1)
     g.notice('WASD   /   Swim   ·   Shift   /   Crawl   ·   X   /   Shore', 3.2)
   }
+  /** Out at sea without the swim, with the beach behind. */
+  visit() {
+    const { x, z } = stations.seaClub
+    this.begin('sea', false, { x, z, yaw: 0 })
+    this.blend = 1
+  }
+  /** Back into the boat that waited by the wreck. */
+  embark() {
+    this.boat = true
+    this.phase = this.effort = this.drive = this.steer = 0
+    this.flip = this.fast = false
+    this.blend = 1
+  }
+  /** Out of the wreck and into the sea beside it. */
+  surface(speed: number) {
+    this.boat = this.fast = this.flip = false
+    this.phase = this.effort = this.steer = 0
+    this.drive = speed
+    this.blend = 1
+    this.g.hero.immersion = 1
+  }
   returnToLand() {
     if (!this.region || !this.home) return
     const g = this.g,
@@ -275,6 +308,8 @@ export class Aquatics {
   key(k: string) {
     if (!this.active) return
     if (k === 'KeyX') return this.returnToLand()
+    if (this.ship.aboard) return this.ship.key(k)
+    if (k === 'KeyE' && this.ship.board()) return
     if (k === 'KeyR' && this.trial) return this.launch()
     if (k === 'KeyJ' && this.started) {
       const which = this.cycle + Number(this.phase >= 0.89)
@@ -381,6 +416,7 @@ export class Aquatics {
   step(keys: ReadonlySet<string>, dt: number) {
     if (!this.active) this.crossSand()
     if (!this.active || dt <= 0) return false
+    if (this.ship.aboard) return this.ship.step(keys, dt)
     const g = this.g,
       a = g.hero
     const depth = channelDepth(a, this.sea)

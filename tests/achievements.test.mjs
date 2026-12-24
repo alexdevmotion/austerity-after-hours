@@ -234,6 +234,9 @@ test('Every award can be earned and restored independently of game saves', () =>
   )
   frame()
   assert.equal(book.count, 52)
+  g.pocket.post('Evangelia', 0, {}, { epava: 1023, leap: 90 })
+  frame()
+  assert.equal(book.count, 56)
   assert.equal(new Set(book.pending).size, ids.length)
   assert.equal(book.pending.length, ids.length)
   const restored = new Profile(writes.at(-1))
@@ -330,8 +333,15 @@ test('the ticket office restores prior bests silently and damaged or unfinished 
 
 test('the original pins keep their positions and the two new racks have eight distinct enamel dies', () => {
   assert.equal(groupSize, 4)
-  assert.equal(groups.length, 13)
-  assert.deepEqual(groups.slice(-5), ['Litoral', 'Nautic', 'Munții Făgăraș', 'Transfăgărășan', 'Legende'])
+  assert.equal(groups.length, 14)
+  assert.deepEqual(groups.slice(8), [
+    'Litoral',
+    'Nautic',
+    'Munții Făgăraș',
+    'Transfăgărășan',
+    'Legende',
+    'Evangelia',
+  ])
   assert.equal(ids[31], 'prize')
   assert.deepEqual(ids.slice(32, 40), [
     'forumKey',

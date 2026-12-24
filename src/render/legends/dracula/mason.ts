@@ -20,7 +20,7 @@ export type Hole = {
   /** Glass or a dark backing at the far side of the reveal. */
   pane?: string
 }
-type Sheet = { p: number[]; n: number[]; t: number[]; c: number[]; i: number[] }
+export type Sheet = { p: number[]; n: number[]; t: number[]; c: number[]; i: number[] }
 type Skip = Partial<Record<'top' | 'bottom' | 'front' | 'back' | 'left' | 'right', true>>
 
 const { PI, sin, cos, hypot, max, min, abs, ceil, floor } = Math
@@ -124,7 +124,7 @@ export class Mason {
     if (!s) this.sheets.set(name, (s = { p: [], n: [], t: [], c: [], i: [] }))
     return s
   }
-  private put(
+  protected put(
     s: Sheet,
     x: number,
     y: number,

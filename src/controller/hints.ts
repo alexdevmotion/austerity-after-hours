@@ -78,6 +78,7 @@ const rows = {
   van: buttons('LS:Move|Y:Take van|View + B:Cancel'),
   race: buttons('RT:Gas|LT:Brake|LS:Steer|View + B:Cancel'),
   rowing: buttons('A:Buoy assist|RB:Stroke|X:Retry|B:Return|Y:View'),
+  aboard: buttons('LS:Move|RT:Run|X:Jump|RB:Crouch|A:Look|Y:View|B:Beach'),
   afloat: buttons('LS:Move|RT:Fast|RB:Boost|B:Return|Y:View'),
   peco: buttons('Press RS:View|View + B:End delivery'),
   delivery: buttons('View:Map|View + B:End delivery'),
@@ -94,7 +95,8 @@ function streetHelp(game: Game, original: string) {
   const g = game.sim
   if (g.transfer || g.tuning >= 0 || g.repair || g.hero.down) return rows.none
   if (game.hud.opening) return rows.look
-  if (g.life.aquatics?.active) return g.life.aquatics.trial ? rows.rowing : rows.afloat
+  if (g.life.aquatics?.active)
+    return g.life.aquatics.trial ? rows.rowing : g.life.aquatics.ship.aboard ? rows.aboard : rows.afloat
   if (g.life.sunday.phase) return g.life.sunday.waiting ? rows.peco : rows.delivery
   const queue = g.life.queue
   if (queue) return queue.ready ? rows.collect : queue.id === 'ration' ? rows.queue : rows.fruit

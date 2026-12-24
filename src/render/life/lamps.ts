@@ -9,6 +9,10 @@ import { floodlit, lampsLit } from '../../legends/hagi/places.ts'
 import { unireaFloor } from '../../outer-capital.ts'
 import { borgo } from '../../borgo.ts'
 import { lamps as lanterns } from '../legends/dracula/castle.ts'
+import { campfire } from '../../litoral/epava/finds.ts'
+import { boom } from '../../litoral/epava/boom.ts'
+import { deckAt } from '../../litoral/epava/plan.ts'
+import { toWorld } from '../../litoral/epava/frame.ts'
 
 type Lamp = Point & { y: number; color: number; strength: number; distance: number; shimmer: number }
 function bulb(at: Point, y: number, color: number, strength: number, shimmer = 0): Lamp {
@@ -99,6 +103,10 @@ export function localLights() {
     bulb(place('alimentara', 21.317, 14.124), 2.019, 0x8be4ff, 2.85),
   ]
   const screen = bulb(place('alimentara', 11.926, 26.182), 1.337, 0x87d9ff, 5.67, 0.121)
+  const [fx, fy, fz] = toWorld(campfire.x, deckAt(campfire.x) + 0.62, campfire.z)
+  const camp = bulb({ x: fx, z: fz }, fy, 0xff8a35, 15, 0.16)
+  const torch = bulb({ x: 0, z: 0 }, 0, 0xffe2b0, 9)
+  const aboard = [camp, torch]
   const nearby: Lamp[] = []
   const spans: Lamp[] = []
   for (const s of [-1, 1]) {
@@ -129,8 +137,30 @@ export function localLights() {
       ring[0].strength = 13 + 4.4 * Math.cos(theta)
       ring[1].strength = 24 - 6 * Math.cos(theta)
     }
+    const { ship } = life.aquatics
+    const night = life.hour < 6.1 || life.hour > 19.4
+    if (ship.aboard) {
+      const { x, y, z, yaw } = ship.walker
+      // Held out in front, short of whatever stands there.
+      const sx = -Math.sin(yaw),
+        sz = -Math.cos(yaw)
+      const reach = boom(x, y + 1.2, z, sx, 0, sz, 1.15) - 0.45
+      ;[torch.x, torch.y, torch.z] = toWorld(x + sx * reach, y + 1.2, z + sz * reach)
+      torch.strength = night ? 7 : 0
+      camp.strength = campfire.lit(life.hour) ? 15 : 0
+    }
     const crossing = Math.abs(Math.min(p.x, p.z) - 548.5) < 117 && Math.abs(Math.max(p.x, p.z) - 984) < 24
-    const local = crossing ? spans : club ? ring : inside ? (life.home.blackout ? candles : living) : fixtures
+    const local = crossing
+      ? spans
+      : ship.aboard
+        ? aboard
+        : club
+          ? ring
+          : inside
+            ? life.home.blackout
+              ? candles
+              : living
+            : fixtures
     for (const f of local) {
       if (Math.abs(f.x - p.x) > 25 || Math.abs(f.z - p.z) > 25) continue
       f.distance = distance(f, p)

@@ -36,9 +36,9 @@ export function cadence(parent: HTMLElement) {
   return (g?: Simulation) => {
     const w = g?.life.aquatics
     current = g
-    el.hidden = !w?.active
+    el.hidden = !w?.active || w.ship.aboard
     parent.classList.toggle('onWater', !!w?.active)
-    if (!g || !w?.active) return
+    if (!g || !w?.active || w.ship.aboard) return
     const pad = document.documentElement.hasAttribute('data-pad')
     const mark = w.mark,
       p = g.hero
