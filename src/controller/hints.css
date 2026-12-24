@@ -10,7 +10,7 @@
 }
 
 html[data-pad] {
-  --pad-size: clamp(11px, 1.58vh, 19px);
+  --pad-size: clamp(11px, 1.58vh, 34px);
   --pad-ink: #102129;
 }
 html[data-pad] kbd[data-pad-key] {
@@ -79,7 +79,7 @@ html[data-pad] #meritToast kbd {
 }
 html[data-pad] #prompt,
 html[data-pad] .rail-prompt {
-  --pad-size: clamp(13px, 1.96vh, 23px);
+  --pad-size: clamp(13px, 1.96vh, 42px);
 }
 html[data-pad] #prompt kbd[data-pad-key]::before {
   margin-right: 0.46em;
@@ -94,7 +94,7 @@ html[data-pad] #padFinder {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 0.48em 0.86em;
-  font-size: clamp(11px, 1.72vh, 21px);
+  font-size: clamp(11px, 1.72vh, 37px);
   font-weight: 800;
   line-height: 1.08;
 }
@@ -148,7 +148,7 @@ html[data-pad][data-shortcuts='open'] #padShortcuts {
   color: var(--cream);
   background: linear-gradient(112deg, #102128f7, #08161bf2);
   font:
-    800 clamp(11px, 1.72vh, 21px)/1.08 Barlow,
+    800 clamp(11px, 1.72vh, 37px)/1.08 Barlow,
     sans-serif;
   box-shadow: 0 0.4em 1.4em #020d162e;
 }
@@ -191,7 +191,7 @@ html[data-pad] [data-pad-copy] {
 html[data-pad] [data-pad-copy]::before {
   content: attr(data-pad-copy);
   font:
-    600 clamp(12px, 1.8vh, 22px)/1.33 Barlow,
+    600 clamp(12px, 1.8vh, 39px)/1.33 Barlow,
     sans-serif;
   letter-spacing: 0.006em;
 }
@@ -201,7 +201,7 @@ html[data-pad] #arrival p[data-pad-copy] {
 html[data-pad] #arrival p[data-pad-copy]::before {
   display: block;
   max-width: 23em;
-  font-size: clamp(14px, min(2.34vh, 1.6vw), 36px);
+  font-size: clamp(14px, min(2.34vh, 1.6vw), 50px);
 }
 html[data-pad] #finder .proof p[data-pad-copy] {
   max-width: 88%;
@@ -226,6 +226,7 @@ html[data-pad] #marker span[data-pad-copy]::before {
   font-weight: 800;
 }
 html[data-pad] #station[data-pad-copy]::before,
+html[data-pad] #annex small[data-pad-copy]::before,
 html[data-pad] #caseTime[data-pad-copy]::before {
   font:
     800 var(--pad-size)/1.14 Barlow,

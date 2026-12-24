@@ -74,7 +74,7 @@ export const collective: Resident[] = [
     task: 'serve',
     after: true,
   },
-  { ref: 'Lenuța', pos: place('village', 15.17, 30.23, pi), seed: 5, outfit: 'neighbour', task: 'chat' },
+  { ref: 'Lenuța', pos: place('village', 15.17, 30.23, pi), seed: 8, outfit: 'neighbour', task: 'chat' },
   { ref: 'Nea Petre', pos: place('village', 9.52, 17.19, 1.68), seed: 2, outfit: 'farmer', task: 'greet' },
   { ref: 'Gavrilă', pos: place('village', 5.49, 22.94, pi), seed: 1, outfit: 'farmer', task: 'chat' },
   { ref: 'Vali', pos: place('village', 4.31, 22.94, -1.7), seed: 2, outfit: 'neighbour', task: 'greet' },

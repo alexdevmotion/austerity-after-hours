@@ -712,9 +712,10 @@ export function paintAtlas(size: number) {
   })
   inside(g, grass, () => {
     const rnd = random(11989)
-    fill(g, '#34373b', 0, 0, 256, 256)
+    fill(g, '#5a5a33', 0, 0, 256, 256)
     for (let i = 0; i < 8200; i++) {
-      const col = rnd() > 0.34 ? '#53533b' : '#222d34'
+      const shade = rnd()
+      const col = shade > 0.92 ? '#a8965c' : shade > 0.38 ? '#8c8149' : '#434c28'
       fill(g, col, rnd() * 256, rnd() * 256, 2, 4)
     }
   })

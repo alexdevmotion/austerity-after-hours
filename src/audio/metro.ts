@@ -57,7 +57,7 @@ const halls = [
 
 /** Three unequal reflection paths diffuse footsteps and the PA. Each
  * return loses its high frequencies at the tiles and the next column. */
-function reflections(f: Field, room: GainNode, output: GainNode) {
+function reflections(f: Field, sources: GainNode[], output: GainNode) {
   const returns = f.bus(output, 0)
   for (const [seconds, pan, feedback] of [
     [0.033, 0.73, 0.39],
@@ -71,7 +71,7 @@ function reflections(f: Field, room: GainNode, output: GainNode) {
     delay.delayTime.value = seconds
     const side = f.ctx.createStereoPanner()
     side.pan.value = pan
-    room.connect(wall)
+    for (const source of sources) source.connect(wall)
     wall.connect(delay)
     delay.connect(f.bus(wall, feedback))
     delay.connect(side)
@@ -104,12 +104,13 @@ export class Underground {
   ) {
     void f.prepareMetro()
     this.out = f.bus(f.game, 0)
-    this.room = f.bus(this.out, 1)
-    this.echoes = reflections(f, this.room, this.out)
+    this.room = f.fader('effects', this.out)
+    const speakers = f.fader('voices', this.out)
+    this.echoes = reflections(f, [this.room, speakers], this.out)
     this.motion = f.bus(this.room, 1)
     this.north = new AradTrain(f, this.motion)
     this.south = new AradTrain(f, this.motion)
-    this.pa = new MetroPA(caption, { f, room: this.room })
+    this.pa = new MetroPA(caption, { f, room: speakers })
     this.lights = f.loop('m2Vent', this.motion)
     this.escalator = f.loop('m2Escalator', this.motion)
     this.people = f.loop('chatter', this.motion)

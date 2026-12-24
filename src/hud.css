@@ -3,7 +3,7 @@
   --edge: 3.65vmin;
   --shadow: #061215;
   --shade: #061114dd;
-  font-size: clamp(13px, 1.96vh, 23px);
+  font-size: clamp(13px, 1.96vh, 42px);
   text-shadow:
     0 2px 6px var(--shadow),
     0 1px 2px #02090b;
@@ -86,7 +86,7 @@
 }
 #radar {
   display: block;
-  width: clamp(118px, 20.25vmin, 255px);
+  width: clamp(118px, 20.25vmin, 437px);
   aspect-ratio: 1;
   border: 2px solid #e6e3d6c9;
   border-radius: 50%;
@@ -278,23 +278,29 @@ html:not([data-pad]) #siren span:nth-child(2) {
 #dialogue {
   bottom: 3.65vh;
   width: max-content;
-  max-width: 51vw;
+  /* Centred, so it leaves the dashboard's width free on both sides. */
+  max-width: min(49vw, 100vw - 2 * (max(43.5vh, 285px) + var(--edge)));
   font-size: 1.12em;
   padding: 0.62em 1.12em 0.72em;
   background: #071114d6;
   line-height: 1.34;
   font-weight: 600;
+  text-wrap: balance;
 }
 #speaker {
   display: block;
   margin-bottom: 0.22em;
 }
-#translation:not(:empty) {
+/* English under a Romanian line, wherever one is printed. */
+.english {
   display: block;
-  margin-top: 0.18em;
+  margin-top: 0.2em;
   font-size: 0.88em;
-  color: #d3dddb;
   font-weight: 500;
+  opacity: 0.8;
+}
+.english:empty {
+  display: none;
 }
 #prompt,
 #toast,
@@ -498,6 +504,10 @@ html:not([data-pad]) #siren span:nth-child(2) {
   background: var(--gold);
   width: 4px;
 }
+/* The first walk to Mara needs an objective, a marker and the keys to get there. */
+#hud.opening :is(#nav, #wallet, #belt) {
+  display: none;
+}
 #hud.celebrate :is(#mission, #nav, #crisis, #dash, #prompt, #toast) {
   display: none;
 }
@@ -579,6 +589,7 @@ html:not([data-pad]) #siren span:nth-child(2) {
 }
 #news span {
   padding: 0.58em 1.04em;
+  text-wrap: balance;
   font:
     800 1.03em/1.26 Barlow,
     sans-serif;
@@ -601,7 +612,7 @@ html:not([data-pad]) #siren span:nth-child(2) {
   top: 10vh;
   width: min(23vw, 16em);
   font:
-    700 clamp(12px, 1.9vh, 24px)/1.28 'Courier New',
+    700 clamp(12px, 1.9vh, 41px)/1.28 'Courier New',
     monospace;
   text-align: center;
   transform: rotate(3deg);
@@ -631,7 +642,7 @@ html:not([data-pad]) #siren span:nth-child(2) {
 #verdict strong {
   display: block;
   color: var(--cyan);
-  font: 900 2.92em/0.99 var(--big);
+  font: 900 2.92em/1.16 var(--big);
   text-transform: uppercase;
   mask-image: var(--distress);
   margin: 0.04em 0;
@@ -735,6 +746,10 @@ html:not([data-pad]) #siren span:nth-child(2) {
     800 0.94em/1.19 Barlow,
     sans-serif;
   color: #1b3c58;
+}
+#fileStep:empty {
+  padding: 0;
+  border: 0;
 }
 @keyframes issue {
   from {
@@ -972,15 +987,8 @@ html:not([data-pad]) #siren span:nth-child(2) {
   text-shadow: 1px 1px #073440;
 }
 #news[data-source='Radio Vacanța'] span {
-  white-space: pre-line;
   border-color: #ffab4a;
-  color: #685542;
   font-size: 0.94em;
-  font-weight: 550;
-}
-#news[data-source='Radio Vacanța'] span::first-line {
-  color: #142533;
-  font-weight: 800;
 }
 
 /* Use a shared caption strip so the attack cue, car door and subtitle
@@ -1062,6 +1070,18 @@ html:not([data-pad]) #siren span:nth-child(2) {
   #hud #toast {
     max-width: 76vw;
     font-size: 0.95em;
+  }
+}
+/* A subtitle needs the width that the key hints take up in a small window.
+ * They return when the line ends. The two in the opening are short enough. */
+@media (max-width: 1010px) and (min-aspect-ratio: 1/1), (max-aspect-ratio: 4/3) and (min-aspect-ratio: 1/1) {
+  #dialogue {
+    max-width: 46vw;
+    font-size: 1em;
+  }
+  #hud:not(.opening):has(#dialogue:not([hidden])) :is(#help, #padHelp),
+  #hud:has(#dialogue:not([hidden])) #belt span:not(.armed) {
+    display: none;
   }
 }
 @media (max-height: 500px) and (min-aspect-ratio: 4/3) {

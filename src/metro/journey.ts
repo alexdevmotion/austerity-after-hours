@@ -252,7 +252,7 @@ export class Metro {
     else {
       const prize = p.returnParcel(this.station)
       if (!prize) return
-      this.say(item.line + '    +' + prize + ' lei', 9.75)
+      this.say('+' + prize + ' lei|' + item.line, 9.75)
       g.cue('till')
     }
   }

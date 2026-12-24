@@ -38,11 +38,12 @@ import { houseWalls } from './obstacles.ts'
 import { effects } from './effects.ts'
 import { Hud } from './hud.ts'
 import { makeCar, makePerson } from './models.ts'
+import { passingBy } from './models/bystander.ts'
 import { setCastQuality } from './models/people.ts'
 import { makeCruiser, makePatrolVan, makePrizeCar } from './models/vehicles.ts'
-import { holdDuration, Simulation } from './simulation.ts'
+import { holdDuration, newsTime, phoneTime, Simulation } from './simulation.ts'
 import { createStreets } from './streets.ts'
-import { angle, clamp, distance, forward, sites } from './world.ts'
+import { angle, clamp, distance, forward, inLobby, sites } from './world.ts'
 import { behindWheel } from './motor.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
@@ -53,7 +54,7 @@ import { passengers } from './render/fares.ts'
 import { districts } from './render/life/districts.ts'
 import { concertShot, concertLobby } from './render/life/concert.ts'
 import { familyScene } from './render/life/homecoming.ts'
-import { conversation } from './render/life/conversation.ts'
+import { conversation, valveShot } from './render/life/conversation.ts'
 import { afterHours } from './render/venues.ts'
 import { gates } from './render/gates.ts'
 import { rumours } from './render/rumours.ts'
@@ -68,10 +69,12 @@ import { firstPersonHands } from './models/first-person.ts'
 import { bindControls } from './controls.ts'
 import { roadSound } from './render/pavement.ts'
 import { broadcastLength, type Transmission } from './render/telecast.ts'
+import { Sharpness } from './render/sharpness.ts'
 
 const tick = 1 / 60
 const introLength = 6 + broadcastLength
 const aerialEnd = 3.86 + broadcastLength
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const smooth = (t: number) => t * t * (3 - 2 * t)
 export class Game {
   view = createView(document.querySelector<HTMLCanvasElement>('#world')!)
@@ -81,7 +84,11 @@ export class Game {
   private station?: ReturnType<typeof undergroundView>
   readonly block
   readonly pocket = Pocket.open()
-  readonly archive = new Archive(storage.getItem(archiveKey), (raw) => storage.setItem(archiveKey, raw))
+  readonly archive = new Archive(
+    storage.getItem(archiveKey),
+    (raw) => storage.setItem(archiveKey, raw),
+    () => storage.getItem(archiveKey)
+  )
   private lastBlock = -1
   readonly house
   readonly streets
@@ -115,6 +122,8 @@ export class Game {
   private campaign?: { sim: Simulation; opening: number; nextSave: number; driverView: boolean }
   keys = new PlayerKeys()
   paused = true
+  /** Draw once more behind the menu or the map, after a change to the picture or a resize cleared it. */
+  repaint = false
   photo = false
   readonly club = new PhotoMode()
   private priorView?: Pick<Simulation, 'pitch' | 'viewYaw' | 'orbit'>
@@ -123,13 +132,14 @@ export class Game {
   nextSave = 0
   private warned = false
   carry = 0
+  readonly sharpness = new Sharpness()
+  private share = 1
   private readonly arm: CameraArm
   private readonly eyes: PedestrianCamera
   private readonly shoreEye = new T.Vector3()
   private readonly shoreAim = new T.Quaternion()
   private hands?: ReturnType<typeof firstPersonHands>
   private onFootView = false
-  sensitivity = Number(storage.getItem('sensitivity') || 1)
   release!: () => void
   climate: ReturnType<typeof weather>
   private familyScene?: ReturnType<typeof familyScene>
@@ -175,7 +185,9 @@ export class Game {
   begin() {
     this.sim.life.tick(0)
     this.draw(1 / 60)
+    this.view.warm()
     this.release = bindControls(this)
+    window.addEventListener('resize', () => (this.repaint = true))
     requestAnimationFrame(this.frame)
   }
   newRun(
@@ -248,7 +260,9 @@ export class Game {
     this.detail = q
     setCastQuality(q)
     this.city.setQuality(q)
-    this.view.resize(q)
+    this.sharpness.reset()
+    this.view.resize(q, (this.share = 1))
+    this.repaint = true
   }
   resume(reset: boolean) {
     if (reset) {
@@ -257,7 +271,7 @@ export class Game {
       this.sim = this.newRun(null)
     }
     this.last = performance.now()
-    this.hudNode.hidden = false
+    this.hudNode.hidden = this.establishing > 0
     this.carry = 0
     this.paused = false
   }
@@ -269,18 +283,17 @@ export class Game {
   }
   skipCredits() {
     const g = this.sim
-    if (g.winEnd - g.time <= 5.2 - broadcastLength) return
-    g.winEnd = g.time + 5.2 - broadcastLength
-    g.lineEnd = g.winEnd + 5
+    if (g.winEnd - g.time <= newsTime - broadcastLength) return
+    g.winEnd = g.time + newsTime - broadcastLength
+    g.lineEnd = g.winEnd + phoneTime
     this.hudNode.classList.remove('cutaway')
   }
   get transmission(): Transmission | undefined {
     if (this.photo || this.hud.map) return
     if (this.establishing > 6) return { seconds: introLength - this.establishing, ending: false }
     const g = this.sim
-    const seconds = g.time - (g.winEnd - 5.2)
-    if (g.state.stage === 'free' && g.state.upstairs && seconds >= 0 && seconds < broadcastLength)
-      return { seconds, ending: true }
+    const seconds = g.time - (g.winEnd - newsTime)
+    if (g.flowing && g.state.upstairs && seconds < broadcastLength) return { seconds, ending: true }
   }
   get lookingBack() {
     return this.sim.state.driving && !this.sim.transfer && !this.photo && this.keys.has('KeyB')
@@ -384,6 +397,7 @@ export class Game {
       act = g.action,
       cam = this.view.camera
     cam.focus = 0
+    passingBy.value = 0
     const lift = g.life.mountain.ride
     if (lift) {
       this.driver.hide()
@@ -416,6 +430,7 @@ export class Game {
       return
     }
     cam.near = 0.065
+    passingBy.value = Number(!this.photo)
     const boarding = g.transfer && !g.transfer.approaching ? g.transfer : null
     const car = g.doorCar
     const position = boarding ? boarding.pose(car) : g.player
@@ -546,6 +561,7 @@ export class Game {
       cam.updateMatrixWorld()
     }
     if (!this.photo && (g.life.panel || g.life.shift || g.life.queue)) conversation(g, cam, this.hero.root)
+    if (!this.photo && s.stage === 'free' && !g.flowing) valveShot(g, cam, this.hero.root)
     if (!this.photo) activityCamera(g, cam, this.hero)
     if (g.life.concert) concertShot(g.life.concert, cam, this.hero)
     if (g.life.panel === 'concert' || g.life.panel === 'review') concertLobby(cam, this.hero)
@@ -612,7 +628,7 @@ export class Game {
     this.hero.animate(
       g.time + (fitting ? g.life.panelTime : 0),
       !fitting && g.hero.active ? g.hero.speed : 0,
-      s.stage === 'free' && s.upstairs && g.speed < 0.08 && !a.aiming && !a.wrench,
+      g.flowing && s.upstairs && g.speed < 0.08 && !a.aiming && !a.wrench,
       s.stage === 'load' && !seat && (!t || t.approaching) && !a.wrench && !a.signal,
       g.hero.reaction,
       {
@@ -643,6 +659,7 @@ export class Game {
         audience: g.life.audience !== undefined,
         clapping: (g.life.audience ?? 0) >= circus.duration - 3,
         hardHat: !!g.life.shift,
+        indoors: g.life.indoors || s.upstairs,
         wardrobe: aquatic ? 'vacanta' : g.life.wardrobe,
         cargo: g.life.mountain.cargo,
         ...aquatic,
@@ -727,7 +744,7 @@ export class Game {
       }
       drawCar(model, car)
     })
-    this.house(g.time, s.stage, s.hacked, g.cast, s.upstairs, s.supply)
+    this.house(g.time, s.stage, s.hacked, g.cast, s.upstairs, s.supply, g.flowing)
   }
   playAudio(dt: number) {
     const g = this.sim,
@@ -755,10 +772,9 @@ export class Game {
     }
     g.plan.sounds.length = 0
     const wall = g.roadblock
-    if (wall && this.lastBlock !== wall.started) {
-      this.audio.roadblock(wall.side)
-      this.lastBlock = wall.started
-    }
+    if (wall && this.lastBlock !== wall.started && this.audio.roadblock(wall.side)) this.lastBlock = wall.started
+    // Mama only calls once the banner is down and her subtitle is up.
+    const speaking = g.lineEnd > g.time && g.winEnd <= g.time
     this.audio.update(
       dt,
       g.time,
@@ -766,7 +782,7 @@ export class Game {
       s.driving,
       g.skid,
       s.stars,
-      s.stage === 'free' && distance(g.player, sites.desk) < 28,
+      g.flowing && distance(g.player, sites.desk) < 28,
       false,
       {
         player: g.player,
@@ -798,11 +814,11 @@ export class Game {
         beach: !!g.life.holiday.match,
         disc: g.life.holiday.disc,
         dedication: g.life.holiday.dedication,
-        line: g.lineEnd > g.time ? g.dialogue : undefined,
+        line: speaking ? g.dialogue : undefined,
         counter: g.life.form?.text,
         snow: g.life.winter > 0.53,
         rain: rainfall(g),
-        speaker: g.life.form?.speaker ?? (g.lineEnd > g.time ? g.dialogue.split('|', 1)[0] : undefined),
+        speaker: g.life.form?.speaker ?? (speaking ? g.dialogue.split('|', 1)[0] : undefined),
         yaw: g.viewYaw,
         vehicle: s.style,
         load: g.motor.load,
@@ -815,7 +831,7 @@ export class Game {
         searching: g.searching,
         pedestrians: g.space.actors,
         integrity: s.integrity,
-        indoors: g.life.indoors || s.upstairs || distance(g.player, sites.lift) < 9,
+        indoors: g.life.indoors || s.upstairs || inLobby(g.player),
         liberated: s.stage === 'free',
         stage: s.stage,
         airborne: g.action.airborne,
@@ -832,6 +848,7 @@ export class Game {
       s = g.state
     const train = g.life.metro
     if (train) {
+      passingBy.value = 0
       this.station ??= undergroundView()
       if (this.photo) this.club.move(g, this.keys, dt)
       const scene = this.station.show(train, this.view.camera)
@@ -846,6 +863,7 @@ export class Game {
     const family = g.life.family
     if (family.active) {
       this.onFootView = false
+      passingBy.value = 0
       this.driver.hide()
       this.eyes.reset()
       if (!this.familyScene) {
@@ -855,7 +873,11 @@ export class Game {
       this.familyScene.show(g, this.view.camera, this.hero, this.ride)
     } else {
       this.familyScene?.hide()
+      // Every view reads the shake from the simulation, which must keep its own.
+      const { shake } = g
+      if (calm.matches) g.shake = 0
       this.camera(dt)
+      g.shake = shake
     }
     if (this.onFootView) this.hands ??= firstPersonHands(this.view.scene)
     this.hands?.update(g, this.view.camera, this.onFootView, dt, this.hero.gait)
@@ -904,7 +926,7 @@ export class Game {
     this.venues(g)
     this.districts(g, dusk)
     this.litoral(this.view.camera, g.time + g.life.holiday.time, dusk)
-    this.range.update(g, this.view.camera, this.detail)
+    if (this.range.update(g, this.view.camera, this.detail)) this.view.warm()
     this.cabins.update(g, this.view.camera, this.detail)
     this.resort(g, this.view.camera, this.hero)
     this.breath.update(g, this.view.camera, this.photo ? 0 : dt)
@@ -939,8 +961,14 @@ export class Game {
     const elapsed = Math.max(0, (now - this.last) / 1000)
     const dt = Math.min(elapsed, 0.14)
     this.last = now
-    if (this.paused || this.hud.map) return
+    if (this.paused || this.hud.map) {
+      if (this.repaint) this.draw(tick, true)
+      this.repaint = false
+      return
+    }
     const g = this.sim
+    // Cinema is a promise of full detail, and so is a photograph.
+    if (this.detail < 2 && !this.photo && !g.plan.panel && this.establishing <= 0) this.sharpness.sample(elapsed)
     const first = this.establishing === introLength
     if (this.establishing > 0) {
       this.hudNode.hidden = true
@@ -966,6 +994,10 @@ export class Game {
         }
         this.carry -= tick
       }
+      if (g.noticeDue) {
+        g.epilogue = false
+        g.life.show('aviz')
+      }
       if (!hadPanel && g.life.panel) this.release()
       if (!g.plan.panel && !g.life.metro) this.actors()
       this.playAudio(dt)
@@ -984,13 +1016,19 @@ export class Game {
               : !storage.saved(pocketKey)
                 ? 'Wallet'
                 : ''
-      if (failed && !this.warned && !g.plan.panel) {
+      if (failed && !this.warned && !g.plan.panel && this.establishing <= 0) {
         this.warned = true
         g.notice(failed + ' saved for this session only', 6)
       } else if (!failed) this.warned = false
     }
-    if (g.plan.panel) this.drawHud()
-    else this.draw(dt, !this.photo)
+    // The street stands still behind a plan panel. Only a resized window wipes it.
+    if (g.plan.panel && !this.repaint) this.drawHud()
+    else {
+      this.repaint = false
+      const share = this.photo ? 1 : this.sharpness.share
+      if (share !== this.share) this.view.resize(undefined, (this.share = share))
+      this.draw(dt, !this.photo)
+    }
     if (first) this.audio.ident()
     // The plaza birds can take flight during the camera pass. Dispatch
     // their wingbeats with the events from this same physics frame.

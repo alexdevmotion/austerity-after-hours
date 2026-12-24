@@ -1,0 +1,114 @@
+/* Two columns need 44 times the height of the text. */
+#panel.settings {
+  --text: clamp(13px, min(2.75vh, 1.9vw), 29px);
+  width: min(84vw, 44 * var(--text));
+}
+#panel.settings section {
+  align-items: stretch;
+  gap: 1.6vh;
+}
+#panel .sheet {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template: auto 1fr / 1fr 1fr;
+  gap: 2.2vh 3vw;
+}
+#panel .sheet h3 {
+  margin: 0 0 0.35em 0.55em;
+}
+#panel .sheet button {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: 100%;
+  padding: 0.36em 0.6em 0.42em;
+  font-size: var(--text);
+  touch-action: pan-y;
+}
+#panel .sheet button > * {
+  pointer-events: none;
+}
+#panel .sheet span {
+  flex: 1;
+  white-space: nowrap;
+}
+#panel .sheet b {
+  color: var(--gold);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#panel .sheet i + b {
+  width: 2.6em;
+}
+#panel .sheet i {
+  width: 5.6em;
+  height: 0.3em;
+  background: #ffffff2e;
+  transform: skewX(-18deg);
+}
+#panel .sheet u {
+  display: block;
+  height: 100%;
+  width: var(--level);
+  background: var(--gold);
+}
+#panel .sheet button:is(:hover, :focus-visible, :focus) :is(b, u) {
+  color: inherit;
+}
+#panel .sheet button:is(:hover, :focus-visible) i {
+  background: #0c171a3d;
+}
+#panel .sheet button:is(:hover, :focus-visible) u {
+  background: #b3311c;
+}
+#panel .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  border-top: 1px solid #ffffff24;
+  padding-top: 0.45em;
+}
+#panel .hint {
+  padding: 0 0.1em;
+  color: #b9c8c2;
+}
+#panel #credits {
+  flex: none;
+  font-size: clamp(15px, 2.4vh, 25px);
+}
+#menu:not(:has(#panel.settings:not([hidden]))) .adjust {
+  display: none;
+}
+/* Clear the city behind the panel while its brightness changes. */
+#menu.paused:has(.sheet button[aria-label='Brightness']:focus) {
+  background: linear-gradient(90deg, #061114f5, #061114c9 42%, transparent 72%);
+  backdrop-filter: none;
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  #panel.settings {
+    --text: clamp(13px, min(3.2vh, 1.9vw), 19px);
+    max-height: 86vh;
+    padding-block: 1.4vh;
+  }
+  #panel.settings h2 {
+    font-size: 7vh;
+    margin-bottom: 1.2vh;
+  }
+  #panel .sheet {
+    row-gap: 1.2vh;
+  }
+  #panel .sheet button {
+    padding-block: 0.2em 0.26em;
+  }
+}
+@media (max-width: 760px) {
+  #panel.settings {
+    --text: clamp(15px, min(2.75vh, 4.4vw), 29px);
+    width: 84vw;
+  }
+  #panel .sheet {
+    grid-auto-flow: row;
+    grid-template: none / minmax(0, 1fr);
+  }
+}

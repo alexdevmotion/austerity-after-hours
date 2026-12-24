@@ -97,9 +97,12 @@ function face(
   for (let j = 0; j < shopCount; j++) {
     const u = -width / 2 + segment * (j + 0.5)
     const index = (firstShop + j * 7) % 16
+    const open = index % 3 !== 0 || !index
+    g.surface = open ? surface.shopfront : surface.render
     g.panel(u, 1.97, 0, segment - 0.18, 3.94, shop(index), 0xe7e6dc)
+    g.surface = surface.render
     g.pool(u, 0.55, segment * 2, 3.9)
-    if (index % 3 !== 0 || !index)
+    if (open)
       g.pool(
         u,
         1.8,
@@ -156,7 +159,7 @@ function face(
     g.frame(p[0], p[2], yaw + halfPi)
     g.overhang(0, 5 + h / 2, 0, h / 4 + 0.25, h + 0.25, 0.5)
     g.box(0, 5 + h / 2, 0, h / 4 + 0.25, h + 0.25, 0.48, iron, true)
-    g.surface = surface.canvas
+    g.surface = surface.neon
     g.panel(0, 5 + h / 2, 0.25, h / 4, h, image)
     g.panel(0, 5 + h / 2, -0.25, -h / 4, h, image)
     g.surface = surface.render

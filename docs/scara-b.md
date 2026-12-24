@@ -6,7 +6,7 @@
 
 ## A first run
 
-Click **New story** to capture the mouse. A key or click skips Canal 0. If you started with the keyboard, click the street once to look around. Follow the gold diamond and press **E** when you see an action. A cyan pin takes priority over the story. Clear it with **X**.
+Click **New story** to capture the mouse. A key or click skips Canal 0. If you started with the keyboard, click the street once to look around. Follow the gold marker and press **E** when you see an action. A cyan pin takes priority over the story. Clear it with **X**.
 
 **Lista de întreținere**
 
@@ -20,7 +20,7 @@ Meet Alex Socotescu at Piața Victoriei. Read the meter serial on the slip and c
 
 On foot, press **B**, then **E** to take the bus to Alimentara. Walk past the fruit stand and follow the marker through Scara B. Tanti Anica lives at 17. Play the arrows in order with **← / →**, **A / D**, **1 / 2** or the two buttons. Each floor signs separately. A mistake only resets the current floor.
 
-Take the return bus or call the car outdoors with **T**. At TVR, press **E** to start tuning and again as the needle reaches each green band. The three cameras show a Party meeting, the changing room and the pool. Stay within 55 metres for 25 seconds. You can move into cover. Detention costs ten seconds of signal. A sidestep or a well-timed **Z** or **Ctrl** avoids a shot.
+Take the return bus or call the car outdoors with **T**. At TVR, press **E** to start tuning and again as the needle reaches each green band. The three cameras show a Party meeting, the changing room and the pool. Stay within 55 metres for 25 seconds. You can move into cover. Detention costs ten seconds of signal and no money. The neighbours pay the fine and Ilie gets the slip. A sidestep or a well-timed **Z** avoids a shot.
 
 ![Nicușor Dănescu’s third camera at the pool in Primăverii](progress/scara-b/protocol.webp)
 
@@ -28,10 +28,14 @@ Take the return bus or call the car outdoors with **T**. At TVR, press **E** to 
 
 Under five stars, return to the Ministry and open the gate on foot or ram it at 25 km/h or more. Take the lift to the dispatch office. Use the console between the two wheels.
 
+The neighbours chip in along the way: 45 lei once the meter is clear of the Ministry, 90 when Scara B has signed and 240 when the water comes on.
+
 ## Who gets the water?
 
 - **Selectează tot Bucureștiul** opens the 38 °C circuit. Warm up at the Scara B noticeboard or on either bank beside any of the four fountains for 60 seconds of sprint.
 - **Numai la noi, pe scara B** keeps the 60 °C circuit in the block. The noticeboard gives 120 seconds of sprint. Take over three different radio relays, go back to the noticeboard and choose **Dă și la vecini** to open the city circuit for good.
+
+After Mama hangs up, a notice shows the water temperature, how many minutes the story took and how many fines you collected.
 
 Open **M → City** after the lift ride back down. **1** marks the block. **2** marks a warm fountain or an unused radio relay, depending on your choice. The story, household ledger and separate București ’89 outing have their own saves in this browser.
 

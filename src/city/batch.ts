@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boundingSphere, vertexNormals } from '../render/mesh-math.ts'
 import { blank, type Tile } from './atlas.ts'
 import type { Box, PropKind, Scenery } from '../world.ts'
 
@@ -36,6 +37,10 @@ export const surface = {
   wallpaper: 16,
   textile: 17,
   cable: 18,
+  // Painted like the rest of the street by day, lit from dusk.
+  shopfront: 19,
+  neon: 20,
+  floodlit: 21,
 } as const
 
 export type Vec = [number, number, number]
@@ -57,7 +62,15 @@ export function pigment(tint: Tint) {
 // Each spatial batch shares one atlas and emits one indexed draw.
 export class Batch {
   private spans: PropSpan[] = []
-  private current?: { prop: Scenery; start: number; shadow: number; motion: Motion; supports?: string[] }
+  private current?: {
+    prop: Scenery
+    start: number
+    decals: { batch: Batch; start: number }[]
+    motion: Motion
+    supports?: string[]
+  }
+  /** On a batch of contact shadows: takes the light pools, which are added to the ground. */
+  spill?: Batch
   constructor(
     private contacts?: Batch,
     private obstacles?: Box[],
@@ -73,7 +86,10 @@ export class Batch {
     supports?: string[]
   ) {
     if (this.current) throw new Error('Already drawing ' + this.current.prop.id)
-    this.current = { prop: { id, kind }, start: this.count, shadow: this.contacts?.count ?? 0, motion, supports }
+    const decals = [this.contacts, this.contacts?.spill].flatMap((batch) =>
+      batch ? [{ batch, start: batch.count }] : []
+    )
+    this.current = { prop: { id, kind }, start: this.count, decals, motion, supports }
     return id
   }
   suspend(lamps: number[]) {
@@ -85,20 +101,14 @@ export class Batch {
     const {
       prop: { id },
       start,
-      shadow,
+      decals,
       motion,
       supports,
     } = this.current
     if (this.count > start) this.spans.push({ id, start, count: this.count - start, motion, supports })
-    if (this.contacts && this.contacts.count > shadow) {
-      this.contacts.spans.push({
-        id,
-        start: shadow,
-        count: this.contacts.count - shadow,
-        motion: 'hide',
-        supports,
-      })
-    }
+    for (const { batch, start } of decals)
+      if (batch.count > start)
+        batch.spans.push({ id, start, count: batch.count - start, motion: 'hide', supports })
     this.current = undefined
   }
 
@@ -127,11 +137,13 @@ export class Batch {
   // Ground contact shadows and the spill of shop lights share one soft decal.
   pool(x: number, z: number, w: number, d: number, tint: Tint = 0x1b1022) {
     if (!this.contacts) return
+    const { r: red, g: green, b: blue } = pigment(tint)
+    const decal = (Math.max(red, green, blue) > 0.05 && this.contacts.spill) || this.contacts
     const l = x - w / 2,
       r = x + w / 2,
       b = z - d / 2,
       t = z + d / 2
-    this.contacts.quad(
+    decal.quad(
       this.point(l, this.altitude + 0.015, t),
       this.point(r, this.altitude + 0.015, t),
       this.point(r, this.altitude + 0.015, b),
@@ -264,13 +276,13 @@ export class Batch {
     const lit = material instanceof T.MeshLambertMaterial || material instanceof T.MeshStandardMaterial
     if (lit) {
       geo.setAttribute('finish', new T.Uint8BufferAttribute(this.finish, 1))
-      geo.computeVertexNormals()
+      vertexNormals(geo)
       const source = geo.getAttribute('normal').array
       const normals = new Int16Array(source.length)
       for (let i = 0; i < source.length; i++) normals[i] = Math.round(source[i] * 32767)
       geo.setAttribute('normal', new T.BufferAttribute(normals, 3, true))
     }
-    geo.computeBoundingSphere()
+    boundingSphere(geo)
     const mesh = new T.Mesh(geo, material)
     if (this.spans.length) {
       propSpans.set(mesh, this.spans)

@@ -31,10 +31,13 @@ function free(x: number, z: number, r: number) {
   return true
 }
 
+/** Each plant or rock is a run of ten numbers: position, scale, yaw, tint and
+ * the x and z of the ground's normal where it should lie along the slope. */
 type Grove = { pines: number[]; blocks: number[]; grasses: number[] }
+const stride = 10
 type Level = { mesh: T.InstancedMesh; range: number; far: T.BufferGeometry; near?: T.BufferGeometry }
 
-function places() {
+function* places() {
   const cells = new Map<number, Grove>()
   function cell(x: number, z: number) {
     const n = Math.floor(-x / 234) + 16 * Math.floor(-z / 234)
@@ -45,7 +48,8 @@ function places() {
   // Irregular groves thin out on bare scree and in the wet valley floors.
   // The final few metres on each approach are denser to give the road a
   // soft verge and a natural rhythm of sun and shade.
-  for (let i = 0; i < 229; i++)
+  for (let i = 0; i < 229; i++) {
+    if (i % 12 === 11) yield
     for (let j = 0; j < 229; j++) {
       const x = -614 - (i + hash(i, j) * 0.464) * 8.15,
         z = -614 - (j + hash(j, i + 77) * 0.457) * 8.15
@@ -75,31 +79,39 @@ function places() {
             height,
             w,
             Math.PI * hash(j, i * 3),
-            color
+            color,
+            0,
+            0
           )
         }
       } else if (y > 4 && grow > 0.76 - 0.17 * smooth(110, 262, y) + density * 0.49 - 0.13 * steep) {
+        // Large blocks roll to the foot of a cliff. Only small stones find a ledge.
+        if (steep > 0.55 && place > -0.3) continue
         const mountain = smooth(103, 248, y)
         const cap = (0.45 + 0.53 * place) ** 2
-        let size = (0.92 + cap * (1.48 + 4.94 * mountain + 4.3 * steep)) * (0.92 - 0.34 * density)
+        let size = (0.92 + cap * (1.48 + 3.1 * mountain)) * (0.92 - 0.34 * density)
         if (d < 25) size *= 0.41
         size = Math.min(size, (d - 10) * 0.397)
         if (size < 0.71 || (size > 1.3 && !free(x, z, size * 1.72))) continue
         const wide = size * (1.32 + 0.51 * hash(j, i)),
-          h = size * (0.57 + 0.27 * mountain + 0.56 * steep + 0.33 * grow)
+          h = size * (0.62 + 0.27 * mountain + 0.33 * grow)
         const yaw = Math.atan2(dx, dz) + hash(i, j + 21) * 0.87
         cell(x, z).blocks.push(
           x,
-          y - h * (0.095 + steep * 0.24),
+          y - h * (0.12 + steep * 0.2),
           z,
           wide,
           h,
           size * 0.92,
           yaw,
-          hash(i + 222, j - 310)
+          hash(i + 222, j - 310),
+          -dx,
+          -dz
         )
       }
     }
+  }
+  yield
   for (let s = 231; s < passLength - 225; s += 3.14) {
     if (s > tunnel.start - 62 && s < tunnel.end + 62) continue
     for (const d of [-1, 1]) {
@@ -114,15 +126,16 @@ function places() {
       const y = 0.7 + 0.41 * k
       if (k < -0.601) {
         const f = hash(Math.floor(s), d * 811) * 0.46 + 0.76
-        cell(p.x, p.z).blocks.push(p.x, h - f * 0.31, p.z, f * 1.3, f * 0.93, f * 0.61, p.yaw, k)
+        cell(p.x, p.z).blocks.push(p.x, h - f * 0.31, p.z, f * 1.3, f * 0.93, f * 0.61, p.yaw, k, 0, 0)
       } else {
-        cell(p.x, p.z).grasses.push(p.x, h - 0.025, p.z, 1.76, y, 1.36, p.yaw + 2.8 * k, v)
+        cell(p.x, p.z).grasses.push(p.x, h - 0.025, p.z, 1.76, y, 1.36, p.yaw + 2.8 * k, v, 0, 0)
       }
     }
   }
   return cells
 }
-export function woodland(root: T.Group, palette: Palette) {
+/** Plants a few rows at a time. The last step returns the update. */
+export function* woodland(root: T.Group, palette: Palette) {
   const ao = contact(768, -610, -610, -1870)
   const spruce = firs(),
     farRock = shard(false),
@@ -130,7 +143,10 @@ export function woodland(root: T.Group, palette: Palette) {
     flowers = clump()
   const stalk = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   const tree = new T.Object3D(),
-    color = new T.Color()
+    color = new T.Color(),
+    up = new T.Vector3(0, 1, 0),
+    normal = new T.Vector3(),
+    lean = new T.Quaternion()
   const groups: Level[] = []
   function plant(
     species: string,
@@ -141,9 +157,9 @@ export function woodland(root: T.Group, palette: Palette) {
     near?: T.BufferGeometry
   ) {
     if (!entries.length) return
-    const mesh = new T.InstancedMesh(far, material, entries.length / 8)
+    const mesh = new T.InstancedMesh(far, material, entries.length / stride)
     mesh.name = species
-    for (let j = 0; j < entries.length; j += 8) {
+    for (let j = 0; j < entries.length; j += stride) {
       tree.position.fromArray(entries, j)
       tree.scale.fromArray(entries, j + 3)
       if (material !== stalk) {
@@ -152,14 +168,17 @@ export function woodland(root: T.Group, palette: Palette) {
       }
       const rake = material === palette.mica ? 0.39 : 0.018
       tree.rotation.set(rake * hash(j, 3), entries[j + 6], rake * hash(j, 4), 'YXZ')
+      const nx = entries[j + 8],
+        nz = entries[j + 9]
+      if (nx || nz) tree.quaternion.premultiply(lean.setFromUnitVectors(up, normal.set(nx, 1, nz).normalize()))
       tree.updateMatrix()
       const k = entries[j + 7]
       const c =
         material === spruce.material
           ? color.setRGB(1.09 + k * 0.38, 1.12 + k * 0.124, 1.04 - k * 0.23)
           : color.setRGB(0.86 + 0.26 * k, 0.87 + 0.23 * k, 0.85 + 0.15 * k)
-      mesh.setMatrixAt(j / 8, tree.matrix)
-      mesh.setColorAt(j / 8, c)
+      mesh.setMatrixAt(j / stride, tree.matrix)
+      mesh.setColorAt(j / stride, c)
     }
     mesh.computeBoundingBox()
     mesh.boundingSphere = mesh.boundingBox!.getBoundingSphere(new T.Sphere())
@@ -167,7 +186,10 @@ export function woodland(root: T.Group, palette: Palette) {
     root.add(mesh)
     groups.push({ mesh, range, far, near })
   }
-  for (const plot of places().values()) {
+  yield
+  let plots = 0
+  for (const plot of (yield* places()).values()) {
+    if (plots++ % 24 === 0) yield
     plant('Pădure / molid', plot.pines, spruce.material, 1260, spruce.far, spruce.near)
     plant('Grohotiș', plot.blocks, palette.mica, 621, farRock, nearRock)
     plant('Pajiște', plot.grasses, stalk, 126, flowers)

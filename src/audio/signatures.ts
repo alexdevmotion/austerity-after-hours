@@ -23,6 +23,9 @@ export type StreetCue =
   | 'pipeVote'
   | 'tin'
   | 'well'
+  | 'seal'
+  | 'arrest'
+  | 'waterOn'
 
 // Keep the two pitches stable for the call-and-response. The mallet contact
 // varies, and the higher bending modes die away before the pipe's main ring.
@@ -68,7 +71,7 @@ export function streetCue(
       break
     case 'shutter':
       // Photo mode pauses the city. The shutter still follows the master mute.
-      f.shot('fxCamera', at, 0.62, 0.04, pitch, f.master)
+      f.shot('fxCamera', at, 0.62, 0.04, pitch, f.direct.effects)
       break
     case 'dial': {
       // The receiver and the ring share a switch so hanging up stops both.
@@ -125,6 +128,40 @@ export function streetCue(
       f.shot('fxSteam', at + 0.42, 0.23, -0.1, 0.85, room, 1.32)
       f.shot('wet6', at + 0.49, 0.51, -0.08, 0.77)
       f.shot('wet3', at + 0.67, 0.19, 0.19, 1.23)
+      break
+    case 'seal':
+      // The lead snaps, and the meter runs on without a pipe.
+      f.shot('unlatch', at, 0.42, 0.1, 1.45, room, 0.2)
+      f.shot('clang', at + 0.09, 0.3, 0.12, 1.7, room, 0.25)
+      pipeTap(f, room, at + 0.21, 247, 0.15, 0.7)
+      f.shot('fxMeter', at + 0.36, 0.34, 0.12, 1.15, room)
+      for (let i = 0; i < 5; i++)
+        f.burst(at + 0.55 + i * (0.09 + i * 0.03), 2900 * pitch, 0.05, 0.07, 0.15, room, 0.001)
+      break
+    case 'arrest':
+      for (let i = 0; i < 14; i++)
+        f.note('triangle', at + i * 0.034, i % 2 ? 2290 : 2430, 0.05, 0.1, -0.25, 1, 0.004, room)
+      for (const delay of [0.62, 0.68, 0.74, 0.8])
+        f.shot('switch', at + delay, 0.26, 0.12, 1.6 * pitch, room, 0.09)
+      f.shot('doorShut', at + 1, 0.55, 0.2, 0.82, room)
+      break
+    case 'waterOn':
+      // The wheel turns for a second before anything happens. Then the air
+      // knocks its way out of the pipes and the whole block hears it.
+      f.shot('fxLever', at, 0.34, 0.1, 0.8, room, 0.9)
+      f.shot('scrape', at + 0.12, 0.2, 0.12, 1.7, room, 0.5)
+      for (const [delay, hz, pan, strength] of [
+        [0.55, 196, -0.4, 0.9],
+        [0.68, 147, 0.35, 1],
+        [0.86, 220, -0.2, 0.7],
+        [1.02, 165, 0.3, 0.6],
+      ])
+        pipeTap(f, room, at + delay, hz, pan, strength)
+      f.shot('fxSteam', at + 0.95, 0.3, -0.1, 0.7, room, 0.9)
+      f.rush(at + 1.15, 5.8, 0.3, room)
+      f.shot('stingWin', at + 1.3, 0.55, 0, 1, room)
+      f.shot('crowd', at + 1.9, 0.34, -0.3, 1.05, f.outside, 3.2)
+      f.shot('crowd', at + 2.1, 0.2, 0.5, 1.14, f.outside, 2.6)
       break
     case 'bite':
       f.shot('crinkle', at, 0.32, -0.27, 1.17 * pitch, f.space, 0.56)

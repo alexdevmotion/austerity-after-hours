@@ -630,7 +630,7 @@ export class Action {
     g.sound('hurt')
     if (!h.hp) {
       h.fallen = 1.9
-      if (!g.night.bout) g.notice('Down  /  Crew on the way', 2)
+      if (!g.night.bout) g.notice('Down  /  Neighbours on the way', 2)
     }
   }
   update(dt: number) {

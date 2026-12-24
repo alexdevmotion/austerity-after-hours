@@ -2,6 +2,7 @@ import { metroStops } from '../metro-stops.ts'
 import { carried, objectStation } from './lost.ts'
 import { end, sideName, type Service } from './line.ts'
 import type { Metro } from './journey.ts'
+import { bilingual } from '../subtitles.ts'
 import './hud.css'
 
 export const stationView = `<section id="underpass" hidden>
@@ -101,9 +102,10 @@ export function stationHud() {
     }
     const display = m.time < m.quietAt && !!m.message
     note.hidden = !display || m.peek
-    put(note, m.message)
+    const [reward, reply] = m.message.split('|')
+    bilingual(note, reply ?? reward, reply && reward + '   /   ')
     caption.hidden = !m.announcement || m.peek
-    if (m.announcement) put(caption, m.announcement)
+    if (m.announcement) bilingual(caption, m.announcement)
     line.hidden = m.peek
     for (const [i, n] of trains.entries()) {
       const train = m.trains[1 - i]

@@ -15,7 +15,7 @@ const results = [
   ['24', '184 927'],
 ]
 const instructions = [
-  'At home, check the papers beside the red phone in No. 16.',
+  'At home, check the papers beside the rotary phone in No. 16.',
   'Take Dad’s passbook to Sanda. Keep 200 lei in your own savings account until she hands over the keys.',
   'Vasile has the winning numbers at the newsstand across from the CEC branch.',
   'That’s our number! Bring the newspaper and the book back to Sanda.',
@@ -68,7 +68,7 @@ export function passbook(life: Life, page: BookPage): Form {
       g.waypoint = g.state.car
       g.cue(step === 4 ? 'key' : 'applause')
       if (!life.family.portrait) life.family.invite()
-      if (step === 3) g.line('Sanda|S-o stăpîniți sănătoși! Să-i spui lui taică-tău că e roșie, cum și-a dorit.')
+      if (step === 3) g.line('Sanda|S-o stăpâniți sănătoși! Să-i spui lui taică-tău că e roșie, cum și-a dorit.')
     },
   }
   if (page === 'draw' && step === 2) {
@@ -106,13 +106,13 @@ export function passbook(life: Life, page: BookPage): Form {
   if (page === 'cec')
     return {
       issuer: 'CEC   /   Agenția 24',
-      title: step === 3 ? 'Cheile sînt aici' : 'Cîștiguri în autoturisme',
+      title: step === 3 ? 'Cheile sunt aici' : 'Cîștiguri în autoturisme',
       speaker: 'Sanda',
       text:
         step === 1
-          ? 'Îl știu pe tatăl tău. În ziua de leafă era primul la ghișeu. You need 200 lei on deposit.'
+          ? '„Îl știu pe tatăl tău. În ziua de leafă era primul la ghișeu.” You need 200 lei on deposit.'
           : step === 3
-            ? 'Verificat. Îi scriu eu numărul pe hîrtie, să nu uite unde a lăsat-o. Your savings are still yours.'
+            ? '„Verificat. Îi scriu eu numărul pe hârtie, să nu uite unde a lăsat-o.” Your savings are still yours.'
             : instructions[step],
       choices: [
         step === 0
@@ -131,7 +131,7 @@ export function passbook(life: Life, page: BookPage): Form {
     }
   return {
     issuer: `Familia ${surname}   /   Blocul 32`,
-    title: step === 3 ? 'Am cîștigat!' : step === 4 ? 'Dacia tatei' : 'Libretul tatei',
+    title: step === 3 ? 'Am câștigat!' : step === 4 ? 'Dacia tatei' : 'Libretul tatei',
     text:
       step === 1
         ? '„Ilie, cînd aduce Vasile ziarele, vezi și de noi. Eu nu mai văd cifrele alea mărunte.”  ' +

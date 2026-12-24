@@ -11,7 +11,7 @@ export class FamilyPortrait {
   private ducked = false
 
   constructor(private f: Field) {
-    this.player = new Take(f, f.bus(f.game, 0.84), 0.008)
+    this.player = new Take(f, f.bus(f.fader('voices', f.game), 0.84), 0.008)
   }
 
   private lowerStreet(active: boolean) {

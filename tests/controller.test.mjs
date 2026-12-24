@@ -16,6 +16,7 @@ import {
   Left,
   Buttons,
   findPad,
+  strangePad,
   pedal,
   stick,
 } from '../src/controller/pad.ts'
@@ -39,7 +40,7 @@ const game = () => {
   )
   sim.hero.place({ x: 0, z: 0, yaw: 0 })
   sim.viewYaw = sim.pitch = 0
-  return { sim, hud: { map: false }, sensitivity: 1, keys: new PlayerKeys() }
+  return { sim, hud: { map: false }, keys: new PlayerKeys() }
 }
 const near = (a, b, d = 0.00001) => assert.ok(Math.abs(a - b) < d, `${a} vs ${b}`)
 
@@ -52,6 +53,14 @@ test('Only standard pads take control, disconnected and inactive slots do not di
   assert.equal(findPad([device(A), two], 1), two)
   assert.equal(findPad([raw()], -1), undefined)
   assert.equal(findPad([raw([], { 0: 1 })], -1), undefined)
+})
+test('A pad without the standard layout is noticed when a button is pressed, not when an axis rests off centre', () => {
+  const odd = { ...raw([1, -1, 0, 0]), mapping: '' }
+  assert.ok(!strangePad([null, odd]))
+  assert.ok(strangePad([null, { ...device(A), mapping: '' }]))
+  assert.ok(strangePad([{ ...device(A), buttons: device(A).buttons.slice(0, 10) }]))
+  assert.ok(!strangePad([{ ...device(A), mapping: '', connected: false }]))
+  assert.ok(!strangePad([device(A)]))
 })
 test('Circular dead zone, independent triggers, diagonal speed cap and keyboard override', () => {
   assert.deepEqual(stick(0.1, 0.1), { x: 0, y: 0 })

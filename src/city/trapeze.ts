@@ -134,8 +134,17 @@ export function trapeze(d: District, x: number, z: number) {
   rig.position.set(x, 0, z)
   rig.rotation.y = circusAxis
   d.scene.add(rig)
-  const paint = new T.MeshLambertMaterial({ emissive: 0x1b0e06 })
-  const cast = new T.InstancedMesh(new T.SphereGeometry(1, 10, 8), paint, 112)
+  const paint = new T.MeshPhongMaterial({ emissive: 0x1b0e06, specular: 0x4a3a30, shininess: 24 })
+  // Fuller towards the ends than a sphere, so that the limbs meet at the joints.
+  const body = new T.SphereGeometry(1, 12, 10)
+  const skin = body.getAttribute('position')
+  for (let i = 0; i < skin.count; i++) {
+    const h = Math.abs(skin.getY(i))
+    const wide = h > 0.999 ? 0 : Math.sqrt((1 - h ** 2.7) / (1 - h * h))
+    skin.setXYZ(i, skin.getX(i) * wide, skin.getY(i), skin.getZ(i) * wide)
+  }
+  body.computeVertexNormals()
+  const cast = new T.InstancedMesh(body, paint, 112)
   const rng = random(230886)
   const paper = Array.from({ length: 143 }, (_, i) => ({
     x: rng() * 4 - 2,
@@ -194,32 +203,49 @@ export function trapeze(d: District, x: number, z: number) {
       limb(lines, grip, post, 0.021, rope)
       limb(lines, grip, upper(grip, 0.082), 0.055, ivory)
     }
-    piece(hips, chest, 0.144, suit, 0.096)
-    piece(upper(chest, -0.095), neck, 0.168, suit, 0.064)
-    piece(upper(waist, -0.055), upper(waist, 0.05), 0.157, stripe)
-    piece(side(hips, -0.105), side(hips, 0.105), 0.131, suit, 0.097)
-    piece(upper(neck, 0.034), upper(head, 0.061), 0.127, skin, 0.067)
-    piece(frontward(upper(head, 0.081), -0.021), frontward(upper(head, 0.125), -0.027), 0.132, hair, 0.051)
-    piece(frontward(upper(head, 0.115), -0.036), frontward(upper(head, 0.158), -0.027), 0.122, stripe, 0.016)
-    piece(frontward(head, 0.112), frontward(upper(head, -0.03), 0.124), 0.024, skin, 0.016)
+    piece(side(hips, -0.066), side(hips, 0.066), 0.112, suit, 0.066)
+    piece(hips, upper(waist, 0.05), 0.112, suit, 0.05)
+    piece(waist, upper(chest, -0.03), 0.138, suit, 0.07)
+    piece(side(chest, -0.115), side(chest, 0.115), 0.084, suit, 0.055)
+    piece(upper(waist, -0.045), upper(waist, 0), 0.119, stripe, 0.012)
+    piece(upper(chest, 0.04), head, 0.049, skin)
+    piece(upper(neck, 0.063), upper(head, 0.049), 0.094, skin, 0.066)
+    piece(frontward(upper(head, 0.052), -0.025), frontward(upper(head, 0.082), -0.03), 0.1, hair, 0.052)
+    piece(frontward(upper(head, 0.052), -0.006), frontward(upper(head, 0.066), -0.008), 0.101, stripe, 0.006)
+    piece(frontward(upper(head, -0.005), 0.095), frontward(upper(head, -0.022), 0.103), 0.014, skin, 0.012)
+    piece(
+      side(frontward(upper(head, -0.058), 0.085), -0.018),
+      side(frontward(upper(head, -0.058), 0.085), 0.018),
+      0.008,
+      0x9c3a35,
+      0.01
+    )
+    // One wears her hair in a bun, the other a moustache.
+    if (s < 0) piece(frontward(upper(head, 0.09), -0.115), frontward(upper(head, 0.12), -0.12), 0.046, hair, 0.03)
+    else
+      piece(
+        side(frontward(upper(head, -0.038), 0.093), -0.03),
+        side(frontward(upper(head, -0.038), 0.093), 0.03),
+        0.01,
+        hair,
+        0.012
+      )
     for (let i = 0; i < 3; i++) {
-      const chestPin = frontward(upper(waist, 0.121 + 0.094 * i), 0.151)
-      piece(chestPin, upper(chestPin, 0.036), 0.025, ivory, 0.012)
+      const chestPin = frontward(upper(waist, 0.1 + 0.08 * i), 0.137)
+      piece(chestPin, upper(chestPin, 0.026), 0.017, ivory, 0.01)
     }
     for (const k of [-1, 1]) {
-      const eye = side(frontward(upper(head, 0.014), 0.115), k * 0.045)
-      piece(eye, upper(eye, 0.019), 0.012, hair, 0.002)
-      const ear = side(frontward(head, -0.029), k * 0.12)
-      piece(ear, upper(ear, 0.047), 0.023, skin, 0.013)
-      const curl = side(frontward(upper(head, 0.019), -0.035), k * 0.107)
-      piece(curl, upper(curl, 0.082), 0.039, hair, 0.011)
+      const eye = side(frontward(upper(head, 0.012), 0.089), k * 0.036)
+      piece(eye, upper(eye, 0.014), 0.011, hair, 0.003)
+      const ear = side(frontward(head, -0.012), k * 0.093)
+      piece(ear, upper(ear, 0.03), 0.017, skin, 0.013)
       // Gold braid continues over the back for the inverted passes.
       for (const depth of [-1, 1]) {
-        const high = frontward(side(upper(chest, 0.037), k * 0.133), depth * 0.118)
-        const low = frontward(upper(waist, 0.112), depth * 0.152)
-        const middle = frontward(side(upper(chest, -0.073), k * 0.083), depth * 0.153)
-        piece(high, middle, 0.021, stripe, 0.012)
-        piece(middle, low, 0.018, ivory, 0.011)
+        const high = frontward(side(upper(chest, 0.037), k * 0.118), depth * 0.092)
+        const low = frontward(upper(waist, 0.06), depth * 0.126)
+        const middle = frontward(side(upper(chest, -0.073), k * 0.075), depth * 0.128)
+        piece(high, middle, 0.016, stripe, 0.012)
+        piece(middle, low, 0.014, stripe, 0.011)
       }
       const shoulder = side(chest, 0.18 * k)
       const shoulderCap = side(chest, 0.221 * k)
@@ -230,7 +256,7 @@ export function trapeze(d: District, x: number, z: number) {
         .clone()
         .lerp(hand, 0.52)
         .addScaledVector(front, 0.057 - 0.155 * bow)
-      const wrist = hand.clone().lerp(elbow, 0.232)
+      const wrist = hand.clone().lerp(elbow, 0.24)
       const hip = side(hips, k * 0.083)
       const kick = 0.31 * raised * (1 - split) * (k === s ? 1 : -1) * Math.cos(phase)
       const angle = theta + kick
@@ -242,17 +268,20 @@ export function trapeze(d: District, x: number, z: number) {
           .addScaledVector(right, c * Math.sin(angleOut))
       const knee = step(hip, angle, 0.413)
       const ankle = step(knee, angle + 0.19 * raised * (1 - split), 0.418)
-      const toe = step(ankle, theta, 0.094).addScaledVector(front, 0.118)
-      piece(shoulder, elbow, 0.072, suit)
-      piece(shoulder, shoulderCap, 0.097, stripe, 0.047)
-      piece(elbow, wrist, 0.056, suit, 0.062)
-      piece(wrist, hand, 0.062, ivory)
-      piece(hip, knee, 0.101, suit, 0.067)
-      const band = hip.clone().lerp(knee, 0.739)
-      piece(band, band.clone().lerp(knee, 0.254), 0.086, stripe, 0.009)
-      piece(knee, ankle, 0.074, suit, 0.034)
-      piece(ankle.clone().lerp(knee, 0.23), ankle, 0.071, stripe, 0.037)
-      piece(ankle, toe, 0.064, ivory, 0.057)
+      const toe = step(ankle, theta, 0.128).addScaledVector(front, 0.066)
+      const calf = ankle.clone().lerp(knee, 0.7).addScaledVector(front, -0.016)
+      piece(shoulder, shoulderCap, 0.066, stripe, 0.03)
+      piece(shoulder, elbow, 0.051, suit, 0.03)
+      piece(elbow, wrist, 0.039, skin, 0.03)
+      piece(wrist.clone().lerp(elbow, 0.06), wrist, 0.043, stripe, 0.014)
+      piece(wrist, hand, 0.033, skin, 0.024)
+      piece(hip, knee, 0.078, suit, 0.036)
+      const band = hip.clone().lerp(knee, 0.8)
+      piece(band, band.clone().lerp(knee, 0.2), 0.069, stripe, 0.008)
+      piece(knee, ankle, 0.045, ivory, 0.03)
+      piece(knee, calf, 0.058, ivory, 0.055)
+      piece(ankle, ankle.clone().lerp(knee, 0.1), 0.048, stripe, 0.012)
+      piece(ankle, toe, 0.036, suit, 0.032)
     }
     const source = v(-4.11, 14.86, 5.01 * s)
     const ray = (source.y - 0.117) / (source.y - chest.y)

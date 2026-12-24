@@ -4,6 +4,7 @@ const themes = {
   city: 'streets',
   avenue: 'bulevard',
   nocturne: 'nocturne',
+  tower: 'nocturne',
   hora: 'hora',
   pirate: 'pirate',
 } as const
@@ -23,11 +24,12 @@ export class Score {
 
   update(mix: Mix, heat: number, nearbyMusic = 0) {
     if (!this.f.scoreReady) return
-    const chase = (mix === 'city' && heat >= 3) || ((mix === 'avenue' || mix === 'nocturne') && heat >= 4)
+    const onFoot = mix === 'city' || mix === 'tower'
+    const chase = (onFoot && heat >= 3) || ((mix === 'avenue' || mix === 'nocturne') && heat >= 4)
     const track = mix === 'silent' ? undefined : chase ? 'pursuit' : themes[mix]
     // Give way to the carousel or a shop speaker as the player approaches.
     const level =
-      track === 'streets' ? levels.streets * Math.max(0, 1 - 4.5 * nearbyMusic) : track ? levels[track] : 0
+      onFoot && !chase ? levels.streets * Math.max(0, 1 - 4.5 * nearbyMusic) : track ? levels[track] : 0
     if (track === this.track && level === this.level) return
     this.play(level, 1, 0, 0.12, track)
     this.track = track

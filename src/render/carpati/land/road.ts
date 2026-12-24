@@ -136,8 +136,10 @@ function forecourts(root: T.Group, paint: Palette) {
     slab.geometry.setAttribute('uv', new T.BufferAttribute(metres, 2))
   }
 }
-export function roadWorks(root: T.Group, palette: Palette, edges: Edge[], details: Detail[]) {
+/** Lays the road in strips of 245 metres. */
+export function* roadWorks(root: T.Group, palette: Palette, edges: Edge[], details: Detail[]) {
   forecourts(root, palette)
+  yield
   for (let a = 6.5; a < passLength - 6.5; a += 245) {
     const b = Math.min(a + 245, passLength - 6.5)
     roll(root, palette, a, b)
@@ -153,5 +155,6 @@ export function roadWorks(root: T.Group, palette: Palette, edges: Edge[], detail
       o.castShadow = false
       details.push({ mesh: o, distance: 145 })
     }
+    yield
   }
 }

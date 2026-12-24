@@ -111,6 +111,20 @@ export function paperCursor(canvas: HTMLCanvasElement, dx = 0, dy = 0, home = fa
   if (u !== view.u || v !== view.v) panMap(canvas, view.u - u, view.v - v)
   return { u: view.u, v: view.v }
 }
+/** Open on the streets around the player, close enough to read, with the
+ * destination in the same frame. Without a player it shows the whole sheet.
+ * Returns the square of ground in view. */
+export function frameMap(canvas: HTMLCanvasElement, player?: Point, goal?: Point | null) {
+  const view = frame(canvas)
+  view.u = view.v = 0.5
+  if (player) {
+    const to = goal ?? player
+    const reach = Math.max(Math.abs(player.x - to.x), Math.abs(player.z - to.z))
+    view.zoom = clamp(mapSpan / (420 + 1.45 * reach), 1, 5)
+    shift(view, (player.x + to.x) / 2, (player.z + to.z) / 2)
+  } else zoomMap(canvas, 0)
+  return { x: view.x, z: view.z, span: mapSpan / view.zoom }
+}
 export function mapPoint(canvas: HTMLCanvasElement, u: number, v: number) {
   const view = frame(canvas)
   return mapWaypoint(mapUnit(view.x) + (u - 0.5) / view.zoom, mapUnit(view.z) + (v - 0.5) / view.zoom)
@@ -549,6 +563,7 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     })
     if (zoom > 1.45) for (const [x, z, text] of districts) caption(c, x, z, text, 24 * font, '#eeeadd')
     if (zoom > 2.65) {
+      caption(c, -231, 220 - 21 * font, 'MINISTERUL', 19 * font, peach)
       caption(c, -231, 220, 'AFI PARK 1', 19 * font, peach)
       caption(c, -245, 150, 'AFI COTROCENI', 19 * font, cream)
     }

@@ -156,12 +156,12 @@ export class Aquatics {
       title: sea ? 'Bucurie, turism, tinerețe' : 'Bărci de agrement',
       text:
         (sea
-          ? '„Ai grijă la geamanduri!“ Swim, row or race round the wreck.'
-          : '„În jurul bărcilor cu pînze.“ Weave between the sailboats.') +
+          ? '„Ai grijă la geamanduri!” Swim, row or race round the wreck.'
+          : '„În jurul bărcilor cu pânze.” Weave between the sailboats.') +
         (b.holiday ? ' Your B.T.T. pass covers the boat.' : ' Boat hire is 3 lei. The trials are free.'),
       choices: [
         {
-          title: sea ? 'Pînă la epavă' : 'O plimbare pe lac',
+          title: sea ? 'Până la epavă' : 'O plimbare pe lac',
           detail: 'Free rowing · W to row, A and D to turn',
           badge: b.holiday ? 'B.T.T.' : '3 lei',
           select: () => this.leaveDock(where),

@@ -58,7 +58,7 @@ The plate numbers are fictional. The design draws on [period registration exampl
 
 ## Dacia tatei
 
-Follow **Libretul tatei** from the papers by the red phone in flat 16. The family’s prize is a vermilion Dacia 1300 with white **1-B-2436** plates, a chrome carrier with varnished slats and woven seat covers. Switch to the driver’s view to see the green CEC charm swing under the mirror. After you photograph the family at Satul Nou, two brass clips above the radio hold a print of your latest shot. You can call the car again from the passbook in your bag. It handles like the civilian 1300 in Garage slot 02.
+Follow **Libretul tatei** from the papers by the rotary phone in flat 16. The family’s prize is a vermilion Dacia 1300 with white **1-B-2436** plates, a chrome carrier with varnished slats and woven seat covers. Switch to the driver’s view to see the green CEC charm swing under the mirror. After you photograph the family at Satul Nou, two brass clips above the radio hold a print of your latest shot. You can call the car again from the passbook in your bag. It handles like the civilian 1300 in Garage slot 02.
 
 The family and its car are fictional. [Scînteia, 2 August 1980, page 4](https://www.bibliotecadeva.ro/periodice/scanteia/1980/08/scanteia_1980_08_11803.pdf#page=4) reported that a separate CEC draw for Bucharest savings books awarded 277 Dacia 1300s.
 
@@ -97,7 +97,7 @@ The M3 launches harder than the Porsche. In the [60 Hz driving test](../tests/fl
 
 The classics have different strengths. After two seconds the postal D6 reaches 46 km/h, the loaded 1310 TX reaches 68 and the Škoda reaches 71. The little Fiat takes the tightest turn of the eight. Look for the first seven classics in traffic around Băneasa, Uzinele Roșii, Portul Liber and Luna Park. The [borough replay](../scripts/vehicles/boroughs.mjs) checks each moving car, the handoff and a checkpoint restore against [exported city geometry](city.md).
 
-On the ring road, slower traffic keeps to the kerb. Leave room to merge, then use the inside lane to pass. In **Outer circuit** the clock starts when you pull away. All 32 gates count. In **Motorcade** press **F** once at the steelworks, drive the Ministry van at least 185 m away and lose the patrols.
+On the ring road, slower traffic keeps to the kerb. Leave room to merge, then use the inside lane to pass. In **Outer circuit** the clock starts when you pull away. All 32 gates count. In **Motorcade** press **F** once at the steelworks, drive the Ministry van at least 650 m away and lose the patrols. It starts at four stars.
 
 The [driving replay](../scripts/city/night-drive.mjs) runs both events from the garage with live traffic. The [avenue replay](../scripts/city/capital-traffic.mjs) checks the crowds, traffic, patrols and door clearances in all four outer districts. Use the same [exported city geometry](city.md#check-the-routes) for both.
 

@@ -327,7 +327,7 @@ test('Motorcade stages an occupied van once, permits a direct passenger pull, an
   finish(66)
   step(2)
   assert.ok(g.night.heist.seated && g.state.driving && g.car === van && g.policeCar)
-  assert.equal(g.state.stars, 3)
+  assert.equal(g.state.stars, 4)
   assert.deepEqual(feats, ['patrol'])
   assert.equal(van.style, vanStyle)
   g.save(g.state)

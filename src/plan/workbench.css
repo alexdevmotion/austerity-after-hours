@@ -32,9 +32,10 @@
   color: var(--gold);
 }
 .bench h2 {
-  font: 900 4.65em/0.85 var(--big);
+  font: 900 4.65em/1 var(--big);
   letter-spacing: -0.02em;
-  margin: 0.2em 0 0.35em;
+  margin: 0.12em 0 0.15em;
+  padding-bottom: 0.16em;
   mask-image: linear-gradient(#000c, #000b), var(--distress);
 }
 .bench article p {

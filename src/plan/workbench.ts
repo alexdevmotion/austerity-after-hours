@@ -1,6 +1,7 @@
 import type { Plan } from './activity.ts'
 import { headlines, plain, type Press, type Switchboard } from './boards.ts'
 import type { Tape } from './districts.ts'
+import { printed } from '../subtitles.ts'
 import './workbench.css'
 
 const stills = import.meta.glob<string>('./stills/*.webp', { query: '?url', import: 'default', eager: true })
@@ -31,7 +32,7 @@ function typesetter() {
       <div class="platen"></div>
       <div class="proof">
         <small>EDIȚIE CLANDESTINĂ &nbsp; ● &nbsp; 1 LEU &nbsp; ● &nbsp; BUCUREȘTI</small>
-        <div class="masthead">SCÂNTEUȚA</div>
+        <div class="masthead">SCÂNTEIUȚA</div>
         <div class="motto">ORGAN NEAUTORIZAT AL SCĂRII B</div>
         ${headlines.map((l, i) => '<div class="headline"><small>0' + (i + 1) + ' &nbsp; / &nbsp; ' + l.lie + '</small><p>' + l.text + '</p><div></div></div>').join('')}
       </div>
@@ -73,7 +74,7 @@ function television(t: Tape, radio: boolean) {
     <div class="television">
       <div class="playhead"><span>▶ PLAY</span><span id="time-code">00:00:00</span></div>
       <img alt="" src="${still(t.n) ?? ''}">
-      <div class="subtitles" lang="ro"><b>${t.voice}</b><p>${t.transcript}</p></div>
+      <div class="subtitles" lang="ro"><b>${t.voice}</b><p>${t.transcript}${printed(t.transcript)}</p></div>
       <div class="tracking-line"></div>
     </div>
     <div class="videokeys"><span>${radio ? 'Radio 89,9 unlocked &nbsp; / &nbsp; U on foot' : 'M then V &nbsp; / &nbsp; Replay tapes and follow leads'}</span><button data-key="KeyE"><kbd>E</kbd> Eject tape</button></div>

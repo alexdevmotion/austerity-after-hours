@@ -317,7 +317,7 @@ test('the ticket office restores prior bests silently and damaged or unfinished 
 test('the original pins keep their positions and the two new racks have eight distinct enamel dies', () => {
   assert.equal(groupSize, 4)
   assert.equal(groups.length, 12)
-  assert.deepEqual(groups.slice(-4), ['Litoral', 'Nautic', 'Munții Făgăraș', 'Drumuri'])
+  assert.deepEqual(groups.slice(-4), ['Litoral', 'Nautic', 'Munții Făgăraș', 'Transfăgărășan'])
   assert.equal(ids[31], 'prize')
   assert.deepEqual(ids.slice(32, 40), [
     'forumKey',

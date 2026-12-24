@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boundingSphere, vertexNormals } from '../../render/mesh-math.ts'
 import { Forms, type P } from '../forms.ts'
 
 export const black = 0x141618,
@@ -128,13 +129,13 @@ export class Coach extends Forms {
       const elements = Array.from(source.index!.array)
       for (const i of this.indices) elements.push(i + offset)
       g.setIndex(elements)
-      g.computeVertexNormals()
+      vertexNormals(g)
     }
     if (this.commuter)
       g.userData.commuter = { start: source.index!.count + this.commuter.start, count: this.commuter.count }
     const p = g.getAttribute('position')
     g.setAttribute('strike', new T.BufferAttribute(new Float32Array(p.count), 1))
-    g.computeBoundingSphere()
+    boundingSphere(g)
     return g
   }
 }

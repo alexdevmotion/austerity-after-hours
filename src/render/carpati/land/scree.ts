@@ -1,15 +1,17 @@
 import * as T from 'three'
 import { hash } from '../../../carpati/terrain/field.ts'
+import { smooth } from '../../../carpati/terrain/shore.ts'
 import type { Vec } from '../../../city/batch.ts'
 
 class Facets {
   private xyz: number[] = []
   private color: number[] = []
-  triangle(a: Vec, b: Vec, c: Vec, tint: number, light: number) {
+  triangle(a: Vec, b: Vec, c: Vec, tint: number, light: number | ((p: Vec) => number)) {
     const col = new T.Color(tint)
     for (const p of [a, b, c]) {
+      const k = typeof light === 'number' ? light : light(p)
       this.xyz.push(...p)
-      this.color.push(col.r * light, col.g * light, col.b * light)
+      this.color.push(col.r * k, col.g * k, col.b * k)
     }
   }
   mesh() {
@@ -22,39 +24,69 @@ class Facets {
   }
 }
 
+const sides = 9
+const tints = [0xa09887, 0x948f82, 0x9a998f, 0x9c9b95, 0x857f76, 0x817e79, 0xa89f90]
+// Large flat breaks: the direction each one faces and its distance from the middle.
+const faults: [Vec, number][] = [
+  [[0.36, 0.9, 0.24], 0.62],
+  [[-0.61, 0.76, -0.23], 0.71],
+  [[0.94, 0.27, -0.2], 0.79],
+  [[-0.5, 0.21, 0.84], 0.66],
+  [[-0.41, 0.33, -0.85], 0.69],
+  [[0.52, 0.12, 0.85], 0.74],
+]
+const midpoint = (a: Vec, b: Vec): Vec => {
+  // Both triangles along an edge chip it in the same place.
+  const k = Math.round(311 * (a[0] + b[0]) + 577 * (a[1] + b[1]) + 919 * (a[2] + b[2]))
+  const chip = 1 + 0.052 * hash(k, 41)
+  return [((a[0] + b[0]) / 2) * chip, (a[1] + b[1]) / 2 + 0.034 * hash(k, 7), ((a[2] + b[2]) / 2) * chip]
+}
+
+/** A block about two units across that stands waist-deep in the ground.
+ * Its sides darken towards the soil, so it never seems to float. */
 export function shard(near: boolean) {
-  // An asymmetric wedge with a split crest. The underside runs into the
-  // slope, and the long axis is aligned with the contours of the local bed.
   const rock = new Facets()
-  const edge: Vec[] = [
-    [-0.95, -0.37, 0.03],
-    [-0.76, 0.11, -0.65],
-    [-0.35, 0.27, -0.88],
-    [0.69, 0.13, -0.78],
-    [1, 0.09, -0.21],
-    [0.72, -0.07, 0.59],
-    [-0.37, -0.16, 0.83],
-  ]
-  const a: Vec = [-0.52, 0.81, -0.19],
-    b: Vec = [0.14, 0.91, 0.048],
-    c: Vec = [0.68, 0.46, 0.076]
-  const peaks = [a, a, b, b, c, c, a]
-  for (let j = 0; j < edge.length; j++) {
-    const u = edge[j],
-      v = edge[(j + 1) % edge.length],
-      l = peaks[j],
-      r = peaks[(j + 1) % edge.length]
-    const tint = [0xa09887, 0x948f82, 0x9a998f, 0x9c9b95, 0x817d76, 0x817e79, 0xada697][j]
-    rock.triangle(u, l, v, tint, 1.12)
-    if (l !== r) rock.triangle(v, l, r, tint, 0.89)
-    if (near) {
-      const k: Vec = [u[0] * 0.78 - 0.05, -0.96, u[2] * 0.94],
-        n: Vec = [v[0] * 0.78 - 0.05, -0.96, v[2] * 0.94]
-      rock.triangle(u, v, n, tint, 0.89)
-      rock.triangle(u, n, k, tint, 0.79)
-    } else rock.triangle(u, v, [0, -1.34, 0], tint, 0.73)
+  const light = ([, y]: Vec) => 0.6 + 0.54 * smooth(-0.4, 0.52, y)
+  const face = (a: Vec, b: Vec, c: Vec, tint: number) => {
+    if (!near) return rock.triangle(a, b, c, tint, light)
+    const u = midpoint(a, b),
+      v = midpoint(b, c),
+      w = midpoint(c, a)
+    for (const [p, q, r] of [
+      [a, u, w],
+      [u, b, v],
+      [w, v, c],
+      [u, v, w],
+    ])
+      rock.triangle(p, q, r, tint, light)
   }
-  rock.triangle(a, c, b, 0xc0baaa, 1)
+  const ring = (y: number, reach: number, seed: number) =>
+    Array.from({ length: sides }, (_, i): Vec => {
+      const turn = ((i + 0.31 * hash(i, seed)) / sides) * Math.PI * 2,
+        r = reach * (1 + 0.15 * hash(seed, i + 9))
+      const p: Vec = [Math.sin(turn) * r, y + 0.11 * hash(i, seed + 5), Math.cos(turn) * r * 0.87]
+      for (const [n, far] of faults) {
+        const over = p[0] * n[0] + p[1] * n[1] + p[2] * n[2] - far
+        if (over > 0) for (const j of [0, 1, 2]) p[j] -= n[j] * over
+      }
+      return p
+    })
+  const levels = [ring(-0.34, 1.02, 3), ring(0.27, 0.97, 17), ring(0.7, 0.66, 29)]
+  const root: Vec = [0, -1.34, 0],
+    crest: Vec = [0.05, 0.83, -0.04]
+  for (let i = 0; i < sides; i++) {
+    const j = (i + 1) % sides
+    const tint = tints[(i * 3) % tints.length]
+    face(root, levels[0][j], levels[0][i], tint)
+    for (const [low, high] of [
+      [levels[0], levels[1]],
+      [levels[1], levels[2]],
+    ]) {
+      face(low[i], low[j], high[i], tint)
+      face(low[j], high[j], high[i], tint)
+    }
+    face(levels[2][i], levels[2][j], crest, 0xb4ae9f)
+  }
   return rock.mesh()
 }
 

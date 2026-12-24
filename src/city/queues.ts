@@ -8,14 +8,14 @@ import { penumbra } from './atlas.ts'
 import { makeWeatheredMaterial } from './surfaces.ts'
 import { printQueueSheet } from './queue-paper.ts'
 import { buildCounter, luggage } from './queue-building.ts'
-import { counters, queueSolids, ramp, type Counter } from './queue-life.ts'
+import { counters, queueSolids, ramp, standpipe, type Counter } from './queue-life.ts'
 
 function customer(scene: T.Scene, stall: Counter, index: number, material: T.Material) {
   const mark = stall.line[index]
   const person = makePerson('citizen', mark.seed)
   const { root } = person
   scene.add(root)
-  root.name = (stall.office ? 'Solicitant ' : 'Cumpărător ') + (index + 1)
+  root.name = (stall.office === undefined ? 'Vecin ' : stall.office ? 'Solicitant ' : 'Cumpărător ') + (index + 1)
   const neck = root.getObjectByName('Head')!
   const torso = root.getObjectByName('Spine2')!
   const arm = root.getObjectByName('RightArm')!
@@ -63,7 +63,7 @@ export function createQueues(scene: T.Scene) {
   })
   const updates = counters.map((stall, index) => {
     const group = new T.Group()
-    group.name = stall.office ? 'AFI • Ghișeul Unic' : 'Piața Victoriei • APROZAR'
+    group.name = ['AFI • Ghișeul Unic', 'Piața Victoriei • APROZAR', 'Piața Victoriei • Cișmea'][index]
     group.position.set(stall.x, 0, stall.z)
     group.rotation.y = stall.yaw
     scene.add(group)
@@ -80,7 +80,7 @@ export function createQueues(scene: T.Scene) {
     const people: ReturnType<typeof customer>[] = []
     return (g: Simulation) => {
       const { visitors, t, closed, free, range } = g.queues[index].view
-      group.visible = range < 169
+      group.visible = range < (stall.office === undefined ? 90 : 169)
       if (group.visible) draw(t, closed, free, range)
       for (let i = 0; i < stall.line.length; i++) {
         const a = visitors[i]
@@ -95,7 +95,7 @@ export function createQueues(scene: T.Scene) {
     }
   })
   return {
-    solids: queueSolids,
+    solids: [...queueSolids, standpipe],
     update(g: Simulation) {
       for (const update of updates) update(g)
     },

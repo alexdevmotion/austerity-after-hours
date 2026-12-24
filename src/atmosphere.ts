@@ -15,7 +15,7 @@ import { telecast, type Transmission } from './render/telecast.ts'
 import { boatFrame } from './render/litoral/rowboat.ts'
 import { ground } from './render/ground.ts'
 import { type Simulation } from './simulation.ts'
-import { distance, sites } from './world.ts'
+import { distance, inLobby } from './world.ts'
 import { fightPlaza, portGallery } from './outer.ts'
 import { offices } from './plan/districts.ts'
 import { updateVehicleLight } from './models/vehicles/surroundings.ts'
@@ -31,7 +31,44 @@ function noiseMap() {
   return tex
 }
 
+const street = new T.Plane(),
+  above = new T.Vector3(0, 1, 0),
+  corner = new T.Vector4(),
+  clip = new T.Vector4()
+/** Slant a mirrored camera's near plane onto the street, as Three's Reflector does.
+ * Otherwise a swimmer's legs pass in front of it and cover the reflection. */
+function clipBelowGround(mirrored: T.PerspectiveCamera) {
+  if (mirrored.position.y > -0.05) return
+  const e = mirrored.projectionMatrix.elements
+  const { normal, constant } = street.set(above, 0).applyMatrix4(mirrored.matrixWorldInverse)
+  corner.set((Math.sign(normal.x) + e[8]) / e[0], (Math.sign(normal.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14])
+  clip.set(normal.x, normal.y, normal.z, constant)
+  clip.multiplyScalar(2 / clip.dot(corner))
+  e[2] = clip.x
+  e[6] = clip.y
+  e[10] = clip.z + 1
+  e[14] = clip.w
+}
+
 export type Fire = { x: number; z: number; size: number }
+
+/** Hidden people, vehicles and districts keep their full skeletons in the
+ * scene. Refresh only the branches this pass can draw. Both levels of a LOD
+ * stay current, because the renderer chooses one after this walk. */
+function refresh(node: T.Object3D, force = false) {
+  const { children } = node
+  if (!children.length || node instanceof T.SkinnedMesh) return node.updateMatrixWorld(force)
+  if (node.matrixAutoUpdate) node.updateMatrix()
+  if (node.matrixWorldNeedsUpdate || force) {
+    if (node.parent) node.matrixWorld.multiplyMatrices(node.parent.matrixWorld, node.matrix)
+    else node.matrixWorld.copy(node.matrix)
+    node.matrixWorldNeedsUpdate = false
+    force = true
+  }
+  const levels = node instanceof T.LOD
+  for (const child of children) if (levels || child.visible) refresh(child, force)
+}
+
 export function createView(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
@@ -39,6 +76,8 @@ export function createView(canvas: HTMLCanvasElement) {
   renderer.shadowMap.autoUpdate = false
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(56, 1, 0.065, 550)
+  // Called by the renderer at the start of every pass.
+  scene.updateMatrixWorld = (force) => refresh(scene, force)
   const pipeline = film(renderer)
   const lake = alpineMirror(scene)
   const dusk = { value: 0 },
@@ -102,13 +141,17 @@ export function createView(canvas: HTMLCanvasElement) {
   }
 
   let mode = 1,
+    share = 1,
     frame = 0
-  function resize(quality = mode) {
+  /** `part` is the share of the preset's pixels to draw. */
+  function resize(quality = mode, part = share) {
     mode = quality
+    share = part
     fog.far = u.fogLimit.value = [242, 278, 297][mode]
     const w = innerWidth,
       h = innerHeight
-    const scale = Math.min(devicePixelRatio, Math.sqrt([990000, 1900000, 3600000][mode] / (w * h)))
+    const full = Math.min(devicePixelRatio, Math.sqrt([990000, 1900000, 3600000][mode] / (w * h)))
+    const scale = full * Math.sqrt(share)
     renderer.setPixelRatio(scale)
     renderer.setSize(w, h, false)
     const mw = [16, 640, 1024][mode]
@@ -158,7 +201,7 @@ export function createView(canvas: HTMLCanvasElement) {
       const f = boatFrame(g)
       u.boatInverse.value.makeRotationFromEuler(f.rotation).setPosition(f.x, f.y, f.z).invert()
     } else u.boatInverse.value.elements[15] = 0
-    const inside = upstairs || distance(g.player, sites.lift) < 9
+    const inside = upstairs || inLobby(g.player)
     time.value = u.time.value = g.time + g.life.holiday.time
     const shelter = inside || g.life.indoors
     storm.value = u.storm.value = shelter ? 0 : lightning
@@ -343,6 +386,7 @@ export function createView(canvas: HTMLCanvasElement) {
       reflected.projectionMatrix.copy(camera.projectionMatrix)
       reflected.updateMatrixWorld()
       matrix.multiplyMatrices(reflected.projectionMatrix, reflected.matrixWorldInverse)
+      clipBelowGround(reflected)
       renderer.setRenderTarget(mirror)
       // The pavement sees Ilie's full silhouette. Foreground hands only
       // belong in the projection made from his eyes.
@@ -408,5 +452,14 @@ export function createView(canvas: HTMLCanvasElement) {
     renderer.render(room, camera)
     pipeline.show(time, hp, 0, true, camera, daylight.solarDir.value, 0, 0, photo)
   }
-  return { scene, camera, renderer, render, resize, light, grain, cloud, interior }
+  /** Compile the shaders of everything already built, seen or not. Without
+   * this each one stops the game at first sight. The target decides how a
+   * shader writes its colour, so it has to be the one the street uses. */
+  function warm() {
+    const target = renderer.getRenderTarget()
+    renderer.setRenderTarget(pipeline.screen)
+    renderer.compile(scene, camera)
+    renderer.setRenderTarget(target)
+  }
+  return { scene, camera, renderer, render, resize, warm, light, grain, cloud, interior }
 }

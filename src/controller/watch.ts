@@ -1,5 +1,5 @@
 import type { Game } from '../game.ts'
-import { Buttons, findPad } from './pad.ts'
+import { Buttons, findPad, strangePad } from './pad.ts'
 import { Haptics } from './haptics.ts'
 import { menu } from './menu.ts'
 import { Controller, padMode } from './play.ts'
@@ -19,6 +19,7 @@ export function watchController(current: () => Game | undefined) {
     active = false,
     neutral = true
   let previous: Game['sim'] | undefined
+  let stranger: 'unseen' | 'pressed' | 'told' = 'unseen'
   const root = document.documentElement
   function shortcuts(show: boolean) {
     if (show && !root.dataset.shortcuts) root.dataset.shortcuts = 'open'
@@ -57,13 +58,19 @@ export function watchController(current: () => Game | undefined) {
     last = now
     let pad
     try {
-      pad = findPad(navigator.getGamepads(), device < 0 ? lastSlot : device)
+      const pads = navigator.getGamepads()
+      pad = findPad(pads, device < 0 ? lastSlot : device)
+      if (!pad && stranger === 'unseen' && strangePad(pads)) stranger = 'pressed'
     } catch {
       release()
       return
     } // The embedding page may disable this API.
     requestAnimationFrame(readController)
     const game = current()
+    if (stranger === 'pressed' && game && /street|car/.test(padMode(game)) && game.sim.time >= game.sim.toastEnd) {
+      stranger = 'told'
+      game.sim.notice('Gamepad layout not recognised   /   Use keyboard and mouse', 5)
+    }
     if (!pad) {
       if (device !== -1) {
         if (active && game && !game.paused && !game.hud.map && !game.photo) game.pause()

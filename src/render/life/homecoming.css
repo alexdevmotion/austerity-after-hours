@@ -47,6 +47,7 @@
   line-height: 1.4;
 }
 .family-frame p {
+  display: block;
   left: 50%;
   bottom: 10vh;
   transform: translateX(-50%);

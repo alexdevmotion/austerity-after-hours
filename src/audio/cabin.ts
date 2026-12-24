@@ -61,7 +61,7 @@ export class Cabin {
     if (!active) return
 
     const moving = clamp(Math.abs(speed) / 22)
-    this.roof((0.048 + storm * 0.083 + moving * 0.021) * rain, 0.79 + 0.1 * moving, 0.13)
+    this.roof((0.29 + storm * 0.083 + moving * 0.126) * rain, 0.79 + 0.1 * moving, 0.13)
     if (rain > 0.01 && now >= this.dripAt) {
       f.burst(
         now,

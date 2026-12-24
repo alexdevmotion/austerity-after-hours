@@ -66,6 +66,8 @@ export const sites = {
   desk: afi(26, 26),
   down: afi(19, 26),
 }
+/** The Ministry's ground-floor lobby: no rain, dust or thunder, and its own light. */
+export const inLobby = ({ x, z }: Point) => Math.abs(x + 275) < 8.5 && Math.abs(z - 227) < 12.5
 export const kiosks = [pos(-310, 165), pos(32, 310), pos(289, 240), pos(310, -263), pos(-341, -310), pos(-85, 110)]
 export const race = [
   pos(0, 200),

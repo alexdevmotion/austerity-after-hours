@@ -26,6 +26,9 @@ function gate(ready = true) {
     bus(to, level) {
       return { gain: param(level), to }
     },
+    fader(_, to) {
+      return { gain: param(1), to }
+    },
     shot(clip, at, level, pan, rate, bus, duration, sources, offset) {
       assert.equal(clip, 'winterPortrait')
       assert.equal(rate, 1)

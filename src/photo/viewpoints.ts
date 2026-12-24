@@ -74,8 +74,8 @@ export const views = [
   },
   {
     id: 'cabana',
-    name: 'Cabana Bîlea Lac',
-    where: 'Bîlea Lac · In the forecourt',
+    name: 'Cabana Bâlea Lac',
+    where: 'Bâlea Lac · In the forecourt',
     pin: inside(terraces.summit, 0, 0.6),
     centre: inside(entrances.chalet, 0, 7),
     height: 243.6,
@@ -85,7 +85,7 @@ export const views = [
   },
   {
     id: 'cascada',
-    name: 'Cascada Bîlea',
+    name: 'Cascada Bâlea',
     where: 'Below the falls · River bend',
     pin: { x: -1072, z: -2240 },
     centre: { x: -1064, z: -2147 },

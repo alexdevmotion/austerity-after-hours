@@ -73,7 +73,7 @@ export class RadioPlan {
     low.connect(this.box)
     // The handheld set follows the player downstairs. Keep the same
     // loudspeaker and playhead while the street and dashboard are muted.
-    this.train = f.bus(f.game, 0)
+    this.train = f.bus(f.fader('music', f.game), 0)
     low.connect(this.train)
     const high = f.ctx.createBiquadFilter()
     high.type = 'highpass'

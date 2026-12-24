@@ -58,6 +58,7 @@ export function createCity(scene: T.Scene, quality: number) {
   }
   const windows = glazing()
   const contacts = new Batch()
+  const spill = (contacts.spill = new Batch())
   const screens = new Batch()
   const river = riverScene(scene)
   const rng = random(19891222)
@@ -100,16 +101,23 @@ export function createCity(scene: T.Scene, quality: number) {
   const transit = createTransit(scene, material, contacts, solids)
   const entrances = metroEntrances(scene, material, solids, overhangs)
   const fuel = pecoStation(scene, material, contacts, overhangs)
-  const shadows = contacts.emit(
-    scene,
-    new T.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      map: penumbra(),
-      depthWrite: false,
-    }),
-    'Contact shadows'
-  )
+  const decal = { vertexColors: true, transparent: true, map: penumbra(), depthWrite: false }
+  const shadows = contacts.emit(scene, new T.MeshBasicMaterial(decal), 'Contact shadows')
+  const glow = new T.MeshBasicMaterial({ ...decal, blending: T.AdditiveBlending, fog: false })
+  const strength = { value: 0 }
+  glow.onBeforeCompile = (shader) => {
+    shader.uniforms.strength = strength
+    shader.fragmentShader =
+      'uniform float strength;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+      // Added light fades out with distance. Fog would turn it into a haze.
+      outgoingLight*=strength*exp(-.012/gl_FragCoord.w);
+      #include <opaque_fragment>`
+      )
+  }
+  const puddlesOfLight = spill.emit(scene, glow, 'Shop light')
   const skyline = new Batch(undefined, solids)
   palace(skyline)
   skyline.emit(scene, horizon, 'Skyline')
@@ -146,7 +154,8 @@ export function createCity(scene: T.Scene, quality: number) {
     clutter.color.copy(material.color)
     horizon.color.copy(material.color)
     const outside = showSeconds === undefined
-    shadows.visible = outside
+    shadows.visible = puddlesOfLight.visible = outside
+    strength.value = 0.35 + 0.35 * dusk
     if (camera) {
       entrances(camera, outside)
       fuel.update(camera, outside, dusk)

@@ -6,7 +6,7 @@ The game accepts controllers the browser reports with the [standard Gamepad mapp
 
 ## Find your way
 
-- In menus, use the D-pad or left stick to choose, **A** to confirm and **B** to go back. **Menu** pauses play.
+- In menus, use the D-pad or left stick to choose, **A** to confirm and **B** to go back. In **Settings**, left and right change a value. **Menu** pauses play.
 - Tap **View** for the map. **LB / RB** switch tabs. Use the D-pad to select a listing and **A** to confirm. **Y** brings up transit, then switches between buses and the metro. **X** clears a route or cancels an active job. **B** closes the map.
 - Move the map pointer with **RS** and click **RS** to set GPS. **LT / RT** zoom around the pointer. At high zoom, hold the pointer at an edge to pan. Click **LS** to fit the city.
 - Hold **View** on foot to see shortcuts. While holding it, press **A** for buses, **X** for the camera, **B** to cancel a run or clear GPS, **LB** for achievements and **RB** to recharge. With a portable radio from Unirea, **View + Y** switches it on or off and **View + →** changes songs. Pirate radio and VHS shortcuts appear as you unlock them.
@@ -25,10 +25,12 @@ Press **A** to read the bill, compare the serial numbers and open the dispatch c
 | Jump, dodge, guard | X jumps, B dodges and LB guards. Time the guard just before impact to parry. |
 | Fight | RT chains strikes, RB delivers a heavy strike. Follow the counter prompt after a parry. |
 | Change weapon or fire | D-pad left or right to cycle, LT to aim, RT to fire. For the signal pistol release RT between shots. The barrel reloads automatically. |
-| Bag, call or repair | D-pad up opens the bag. Tap down to call a car or hold down to repair. |
+| Bag, call or repair | D-pad up opens the bag. Tap down to call a car, or to get out of the river. Hold down to repair. |
 | Drive | LS steers, RT accelerates, LT brakes or reverses. X is the handbrake. Hold B to look back. |
 | Horn and car radio | RB sounds the horn. LB tunes the radio. Click LS for the next song. |
 | Miliția cruiser or Ministry van | View + RB switches the siren on or off. |
+
+After a failed street job or a finished event from a quick start, press **A** to try again. **Look speed** and **Invert look** in Settings also apply to the right stick.
 
 ## Around Bucharest
 
@@ -46,9 +48,9 @@ Press **A** to read the bill, compare the serial numbers and open the dispatch c
 
 ## Vibration and troubleshooting
 
-A browser may wait for a click or keyboard input before playing audio. If **Click or press a key for sound** appears above the street, click the speaker prompt once. Use the pad again to restore the controller prompts. Settings still control muting.
+A browser may wait for a click or keyboard input before playing audio. If **Click or press a key for sound** appears above the street, click the speaker prompt once. Use the pad again to restore the controller prompts. The volumes in **Settings** still apply.
 
-**Settings → Controller vibration** switches short pulses on or off for impacts, parries, weapon fire, landings, getting in or out of a car and moving parts through a factory shift. The preference is saved locally. Vibration depends on the browser and controller supporting [dual-rumble through playEffect](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect). All actions work without it.
+**Settings → Vibration** switches short pulses on or off for impacts, parries, weapon fire, landings, getting in or out of a car and moving parts through a factory shift. The preference is saved locally. Vibration depends on the browser and controller supporting [dual-rumble through playEffect](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect). All actions work without it.
 
 If the controller is silent, check that the tab has focus, release all controls and try a fresh button press. A browser or embedding page can restrict access to the [Gamepad API](https://www.w3.org/TR/gamepad/). Keyboard and mouse controls remain available.
 

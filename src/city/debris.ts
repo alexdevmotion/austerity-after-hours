@@ -124,7 +124,6 @@ export function weeds(g: Batch, x: number, z: number, size: number) {
 export function collapse(g: Batch, x: number, z: number, yaw: number, width: number, depth: number, h: number) {
   const rnd = rngAt(x, z)
   g.frame(x, z, yaw)
-  ground(g, 0, 0, width * 1.41, depth * 1.72, 0.012, prints.scorch)
   g.beginProp('rubble')
   g.solid(0, 0, width * 0.88, depth * 0.81, h)
   g.pool(0, 0, width * 1.83, depth * 2.1)
@@ -377,7 +376,6 @@ export function shelter(g: Batch, x: number, z: number, yaw: number, w = 5.5, d 
 export function wreck(g: Batch, x: number, z: number, yaw: number, paint = 0x764736, burning = false) {
   const rnd = rngAt(x, z)
   g.frame(x, z, yaw)
-  ground(g, 0, 0, 3.71, 6.17, 0.019, prints.scorch)
   const id = g.beginProp('wreck')
   g.pool(0, 0, 3.8, 6.64)
   g.solid(0, 0, 1.83, 4.27, 1.38, 'wreck')

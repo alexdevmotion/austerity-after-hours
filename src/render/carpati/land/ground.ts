@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { boundingSphere, vertexNormals } from '../../mesh-math.ts'
 import { divide } from './divide.ts'
 import { lakes } from './water.ts'
 import { nearestPass, terraces } from '../../../carpati/terrain.ts'
@@ -63,13 +64,15 @@ function patch(u: number, v: number, step: number, atlas?: Uint8Array, size = 1)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.BufferAttribute(vertices, 3))
   g.setIndex(faces)
-  g.computeVertexNormals()
-  g.computeBoundingSphere()
+  vertexNormals(g)
+  boundingSphere(g)
   return g
 }
 
-export function mountains(root: T.Group, palette: Palette) {
+/** Lays the ground a row at a time. The last step returns the update for streaming detail. */
+export function* mountains(root: T.Group, palette: Palette) {
   divide(root, palette.land)
+  yield
   const tiles: {
     x: number
     z: number
@@ -90,8 +93,9 @@ export function mountains(root: T.Group, palette: Palette) {
       mesh.name = 'Făgăraș / versant ' + i + '·' + j
       farGroups.push(mesh)
       root.add(mesh)
+      if (j % 4 === 3) yield
     }
-  for (let k = 0; k < 17; k++)
+  for (let k = 0; k < 17; k++) {
     for (let l = 0; l < 17; l++) {
       const u = 610 + k * cell,
         v = 610 + l * cell
@@ -102,7 +106,10 @@ export function mountains(root: T.Group, palette: Palette) {
       root.add(mesh)
       tiles.push({ mesh, x: -u - cell * 0.5, z: -v - cell * 0.5, u, v, level: 0, gi: [base] })
     }
+    yield
+  }
   lakes(root, palette, atlas)
+  yield
   let px = Infinity,
     pz = Infinity,
     last = -1,

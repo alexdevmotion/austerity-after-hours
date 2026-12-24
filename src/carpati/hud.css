@@ -134,6 +134,14 @@
   color: var(--cream);
   letter-spacing: 0.065em;
 }
+.cueSheet .english {
+  font-size: 0.72em;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+.cueSheet .english:empty {
+  display: none;
+}
 .startClock {
   position: absolute;
   left: 50%;

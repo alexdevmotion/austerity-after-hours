@@ -255,7 +255,7 @@ assert.deepEqual(
   saves.filter((v, i) => v !== saves[i - 1]),
   stages.slice(1)
 )
-assert(peak > 0 && cues.includes('win'))
+assert(peak > 0 && cues.includes('waterOn'))
 for (const cue of ['enter', 'exit']) assert.equal(cues.filter((c) => c === cue).length, 2)
 console.log('Back on the street', status())
 console.log(`${shots} patrol shots, ${dodged} dodged`)

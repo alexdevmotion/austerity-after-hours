@@ -26,6 +26,7 @@ import {
   reports,
   stages,
   storyBeat,
+  storyPay,
   type Stage,
   type WaterSupply,
 } from './story.ts'
@@ -46,7 +47,15 @@ import { waterDepth } from './water.ts'
 import { swimmerAt } from './litoral/waters.ts'
 import { knockOver } from './streets/fall.ts'
 import { counters, queueLife } from './city/queue-life.ts'
-import { atWindow, presentFile, windowPrompt, windows, type Progress, type Receipt } from './paperwork.ts'
+import {
+  atWindow,
+  fineSlip,
+  presentFile,
+  windowPrompt,
+  windows,
+  type Progress,
+  type Receipt,
+} from './paperwork.ts'
 import { Plan } from './plan/activity.ts'
 import { Pocket } from './life/pocket.ts'
 import { peco, pecoLane } from './peco-site.ts'
@@ -92,6 +101,9 @@ const fresh = () => ({
   signal: 0,
   broadcastCut: 0,
   damage: panels(),
+  /** Seconds spent on the story, or -1 in a save from before they were counted. */
+  clock: 0,
+  arrests: 0,
 })
 export type Save = ReturnType<typeof fresh> & { refuel?: SundayCheckpoint; metro?: number; supply?: WaterSupply }
 type Input = Set<string>
@@ -103,6 +115,12 @@ const copyPose = (p: Pose, a: Actor) => {
 }
 const noInput = new Set<string>()
 const inOffice = (p: Point) => p.x > -283 && p.x < -267 && p.z > 215 && p.z < 239
+
+/** How the story ends, in seconds: the wheel turns, the news and the cheering
+ * follow, then Mama calls. Her longer line takes 5.5. */
+const valveTime = 1.25
+export const newsTime = 5.2
+export const phoneTime = 6
 
 export class Simulation {
   onFeat?: (feat: Feat) => void
@@ -152,7 +170,8 @@ export class Simulation {
   get wading() {
     return this.state.driving ? this.car.immersion : this.hero.immersion
   }
-  receipt?: { paper: Receipt; until: number }
+  /** A `loose` slip is in Ilie's hand. The others stay at their window. */
+  receipt?: { paper: Receipt; until: number; loose?: boolean }
   trackFile = false
   tuning = -1
   dial = 0
@@ -162,6 +181,8 @@ export class Simulation {
     return this.tuning >= 0 && Math.abs(this.dial - this.frequency[this.tuning]) <= 0.085
   }
   winEnd = 0
+  /** The ending has played and its notice is still to be read. */
+  epilogue = false
   repair = 0
   prizeCar?: Actor
   transfer: Transfer | null = null
@@ -248,7 +269,7 @@ export class Simulation {
     if (s === 'brief') return this.cast[0]
     if (s === 'alex') return this.cast[1]
     if (s === 'nicu') return this.cast[2]
-    return destination(s, this.state.car, stations.neighbour)
+    return destination(s, this.state.car, stations.neighbour, this.state.driving)
   }
   get goal() {
     if (this.life.sunday.phase) return this.life.sunday.goal
@@ -436,7 +457,7 @@ export class Simulation {
     if (at && job) {
       if (isOuting(job)) this.life.ready(job)
       else if (isChallenge(job)) this.night.ready(job)
-      else this.plan.track(job)
+      else this.plan.open(job)
     }
     if (this.state.driving) this.cue('enter')
   }
@@ -448,6 +469,7 @@ export class Simulation {
     this.waypoint = null
     this.toastEnd = 0
     this.plan.cancel()
+    this.plan.open()
     this.plan.cab.reset()
     this.plan.tracking = null
     this.plan.result = undefined
@@ -457,6 +479,7 @@ export class Simulation {
     this.tuning = -1
     this.dial = 0
     this.winEnd = 0
+    this.epilogue = false
     let state: Save = fresh()
     try {
       const s = readStory(raw)
@@ -470,6 +493,8 @@ export class Simulation {
         state.broadcastCut = Math.max(heard, onAir.filter(([at]) => at <= state.signal).length)
         state.file = [1, 2, 3].includes(s.file) ? s.file : 0
         state.health = Number.isFinite(s.health) ? clamp(s.health, 0, 100) : 100
+        state.clock = Number.isFinite(s.clock) && s.clock >= 0 ? s.clock : -1
+        state.arrests = Number.isSafeInteger(s.arrests) && s.arrests > 0 ? s.arrests : 0
         if (state.upstairs && !inOffice(state.hero)) state.hero = { ...sites.down, yaw: -Math.PI / 2 }
         state.damage = readDamage(s.damage, s.integrity)
         // Patrol 1300s use the same proportions and engine as the civilian
@@ -503,6 +528,11 @@ export class Simulation {
           state.patrol = false
           state.original = null
         }
+      } else if (stages.includes(s?.stage)) {
+        // Keep the chapter when something else in the checkpoint is damaged.
+        state.stage = s.stage === 'desk' ? 'lift' : s.stage
+        if (state.stage === 'free') state.supply = s.supply === 'block' ? 'block' : 'city'
+        if (Array.isArray(s.hacked)) state.hacked = [...kiosks.keys()].filter((i) => s.hacked.includes(i))
       }
     } catch {
       /* Corrupted saves fall back to the first playable street. */
@@ -605,9 +635,12 @@ export class Simulation {
     for (const a of this.space.actors)
       if (a.kind === 'walker' && a.active && !a.dead && distance(at, a) < range) a.panic = 3.1
   }
+  hand(paper: Receipt, seconds = 9) {
+    this.receipt = { paper, until: this.time + seconds, loose: true }
+  }
   line(s: string) {
     this.dialogue = s
-    this.lineEnd = this.time + 6.6
+    this.lineEnd = this.time + 7.4
   }
   notice(s: string, duration = 2.7) {
     this.driveTip = false
@@ -641,9 +674,11 @@ export class Simulation {
     s.stage = next(s.stage)
     this.syncStory()
     const b = storyBeat(s.stage, s.supply)
+    const pay = storyPay(s.stage, s.supply)
+    if (pay) this.pocket.post(...pay)
     if (b.heat !== undefined) this.heat(s.stage === 'load' ? Math.max(s.stars, b.heat) : b.heat)
     this.line(b.line)
-    this.cue(s.stage === 'free' ? 'win' : s.stage === 'tower' ? 'pipeVote' : 'mission')
+    this.cue(s.stage === 'free' ? 'waterOn' : s.stage === 'tower' ? 'pipeVote' : 'mission')
     this.pressure = 0
     this.grace = 3.5
     this.waypoint = null
@@ -657,11 +692,35 @@ export class Simulation {
       this.notice('Etajul 01  /  Dispecerat termic')
     }
     if (s.stage === 'free') {
-      this.winEnd = this.time + 5.2
-      this.lineEnd = this.time + 10.2
+      this.winEnd = this.time + valveTime + newsTime
+      this.lineEnd = this.winEnd + phoneTime
+      this.epilogue = true
     }
     if (s.stage === 'gate') this.notice('Bazinul de protocol  /  Transmis în direct')
     this.save(s)
+  }
+  /** The building notice goes up once Mama has said her line and hung up. Any
+   * other document or event silences her, so the end of the news counts too. */
+  get noticeDue() {
+    return (
+      this.epilogue &&
+      this.time >= Math.max(this.lineEnd, this.winEnd + phoneTime) &&
+      !this.state.driving &&
+      !this.transfer &&
+      !this.life.active &&
+      !this.night.active &&
+      !this.plan.panel &&
+      !this.plan.ride
+    )
+  }
+  /** How far the last valve is open, from 0 to 1. */
+  get valve() {
+    if (this.state.stage !== 'free') return 0
+    return clamp(1 - (this.winEnd - newsTime - this.time) / valveTime, 0, 1)
+  }
+  /** There is water, which is when Canal 0 cuts in and the cheering starts. */
+  get flowing() {
+    return this.valve === 1
   }
   get atLift() {
     return (
@@ -681,7 +740,7 @@ export class Simulation {
     if (!s.integrity && (s.driving || available === this.car)) return 'T|Hold to repair ' + this.carName
     if (this.atLift) return this.state.upstairs ? 'E|Lift to street' : 'E|Lift to dispatch'
     if (this.onTask && beats[s.stage].verb && !s.driving) return 'E|' + beats[s.stage].verb
-    if (this.kiosk >= 0 && !s.driving) return 'E|Pirate state radio'
+    if (this.kiosk >= 0 && !s.driving) return 'E|Pirate the radio relay'
     if (this.window >= 0) return 'E|' + windowPrompt[this.window][s.file]
     if (this.life.sunday.phase) return this.life.sunday.prompt
     if (this.night.active || this.night.near) return this.night.prompt()
@@ -722,7 +781,7 @@ export class Simulation {
           this.advance()
         }
       } else {
-        this.cue('fail')
+        this.cue('partMiss')
         this.notice('Off frequency', 0.7)
       }
       return
@@ -754,18 +813,19 @@ export class Simulation {
         this.useDoor(noInput, this.car)
         return
       }
+      if (s.stage === 'meter') this.cue('seal')
       this.advance()
     } else if (!s.driving && this.kiosk >= 0) {
       if (this.waypoint === kiosks[this.kiosk]) this.waypoint = null
       s.hacked.push(this.kiosk)
       this.heat(Math.max(s.stage === 'gate' ? 5 : s.stage === 'hold' ? 4 : 0, s.stars - 2))
       this.notice(
-        s.hacked.length === 6 ? 'Airwaves liberated  /  6 of 6' : 'Radio pirated  /  ' + s.hacked.length + ' of 6'
+        s.hacked.length === 6 ? 'Airwaves liberated  /  6 of 6' : 'Relay pirated  /  ' + s.hacked.length + ' of 6'
       )
       this.cue('ping')
       this.save(s)
     } else if (this.window >= 0) {
-      if (this.receipt && this.time + 5.2 < this.receipt.until) return
+      if (this.receipt && !this.receipt.loose && this.time + 5.2 < this.receipt.until) return
       const index = this.window
       const { paper, next } = presentFile(index, s.file)
       this.queues[index].trigger(this)
@@ -810,6 +870,7 @@ export class Simulation {
   }
   private useDoor(keys: Input, car: Actor | null) {
     const s = this.state
+    if (this.life.sunday.phase) this.notice('X   /   End the PECO run first')
     if (this.night.bout || this.night.gallery || this.life.active) return
     if (this.plan.panel || this.plan.cab.busy) return
     if (this.transfer?.approaching) {
@@ -1036,10 +1097,10 @@ export class Simulation {
         if (signal)
           this.notice(
             (this.pocket.book.flares === 4 ? 'Signal pistol found' : 'Spare flare') +
-              '   /   6 on foot   ·   ↑ Drive',
+              '   /   6 on foot   ·   W Drive',
             4.2
           )
-        else this.notice(this.vehicleName(this.car) + '   /   Arrows to drive   /   Space to brake')
+        else this.notice(this.vehicleName(this.car) + '   /   WASD to drive   /   Space for handbrake')
         this.driveTip = true
       }
     } else {
@@ -1275,7 +1336,9 @@ export class Simulation {
   }
   callCar() {
     if (this.life.mountain.rally) return this.life.mountain.recover()
+    if (this.life.sunday.phase) this.notice('X   /   End the PECO run first')
     if (this.life.active) return
+    if (!this.state.driving && this.space.water.leave(this.hero)) return
     if (this.night.active) {
       this.notice('X   /   Leave the event to recover a vehicle')
       return
@@ -1314,10 +1377,12 @@ export class Simulation {
     const s = this.state
     if (this.transfer || s.upstairs) return
     this.sounding = false
-    this.night.cancel()
+    const event = this.night.active
+    if (busted) this.night.lose('Caught by the Miliția')
+    else this.night.cancel()
     this.life.sunday.stop()
     if (busted) {
-      this.plan.cancel()
+      this.plan.cancel(this.plan.quick && 'Detained')
       this.life.cancel()
     }
     if (busted && this.traffic) {
@@ -1344,9 +1409,14 @@ export class Simulation {
       this.state.health = this.hero.hp = 100
       this.hero.fallen = this.hero.down = this.hero.stunned = 0
       this.hero.fall = undefined
-      this.cue('fail')
-      if (!this.canRetry) this.notice('Detained   /   Crew paid your fine', 4)
-      this.line('Mara|Am strâns bani de amendă. Hai, Ilie, încă o dată!')
+      this.cue('arrest')
+      // A lost event or street job has already sounded, and says more.
+      if (!event && !this.plan.retry) {
+        this.cue('fail')
+        if (!this.canRetry) this.notice('Detained   /   The neighbours paid your fine', 4)
+      }
+      if (!this.testDrive) this.hand(fineSlip(++s.arrests))
+      if (!this.life.quick) this.line('Mara|Am strâns bani de amendă. Hai, Ilie, încă o dată!')
     } else {
       this.cue('horn')
       this.notice(
@@ -1523,6 +1593,7 @@ export class Simulation {
     }
     this.time += dt
     const s = this.state
+    if (s.clock >= 0 && s.stage !== 'free') s.clock += dt
     if (this.onGrid && (this.transfer || !s.driving || pressed(keys, 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyS'))) {
       this.launchTime = this.time
       this.grace = 3
@@ -1717,7 +1788,9 @@ export class Simulation {
         this.save(s)
       }
     }
-    if (s.stage === 'escape' && s.driving && distance(this.player, sites.brief) >= 180) this.advance()
+    // A mountain rally seats the player without using a door.
+    if (s.stage === 'load' && s.driving && !this.transfer && !this.life.mountain.rally) this.advance()
+    else if (s.stage === 'escape' && s.driving && distance(this.player, sites.brief) >= 180) this.advance()
     else if (s.stage === 'hold' && this.hero.hp > 0) {
       s.signal = clamp(s.signal + (this.distance <= 55 ? dt : -dt * 0.7), 0, holdDuration)
       const cut = onAir[s.broadcastCut]

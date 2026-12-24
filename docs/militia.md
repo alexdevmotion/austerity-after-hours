@@ -12,6 +12,8 @@ One inspector aims at a time. Others close the distance. A passer-by across the 
 
 An officer or pedestrian who reaches zero health stays down. A living person can recover from a stumble or a stun. Patrol reinforcements approach from outside the camera view. A fallen officer cannot fire, report a sighting or detain Ilie. Even if you drive away and circle back, the officer stays down for the rest of the pursuit.
 
+Detention costs nothing. The neighbours pay the fine, and in the campaign Ilie is handed the slip.
+
 ## Reference and interpretation
 
 - The [Romanian Police Museum guide, pp. 10–11](https://politiaromana.ro/files/revista_politia/revista-politia-romana-trimestrul-i-an-2022.pdf#page=10) illustrates the peaked cap and frontal device, shoulder boards, buttons, shirt and tie. The traffic mannequin on the facing page gives the diagonal direction of the white strap.

@@ -41,7 +41,7 @@
   text-transform: uppercase;
   display: block;
 }
-#underpass small {
+#underpass small:where(:not(.english)) {
   display: block;
   letter-spacing: 0.14em;
   text-transform: uppercase;

@@ -27,7 +27,8 @@ const help: Record<Outing, string> = {
     'Try an amandină or ask Vasile for the papers. To enter the Dacia draw, find Dad’s savings book in No. 16.',
   pass: 'Brake before the turn and follow the co-driver. The red cable car runs between Bâlea Cascadă and the lake.',
   sea: 'Press E by the towels to talk, share a drink or kick a ball. Follow the loudspeakers to the volleyball court.',
-  ignat: 'Take bread to the pen or talk to Veta about Ignat. After dinner, carry a plate to each neighbour.',
+  ignat:
+    'Ignat, 20 December, is the day of the Christmas pig. Take bread to the pen or talk to Veta. After dinner, carry a plate to each neighbour.',
 }
 function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
   if (isOuting(job)) {
@@ -84,7 +85,7 @@ function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
           ? 'Break contact and lose five stars. The clock starts when you move.'
           : 'The keys are yours. Take the ring road into the outer districts or park up and explore on foot.',
       keys: [
-        ['↑ ↓', 'Drive'],
+        ['W S', 'Drive'],
         ['C', 'View'],
         ['R', 'Radio'],
         ['F', 'Exit'],
@@ -94,7 +95,7 @@ function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
     image: cover,
     title: 'S-a dat apă!',
     area: 'București 2039  /  Canal 0',
-    detail: `${cast.ilie} has cold taps and a bill for 972 m³ of hot water. Look around with the mouse and follow the gold diamond.`,
+    detail: `“The water’s on!” says Canal 0. ${cast.ilie} has cold taps and a bill for 972 m³ of it. Look around with the mouse and follow the gold marker.`,
     keys: [
       ['WASD', 'Move'],
       ['E', 'Interact'],
@@ -132,7 +133,7 @@ function returning(b: Bookmark): Card {
     case 'car':
       shot.detail = 'You’re back at the wheel. The map shows your marker and the roads out of town.'
       shot.keys = [
-        ['↑ ↓', 'Drive'],
+        ['W S', 'Drive'],
         ['M', 'Map'],
         ['C', 'View'],
         ['F', 'Exit'],
@@ -176,7 +177,12 @@ function returning(b: Bookmark): Card {
   return shot
 }
 
-const steps = ['Loading the map', 'Loading the cast', 'Building the city', 'Drawing the first frame']
+/** Each step, and how much of the bar comes before it. */
+const steps: [string, number][] = [
+  ['Loading the city', 0],
+  ['Building the city', 0.72],
+  ['Drawing the first frame', 0.93],
+]
 export function arrival(style?: number, mode?: DriveMode, job?: Assignment, bookmark?: Bookmark) {
   const shot = bookmark ? returning(bookmark) : choose(style, mode, job)
   const panel = document.createElement('section')
@@ -196,14 +202,21 @@ export function arrival(style?: number, mode?: DriveMode, job?: Assignment, book
     panel.querySelector('article div')!.appendChild(pair)
   }
   document.body.appendChild(panel)
+  // More files can join the count while it runs. Never let the bar go back.
+  let filled = 0
+  function fill(share: number) {
+    filled = Math.max(filled, share)
+    panel.style.setProperty('--ready', String(filled))
+  }
   function stage(n: number) {
-    panel.querySelector('aside b')!.textContent = '0' + (n + 1) + ' / 04'
-    panel.querySelector('aside span')!.textContent = steps[n]
-    panel.style.setProperty('--ready', String((n + 1) / steps.length))
+    const [step, before] = steps[n]
+    panel.querySelector('aside b')!.textContent = '0' + (n + 1) + ' / 0' + steps.length
+    panel.querySelector('aside span')!.textContent = step
     panel.dataset.step = String(n)
+    fill(before)
   }
   stage(0)
-  return { stage, close: () => panel.remove() }
+  return { stage, downloaded: (share: number) => fill(share * steps[1][1]), close: () => panel.remove() }
 }
 
 // Let the compositor present the next card before a synchronous scene build.

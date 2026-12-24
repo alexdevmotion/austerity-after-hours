@@ -98,6 +98,12 @@ export function exposedCorner(
     }
     rim.unshift([rear, y, 0])
     rim.push([0, y, rear])
+    // Keep the ground-floor slab behind the shop signs, which hang in the plane of the wall.
+    if (i === 0)
+      for (const p of rim) {
+        p[0] = Math.min(p[0], -0.08)
+        p[2] = Math.min(p[2], -0.08)
+      }
     const lower = ([px, py, pz]: Vec): Vec => [px, py - 0.33, pz]
     for (let j = 0; j < rim.length - 1; j++) {
       const a = rim[j],

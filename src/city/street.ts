@@ -1,5 +1,5 @@
 import { Batch, surface, type Vec } from './batch.ts'
-import { banner, bark, blank, foliage, grate, metro, notice, random } from './atlas.ts'
+import { banner, bark, blank, foliage, grate, metro, notice, random, type Tile } from './atlas.ts'
 import { distance, kiosks, sites } from '../world.ts'
 import { lamps as streetLamps } from '../obstacles.ts'
 
@@ -79,23 +79,33 @@ export function tree(g: Batch, rng: () => number, x: number, z: number, wild = f
     const twig = bare || (!high && rnd() < 0.16) ? 2 : species === 2 ? 0 : species
     const tint = species === 2 ? 0xe4c49b : 0xf9eed5
     const height = size * (high ? 0.38 : 0.34 + 0.2 * rnd())
-    const width = height * (0.43 + 0.19 * spread)
-    const lean = high ? 0.3 : height * (0.2 + 0.49 * rnd())
+    const width = height * (0.47 + 0.13 * spread)
+    const lean = high ? 0.3 : height * (0.13 + 0.27 * rnd())
     const flip = rnd() < 0.5 ? -1 : 1
-    const sway = (rnd() - 0.5) * 0.37
-    const edge = (side: number, top: number): Vec => [
-      end[0] + u * lean * top - (v + sway) * width * side * flip,
-      end[1] - 0.068 + height * top,
-      end[2] + v * lean * top + (u - sway) * width * side * flip,
-    ]
-    g.quad(edge(-1, 0), edge(1, 0), edge(1, 1), edge(-1, 1), tint, foliage(twig), 0.66 + 0.42 * rnd())
-    // This smaller spray branches at the joint and reads from the side.
-    const leaf = (side: number, top: number): Vec => [
-      joint[0] + u * (reach * 0.38 + lean * 0.67) * top + (u + v * 0.49) * side * width * 0.74,
-      joint[1] - 0.061 + height * top * 0.84,
-      joint[2] + v * (reach * 0.38 + lean * 0.67) * top + (v - u * 0.49) * side * width * 0.74,
-    ]
-    g.quad(leaf(-1, 0), leaf(1, 0), leaf(1, 1), leaf(-1, 1), tint, foliage(twig), 0.61 + 0.28 * rnd())
+    const light = 0.68 + 0.34 * rnd()
+    // Leave out the trunk painted below the first fork, 424 rows down. The rust
+    // coloured spray keeps a little of it, for the leaves hanging beside it.
+    const [x0, y0, w0] = foliage(twig)
+    const h0 = twig ? 424 : 470
+    // Every card of a spray crosses the others on one shared stem. A card seen
+    // edge-on is then hidden in the middle of a full one. On a stem of its own
+    // it is a dark spike sticking out of the crown.
+    const cards = twig === 2 ? 2 : 3
+    for (let i = 0; i < cards; i++) {
+      const turn = a + (i * Math.PI) / cards,
+        p = Math.cos(turn) * width,
+        q = Math.sin(turn) * width
+      const at = (side: number, top: number): Vec => {
+        const t = (424 - h0 * (1 - top)) / 424
+        return [
+          end[0] + u * lean * t + p * side,
+          end[1] - 0.03 + height * (i ? 0.78 : 0.83) * t,
+          end[2] + v * lean * t + q * side,
+        ]
+      }
+      const tile: Tile = flip * (i % 2 ? -1 : 1) < 0 ? [x0 + w0 - 5, y0, 10 - w0, h0] : [x0, y0, w0, h0]
+      g.quad(at(-1, 0), at(1, 0), at(1, 1), at(-1, 1), tint, tile, light)
+    }
   }
   g.endProp()
 }
@@ -212,8 +222,13 @@ export function trolley(g: Batch) {
         g.strut([-8, 6.4, 0], [8, 6.4, 0], 0.033, iron)
         g.strut([-8, 5.18, 0], [8, 5.18, 0], 0.033, iron)
         g.surface = surface.fabric
-        g.panel(0, 5.79, 0, 9.6, 1.27, banner)
-        g.panel(0, 5.79, -0.025, -9.6, 1.27, banner)
+        // Hang one print on each side of the cables. Any closer and the two
+        // slogans trade places through the depth buffer down the boulevard.
+        // The rear one mirrors the picture instead of the corners, so that the
+        // wind bends both cloths alike and they never cross.
+        const [x0, y0, w0, h0] = banner
+        g.panel(0, 5.79, 0.07, 9.6, 1.27, banner)
+        g.panel(0, 5.79, -0.07, 9.6, 1.27, [x0 + w0 - 5, y0, 10 - w0, h0])
         g.surface = surface.render
         g.endProp()
       }

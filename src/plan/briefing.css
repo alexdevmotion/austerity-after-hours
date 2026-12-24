@@ -16,7 +16,7 @@
   background: var(--distress);
 }
 .jobwall {
-  width: min(90vw, 157vh);
+  width: min(90vw, 142vh);
   position: relative;
   padding: 2.1em 0 1.7em;
 }

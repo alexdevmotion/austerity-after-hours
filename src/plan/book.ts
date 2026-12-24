@@ -11,6 +11,7 @@ import { fileSteps, windows } from '../paperwork.ts'
 import { jobs, offices, papers, tapes, type Job } from './districts.ts'
 import { bonus, stamp } from './archive.ts'
 import { challenges, clockText, isChallenge, record, venues } from '../night/venues.ts'
+import { printed } from '../subtitles.ts'
 import './book.css'
 
 const pages = ['plan', 'tapes', 'city', 'capital', 'night', 'protocol'] as const
@@ -27,7 +28,7 @@ const rumours = [
   {
     id: 'viteza',
     title: 'Anul vitezei',
-    hint: 'A long boulevard. A speedometer stuck at 198,9.',
+    hint: 'A long boulevard. A speedometer stuck at 198.9.',
     found: 'Y toggles the VHS camera.',
     at: { x: 3.5, z: 132 },
   },
@@ -355,7 +356,9 @@ export class FieldBook {
           '</b><p>' +
           papers[job].brief +
           '</p>' +
-          (a.done.has(job) ? '<p class="scrap" lang="ro">' + papers[job].scrap + '</p>' : '')
+          (a.done.has(job)
+            ? '<p class="scrap" lang="ro">' + papers[job].scrap + printed(papers[job].scrap) + '</p>'
+            : '')
         : a.complete
           ? '<b>Garajul de protocol</b><p>The Party’s keys are yours. Open Protocol to order a car on the street.</p>'
           : '<b>Mara &nbsp; / &nbsp; Five missing pages</b><p>The Party buried its perks in the five-year plan. Pick a job to set GPS. Bring back all five pages for the Ministry fleet.</p>'
@@ -402,7 +405,7 @@ export class FieldBook {
           ? t.label + ' &nbsp; / &nbsp; ' + t.voice
           : 'Tape 0' + t.n + ' &nbsp; / &nbsp; ' + (p.tracking === t ? 'GPS search area' : 'Select to search')) +
         '</b><p>' +
-        (have ? t.transcript : t.clue) +
+        (have ? t.transcript + printed(t.transcript) : t.clue) +
         '</p><p class="scrap">' +
         (a.radio
           ? 'Radio 89,9 &nbsp; / &nbsp; U on foot · R while driving.'
@@ -454,8 +457,8 @@ export class FieldBook {
         '/6</b><span>' +
         (s.supply === 'block' && s.hacked.length < 6 ? '2 &nbsp; · &nbsp; ' : '') +
         (s.hacked.length < 6
-          ? 'Track the closest state relay. Pirate it on foot to shed two stars.'
-          : 'All six frequencies are free.') +
+          ? 'Track the closest radio relay. Pirate it on foot to shed two stars.'
+          : 'All six relays are free.') +
         '</span></button>'
       if (s.supply) {
         const home =

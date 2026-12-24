@@ -30,9 +30,9 @@ export const venues = {
     sub: 'Take the Ministry van and lose the patrols with it intact.',
     keys: [
       ['F', 'Take van'],
-      ['↑ ↓', 'Drive'],
-      ['← →', 'Steer'],
-      ['Space', 'Brake'],
+      ['W S', 'Drive'],
+      ['A D', 'Steer'],
+      ['Space', 'Handbrake'],
     ],
   },
   gallery: {
@@ -56,9 +56,9 @@ export const venues = {
     sport: 'Time trial',
     sub: 'Four districts. One flying lap of the ring road.',
     keys: [
-      ['↑ ↓', 'Drive'],
-      ['← →', 'Steer'],
-      ['Space', 'Brake'],
+      ['W S', 'Drive'],
+      ['A D', 'Steer'],
+      ['Space', 'Handbrake'],
     ],
   },
 } as const

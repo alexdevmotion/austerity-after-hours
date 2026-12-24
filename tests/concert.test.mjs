@@ -101,6 +101,7 @@ function feed() {
     cues,
     radioReady: true,
     bus: node,
+    fader: node,
     background: node(),
     shot(key, at, level, pan, rate, output, duration = Infinity, refs, offset = 0) {
       const cue = { key, at, level, pan, rate, offset }

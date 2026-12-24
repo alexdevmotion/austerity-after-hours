@@ -48,9 +48,13 @@ function active(pad: Pad) {
     pad.buttons[LT]?.value > 0.16
   )
 }
+const standard = (pad: Pad) => pad.mapping === 'standard' && pad.axes.length >= 4 && pad.buttons.length >= 16
+const valid = (pad: Pad | null): pad is Pad => !!pad?.connected && standard(pad)
+/** Someone is pressing a button on a pad whose layout the browser doesn't know.
+ * Its sticks are no evidence, because an unknown axis can rest anywhere. */
+export const strangePad = (pads: ReadonlyArray<Pad | null>) =>
+  pads.some((pad) => !!pad?.connected && !standard(pad) && pad.buttons.some((b) => b.pressed))
 export function findPad(pads: ReadonlyArray<Pad | null>, last: number) {
-  const valid = (pad: Pad | null): pad is Pad =>
-    !!pad?.connected && pad.mapping === 'standard' && pad.axes.length >= 4 && pad.buttons.length >= 16
   const p = pads[last]
   if (valid(p) && active(p)) return p
   return pads.find((p): p is Pad => valid(p) && !!active(p)) ?? (valid(p) ? p : undefined)

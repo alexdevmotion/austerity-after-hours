@@ -133,7 +133,7 @@ function printSheet() {
       'Piața Unirii II',
       'Tineretului',
       'Pieptănari',
-      'C. Brâncoveanu',
+      'C. Brîncoveanu',
       'Piața Sudului',
       'Apărătorii Patriei',
       'I.M.G.B.',

@@ -17,7 +17,7 @@ export const dial = [
   { ...songs[0], mark: 0.252, band: 'UM', detail: 'Fanfara uzinei · brass band' },
   { ...songs[1], mark: 0.439, band: 'UUS', detail: 'Muzică ușoară · light music' },
   { ...songs[2], mark: 0.595, band: 'UM', detail: 'Orchestra populară · folk' },
-  { ...songs[3], mark: 0.721, band: 'UL', detail: 'Cîntece de masă · workers’ choir' },
+  { ...songs[3], mark: 0.721, band: 'UL', detail: 'Cântece de masă · workers’ choir' },
   {
     title: 'Timișoara, 20 decembrie',
     music: 'shortwave',
@@ -72,7 +72,7 @@ export class Wireless {
   }
   get caption() {
     if (!this.channel) return ['Aparat cu baterii', 'The batteries work even during a power cut.']
-    if (this.finished) return ['Sfîrșitul emisiunii', 'Select the station again to replay.']
+    if (this.finished) return ['Sfârșitul emisiunii', 'Select the station again to replay.']
     if (this.station.music === 'shortwave') {
       const t = this.time
       for (let i = news.length - 1; i >= 0; i--) {

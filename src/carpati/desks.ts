@@ -13,10 +13,10 @@ export const crew: Record<Desk, string> = {
   villagePost: 'Liviu',
   control: 'Mircea',
   hydro: 'Lidia',
-  chalet: 'Nelu',
+  chalet: 'Aurel',
   cableHigh: 'Sanda',
   cableLow: 'Mitu',
-  rescue: 'Vasile',
+  rescue: 'Toma',
   workshop: 'Tanti Leana',
   hiker: 'Ina',
 }
@@ -37,7 +37,7 @@ function takeCase(m: Mountain) {
   if (b.salvage || !g.pocket.post('', 0, {}, { salvage: 1 })) return
   l.trackStation('cableLow')
   g.cue('stamp')
-  g.line('Vasile|O iei pe potecă de la cabană. Să-mi dai de veste când îi găsești!')
+  g.line('Toma|O iei pe potecă de la cabană. Să-mi dai de veste când îi găsești!')
   g.save(g.state)
 }
 function help(m: Mountain) {
@@ -45,7 +45,7 @@ function help(m: Mountain) {
   if (b.salvage !== 1 || distance(g.hero, stations.hiker) > 4 || !g.pocket.post('', 0, {}, { salvage: 2 })) return
   l.trackStation('chalet')
   g.cue('mission')
-  g.line('Ina|Bine că ne-ai găsit! Anunță-l pe Nelu la cabană, noi venim încet.')
+  g.line('Ina|Bine că ne-ai găsit! Anunță-l pe Aurel la cabană, noi venim încet.')
   g.save(g.state)
 }
 function report(m: Mountain) {
@@ -75,7 +75,7 @@ function cheese(m: Mountain, deliver: boolean) {
   } else {
     l.trackStation('chalet')
     g.cue('paper')
-    g.line('Tanti Leana|Să-i spui lui Nelu să-mi trimită și burdufurile goale.')
+    g.line('Tanti Leana|Să-i spui lui Aurel să-mi trimită și burdufurile goale.')
   }
   g.save(g.state)
 }
@@ -94,12 +94,12 @@ export const greetings = [
   ],
   [
     'Despre Salvamont',
-    'I-am găsit pe amîndoi la lac. Cînd am anunțat cabana prin stație m-au trecut toate apele.',
+    'I-am găsit pe amîndoi la lac. Cînd am anunțat cabana prin stație, m-au trecut toate apele.',
     'Ți-am pus vederea în vitrină lîngă fotografia de la nuntă. Să știe toată scara pe cine avem noi la 16.',
   ],
   [
     'Despre baraj',
-    'La Vidraru m-au pus să arăt copiilor macheta. Noroc că știu cu becurile, de la tabloul de pe scară.',
+    'La Vidraru m-au pus să le arăt copiilor macheta. Noroc că știu cu becurile, de la tabloul de pe scară.',
     'Ei, atunci vii direct la mine. Iar s-a dus siguranța și m-am săturat de stat pe întuneric!',
   ],
 ] as const
@@ -132,11 +132,11 @@ function loaf(m: Mountain) {
   const { life: l, g, b } = m
   if (l.panel !== 'villageBread' || b.ration || !(b.trailBook & 1) || distance(g.hero, stations.villageBread) > 4)
     return
-  if (!g.pocket.post('Cârțișoara · pîine', -4, { bread: 1 }, { ration: true }))
+  if (!g.pocket.post('Cârțișoara · pâine', -4, { bread: 1 }, { ration: true }))
     return l.error('Check your bag and set aside four lei.')
   g.cue('stamp')
   l.close()
-  g.notice('O pîine cu cartofi   /   −4 lei   ·   Food coupon used')
+  g.notice('O pâine cu cartofi   /   −4 lei   ·   Food coupon used')
   g.save(g.state)
 }
 function unwrap(m: Mountain) {
@@ -152,7 +152,7 @@ function unwrap(m: Mountain) {
     return l.error('Leave room for a pastry, then come back.')
   l.close()
   g.cue('paper')
-  g.line('Tanti Anica|E de la cofetăria de peste drum. Mănînc-o tu, că eu n-am voie!')
+  g.line('Tanti Anica|E de la cofetăria de peste drum. Mănânc-o tu, că eu n-am voie!')
   g.notice('Un pachețel   /   Amandină ×1')
   g.save(g.state)
 }
@@ -241,14 +241,14 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
       ? [
           {
             title: 'Deschide pachețelul',
-            detail: 'A parcel from apartment 17',
+            detail: 'A parcel from No. 17',
             badge: 'Anica',
             select: () => unwrap(m),
           },
         ]
       : []
     return {
-      issuer: reply ? 'Blocul 32 · Scara B   /   Cutia 16' : 'Oficiul poștal · Cîrțișoara',
+      issuer: reply ? 'Blocul 32 · Scara B   /   Cutia 16' : 'Oficiul poștal · Cârțișoara',
       title: reply ? 'Bilet de la Anica' : 'Drum bun, vedere!',
       text: reply
         ? 'A note in your letter box. She’s left your card tucked inside.'
@@ -324,14 +324,14 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
     case 'control':
       return {
         ...form(
-          '„Numărul, vă rog!“ Choose a stage. Follow the co-driver, brake before the bend and cross every time control. No entry fee.',
+          '„Numărul, vă rog!” Choose a stage. Follow the co-driver, brake before the bend and cross every time control. No entry fee.',
           [...courses.map((_, i) => drive(i)), loan, map]
         ),
         title: 'Raliul Făgărașului',
       }
     case 'hydro':
       return form(
-        '„Ia să vedem dacă ții minte!“ Run the exhibition model for visiting school groups. Watch the lamps and repeat three patterns.',
+        '„Ia să vedem dacă ții minte!” Run the exhibition model for visiting school groups. Watch the lamps and repeat three patterns.',
         [
           {
             title: 'Macheta barajului',
@@ -351,10 +351,10 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
     case 'chalet':
       return form(
         b.salvage === 2
-          ? '„I-ai găsit?“ Tell the patrol Ina and her friend are safe.'
+          ? '„I-ai găsit?” Tell the patrol Ina and her friend are safe.'
           : b.cheese
-            ? '„De la Leana? Tocmai la țanc!“ Hand Nelu the delivery from the village.'
-            : '„Închide ușa, că trage!“ Warm up by the stove and watch the clouds roll over the lake.',
+            ? '„De la Leana? Tocmai la țanc!” Hand Aurel the delivery from the village.'
+            : '„Închide ușa, că trage!” Warm up by the stove and watch the clouds roll over the lake.',
         [
           ...(b.salvage === 2
             ? [
@@ -396,9 +396,9 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
     case 'rescue':
       return form(
         !b.salvage
-          ? '„S-a lăsat ceața pe lac.“ Two hikers have missed their check-in. Take the rescue case uphill. Look for the trail sign on the north shore.'
+          ? '„S-a lăsat ceața pe lac.” Two hikers have missed their check-in. Take the rescue case uphill. Look for the trail sign on the north shore.'
           : b.salvage === 3
-            ? '„Sunt amândoi la cabană. Mulțumim!“ Both hikers made it back to the chalet.'
+            ? '„Sunt amândoi la cabană. Mulțumim!” Both hikers made it back to the chalet.'
             : 'The patrol is waiting for news from the lake.',
         [
           ...(!b.salvage
@@ -419,10 +419,10 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
     case 'hiker':
       return form(
         b.salvage >= 2
-          ? '„Încet, dar sigur.“ Our friends at the chalet are waiting for us.'
+          ? '„Încet, dar sigur.” Our friends at the chalet are waiting for us.'
           : b.salvage === 1
-            ? '„De la Vasile veniți?“ Ina spots the orange rescue case. Her friend is sheltering below the trail sign.'
-            : '„Mai vine cineva?“ Two hikers are waiting for the Salvamont patrol. The post is beside the waterfall.',
+            ? '„De la Toma veniți?” Ina spots the orange rescue case. Her friend is sheltering below the trail sign.'
+            : '„Mai vine cineva?” Two hikers are waiting for the Salvamont patrol. The post is beside the waterfall.',
         [
           b.salvage === 1
             ? { title: 'Dă-le trusa', detail: 'Give them the case and mark the chalet', select: () => help(m) }
@@ -434,7 +434,7 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
       )
     case 'villagePost': {
       if (b.letter)
-        return form('„V-am pus-o la cutie.“ The postcard has gone to Anica in apartment 17.', [
+        return form('„V-am pus-o la cutie.” The postcard has gone to Anica at No. 17.', [
           {
             title: 'Citește ilustrata',
             detail: 'Read your copy',
@@ -462,7 +462,7 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
             },
           ]
         : []
-      return form('„Aveți adresa?“ Send a postcard to Anica next door. Pick a story to tell her.', [
+      return form('„Aveți adresa?” Send a postcard to Anica next door. Pick a story to tell her.', [
         ...greetings.flatMap(([title], i) =>
           topics[i]
             ? [
@@ -489,10 +489,10 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
     case 'villageBread':
       return form(
         b.ration
-          ? '„Pe seria asta s-a dat.“ This food coupon is already stamped. A paid factory shift earns another.'
+          ? '„Pe seria asta s-a dat.” This food coupon is already stamped. A paid factory shift earns another.'
           : b.trailBook & 1
-            ? '„Vă trec pe foaia de drum.“ Floarea will take your travel slip. One village loaf uses the same coupon as the whole milk-line order at home.'
-            : '„Buletinul, vă rog.“ You live in București. Bring your road book stamped at the A.C.R. gate to use a coupon here.',
+            ? '„Vă trec pe foaia de drum.” Floarea will take your travel slip. One village loaf uses the same coupon as the whole milk-line order at home.'
+            : '„Buletinul, vă rog.” You live in București. Bring your road book stamped at the A.C.R. gate to use a coupon here.',
         [
           b.ration
             ? {
@@ -503,7 +503,7 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
               }
             : b.trailBook & 1
               ? {
-                  title: 'O pîine cu cartofi',
+                  title: 'O pâine cu cartofi',
                   detail: 'Use the Alimentara coupon · one loaf',
                   badge: '4 lei',
                   select: () => loaf(m),
@@ -516,7 +516,7 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
       )
     case 'workshop':
       return form(
-        '„Avem lapte, brânză și bujii.“ Leana keeps a spare toolbox and supplies the kitchen at Bâlea Lac.',
+        '„Avem lapte, brânză și bujii.” Leana keeps a spare toolbox and supplies the kitchen at Bâlea Lac.',
         [
           b.cheese
             ? go('chalet', 'Deliver the cheese · 58 lei')
@@ -553,7 +553,7 @@ export function mountainDesk(m: Mountain, page: MountainPage): Form {
     case 'cableLow':
     case 'cableHigh':
       return form(
-        '„Atenție, se închid ușile!“ The ride takes 46 seconds. C changes the view. Your car stays here.',
+        '„Atenție, se închid ușile!” The ride takes 46 seconds. C changes the view. Your car stays here.',
         [
           {
             title: page === 'cableLow' ? 'Sus la Bâlea Lac' : 'Jos la Cascadă',

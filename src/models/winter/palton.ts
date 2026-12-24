@@ -132,7 +132,10 @@ export function palton(skeleton: T.Skeleton) {
           const m = smooth(y, 0.184, 0.333) * (1 - c)
           const s = smooth(y, 0.094, 0.242) * (1 - c - m)
           const h = 1 - c - m - s
-          const leg = (1 - smooth(y, -0.123, 0.143)) * (0.71 + 0.25 * smooth(a, 0.022, 0.2))
+          // The two edges of the back vent hang from the belt, so it stays
+          // closed at rest and only a stride can part it.
+          const vent = (1 - smooth(z, -0.19, -0.09)) * (1 - smooth(a, 0.015, 0.16))
+          const leg = (1 - smooth(y, -0.123, 0.143)) * (0.71 + 0.25 * smooth(a, 0.022, 0.2) - 0.46 * vent)
           if (leg > 0) {
             skinIndex.setXYZW(i, thigh, hip, spine, 0)
             skinWeight.setXYZW(i, leg, h * (1 - leg), s * (1 - leg), 0)

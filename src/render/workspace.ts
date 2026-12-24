@@ -152,9 +152,10 @@ function terminal(office: T.Group, room: Batch) {
   for (const light of [...displays, strip]) tagProp(light, desk, 'hide')
   let opened = -1
   return (time: number, live: boolean, supply?: WaterSupply) => {
-    if (!live) opened = -1
+    // The wheel starts first. The rest of the room answers once it is open.
+    if (!supply) opened = -1
     else if (opened < 0 || opened > time) opened = time
-    const turn = live ? 1 - (1 - Math.min(1, (time - opened) / 1.15)) ** 3 : 0
+    const turn = supply ? 1 - (1 - Math.min(1, (time - opened) / 1.15)) ** 3 : 0
     wheels[0].rotation.x = supply === 'city' ? turn * 2.45 * Math.PI : 0
     wheels[1].rotation.x = supply === 'block' ? turn * 2.45 * Math.PI : 0
     title.material.color.setScalar(live ? 1.32 : 0.49)

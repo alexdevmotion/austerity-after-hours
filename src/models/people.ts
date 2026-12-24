@@ -12,6 +12,8 @@ import { Footwork } from './footwork.ts'
 import { fitSoles, soleDepth } from './soles.ts'
 import { soleShadow } from './sole-shadow.ts'
 import { footing } from './footing.ts'
+import { dissolve } from './bystander.ts'
+import { counted } from '../downloads.ts'
 import { ringGloves } from './gloves.ts'
 import { boxerKit } from './boxing/index.ts'
 import { bench, commuterClothes, controls, knobGrip, railGrip } from './commuters.ts'
@@ -22,7 +24,9 @@ import { tailoring } from './tailoring.ts'
 import { blinkAt, relaxFace, speechAt } from './expressions.ts'
 import { fabric, fitResident, wear } from './wardrobe.ts'
 import { herringbone } from './winter/wool.ts'
+import { groom, likeness, ribbing } from './ilie/index.ts'
 import { liftParcel, luggage, type Cargo } from './munte/delivery.ts'
+import { tiedHair } from './mara.ts'
 import { groceries, queueBag } from './shopping.ts'
 import { Gesture, GestureBlend } from './gestures.ts'
 import { fittingRoom, settleSeams, type Wardrobe } from './unirea.ts'
@@ -52,6 +56,8 @@ export type PersonAction = {
   /** Listener's eye position in world metres, or the family camera for Tudor. */
   gaze?: { x: number; y: number; z: number }
   hardHat?: boolean
+  /** Sheltered from the street wind. */
+  indoors?: boolean
   wardrobe?: Wardrobe
   /** The simulation owns the root's height. For volleyball only, jump is
    * the normalized height for the leg pose, not the action phase. */
@@ -141,6 +147,22 @@ export function setCastQuality(quality: number) {
   }
 }
 
+/** The cap hides the hair above Alex's temples, which left a loose scrap in front of each ear. */
+function trimTemples(body: T.SkinnedMesh) {
+  const { index, attributes } = body.geometry
+  const { bones, boneInverses } = body.skeleton
+  const head = boneInverses[bones.findIndex((b) => b.name === 'Head')]
+  const p = new T.Vector3()
+  const loose = (i: number) => {
+    const part = attributes.uv1.getX(i)
+    if (part < 0.075 || part > 0.149) return false
+    p.fromBufferAttribute(attributes.position, i).applyMatrix4(head)
+    return p.y < 0.041 && p.z > 0.012
+  }
+  const kept = Array.from(index!.array).filter((_, k, all) => !loose(all[k - (k % 3)]))
+  body.geometry.setIndex(kept)
+}
+
 /** Load once before constructing the city. Instances share textures, geometry and keyframes. */
 export function preloadPeople(): Promise<void> {
   if (loading) return loading
@@ -148,13 +170,15 @@ export function preloadPeople(): Promise<void> {
   loading = Promise.all(
     Object.entries(files).map(async ([path, url]) => {
       const key = path.split('/').pop()!.replace('.glb', '')
-      const asset = await loader.loadAsync(url)
+      const asset = await counted(loader.loadAsync(url))
       const near = asset.scene.children.find(
         (part) => part instanceof T.SkinnedMesh && part.name !== 'Distant'
       ) as T.SkinnedMesh
       if (extras.includes(key)) relaxFace(near)
+      if (key === 'alex') asset.scene.traverse((part) => part instanceof T.SkinnedMesh && trimTemples(part))
       if (key === 'ilie') {
         settleSeams(near)
+        groom(near)
         // Keep the feet in the locomotion cycle while the hands aim or recoil.
         const lower = /^(Hips|((Left|Right)(UpLeg|Leg|Foot|Toe)))/
         const partial = (clip: T.AnimationClip, bottom: boolean) =>
@@ -235,6 +259,8 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
     const shopper = profile?.outfit === 'shopper' ? profile.key : undefined
     shader.uniforms.uStreetCut = { value: shopper === 'anton' ? 2 : shopper === 'ana' ? 1 : 0 }
     shader.uniforms.uIlie = { value: Number(courier) }
+    // The other outfits dye the same mesh and switch this off.
+    shader.uniforms.uWaxed = { value: Number(courier) }
     shader.uniforms.uSkull = { value: headFrame }
     shader.uniforms.uEye = { value: eye }
     const colour = courier
@@ -288,7 +314,7 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
       )
     shader.fragmentShader =
       shared +
-      'uniform vec3 uCoat; uniform sampler2D uWeave; uniform float uTailored; uniform float uStreetCut; uniform float uIlie; uniform float uAge; uniform vec3 uEye; uniform vec3 uDye; uniform vec3 uHair;\n' +
+      'uniform vec3 uCoat; uniform sampler2D uWeave; uniform float uTailored; uniform float uStreetCut; uniform float uIlie; uniform float uWaxed; uniform float uAge; uniform vec3 uEye; uniform vec3 uDye; uniform vec3 uHair;\n' +
       portraitFunctions +
       shader.fragmentShader
         .replace(
@@ -307,6 +333,18 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb*uCoat,dyed,uTailored*.92), vFabric.y);
         diffuseColor.rgb *= 1. + cloth * ((thread.g-.5)*.48 + (thread.r-.5)*.26 - mud*.41);
         diffuseColor.rgb += vec3(.054,.035,.021) * cloth * (mud*.25 + thread.b * stain);
+        if(uWaxed>.5) {
+          if(abs(vFabric.x-.95)<.01 && abs(vFabric.y-.5)>.2 && vBind.y>.5) {
+            // The scarf's ribs run around the neck.
+            float turn=atan(vBind.x,vBind.z+.04)*.105;
+            ${ribbing('vec2(vBind.y+.012*sin(turn*31.),turn)')}
+            diffuseColor.rgb=vec3(.62,.017,.011)*knitted*clamp(.34+2.05*sqrt(shade),.3,1.2);
+          } else if(vFabric.y>.75) {
+            float wear=smoothstep(.5,.9,stain)*.5+.3*(thread.r-.5);
+            vec3 waxed=mix(vec3(.034,.093,.099),vec3(.11,.17,.155),wear);
+            diffuseColor.rgb=mix(diffuseColor.rgb,waxed*clamp(.16+3.1*sqrt(shade),.14,1.6),.84);
+          }
+        }
         ${tailoring}
         ${portraitColour}
         if(abs(vFabric.x-.59)<.008){
@@ -1585,6 +1623,8 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const left = actor.getObjectByName('LeftHand')!
   const palmL = new T.Vector3(),
     palmR = new T.Vector3()
+  const poster = hero ? likeness(root, near, dirt) : undefined
+  if (mara) actor.getObjectByName('Head')!.add(tiedHair(near, dirt))
   const rack = hero ? waterMeter() : undefined
   if (rack) {
     rack.castShadow = rack.receiveShadow = true
@@ -2122,6 +2162,15 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     }
     if (action.ring && !gloves) gloves = ringGloves(left, hand, hero, fabric(dirt))
     if (gloves) for (const glove of gloves) glove.visible = !!action.ring && !sit
+    poster?.({
+      time,
+      pace: speed,
+      scarf: (action.wardrobe ?? 'courier') === 'courier' && !arena && !water && sit < 0.5,
+      pack: near.geometry === standing,
+      hat:
+        !!action.hardHat || action.wardrobe === 'palton' || (action.wardrobe === 'vacanta' && waterKit !== 'swim'),
+      indoors: !!action.indoors,
+    })
     cuff?.update(
       action.weapon ?? 'pulse',
       t,
@@ -2131,5 +2180,6 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     )
   }
   animate(0, 0, false, false)
+  if (!hero) dissolve(root)
   return { root, animate, emitter, gait, uniform }
 }

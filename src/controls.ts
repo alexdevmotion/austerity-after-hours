@@ -3,6 +3,7 @@ import type { Game } from './game.ts'
 import { lockMouse, needsCursor } from './mouse.ts'
 import { familyKey } from './photo/album.ts'
 import { pocketKey } from './life/pocket.ts'
+import { preferences, tilt } from './preferences.ts'
 import { clamp } from './world.ts'
 import {
   mapCapital,
@@ -26,6 +27,14 @@ export function controlCode(e: KeyboardEvent) {
   if (/^[0-9]$/.test(e.key)) return 'Digit' + e.key
   if (e.key === ' ') return 'Space'
   return /^[a-z]$/i.test(e.key) ? 'Key' + e.key.toUpperCase() : e.key
+}
+
+/** The typewriter follows the letter on the key instead of its position, so
+ * it also works on AZERTY and QWERTZ. On a Cyrillic or Greek layout, which
+ * has no such letter, the position counts. */
+export function typed(e: KeyboardEvent, code: string) {
+  const key = e.key.normalize('NFD')
+  return /^[a-z]\p{M}*$/iu.test(key) ? 'Key' + key[0].toUpperCase() : code
 }
 
 /** One click captures the mouse. The capture gesture never doubles as an attack.
@@ -186,18 +195,19 @@ export function bindControls(game: Game) {
   document.addEventListener('mousemove', (e) => {
     const mountain = game.sim.life.mountain
     if (mountain?.ride && !game.paused && (locked() || drag)) {
-      mountain.look(-e.movementX * 0.003 * game.sensitivity, e.movementY * 0.0027 * game.sensitivity)
+      const speed = preferences.lookSpeed
+      mountain.look(-e.movementX * 0.003 * speed, e.movementY * 0.0027 * speed * tilt())
       return
     }
     if (game.sim.plan.cinema.watching) return
     if ((!locked() && !drag) || game.paused || game.hud.map || busy() || game.establishing > 0) return
     const g = game.sim
     if (drag) dragged += Math.hypot(e.movementX, e.movementY)
-    const sensitivity = game.sensitivity * (g.action.aiming ? 0.00165 : 0.0031)
+    const sensitivity = preferences.lookSpeed * (g.action.aiming ? 0.00165 : 0.0031)
     g.viewYaw -= e.movementX * sensitivity
     const walk = !game.photo && !g.state.driving && (g.firstPerson || !!g.life.metro)
     g.pitch = clamp(
-      g.pitch + e.movementY * sensitivity * 0.9,
+      g.pitch + e.movementY * sensitivity * 0.9 * tilt(),
       walk ? -1.27 : -0.97,
       game.photo || walk ? 1.32 : 0.96
     )
@@ -397,7 +407,11 @@ export function bindControls(game: Game) {
     game.sim.plan.track(null)
     game.drawHud()
   }
-  window.addEventListener('blur', clear)
+  window.addEventListener('blur', () => {
+    clear()
+    // The map and the camera already hold the street still.
+    if (!game.hud.map && !game.photo) game.pause()
+  })
   window.addEventListener('storage', (event) => {
     if (event.key === pocketKey || event.key === familyKey || event.key === null) game.sim.life.refresh()
   })
@@ -415,10 +429,9 @@ export function bindControls(game: Game) {
     if (k === 'KeyG') game.sim.action.block(false)
   })
   window.addEventListener('keydown', (e) => {
-    if (game.paused || e.defaultPrevented || e.metaKey || e.altKey) return
+    if (game.paused || e.defaultPrevented || e.metaKey || e.altKey || e.ctrlKey) return
     const g = game.sim,
       k = controlCode(e)
-    if (e.ctrlKey && !k.startsWith('Control')) return
     // The press dismisses the TV cutaway. A second press belongs to Ilie.
     if (game.transmission?.ending) {
       e.preventDefault()
@@ -440,11 +453,13 @@ export function bindControls(game: Game) {
       !game.hud.map &&
       !game.photo &&
       !g.life.active &&
-      !focus?.closest?.('button,dialog') &&
-      !e.shiftKey
+      !g.plan.panel &&
+      !focus?.closest?.('button,dialog')
     ) {
-      if (!e.repeat && g.action.sight.toggle(g)) e.preventDefault()
-      else if (e.repeat && g.action.sight.marked) e.preventDefault()
+      // Nothing on the street can be focused, so the browser would hand the
+      // keyboard to its own toolbar while the city carries on.
+      e.preventDefault()
+      if (!e.repeat) g.action.sight.toggle(g)
       return
     }
     if (k.startsWith('Arrow') || k === 'Space') e.preventDefault()
@@ -495,7 +510,7 @@ export function bindControls(game: Game) {
     }
     if (g.plan.panel) {
       e.preventDefault()
-      g.plan.key(k)
+      g.plan.key(g.plan.panel.kind === 'press' ? typed(e, k) : k)
       if (!g.plan.panel) {
         game.audio.endTape()
         clear()
@@ -615,6 +630,13 @@ export function bindControls(game: Game) {
       game.resume(false)
       return
     }
+    if ((k === 'Enter' || k === 'NumpadEnter') && g.plan.retry) {
+      e.preventDefault()
+      clear()
+      game.testDrive(g.startStyle, g.driveMode, false, g.plan.retry)
+      game.resume(false)
+      return
+    }
     if ((k === 'Enter' || k === 'NumpadEnter') && g.canRetry) {
       e.preventDefault()
       clear()
@@ -691,7 +713,7 @@ export function bindControls(game: Game) {
     if (k === 'KeyV') g.action.attack(true)
     if (k === 'KeyJ') g.action.press()
     if (k === 'KeyG') g.action.block(true)
-    if (k === 'KeyZ' || k.startsWith('Control')) g.action.evade(game.keys)
+    if (k === 'KeyZ') g.action.evade(game.keys)
     if (/^(Digit|Numpad)[1-6]$/.test(k)) g.action.equip(Number(k.at(-1)) - 1)
     if (k === 'Space' && !g.state.driving) g.action.jump()
     game.keys.add(k)

@@ -178,7 +178,7 @@ h2,
   grid-template-columns: repeat(2, 1fr);
   column-gap: 3.4vw;
 }
-#panel section div {
+#panel.controls section div {
   width: 100%;
   display: flex;
   align-items: center;
@@ -187,7 +187,7 @@ h2,
   padding: 0.27em 0 0.36em;
   border-bottom: 1px solid #ffffff24;
 }
-#panel section div kbd {
+#panel.controls section div kbd {
   color: var(--gold);
   border-color: #ffcb6888;
   margin: 0;
@@ -282,26 +282,5 @@ h2,
   }
   #panel.controls section {
     grid-template-columns: 1fr;
-  }
-}
-@media (max-height: 590px) and (orientation: landscape) {
-  #panel:has(#quality) {
-    width: min(74vw, 108vh);
-    padding-block: 2vh;
-  }
-  #panel:has(#quality) h2 {
-    font-size: 7vh;
-    margin-bottom: 1.6vh;
-  }
-  #panel:has(#quality) button {
-    font-size: clamp(15px, 4.25vh, 19px);
-    padding-block: 0.24em;
-  }
-  #panel:has(#quality) section {
-    gap: 0.53vh;
-    margin-bottom: 0.8vh;
-  }
-  #preset {
-    font-size: 0.93em;
   }
 }

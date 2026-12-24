@@ -4,8 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1417">
-  <meta name="description" content="Bucharest, 2039. The Party put hot water on rations. Steal a meter, hijack the Telejurnal and bring it back to Scara B. An open-world Romanian satire.">
+  <meta name="description" content="Bucharest, 2039. The Party is back and hot water is rationed. Steal a meter, hijack the Telejurnal and get the water back to Scara B. An open-world Romanian satire.">
   <title>Grand Theft Austerity</title>
+  <!-- Link previews need full addresses. scripts/portable.mjs drops this block. -->
+  <link rel="canonical" href="https://%VITE_SITE%/">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://%VITE_SITE%/">
+  <meta property="og:title" content="Grand Theft Austerity: S-a dat apă!">
+  <meta property="og:description" content="Bucharest, 2039. The Party is back and hot water is rationed. Steal a meter, hijack the Telejurnal and get the water back to Scara B. An open-world Romanian satire.">
+  <meta property="og:image" content="https://%VITE_SITE%/social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Grand Theft Austerity: S-a dat apă! A moustached man in a red scarf holds up a stolen water meter while a yellow Dacia splashes through Bucharest with the Miliția behind it.">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- end of link previews -->
   <link rel="icon" href="/star.svg">
   <link rel="preload" href="/src/materials/apometru.webp" as="image">
 </head>
@@ -48,6 +61,7 @@
                 <path fill="currentColor" stroke="none" d="M5 2 22 12 5 22Z" />
               </svg>
               <span id="startLabel">New story</span>
+              <small id="startNote"></small>
             </button>
             <button id="new" hidden>
               <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" /></svg>
@@ -125,10 +139,26 @@
         <kbd>↓</kbd>
         Navigate
       </span>
+      <span class="adjust">
+        <kbd>←</kbd>
+        <kbd>→</kbd>
+        Change
+      </span>
     </footer>
   </main>
   <section id="showroom" aria-label="Garage" hidden></section>
   <section id="jobs" aria-label="Street jobs" hidden></section>
+  <script>
+    // Nothing else can report it when the main script itself fails to load or start.
+    window.addEventListener('error', (event) => {
+      const loading = document.getElementById('loading')
+      const text = loading.querySelector('p')
+      const script = event.target === window || event.target instanceof HTMLScriptElement
+      if (!script || 'started' in loading.dataset) return
+      text.textContent = 'The game didn’t load. Check your connection, then reload the page.'
+      loading.querySelector('i').outerHTML = '<button onclick="location.reload()">Reload</button>'
+    }, true)
+  </script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

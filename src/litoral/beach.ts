@@ -177,7 +177,7 @@ class Ball {
   }
 }
 
-const hints: [Station, string, string, string][] = [
+export const hints: [Station, string, string, string][] = [
   [
     'beach',
     'La fileu',
@@ -489,7 +489,7 @@ export class Beach {
       return {
         issuer,
         title: 'Brifcor la gheață',
-        text: '„Rece, rece! De la picioarele mele. Frigiderul e în revizie.“',
+        text: '„Rece, rece! De la picioarele mele. Frigiderul e în revizie.”',
         choices: [
           {
             title: 'O sticlă de Brifcor',
@@ -511,7 +511,7 @@ export class Beach {
       return {
         issuer,
         title: 'Radio Vacanța',
-        text: '„Se primesc dedicații. Rugăm ascultătorii să precizeze și pentru care Dana.“',
+        text: '„Se primesc dedicații. Rugăm ascultătorii să precizeze și pentru care Dana.”',
         choices: [
           {
             title: 'Pentru Dana',
@@ -529,8 +529,8 @@ export class Beach {
         title: 'Hotel Forum',
         text:
           g.pocket.book.hotelKey === 2
-            ? '„Cheile se lasă la recepție. Cătălin, asta e pentru tine.“'
-            : '„Dacă găsiți o cheie cu 208 pe ea, mă cheamă Cătălin. Dacă găsiți bani, tot pe mine mă cheamă.“',
+            ? '„Cheile se lasă la recepție. Cătălin, asta e pentru tine.”'
+            : '„Dacă găsiți o cheie cu 208 pe ea, mă cheamă Cătălin. Dacă găsiți bani, tot pe mine mă cheamă.”',
         choices: [key, to('forum', 'La recepție', 'Book a room at Hotel Forum'), back],
       }
     if (kind === 'almanac')
@@ -575,6 +575,6 @@ export class Beach {
         },
       })
     choices.push(back)
-    return { issuer, title: 'De vorbă pe plajă', speaker, text: '„' + line + '“', choices }
+    return { issuer, title: 'De vorbă pe plajă', speaker, text: '„' + line + '”', choices }
   }
 }

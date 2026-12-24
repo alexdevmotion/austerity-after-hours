@@ -125,11 +125,12 @@ export function conversation(g: Simulation, cam: T.PerspectiveCamera, hero: T.Gr
     return
   }
   if (!panel) return
-  if (panel === 'bill' || panel === 'register' || panel === 'valves') {
+  const atConsole = panel === 'valves' || (panel === 'aviz' && g.state.upstairs)
+  if (panel === 'bill' || panel === 'register' || atConsole) {
     // Look past the contact into the street. The camera has to work from
     // either side of the seal, regardless of how Ilie approached it.
-    if (panel === 'valves') {
-      // Both handwheels should sit to the left of the allocation slip.
+    if (atConsole) {
+      // Both handwheels should sit to the left of the paper.
       cam.position.set(sites.desk.x - 5.3, 7.31, sites.desk.z - 0.3)
       cam.lookAt(sites.desk.x + 1.7, 6.86, sites.desk.z)
       cam.focus = 7
@@ -144,9 +145,7 @@ export function conversation(g: Simulation, cam: T.PerspectiveCamera, hero: T.Gr
       cam.fov = 35
     }
     cam.rotateY(
-      -Math.atan(
-        Math.tan((Math.PI * cam.fov) / 360) * clamp(cam.aspect, 1.25, 2.26) * (panel === 'valves' ? 0.455 : 0.42)
-      )
+      -Math.atan(Math.tan((Math.PI * cam.fov) / 360) * clamp(cam.aspect, 1.25, 2.26) * (atConsole ? 0.455 : 0.42))
     )
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
@@ -254,5 +253,19 @@ export function conversation(g: Simulation, cam: T.PerspectiveCamera, hero: T.Gr
     !['television', 'landing'].includes(key)
   )
   if (key === 'pen') cam.focus -= 0.307
+  hero.visible = false
+}
+
+/** The chosen handwheel and the console, until the water moves. */
+export function valveShot(g: Simulation, cam: T.PerspectiveCamera, hero: T.Group) {
+  const { x, z } = sites.desk
+  const side = g.state.supply === 'block' ? 1 : -1
+  const push = 0.15 * g.valve
+  cam.position.set(x - 0.32 + push, 6.87, z + side * 0.98)
+  cam.lookAt(x + 1.39, 6.67, z + side * 0.74)
+  cam.fov = 38
+  cam.focus = 1.76 - push
+  cam.updateProjectionMatrix()
+  cam.updateMatrixWorld()
   hero.visible = false
 }

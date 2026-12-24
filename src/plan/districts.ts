@@ -65,11 +65,11 @@ export const papers: Record<Job, { name: string; brief: string; start: string; s
   video: {
     name: 'Caseta cu probă',
     brief:
-      'A banned movie has a second ending. Pass three copy points before the tape shreds, then lose the Miliția.',
+      'A banned film has a second ending. Pass three copy points before the tape shreds, then lose the Miliția.',
     start: 'Stop by the Video Club in a car. Face north.',
     scrap:
       'ANEXA 3   /   După film n-a oprit nimeni videoul. Sub generic, un funcționar dicta lista celor scutiți de la plata apei calde. La litera P a zis „tot Partidul”.',
-    line: 'Alex, contabilul|Ai prins tot. Și când a zis «opriți camera». Mai ales atunci.',
+    line: 'Alex, contabilul|Ai prins tot. Și când a zis „opriți camera”. Mai ales atunci.',
   },
   taxi: {
     name: 'Ultima tură',
@@ -175,7 +175,7 @@ export const tapes = [
     north,
     'West of the mall, along its southern road. Check the north pavement.',
     'Ilie',
-    'Țineam loc la coadă cu butelia. Într-o dimineață am găsit-o cu un bilet legat de mâner. «Plec la schimbul doi. Ține-mi și mie.»'
+    'Țineam loc la coadă cu butelia. Într-o dimineață am găsit-o cu un bilet legat de mâner. „Plec la schimbul doi. Ține-mi și mie.”'
   ),
   tape(
     8,
@@ -231,7 +231,7 @@ export const stops = [
   {
     at: pos(144, -96),
     stand: pos(144, -90),
-    line: 'Doina|La ultima stație de tramvai, te rog. Am o foaie pentru Ilie. Pe tine cum te cheamă?',
+    line: 'Adela|La ultima stație de tramvai, te rog. Am o foaie pentru Ilie. Pe tine cum te cheamă?',
   },
   { at: pos(196, 74), stand: pos(190, 74), line: '' },
 ]

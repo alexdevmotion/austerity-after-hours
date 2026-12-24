@@ -22,7 +22,11 @@ import {
 import { emblem } from './emblems.ts'
 import './cabinet.css'
 
-const book = new Profile(storage.getItem(meritKey), (raw) => storage.setItem(meritKey, raw))
+const book = new Profile(
+  storage.getItem(meritKey),
+  (raw) => storage.setItem(meritKey, raw),
+  () => storage.getItem(meritKey)
+)
 const serial = (n: number) => String(n).padStart(2, '0')
 const cells = (n: number, done: number, id?: Medal) =>
   Array.from({ length: n }, (_, i) => {
@@ -206,7 +210,7 @@ function update(g: Simulation, dt: number, audio: Sound) {
     g.tuning >= 0 ||
     g.winEnd > g.time ||
     g.plan.reveal ||
-    (g.receipt && g.receipt.until > g.time && g.window >= 0)
+    (g.receipt && g.receipt.until > g.time && (g.receipt.loose || g.window >= 0))
   ) {
     if (notice) notice.hidden = true
     return

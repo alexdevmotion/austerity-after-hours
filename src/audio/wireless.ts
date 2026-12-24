@@ -15,7 +15,7 @@ export class Gloria {
   private high: BiquadFilterNode
   constructor(private f: Field) {
     this.pan = f.ctx.createStereoPanner()
-    this.pan.connect(f.space)
+    this.pan.connect(f.tunes)
     this.level = f.bus(this.pan, 0)
     this.low = f.ctx.createBiquadFilter()
     this.low.Q.value = -1

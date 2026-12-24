@@ -57,7 +57,7 @@ const notes = [
   'Toți suntem egali. Unii avem șofer.',
   'La plecare era pădure. La întoarcere era drum.',
   'Cincinalul în patru trepte. A cincea e la export.',
-  'La Raliul Prieteniei, primul loc s-a stabilit ieri.',
+  'La Raliul Prieteniei se fac înscrieri pentru locul doi.',
   'Motorul e în spate. În față, două kile de cafea.',
   'De la partid a rămas doar șoferul. Și mașina.',
   'Capital social, două sute de lei. Jantele, mărci.',
@@ -67,10 +67,10 @@ const notes = [
   'Are reductor. Îi lipsește doar muntele.',
   'Încape în lift. Vecinii au făcut sesizare.',
   'Trei săptămâni la mare. Și covorul vine cu noi.',
-  'Pornește la sfert. De oră.',
+  'Pornește din prima. A doua zi.',
   'Bagajele în față. Borcanele bine învelite.',
   'Mai e mult până la mare, tată?',
-  'După pod, stînga. După ce pod?',
+  'După pod, stânga. După ce pod?',
 ]
 const fastStart = order.findIndex((style) => vehicles[style].tune)
 const classicsStart = order.indexOf(Dacia1100)
@@ -93,7 +93,7 @@ export class Garage {
       <canvas id="turntable" aria-label="Vehicle inspection. Drag to rotate and scroll to zoom."></canvas>
       <div id="bay"></div>
       <section id="inventory">
-        <div class="depot-line"><i></i>Cotroceni &nbsp; / &nbsp; Depot 06</div>
+        <div class="depot-line"><i></i>Cotroceni &nbsp; / &nbsp; Atelier 06</div>
         <h2>Garage</h2>
         <button id="fastFleet" class="fleet-jump" aria-controls="lineup" aria-keyshortcuts="F"><kbd>F</kbd><strong></strong><span></span></button>
         <button id="classicFleet" class="fleet-jump" aria-controls="lineup" aria-keyshortcuts="C"><kbd>C</kbd><strong></strong><span></span></button>

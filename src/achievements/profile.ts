@@ -42,13 +42,13 @@ export const medals = {
   },
   spectrum: {
     title: 'Full spectrum',
-    goal: 'Land a hit with each weapon on the street or in Sound Check.',
+    goal: 'Land a hit with each weapon on the street or in Sound check.',
     total: 3,
   },
   contender: {
     title: 'Main event',
     goal: 'Win all three rounds at Luna Park.',
-    hint: 'Choose The Night Shift in After Dark to enter the ring.',
+    hint: 'Choose The night shift in After dark to enter the ring.',
   },
   takeover: {
     title: 'Hot seat',
@@ -57,8 +57,8 @@ export const medals = {
   },
   patrol: {
     title: 'State property',
-    goal: 'Take a police vehicle from its driver.',
-    hint: 'Press F by a patrol car or try Motorcade in After Dark.',
+    goal: 'Take a patrol car or van from its driver.',
+    hint: 'Press F by a patrol car or try Motorcade in After dark.',
   },
   redline: {
     title: 'Redline',
@@ -78,7 +78,7 @@ export const medals = {
   },
   relays: {
     title: 'Air pirate',
-    goal: 'Pirate all six state radio kiosks.',
+    goal: 'Pirate all six radio relays.',
     hint: 'Track the closest relay from the City tab on the map.',
     total: 6,
   },
@@ -91,7 +91,7 @@ export const medals = {
   jobs: {
     title: 'Moonlighting',
     goal: 'Recover the five annexes of Planul cincinal.',
-    hint: 'Complete every assignment under Street Jobs.',
+    hint: 'Complete every assignment under Street jobs.',
     total: 5,
   },
   journey: {
@@ -107,7 +107,7 @@ export const medals = {
   rally: {
     title: 'Gold standard',
     goal: 'Beat the 57-second state rally record.',
-    hint: 'Choose the fifth assignment in Street Jobs.',
+    hint: 'Choose the fifth assignment in Street jobs.',
   },
   circuit: {
     title: 'Outer limits',
@@ -178,12 +178,12 @@ export const medals = {
   prize: {
     title: '1-B-2436',
     goal: 'Collect the red Dacia 1300 from the savings draw.',
-    hint: 'Check Dad’s green book beside the rotary phone at home. Ask Sanda at CEC about it.',
+    hint: 'Find Dad’s green savings book beside the rotary phone at home. Ask Sanda at CEC about it.',
   },
   forumKey: {
     title: 'Camera 208',
     goal: 'Return the Hotel Forum key to Cătălin at the Obelisk.',
-    hint: 'Search the sand opposite the wreck of the Evanghelia, north of the volleyball court.',
+    hint: 'Search the sand opposite the wreck of the Evangelia, north of the volleyball court.',
   },
   doubles: {
     title: 'La fileu',
@@ -279,7 +279,7 @@ export const groups = [
   'Litoral',
   'Nautic',
   'Munții Făgăraș',
-  'Drumuri',
+  'Transfăgărășan',
 ]
 export const groupSize = ids.length / groups.length
 export const tools = ['pulse', 'scatter', 'arc'] as const
@@ -316,7 +316,8 @@ export class Profile {
   last?: Medal
   constructor(
     raw?: string | null,
-    private readonly save?: (raw: string) => void
+    private readonly save?: (raw: string) => void,
+    private readonly reload?: () => string | null
   ) {
     if (!raw) return
     try {
@@ -366,6 +367,12 @@ export class Profile {
   }
   private persist() {
     if (!this.dirty) return
+    // Another tab may have earned more since this one opened.
+    const other = this.reload && new Profile(this.reload())
+    for (const id of ids) {
+      const n = other?.marks[id]
+      if (n) this.marks[id] = isSet(id) ? (this.marks[id] ?? 0) | n : Math.max(this.marks[id] ?? 0, n)
+    }
     this.save?.(JSON.stringify({ ...this.marks, last: this.last }))
     this.dirty = false
   }

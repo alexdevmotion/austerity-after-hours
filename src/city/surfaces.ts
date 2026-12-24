@@ -44,6 +44,7 @@ export function makeWeatheredMaterial(atlas?: T.Texture) {
       attribute float finish;
       uniform float gusts;
       varying vec4 weather;
+      varying vec2 place;
     ` +
       shader.vertexShader
         .replace(
@@ -58,6 +59,7 @@ export function makeWeatheredMaterial(atlas?: T.Texture) {
       }
       vec2 uvDetail = abs(normal.y) > 0.6 || (finish>11.5 && finish<15.5) ? p.xz : vec2(abs(normal.x)>abs(normal.z)?p.z:p.x,p.y);
       weather=vec4(uvDetail,p.y,finish);
+      place=p.xz;
     `
         )
         .replace(
@@ -74,6 +76,7 @@ export function makeWeatheredMaterial(atlas?: T.Texture) {
     shader.fragmentShader =
       `
       varying vec4 weather;
+      varying vec2 place;
       uniform float gusts;
       uniform sampler2D plaster;
       uniform sampler2D rust;
@@ -105,7 +108,9 @@ export function makeWeatheredMaterial(atlas?: T.Texture) {
         totalEmissiveRadiance+=albedo*1.95;
       }else if(type<4.5){
         albedo*=vec3(.38,.41,.42)*pit*pit;
-      }else if(type>17.5 && type<18.5){
+      }else if(type>18.5){
+        albedo*=type>19.5&&type<20.5?vec3(.71+.41*pit):pit*vec3(1.,.992,.965);
+      }else if(type>17.5){
         if(vViewPosition.z>78.)discard;
         pit=1.;
       }else if(type>15.5) {
@@ -154,6 +159,28 @@ export function makeWeatheredMaterial(atlas?: T.Texture) {
       // Amber windows and lit signs retain a trace of light across the blackout.
       float windowLamp = smoothstep(.34,.72,albedo.r) * smoothstep(.09,.37,albedo.r-albedo.b);
       totalEmissiveRadiance+=albedo*windowLamp*.48;
+      // The dusk tint removes most of the red, so the test above finds no lamp
+      // after dark. Judge the paint itself. The tint is also the clock: 0 by
+      // day and indoors, 1 once it is fully dark.
+      float night=clamp((diffuse.b-diffuse.r)*2.64,0.,1.);
+      if(night>0.){
+        vec3 own=albedo/max(diffuse,vec3(.01));
+        // The nearest street lamp, 33 m apart along the kerb, washes the ground floor.
+        vec2 axis=abs(mod(place+50.,100.)-50.);
+        float along=mod(max(axis.x,axis.y),33.3333)-16.6667;
+        float near=(1.-smoothstep(13.5,17.,min(axis.x,axis.y)))*step(max(abs(place.x),abs(place.y)),406.);
+        vec3 lit=vec3(1.,.47,.15)*.4*near*exp(-along*along*.02-max(0.,weather.z-2.4)*.36);
+        #ifdef USE_MAP
+          vec3 paint=sampledDiffuseColor.rgb;
+          float ink=max(paint.r,max(paint.g,paint.b));
+          totalEmissiveRadiance+=paint*night*1.1*smoothstep(.7,.95,paint.r)*smoothstep(.42,.56,1.-paint.b/max(paint.r,.01));
+          // The sign takes up the top quarter of a shop.
+          if(type>18.5&&type<19.5)lit+=.8*smoothstep(.05,.32,ink)*mix(.7,1.,smoothstep(.72,.74,fract(vMapUv.y*16.)));
+          if(type>19.5&&type<20.5)lit+=1.2*smoothstep(.06,.3,ink);
+        #endif
+        if(type>20.5)lit+=vec3(1.,.86,.7)*.5*smoothstep(2.7,3.4,weather.z)*mix(1.,.45,smoothstep(3.,75.,weather.z));
+        totalEmissiveRadiance+=own*lit*night;
+      }
     `
         )
         .replace(
@@ -166,7 +193,7 @@ export function makeWeatheredMaterial(atlas?: T.Texture) {
       vec3 rx=cross(sy,normal), ry=cross(normal,sx);
       float determinant=dot(sx,rx);
       vec3 slope=sign(determinant)*(dFdx(pit)*rx+dFdy(pit)*ry);
-      float relief=(type > 17.5 && type < 18.5 ? 0. : type > 15.5 ? .0012 : type > 11.5 ? .028 : (type < 2.5 || type > 8.5 ? .009 : .002))*(1.-smoothstep(8.,45.,vViewPosition.z));
+      float relief=(type > 18.5 ? .009 : type > 17.5 ? 0. : type > 15.5 ? .0012 : type > 11.5 ? .028 : (type < 2.5 || type > 8.5 ? .009 : .002))*(1.-smoothstep(8.,45.,vViewPosition.z));
       normal=normalize(normal*max(abs(determinant),.0000001)-slope*relief);
     `
         )

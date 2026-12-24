@@ -133,14 +133,6 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
       }
       g.endProp()
     }
-    // Side rooms behind the coworking floor's glass partitions.
-    for (let i = 0; i < 8; i++) {
-      const x = 18 + i * 1.93,
-        edge = side === 1 ? 38.79 : 15.23
-      room.box(x, 2.26, edge, 1.88, 4.37, 0.1, i % 3 ? 0x273652 : 0x523a57)
-      room.box(x, 2.45, edge - side * 0.15, 0.084, 4.65, 0.17, black)
-      party.box(x + 0.96, 3.92, edge - side * 0.08, 1.82, 0.047, 0.07, 0xf3bd86)
-    }
     for (let j = 0; j < 3; j++) {
       const x = 21 + 3.42 * j
       const v = 26 + side * 3.86
@@ -163,15 +155,6 @@ export function detailInterior(campus: T.Group, office: T.Group, lobby: Batch, r
     }
     room.endProp()
     party.endProp()
-    room.beginProp('bench', 'afi:sofa:' + side)
-    room.pool(21, 26 + side * 5.09, 9.3, 4.2)
-    for (let i = 0; i < 3; i++) {
-      const x = 19 + i * 2
-      room.box(x, 0.22, 26 + side * 5.09, 1.95, 0.44, 1.23, black)
-      room.box(x, 0.57, 26 + side * 5.09, 1.91, 0.29, 1.13, 0x725072)
-      room.box(x, 0.9, 26 + side * 5.65, 1.93, 1, 0.28, 0x573857)
-    }
-    room.endProp()
   }
   for (let i = 0; i < 5; i++) lobby.box(27.06, 3.29 + i * 0.034, 26, 0.1, 0.036, 3.1, brass)
   for (let i = 0; i < 28; i++) {

@@ -329,7 +329,9 @@ function vapour(vents: Vec[], uniforms: Record<string, T.IUniform>) {
       uniform float seconds,dusk;
       varying vec2 uvSmoke;
       varying vec4 steam;
+      varying float puff;
       void main(){
+        puff=timing*61.+vent.z;
         float life=fract(seconds*.065+timing+vent.z*.055);
         float variation=timing*127.24+vent.z*.3;
         float a=sin(variation),b=cos(variation);
@@ -337,7 +339,7 @@ function vapour(vents: Vec[], uniforms: Record<string, T.IUniform>) {
         vec3 drift=vec3((life*44.+4.)*life,life*(35.+a*5.),-13.*life);
         drift+=vec3(a,b,a*b)*life*6.;
         vec4 view=viewMatrix*vec4(vent.xyz+drift,1.);
-        float shape=(vent.w+life*12.)*(.92+.19*a);
+        float shape=(vent.w*(.62+.7*life)+life*12.)*(.92+.19*a);
         view.xy+=position.xy*shape;
         uvSmoke=position.xy;
         gl_Position=projectionMatrix*view;
@@ -349,8 +351,17 @@ function vapour(vents: Vec[], uniforms: Record<string, T.IUniform>) {
     fragmentShader: `
       varying vec2 uvSmoke;
       varying vec4 steam;
+      varying float puff;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float cloud(vec2 p){
+        vec2 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.)),f.x),f.y);
+      }
       void main(){
-        gl_FragColor=vec4(steam.rgb,steam.a*(1.-smoothstep(.0,.99,dot(uvSmoke,uvSmoke))));
+        float r=dot(uvSmoke,uvSmoke);
+        float torn=r*.7+cloud(uvSmoke*2.1+puff)*.75+cloud(uvSmoke*5.3-puff)*.35-.28;
+        gl_FragColor=vec4(steam.rgb,steam.a*1.25*(1.-smoothstep(.55,1.,r))*(1.-smoothstep(.12,.95,torn)));
         #include <colorspace_fragment>
       }`,
   })

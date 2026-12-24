@@ -1,4 +1,5 @@
-import url from './field.mp3?url'
+import { preferences, type Channel } from '../preferences.ts'
+import fieldUrl from './field.mp3?url'
 import field from './field.json'
 import planUrl from './plan.mp3?url'
 import plan from './plan.json'
@@ -49,6 +50,8 @@ type GearName<T> = T extends `gear_${infer Name}` ? Name : never
 export type Gear = GearName<keyof typeof field>
 type Bank = { buffer: AudioBuffer; delay: number }
 type Location =
+  | 'field'
+  | 'plan'
   | 'recorder'
   | 'score'
   | 'story'
@@ -61,6 +64,9 @@ type Location =
   | 'shortwave'
   | 'summer'
   | 'mountain'
+type Slider = Exclude<Channel, 'master'>
+/** Squared, so that half way along a slider also sounds like half. */
+export const loudness = (channel: Channel) => preferences.levels[channel] ** 2
 export const clamp = (x: number) => Math.max(0, Math.min(1, x))
 export const variation = (range = 0.08) => 1 + (Math.random() * 2 - 1) * range
 export type Loop = (level: number, rate?: number, pan?: number, fade?: number, recording?: Clip) => void
@@ -73,23 +79,27 @@ type Voice = {
 
 /** All sounds, including tails and future cues, pass through one mute point. */
 export class Field {
-  private bank?: Bank
-  private radio?: Bank | null
-  private visits: Partial<Record<Location, Bank>> = {}
+  private banks: Partial<Record<Location, Bank>> = {}
   private requests: Partial<Record<Location, Promise<void>>> = {}
   private readonly noise: AudioBuffer
-  readonly loaded: Promise<void>
-  readonly radioLoaded: Promise<void>
   readonly master: GainNode
   readonly game: GainNode
   readonly surface: GainNode
   readonly background: GainNode
+  /** Radio traffic and announcements lower the whole street here. */
+  readonly scene: GainNode
   readonly street: GainNode
   readonly space: GainNode
   readonly outside: BiquadFilterNode
   readonly exposure: GainNode
+  /** Music that keeps its level under speech, such as a radio in the room. */
+  readonly tunes: GainNode
   readonly music: GainNode
   readonly voice: GainNode
+  /** Straight to the master, for tapes, the camera and the Settings page.
+   * All three play while the city is paused. */
+  readonly direct: Record<Slider, GainNode>
+  private readonly faders: [Slider, AudioParam][] = []
 
   constructor(readonly ctx: AudioContext) {
     const limiter = ctx.createDynamicsCompressor()
@@ -109,10 +119,17 @@ export class Field {
     // weather and the reverb tail. The underground has its own acoustics.
     this.surface = this.bus(this.game, 1)
     this.background = this.bus(this.surface, 1)
-    this.street = this.bus(this.background, 1)
+    this.scene = this.bus(this.background, 1)
+    this.street = this.fader('effects', this.scene)
     this.space = this.bus(this.street, 1)
-    this.music = this.bus(this.space, 1)
-    this.voice = this.bus(this.surface, 1)
+    this.tunes = this.fader('music', this.scene)
+    this.music = this.bus(this.tunes, 1)
+    this.voice = this.fader('voices', this.surface)
+    this.direct = {
+      music: this.fader('music', this.master),
+      voices: this.fader('voices', this.master),
+      effects: this.fader('effects', this.master),
+    }
     this.outside = ctx.createBiquadFilter()
     this.outside.frequency.value = 16000
     this.outside.Q.value = -3
@@ -136,29 +153,32 @@ export class Field {
     }
     const room = ctx.createConvolver()
     room.buffer = ir
-    this.space.connect(room)
-    room.connect(this.bus(this.street, 0.38))
-
-    this.loaded = this.load(url, 32000)
-      .then((bank) => {
-        this.bank = bank
-      })
-      .catch((err) => console.warn('Street recordings unavailable', err))
-    void this.prepare('story', storyUrl)
-    void this.prepare('tricolor', tricolorUrl)
-    void this.prepare('recorder', recorderUrl)
-    void this.prepare('score', scoreUrl)
-    this.radioLoaded = this.load(planUrl, 24000)
-      .then((radio) => {
-        this.radio = radio
-      })
-      .catch((err) => {
-        this.radio = null
-        console.warn('Radio Plan unavailable', err)
-      })
+    this.space.connect(this.fader('effects', room))
+    this.tunes.connect(room)
+    room.connect(this.bus(this.scene, 0.38))
   }
 
-  private async load(path: string, rate: number): Promise<Bank> {
+  /** Ask for the recordings the whole city shares. Sound starts again on every
+   * Resume, so one that failed to download gets another try there. The city
+   * can't be built without its own files. All but the television jingle, which
+   * plays once over the first frame, wait until those have arrived. */
+  request(city?: Promise<unknown>) {
+    void this.loadJingle()
+    const street = this.prepare('field', fieldUrl, city, 32000)
+    const first = Promise.all([street, this.prepare('story', storyUrl, city)])
+    void this.prepare('plan', planUrl, first)
+    void this.prepare('tricolor', tricolorUrl, first)
+    void this.prepare('recorder', recorderUrl, first)
+    return street
+  }
+
+  /** Settles once the television jingle can play, or has failed to load. */
+  loadJingle() {
+    return this.prepare('score', scoreUrl)
+  }
+
+  private async load(path: string, rate: number, after?: Promise<unknown>): Promise<Bank> {
+    await after
     const response = await fetch(path)
     if (!response.ok) throw Error('Could not load sound recordings')
     // Keep each bank at its native rate instead of allocating an
@@ -175,43 +195,44 @@ export class Field {
   }
 
   get ready() {
-    return !!this.bank
+    return !!this.banks.field
   }
 
   /** Equipment uses its own moving filters and stop envelopes. Give it a
    * bounded region of the shared mono bank, with the decoder delay applied. */
   effect(clip: `gear_${Gear}` | 'fxBird') {
-    if (!this.bank) return
+    const bank = this.banks.field
+    if (!bank) return
     const [at, duration] = field[clip]
-    return { buffer: this.bank.buffer, offset: at + this.bank.delay, duration }
+    return { buffer: bank.buffer, offset: at + bank.delay, duration }
   }
 
   get radioReady() {
-    return !!this.radio
+    return !!this.banks.plan
   }
 
   get recorderReady() {
-    return !!this.visits.recorder
+    return !!this.banks.recorder
   }
 
   get storyReady() {
-    return !!this.visits.story
+    return !!this.banks.story
   }
 
   get scoreReady() {
-    return !!this.visits.score
+    return !!this.banks.score
   }
 
   get radioPending() {
-    return this.radio === undefined
+    return !this.banks.plan && !!this.requests.plan
   }
 
   /** Fetch the smaller location banks only on the first visit. A failed
    * request may be retried on a later visit without delaying play. */
-  private prepare(place: Location, path: string) {
-    return (this.requests[place] ??= this.load(path, 24000)
+  private prepare(place: Location, path: string, after?: Promise<unknown>, rate = 24000) {
+    return (this.requests[place] ??= this.load(path, rate, after)
       .then((bank) => {
-        this.visits[place] = bank
+        this.banks[place] = bank
       })
       .catch((err) => {
         this.requests[place] = undefined
@@ -224,7 +245,7 @@ export class Field {
   }
 
   get metroReady() {
-    return !!this.visits.metro
+    return !!this.banks.metro
   }
 
   preparePeco() {
@@ -232,7 +253,7 @@ export class Field {
   }
 
   get pecoReady() {
-    return !!this.visits.peco
+    return !!this.banks.peco
   }
 
   prepareFamily() {
@@ -240,7 +261,7 @@ export class Field {
   }
 
   get familyReady() {
-    return !!this.visits.family
+    return !!this.banks.family
   }
 
   prepareShoppers() {
@@ -248,7 +269,7 @@ export class Field {
   }
 
   get shoppersReady() {
-    return !!this.visits.shoppers
+    return !!this.banks.shoppers
   }
 
   prepareNina() {
@@ -256,11 +277,11 @@ export class Field {
   }
 
   get ninaReady() {
-    return !!this.visits.nina
+    return !!this.banks.nina
   }
 
   get tricolorReady() {
-    return !!this.visits.tricolor
+    return !!this.banks.tricolor
   }
 
   prepareWireless() {
@@ -268,7 +289,7 @@ export class Field {
   }
 
   get shortwaveReady() {
-    return !!this.visits.shortwave
+    return !!this.banks.shortwave
   }
 
   prepareSummer() {
@@ -276,7 +297,7 @@ export class Field {
   }
 
   get summerReady() {
-    return !!this.visits.summer
+    return !!this.banks.summer
   }
 
   prepareMountain() {
@@ -284,23 +305,23 @@ export class Field {
   }
 
   get mountainReady() {
-    return !!this.visits.mountain
+    return !!this.banks.mountain
   }
 
   private recording(clip: Clip) {
-    if (clip in story) return this.visits.story
-    if (clip in score) return this.visits.score
-    if (clip in recorder) return this.visits.recorder
-    if (clip in mountain) return this.visits.mountain
-    if (clip in summer) return this.visits.summer
-    if (clip in nina) return this.visits.nina
-    if (clip in tricolor) return this.visits.tricolor
-    if (clip in shortwave) return this.visits.shortwave
-    if (clip in shoppers) return this.visits.shoppers
-    if (clip in family) return this.visits.family
-    if (clip in metro) return this.visits.metro
-    if (clip in peco) return this.visits.peco
-    return clip in plan ? this.radio : this.bank
+    if (clip in story) return this.banks.story
+    if (clip in score) return this.banks.score
+    if (clip in recorder) return this.banks.recorder
+    if (clip in mountain) return this.banks.mountain
+    if (clip in summer) return this.banks.summer
+    if (clip in nina) return this.banks.nina
+    if (clip in tricolor) return this.banks.tricolor
+    if (clip in shortwave) return this.banks.shortwave
+    if (clip in shoppers) return this.banks.shoppers
+    if (clip in family) return this.banks.family
+    if (clip in metro) return this.banks.metro
+    if (clip in peco) return this.banks.peco
+    return clip in plan ? this.banks.plan : this.banks.field
   }
 
   bus(to: AudioNode, level: number) {
@@ -308,6 +329,19 @@ export class Field {
     node.gain.value = level
     node.connect(to)
     return node
+  }
+
+  /** A route that follows a volume slider. Its gain belongs to the slider,
+   * so give anything that also fades or ducks a bus of its own. */
+  fader(slider: Slider, to: AudioNode) {
+    const node = this.bus(to, loudness(slider))
+    this.faders.push([slider, node.gain])
+    return node
+  }
+
+  /** Follow the sliders after a change. */
+  balance() {
+    for (const [slider, gain] of this.faders) gain.setTargetAtTime(loudness(slider), this.ctx.currentTime, 0.02)
   }
 
   private pan(to: AudioNode, pan: number) {
@@ -331,7 +365,7 @@ export class Field {
       if (!buffer) return
       silent = level <= 0.0001
       const now = this.ctx.currentTime
-      if (!active || active.clip !== clip || (silent && bank && bank !== this.bank)) {
+      if (!active || active.clip !== clip || (silent && bank && bank !== this.banks.field)) {
         if (active) {
           const release = silent || synchronized ? fade : 0.024
           active.gain.setTargetAtTime(0, now, release)
@@ -417,6 +451,27 @@ export class Field {
     gain.gain.setValueAtTime(0, at)
     gain.gain.linearRampToValueAtTime(level, at + attack)
     gain.gain.exponentialRampToValueAtTime(0.0001, at + duration)
+    src.start(at, Math.random())
+    src.stop(at + duration)
+  }
+
+  /** Water filling a pipe: it opens up over the first second, then settles. */
+  rush(at: number, duration: number, level: number, to: AudioNode = this.space) {
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noise
+    src.loop = true
+    const filter = this.ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.Q.value = 0.6
+    filter.frequency.setValueAtTime(320, at)
+    filter.frequency.exponentialRampToValueAtTime(1900, at + 0.95)
+    src.connect(filter)
+    const gain = this.bus(to, 0)
+    filter.connect(gain)
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(level, at + 0.35)
+    gain.gain.setTargetAtTime(level * 0.43, at + 0.95, 0.5)
+    gain.gain.setTargetAtTime(0, at + duration * 0.56, 0.6)
     src.start(at, Math.random())
     src.stop(at + duration)
   }

@@ -5,6 +5,9 @@ import { passDepth } from './carpati/terrain.ts'
 import { clamp, distance, type Point, type Pose } from './world.ts'
 import type { Actor, Physics } from './physics.ts'
 
+/** The river between its quays, where the railing is higher than a jump. */
+const walled = (x: number, z: number) => z >= 311 && z <= 389 && Math.abs(x) <= 400
+
 /** Distances in plan view. A bridge is dry all the way to the outside of its
  * parapet. The same 75 m openings and 25 m decks are drawn by riverScene. */
 export function waterDepth(x: number, z: number) {
@@ -14,7 +17,7 @@ export function waterDepth(x: number, z: number) {
   }
   const edge = Math.max(Math.abs(x), Math.abs(z))
   const shore = edge > 398 ? shoreDepth(x, z) : -64
-  if (z < 311 || z > 389 || Math.abs(x) > 400) return shore
+  if (!walled(x, z)) return shore
   const toBridge = channelWidth / 2 - Math.abs(x - 100 * (Math.floor(x / 100) + 0.5))
   return Math.max(shore, Math.min(toBridge, halfChannel - Math.abs(z - riverZ(x))))
 }
@@ -38,6 +41,9 @@ export function drySite(p: Point, w: number, d: number, yaw: number, round: bool
 
 export type WaterEvent = { actor: Actor; at: Point; speed: number; type: 'enter' | 'rescue' }
 type Track = { shore?: Pose; wet: number; deep: number; cooldown: number }
+// Crossing the channel takes 41 s at a stroll. Anyone in it for longer is shut in.
+const patience = 45
+const outOfDepth = 2.1
 const canWade = (limit: number, depth: number) => limit <= 412 || depth <= 7.2
 const immersion = (a: Actor, depth: number) => clamp(depth / (a.motor ? 4.7 : 2.1), 0, 1)
 
@@ -70,6 +76,13 @@ export class Water {
     } else {
       a.place(this.land(a, space))
     }
+    return true
+  }
+  /** Help a wader out at the next step. False on dry land. */
+  leave(a: Actor) {
+    const t = this.tracks.get(a)
+    if (!t?.wet) return false
+    t.deep = outOfDepth
     return true
   }
   private land(a: Actor, space: Physics, shore?: Pose) {
@@ -142,9 +155,17 @@ export class Water {
     if (a.motor) a.body.setAngularVelocity(a.body.getAngularVelocity() * k)
     // On foot the interior channel is fordable, but reeds at the district
     // boundary give way to a deeper, open reservoir.
-    if (a.person ? !canWade(limit, depth) : depth > (a.motor ? 2.15 : 1.55)) t.deep += dt
-    else t.deep = 0
-    if ((limit <= perimeterLimit || insidePass(a)) && depth < 20 && t.deep < 2.1 && (a.person || t.wet < 6.5))
+    const stuck = a.person
+      ? !canWade(limit, depth) || (t.wet > patience && walled(x, z))
+      : depth > (a.motor ? 2.15 : 1.55)
+    // Only a call for help starts out of depth.
+    t.deep = stuck || t.deep >= outOfDepth ? t.deep + dt : 0
+    if (
+      (limit <= perimeterLimit || insidePass(a)) &&
+      depth < 20 &&
+      t.deep < outOfDepth &&
+      (a.person || t.wet < 6.5)
+    )
       return
     if (a.prop) {
       a.active = false

@@ -200,6 +200,19 @@
 #front .modes svg {
   color: var(--gold);
 }
+#startNote {
+  flex: 1;
+  min-width: 0;
+  margin-right: 2.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+  font:
+    600 0.55em/1.3 Barlow,
+    sans-serif;
+  text-transform: none;
+  letter-spacing: 0;
+}
 #front .modes button:focus,
 #front nav:not(:focus-within) .primary {
   color: #fff9e8;

@@ -42,6 +42,7 @@ function field() {
     bus(_, v) {
       return { ...node(), gain: param(v) }
     },
+    fader: node,
     prepareMetro() {},
     loop(clip) {
       assert(cuts[clip] || existing[clip], clip)

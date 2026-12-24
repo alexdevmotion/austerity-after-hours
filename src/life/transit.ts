@@ -39,7 +39,7 @@ export function timetable(g: Simulation, metro = false) {
   const storyStop = !g.pin && g.state.stage === 'petition' && stop.key === 'line'
   const returnTrip = !g.pin && g.state.stage === 'tower' && stop.key === 'afi'
   const help = storyStop
-    ? 'Take the bus to Alimentara. Follow the gold marker through Scara B to apartment 17.'
+    ? 'Take the bus to Alimentara. Follow the gold marker through Scara B to No. 17.'
     : returnTrip
       ? 'Get off at AFI and follow the gold marker north to the TV tower.'
       : destination

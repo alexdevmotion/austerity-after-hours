@@ -55,6 +55,34 @@ const duplicate = {
   stamp: 'RESPINS',
 }
 export type Receipt = typeof ticket
+
+/** Handed over in the street, away from any office window. */
+export const overleaf: Receipt = {
+  office: 'REGISTRU DE CONSUM  •  VERSO',
+  id: '2436',
+  name: 'BAZIN DE PROTOCOL',
+  copy: 'Consumă: Primăverii. Plătește: Scara B, ap. 16. Motivare: are apometru.',
+  stamp: 'INDESCIFRABIL',
+}
+export const redone: Receipt = {
+  office: 'BLOCUL 32  •  SCARA B',
+  id: '38 °C',
+  name: 'AVIZ REFĂCUT',
+  copy: 'S-a dat apă la toată lumea. Semnătura a fost refăcută.',
+  stamp: 'CITEȚ',
+}
+const offences = [
+  'Fapta: apă caldă. Martori: tot blocul. N-a văzut nimeni nimic.',
+  'Fapta: aceeași. Formularul s-a scumpit.',
+  'Fapta se cunoaște. Veniți cu pixul dumneavoastră.',
+]
+export const fineSlip = (count: number): Receipt => ({
+  office: 'MILIȚIA CAPITALEI  •  S6',
+  id: 'NR. ' + count,
+  name: 'PROCES-VERBAL',
+  copy: offences[Math.min(count, offences.length) - 1],
+  stamp: 'ACHITAT DE VECINI',
+})
 /** Only first-time visits in order advance the file. Reprints are free. */
 export function presentFile(index: number, progress: Progress): { paper: Receipt; next: Progress } {
   const office = index === 0

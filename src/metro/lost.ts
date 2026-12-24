@@ -29,7 +29,7 @@ export const parcels = [
     short: 'Fibreboard case',
     to: 0,
     en: 'A paper tag tied with red wool. Someone is waiting at the other end of the line.',
-    line: 'La noi pe peron, toate geamantanele sînt la fel. Pe ăsta l-am legat cu lînă de-acasă.',
+    line: 'La noi pe peron, toate geamantanele sunt la fel. Pe ăsta l-am legat cu lână de-acasă.',
   },
 ] as const
 export const parcelAt = (i: number) => parcels[i]

@@ -1,32 +1,8 @@
 import type { Game } from '../game.ts'
+import { activity, directions, platform, streetKeys } from './wording.ts'
 import './hints.css'
 
 const byId = (id: string) => document.getElementById(id)
-const streetKeys: Record<string, string> = {
-  E: 'A',
-  F: 'Y',
-  T: '↓',
-  B: 'View + A',
-  H: 'RB',
-  Space: 'X',
-  '↓': 'LT',
-  J: 'RT',
-  V: 'RB',
-  G: 'LB',
-  Z: 'B',
-  M: 'View',
-  R: 'View + RB',
-  I: '↑',
-  C: 'RS',
-  X: 'View + B',
-  Enter: 'A',
-  P: 'View + X',
-  Esc: 'B',
-  WASD: 'LS',
-  '← →': 'LS',
-  '↑ ↓': 'RT / LT',
-  '2 3 4': '← →',
-}
 const metroKeys: Record<string, string> = {
   WASD: 'LS',
   E: 'A',
@@ -64,49 +40,6 @@ function copy(node: Element | null, adapt: (text: string) => string) {
   else node.setAttribute('data-pad-copy', pad)
 }
 
-// Match action phrases only. A single letter might be part of a name,
-// an address such as Scara B, a station sign or a vehicle model.
-function directions(text: string) {
-  return text
-    .replace(/Click(?: the street)? to look around/g, 'Use RS to look around')
-    .replace('M → City', 'View → City')
-    .replace(
-      /\b(Press|press|Hold|hold|with|Time) (E|F|J|M|G|V|P|T)\b/g,
-      (_, verb, k) => verb + ' ' + streetKeys[k]
-    )
-    .replace(
-      /\b(E|F|C|I|P|B|Enter|Esc) (?=to |for |leaves |joins )/g,
-      (_, k) => (k === 'Esc' ? 'Menu' : streetKeys[k]) + ' '
-    )
-    .replace('X to clear GPS', 'View + B to clear GPS')
-    .replace('X to cancel', 'B to cancel')
-    .replace('  [M] Map  /  [G] GPS', '  [View] Map')
-    .replace('Try 3 to sweep', 'Try Scatter to sweep')
-    .replace('Try 4 to link', 'Try Arc to link')
-    .replace('View + X, R, then Space', 'View + X, then X and A')
-    .replace(/I   (Bag|Wardrobe|Open bag)/, '↑   $1')
-    .replace('H   On or off', 'View + Y   On or off')
-    .replace('Shift H   Next song', 'View + →   Next song')
-    .replace('6 on foot   ·   ↑ Drive', 'D-pad on foot   ·   RT Drive')
-    .replace('V   Sweep   /   T   Faster repairs', 'RB   Sweep   /   ↓   Faster repairs')
-}
-
-function activity(text: string) {
-  return directions(text)
-    .replace('A, S, D or Space', 'LT, LB, RB or RT')
-    .replace('A pass · D return', '← pass · → return')
-    .replace('Space to stamp', 'A to stamp')
-    .replace('T calls your rental', '↓ calls your rental')
-    .replace('Press 5 to equip', 'Use ← → to equip')
-    .replace('H plays Radio Plan', 'View + Y plays Radio Plan')
-    .replace('Shift + H skips', 'View + → skips')
-    .replace('on foot with H.', 'on foot with View + Y.')
-    .replace(
-      /Click a row or press 1–\d+ for a free fitting\. Drag Ilie or use ← → to turn\./,
-      'Use ↑ ↓ for a free fitting and ← → to turn. Press A to buy or wear.'
-    )
-}
-
 function buttons(source: string) {
   return source
     .split('|')
@@ -119,6 +52,7 @@ function buttons(source: string) {
 
 const rows = {
   none: '',
+  look: buttons('LS:Move|RS:Look'),
   foot: buttons('LS:Move|RS:Look|Press LS:Sprint|X:Jump|Y:Take car|View:Hold for more'),
   city: buttons('A:Interact|↑:Bag|Press RS:View|View + A:Bus'),
   idle: buttons('View:Hold for shortcuts'),
@@ -136,6 +70,7 @@ const rows = {
   walking: buttons('LS:Take over|A:Stop walking'),
   serve: buttons('A:Serve|B:Set plate down'),
   event: buttons('A:Replay|Menu:Pause'),
+  retry: buttons('A:Try again|Menu:Pause'),
   cancel: buttons('View + B:Abandon run'),
   clear: buttons('View + B:Clear GPS'),
   van: buttons('LS:Move|Y:Take van|View + B:Cancel'),
@@ -146,8 +81,8 @@ const rows = {
   delivery: buttons('View:Map|View + B:End delivery'),
   more: buttons('A:Bus stops|X:Photo|B:Cancel / GPS|LB:Medals|RB:Recharge|←:Face inspector'),
   radio: buttons('Y:Radio|→:Next song'),
-  unirea: buttons('Y:Radio · Unirea'),
-  pirate: buttons('↑:Pirate radio'),
+  unirea: buttons('Y:Portable radio'),
+  pirate: buttons('↑:Radio 89,9'),
   vhs: buttons('↓:VHS'),
   drive: buttons('Y:Radio|→:Next song|X:Photo|B:Cancel / GPS|LB:Medals'),
   siren: buttons('RB:Siren'),
@@ -156,6 +91,7 @@ const rows = {
 function streetHelp(game: Game, original: string) {
   const g = game.sim
   if (g.transfer || g.tuning >= 0 || g.repair || g.hero.down) return rows.none
+  if (game.hud.opening) return rows.look
   if (g.life.aquatics?.active) return g.life.aquatics.trial ? rows.rowing : rows.afloat
   if (g.life.sunday.phase) return g.life.sunday.waiting ? rows.peco : rows.delivery
   const queue = g.life.queue
@@ -164,6 +100,7 @@ function streetHelp(game: Game, original: string) {
   if (g.life.holding) return g.waypoint ? rows.clear : rows.holding
   if (g.life.plate >= 0) return rows.serve
   if (g.night.result) return g.night.canRetry ? rows.event : rows.none
+  if (g.plan.retry) return rows.retry
   if (g.action.signal) return rows.signal
   if (g.action.wrench) return rows.iron
   if (g.night.bout || g.action.fighting || original.includes('Combo')) return rows.fight
@@ -194,7 +131,7 @@ const profile = [
   ],
   [
     'Hold View',
-    'Tap View:Open map|A:Bus stops|Y:Handheld radio|X:Photo mode|B:Cancel job or clear GPS|LB:Achievements|RB:Recharge|←:Face inspector|→:Next song',
+    'Tap View:Open map|A:Bus stops|Y:Portable radio|X:Photo mode|B:Cancel job or clear GPS|LB:Achievements|RB:Recharge|←:Face inspector|→:Next song',
   ],
 ]
 
@@ -281,7 +218,8 @@ function street(root: HTMLElement) {
     file = byId('fileStep')
   const pages = byId('pages'),
     marker = byId('marker')?.firstElementChild,
-    toast = byId('toast')
+    toast = byId('toast'),
+    medal = byId('annex')!
   const heading = byId('formHeading')
   let lastHelp = '',
     oldText = '',
@@ -339,7 +277,7 @@ function street(root: HTMLElement) {
         railShortcuts.innerHTML = buttons('X:Photo') + radio
       }
       if (metro) key(metro, metroKeys[metro.textContent ?? ''])
-      copy(tip, (t) => t.replace('Space to wait', 'X to wait').replace(/^E   /, 'A   ').replace(/^C   /, 'Y   '))
+      copy(tip, platform)
       if (oldMetro !== metroBar.firstChild) {
         oldMetro = metroBar.firstChild
         mark(metroBar, 'kbd', metroKeys)
@@ -395,7 +333,10 @@ function street(root: HTMLElement) {
         quick.innerHTML = '<strong>View <i>/</i> Shortcuts</strong>' + shortcuts
       }
     }
-    if (prompt && !prompt.parentElement?.hidden) key(prompt, streetKeys[prompt.textContent ?? ''])
+    if (prompt && !prompt.parentElement?.hidden) {
+      const code = prompt.textContent ?? ''
+      key(prompt, life.aquatics.active && code === 'X' ? 'B' : streetKeys[code])
+    }
     if (!counter.hidden) {
       const text = counter.textContent ?? ''
       const action = text
@@ -416,6 +357,7 @@ function street(root: HTMLElement) {
     }
     copy(hint, directions)
     if (toast && !toast.hidden) copy(toast, directions)
+    if (!medal.hidden) copy(medal.lastElementChild, directions)
     if (marker && !marker.parentElement?.hidden) copy(marker, (t) => t.replace(/^F · /, 'Y · '))
     if (g.state.driving) copy(station, (t) => t.replace(/^R +\//, 'LB   /'))
     if (g.night.result) copy(result, directions)

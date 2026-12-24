@@ -575,14 +575,12 @@ export function interior(
     )
     if (prize) familySeat(f, x)
     else
-      for (let i = 0; i < 6; i++)
-        f.rod(
-          brown,
-          [x - 0.15, 0.599 + i * 0.054, 0.031 + i * 0.013],
-          [x + 0.15, 0.599 + i * 0.054, 0.031 + i * 0.013],
-          0.005,
-          5
-        )
+      for (let i = 0; i < 6; i++) {
+        // Half sunk into the front of the backrest above, which bends at 0.673.
+        const y = 0.599 + i * 0.054
+        const z = 0.041 + (y - 0.673) * (y < 0.673 ? 0.195 : 0.308) + 0.002
+        f.rod(brown, [x - 0.15, y, z], [x + 0.15, y, z], 0.005, 5)
+      }
     for (const delta of [-0.081, 0.081])
       f.rod(chrome, [x + delta, 0.934, 0.174], [x + delta, 1.056, 0.198], 0.009, 6, trim)
     if (!prize)

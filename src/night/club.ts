@@ -8,6 +8,8 @@ import { challenges, clockText, lapGates, score, venues, type Challenge } from '
 
 const radius = { fight: 6.35, gallery: 6, circuit: 12.5, heist: 10 }
 const vanBay = { x: -638.65, z: -150, yaw: Math.PI }
+/** The van is safe this many metres from the steelworks, once the stars are gone. */
+const clearance = 650
 type Result = { name: string; detail: string; won: boolean; until: number }
 
 /** Only completed times belong in the permanent record. The street
@@ -66,8 +68,10 @@ export class Nightlife {
       label = 'Motorcade   /   ' + clockText(this.elapsed)
       title = this.heist.seated ? 'Lose the patrols' : 'Take the van'
       hint = this.heist.seated
-        ? distance(this.g.player, heistSpot) < 185
-          ? 'Get 185 m clear of the steelworks.'
+        ? distance(this.g.player, heistSpot) < clearance
+          ? 'Get clear of the steelworks   ·   ' +
+            Math.ceil((clearance - distance(this.g.player, heistSpot)) / 10) * 10 +
+            ' m to go'
           : 'Keep the van and shake the Miliția.'
         : 'Find the blue van by the steelworks. Press F.'
     }
@@ -175,6 +179,9 @@ export class Nightlife {
     this.stop()
     this.g.notice(message)
   }
+  lose(why: string) {
+    if (this.active) this.finish(false, why)
+  }
   private finish(won: boolean, text = '') {
     const g = this.g,
       id = this.active!,
@@ -211,10 +218,12 @@ export class Nightlife {
       const { van, seated } = this.heist
       if (!van.active || !van.hp) return this.finish(false, 'Van out of action')
       if (!seated) {
-        if (g.state.driving && g.car === van) this.heist.seated = true
-        else if (g.state.driving || distance(g.player, van) > 55) this.cancel('You left the van behind')
+        if (g.state.driving && g.car === van) {
+          this.heist.seated = true
+          g.heat(4)
+        } else if (g.state.driving || distance(g.player, van) > 55) this.cancel('You left the van behind')
       } else if (!g.state.driving || g.car !== van) this.finish(false, 'Van abandoned')
-      else if (!g.state.stars && distance(g.player, heistSpot) >= 185) this.finish(true)
+      else if (!g.state.stars && distance(g.player, heistSpot) >= clearance) this.finish(true)
     }
   }
 }

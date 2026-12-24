@@ -196,20 +196,30 @@ test('meter recovery, relay progress, circuit finish and cancellation', () => {
   assert.equal(s.best, time)
 })
 
-test('saved data has bounded stars, valid positions and a consistent floor', () => {
+test('a damaged checkpoint returns to the home street in the same chapter', () => {
   const { g, s } = session()
-  for (const raw of [
-    '{',
-    null,
-    JSON.stringify({ ...s, stage: 'desk' }),
-    JSON.stringify({ ...s, stars: -1 }),
-    JSON.stringify({ ...s, car: {} }),
+  for (const [raw, stage] of [
+    ['{', 'brief'],
+    [null, 'brief'],
+    [JSON.stringify({ ...s, stage: 'credits' }), 'brief'],
+    [JSON.stringify({ ...s, stage: 'escape', stars: -1 }), 'escape'],
+    [JSON.stringify({ ...s, stage: 'petition', car: {} }), 'petition'],
+    // The desk is upstairs, so the chapter resumes at the lift.
+    [JSON.stringify({ ...s, stage: 'desk' }), 'lift'],
+    [JSON.stringify({ ...s, stage: 'free', hero: {} }), 'free'],
   ]) {
     g.load(raw)
-    assert.equal(g.state.stage, 'brief')
+    assert.equal(g.state.stage, stage)
+    assert.equal(g.state.upstairs, false)
     assert.equal(g.state.stars, 0)
     assert.deepEqual(g.state.car, { ...garage, yaw: 0 })
+    assert.equal(g.state.supply, stage === 'free' ? 'city' : undefined)
+    if (stage !== 'free') assert.ok(g.target)
   }
+  const done = { ...s, stage: 'free', supply: 'block', hacked: [4, 1, 1, 'x', 99], hero: {} }
+  g.load(JSON.stringify(done))
+  assert.equal(g.state.supply, 'block')
+  assert.deepEqual(g.state.hacked, [1, 4])
 })
 
 test('GPS remains on public streets between the access points for every mission and relay', () => {

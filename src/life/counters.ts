@@ -146,6 +146,7 @@ export function counter(life: Life, page: Page): Form {
     case 'bill':
     case 'register':
     case 'valves':
+    case 'aviz':
       return ministry(life, page)
     case 'control':
     case 'hydro':
@@ -302,7 +303,7 @@ export function counter(life: Life, page: Page): Form {
           b.salvage === 1
             ? 'The orange Salvamont case is packed. Open the Carnet de drum to find the hikers.'
             : b.cheese
-              ? 'Leana’s brânză de burduf is wrapped for Nelu at the chalet. Find the route in the Carnet de drum.'
+              ? 'Leana’s brânză de burduf is wrapped for Aurel at the chalet. Find the route in the Carnet de drum.'
               : inventory.length || b.empties
                 ? 'Use a purchase or open the family records.'
                 : 'The bag is empty. Try the milk queue or visit the cake shop at Universitate.',
@@ -318,7 +319,7 @@ export function counter(life: Life, page: Page): Form {
           to('bottles', 'Sticle și borcane', 'Empties for cash or bread · Alimentara', '× ' + b.empties),
           {
             title: 'Acasă la bloc',
-            detail: b.packed ? 'Deliver Anica’s supper · no. 17' : 'Scara B · behind the fruit stand',
+            detail: b.packed ? 'Deliver Anica’s supper · No. 17' : 'Scara B · behind the fruit stand',
             badge: 'GPS',
             select: () => life.trackStation(b.packed ? 'neighbour' : 'landing'),
           },
@@ -326,7 +327,7 @@ export function counter(life: Life, page: Page): Form {
           to(
             'passbook',
             b.passbook === 4 ? 'Dacia tatei' : 'Libretul tatei',
-            b.passbook === 4 ? 'Red Dacia 1300 · visit Dad' : 'The family savings book · Dacia draw',
+            b.passbook === 4 ? 'Red Dacia 1300 · visit Dad' : 'Dad’s savings book · Dacia draw',
             b.passbook === 4 ? '1-B-2436' : 'CEC'
           ),
           to(
@@ -763,7 +764,7 @@ export function counter(life: Life, page: Page): Form {
           to(
             'cec',
             'Libretul tatei',
-            b.passbook >= 3 ? 'Collect the red 1300' : 'Enter the family book in the Dacia draw',
+            b.passbook >= 3 ? 'Collect the red 1300' : 'Enter Dad’s book in the Dacia draw',
             'CEC'
           ),
         ],
@@ -858,7 +859,17 @@ export function counter(life: Life, page: Page): Form {
           ? 'Ia și du-le oamenilor porțiile. Uite, două sunt pentru tine.'
           : 'La schimb pentru o sticlă de ulei îți dau două pâini, din cuptorul nostru.',
         choices: [
-          ...(b.ignat ? [table()] : []),
+          ...(b.ignat
+            ? [table()]
+            : life.fed > 0 && !life.seated
+              ? [
+                  {
+                    title: 'Stai la masă',
+                    detail: 'Sit down with the family. The pig stays in the pen.',
+                    select: () => life.sitDown(),
+                  },
+                ]
+              : []),
           {
             title: 'Trade for bread',
             detail: 'One bottle of oil for two fresh loaves',

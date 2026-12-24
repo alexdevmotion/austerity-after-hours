@@ -1,4 +1,4 @@
-#panel.controls {
+#panel:is(.controls, .credits) {
   display: grid;
   width: min(86vw, 133vh);
   padding: 2.2vh 2.75vw;
@@ -8,24 +8,39 @@
   gap: 1.4vh;
   overflow: hidden;
 }
-#panel.controls h2 {
+#panel:is(.controls, .credits) h2 {
   grid-area: title;
   margin: 0;
   font-size: clamp(29px, 5.6vh, 68px);
 }
-#panel.controls #back {
+#panel:is(.controls, .credits) #back {
   grid-area: back;
   align-self: center;
   font-size: clamp(16px, 2.65vh, 32px);
 }
-#panel.controls section {
+#panel:is(.controls, .credits) section {
   grid-area: keys;
   margin: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.2vh 3.2vw;
   overflow: auto;
   font-size: clamp(12px, 1.82vh, 24px);
   scrollbar-width: thin;
+  /* The page fades out while there is more to read. The padding lets the
+     last line scroll clear of the fade. */
+  padding-bottom: 4.5vh;
+  mask-image: linear-gradient(#000 calc(100% - 5vh), transparent);
+}
+#panel.controls section {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.2vh 3.2vw;
+}
+#panel.credits pre {
+  margin: 2.4vh 0 0;
+  width: 100%;
+  font: inherit;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 #panel.controls article {
   min-width: 0;
@@ -45,6 +60,22 @@
   gap: 0.43em;
   line-height: 1.15;
 }
+#panel.credits section div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.6em;
+  width: 100%;
+  padding: 0.3em 0 0.5em;
+  border-bottom: 1px solid #ffffff24;
+}
+#panel.credits b {
+  color: var(--gold);
+  white-space: nowrap;
+}
+#panel.credits span {
+  text-align: right;
+  text-wrap: balance;
+}
 #panel.controls div kbd {
   font-size: 0.91em;
   height: 1.54em;
@@ -54,7 +85,7 @@
   text-align: right;
 }
 @media (max-aspect-ratio: 6/5), (max-width: 640px) {
-  #panel.controls {
+  #panel:is(.controls, .credits) {
     width: 86vw;
     max-height: 73vh;
   }

@@ -1,5 +1,6 @@
 import type { Game } from '../game.ts'
 import type { Action } from '../action.ts'
+import { preferences, tilt } from '../preferences.ts'
 import { clamp } from '../world.ts'
 import { tap, typewriter, map } from './menu.ts'
 import { A, B, X, Y, LB, RB, LT, RT, Menu, LS, RS, Up, Down, Left, Right, type Buttons } from './pad.ts'
@@ -80,10 +81,15 @@ function look(game: Game, p: Buttons, dt: number) {
   const { x, y } = p.look
   if (!x && !y) return
   const g = game.sim
-  const scale = game.sensitivity * dt * (game.photo ? 0.033 * game.view.camera.fov : g.action.aiming ? 1.99 : 3.58)
+  const scale =
+    preferences.lookSpeed * dt * (game.photo ? 0.033 * game.view.camera.fov : g.action.aiming ? 1.99 : 3.58)
   const eye = !g.state.driving && (g.firstPerson || !!g.life.metro)
   g.viewYaw -= x * scale
-  g.pitch = clamp(g.pitch + y * scale * 0.72, eye || game.photo ? -1.23 : -0.89, eye || game.photo ? 1.3 : 0.94)
+  g.pitch = clamp(
+    g.pitch + y * scale * 0.72 * tilt(),
+    eye || game.photo ? -1.23 : -0.89,
+    eye || game.photo ? 1.3 : 0.94
+  )
   g.orbit = 2.1
 }
 
@@ -148,7 +154,8 @@ export class Controller {
     if (mode === 'map') return map(game, p, dt)
     if (mode === 'photo') return photo(game, p, dt)
     if (mode === 'modal' && l.mountain?.ride) {
-      l.mountain.look(-p.look.x * dt * 2.7, p.look.y * dt * 2.2)
+      const speed = preferences.lookSpeed * dt
+      l.mountain.look(-p.look.x * speed * 2.7, p.look.y * speed * 2.2 * tilt())
       if (p.hit(B) || p.hit(Menu)) return tap('KeyX')
       if (p.hit(A) || p.hit(RS)) tap('KeyC')
       return
@@ -215,7 +222,7 @@ export class Controller {
     }
     // The finish card overlays a live street. Preserve steering, braking
     // and movement even while a quick event offers a replay.
-    if (p.hit(A)) return tap(g.canRetry || g.night.canRetry ? 'Enter' : 'KeyE')
+    if (p.hit(A)) return tap(g.canRetry || g.night.canRetry || g.plan.retry ? 'Enter' : 'KeyE')
     if (g.night.canRetry && p.hit(B)) return tap('Escape')
     if (p.hit(Y)) return tap('KeyF')
     if (p.hit(RS)) tap('KeyC')

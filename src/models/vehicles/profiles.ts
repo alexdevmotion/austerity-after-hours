@@ -12,6 +12,7 @@ import {
 } from '../../fleet.ts'
 import { classics, classicBody } from './classics.ts'
 import type { P } from '../forms.ts'
+import { boundingSphere, vertexNormals } from '../../render/mesh-math.ts'
 
 // Shared by shell construction and weapon sight lines. Keep this table
 // usable by the simulation without loading the renderer.
@@ -541,8 +542,8 @@ export function profile(style: number) {
         position.setXYZ(i, x - Math.sign(x) * narrow, y - crown - drop, classic ? contour(x, y, z) : z)
       } else position.setXYZ(i, x, y - crown, contour(x, y, z))
     }
-    g.computeVertexNormals()
-    g.computeBoundingSphere()
+    vertexNormals(g)
+    boundingSphere(g)
     return g
   }
   const lamp = (s: number, rear: boolean): P => {

@@ -11,6 +11,7 @@ import { terrainFields, terrainSize } from '../fringe.ts'
 import { beltway, bridgeOffset, corner, serviceRoad } from '../outer.ts'
 import { gardenFields, gardenWidth, gardenDepth, gardenFront } from '../outer-gardens.ts'
 import { capitalWidth } from '../outer-capital.ts'
+import { halfChannel } from '../city/riverPath.ts'
 import sandColour from '../city/textures/sand_02.webp?url'
 import sandNormal from '../city/textures/sand_02_nor_gl.webp?url'
 import { resortRoads, shoreMaterial, promenadeMaterial } from './seashore.ts'
@@ -271,6 +272,17 @@ void main(){
     bump=mix(bump,roadGrain*(1.12-.93*puddle)+swell*(.019+.061*puddle),paved*shoulders);
     bump=mix(bump,waterNormal,lake);
   }
+  // The Dâmbovița between its quays. The river layer above it is translucent.
+  float canal=(1.-smoothstep(${halfChannel}.-.3,${halfChannel}.+.2,abs(p.y-350.-6.*sin(p.x*.014))))
+    *step(12.5,s)*step(radius,401.);
+  if(canal>0.){
+    vec2 current=vec2(p.x*.56-time*.19,p.y*3.1+time*.33);
+    float wave=noise(current)-.5;
+    float ripple=noise(current*vec2(4.7,3.)+time*.91)-.5;
+    bump=mix(bump,vec2(wave*.044+ripple*.036,ripple*.051+wave*.108),canal);
+    base=mix(base,vec3(.012,.03,.036),canal);
+    lake=max(lake,canal);
+  }
   if(rain>.01 && range<15. && puddle>.05 && powder<.6) {
     vec2 wave=raindrop(p*2.7)+raindrop(p.yx*2.195+13.17).yx;
     bump+=wave*.167*rain*puddle*(1.-smoothstep(4.,15.,range));
@@ -303,7 +315,7 @@ void main(){
   float side=step(100.*boulevard,street.x);
   float lamp=(floor(street.y*.03)+12.)*4.+side*2.+(vertical?0.:1.);
   float activeLamp=texture2D(lampMask,(vec2(lamp,4.+boulevard)+.5)/vec2(96.,9.)).r;
-  base+=vec3(1.,.367,.079)*.15*exp(-lampDist*.49)*(.42+fine)*activeLamp*(1.-smoothstep(406.,411.,radius));
+  base+=vec3(1.,.367,.079)*(.15+.18*dusk)*exp(-lampDist*.49)*(.42+fine)*activeLamp*(1.-smoothstep(406.,411.,radius));
   // Warm pools on the two causeways, in phase with the suspended lamps.
   if(dusk>.05 && min(p.x,p.y)>444. && min(p.x,p.y)<652. && abs(max(p.x,p.y)-984.)<10.5){
     bool north=p.x>p.y;
@@ -419,6 +431,9 @@ export function ground(
     material
   )
   mesh.receiveShadow = true
+  // The costliest pixels in the game. Draw them after everything that can
+  // stand in front of them, but before the sky.
+  mesh.renderOrder = 1
   mesh.name = 'Wet asphalt & pavement'
   return { mesh, uniforms, sea: seaSurface(mesh, uniforms) }
 }

@@ -39,7 +39,7 @@ export const editions = [
     headline: 'Un nume nou pe buletin',
     column:
       'George „Gigi” Becali candidează pentru președinție din partea Partidului Noua Generație. Adrian Năstase și Traian Băsescu trec în turul al doilea.',
-    note: 'S-a schimbat chioșcul. Acum vînd și cartele de mobil. Vasile tot nu are să-mi dea rest.',
+    note: 'S-a schimbat chioșcul. Acum vând și cartele de mobil. Vasile tot nu are să-mi dea rest.',
     clue: 'Four years after the Iliescu–Vadim runoff.',
     years: [2000, 2004, 2009],
   },

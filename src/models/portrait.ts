@@ -176,8 +176,12 @@ export const portraitColour = `
     vec3 fibre=diffuseColor.rgb;
     if(uIlie>.5) {
       float whisker=(1.-smoothstep(.001,.006,vHead.y))*smoothstep(.081,.099,vHead.z);
-      vec3 silver=vec3(.057,.033,.021)*(.51+1.01*strand);
-      fibre=mix(fibre,silver,.827*whisker);
+      // Dark curls with grey brushed in at the temples, as on the poster.
+      float temple=smoothstep(.05,.07,abs(vHead.x))*smoothstep(-.03,.02,vHead.z)*(1.-smoothstep(.07,.11,vHead.y));
+      vec3 curl=vec3(.026,.0165,.0115)*(.42+1.75*sqrt(shade))*(.5+1.05*strand);
+      fibre=mix(curl,vec3(.13,.115,.1)*(.35+1.3*strand),.62*temple*smoothstep(.35,.8,strand));
+      vec3 bristle=mix(vec3(.031,.019,.013),vec3(.12,.1,.083),smoothstep(.86,.97,strand)*.5)*(.5+1.1*strand);
+      fibre=mix(fibre,bristle,.9*whisker);
     }else if(uTailored>.5){
       vec3 dye=uHair*clamp(.394+1.065*sqrt(shade),.37,1.26);
       float beard=1.-smoothstep(.009,.032,vHead.y);

@@ -2,6 +2,7 @@ import { cast } from '../cast.ts'
 import { mailedPrint, printAt } from '../photo/album.ts'
 import { illustration, greetings } from './desks.ts'
 import { garageName } from '../fleet.ts'
+import { printed } from '../subtitles.ts'
 import type { Mountain } from './mountain.ts'
 import { courses, gradeOf, km, rallyClock, type Rally } from './rally.ts'
 
@@ -151,7 +152,7 @@ export function cardHome(m: Mountain, reply: boolean) {
   return `<section class="alpineLetter">
     ${face(m.b.illustrated ? mailedPrint() : undefined)}
     <div class="stampedCard">
-      <p>Tanti Anica,<br>${card[1]}<br><i>Cu drag, Ilie</i></p>
+      <p>Tanti Anica,<br>${card[1]}${printed(card[1]) || '<br>'}<i>Cu drag, Ilie</i></p>
       <div>
         <div class="meterPost"><span>CÎRȚIȘOARA<br>14.VII.89</span><strong>R.S.R.<br>1</strong></div>
         <b>${cast.anica}</b>
@@ -160,6 +161,6 @@ export function cardHome(m: Mountain, reply: boolean) {
         <b>București</b>
       </div>
     </div>
-    ${reply ? '<div class="letterAnswer">Ilie dragă, ' + card[2] + '<br><i>Cu bine, Anica</i></div>' : ''}
+    ${reply ? '<div class="letterAnswer">Ilie dragă, ' + card[2] + (printed(card[2]) || '<br>') + '<i>Cu bine, Anica</i></div>' : ''}
   </section>`
 }

@@ -7,7 +7,8 @@ Se caută cetățeanul care s-a spălat.
 Extract both files and open Austerity.html in a desktop browser with WebGL 2
 and hardware acceleration. No installer or connection is needed. Keep using
 the same browser profile and file location for saves. If the game slows down,
-select Settings → Quality → Performance. A standard gamepad works too.
+select Settings → Graphics → Performance. English subtitles are on the same
+page. A standard gamepad works too.
 
 Click New story to play the 2039 campaign and capture the mouse. If you
 start with the keyboard, click the game once to look around. Esc pauses
@@ -36,9 +37,9 @@ and press F once. Let the boarding sequence finish before pressing F again.
 Press R once from Radio Plan for Ce Ne Enervează. Keep pressing R to
 cycle through the stations and radio off.
 
-WASD     Move              Shift    Sprint         L       Walk or jog
+WASD     Move or drive     Shift    Sprint         L       Walk or jog
 E        Interact          F        Enter/exit     C       Switch view
-Arrows   Drive or look     Space    Handbrake      Shift H Police siren
+Arrows   Look or drive     Space    Handbrake      Shift H Police siren
 1–6      Choose weapon     J        Attack/fire    V       Heavy attack
 G        Guard/parry       Z        Dodge          Q       Stow
 I        Bag and ledger    B        Bus on foot    M       Map

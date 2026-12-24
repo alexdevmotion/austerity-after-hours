@@ -1,3 +1,4 @@
+import { bilingual, printed } from '../subtitles.ts'
 import { speakerName } from '../cast.ts'
 import { carnet, finishCard, liftStub, cardHome, cardFront } from '../carpati/papers.ts'
 import '../carpati/papers.css'
@@ -29,7 +30,7 @@ export const lifeView = `
   <div id="frontRow" hidden><span>Circul de Stat</span><button><kbd>X</kbd> Stand up</button></div>
   <div id="wallet" hidden><div>${pin}<kbd>I</kbd><b></b></div><small></small></div>
   <div id="lineTicket" hidden><div><span></span><b></b></div><div class="places"></div><div class="ticketTime"></div></div>
-  <section id="lifeForm" role="dialog" aria-modal="true" hidden>
+  <section id="lifeForm" role="dialog" aria-modal="true" aria-describedby="formText" tabindex="-1" hidden>
     <div id="televisor">
       <small id="tvQuote" class="archiveQuote" lang="ro"></small>
       <div><time></time><b></b><span></span></div>
@@ -67,6 +68,12 @@ function rationCard(g: Simulation) {
     <div ${b.fruit ? 'class="used"' : ''}>Fructe <i>${b.fruit ? 'Servit' : '01'}</i></div>
     <span>Seria B<br><b>${String(b.shifts + 1).padStart(4, '0')}</b></span></div>`
 }
+/** The English goes under the Romanian. A counter that opens with a quote
+ * carries on in English, so its subtitle belongs between the two. */
+function bodyText(text: string) {
+  const quote = /^„([^”]+)”/.exec(text)
+  return quote ? quote[0] + printed(quote[1]) + text.slice(quote[0].length) : text + printed(text)
+}
 function writeForm(g: Simulation, form: Form) {
   const { panel, edition } = g.life,
     b = g.pocket.book
@@ -78,10 +85,11 @@ function writeForm(g: Simulation, form: Form) {
     (paper ? '<aside>Gazeta de mîine</aside>' : '') +
     '<h2>' +
     form.title +
+    (paper ? printed(form.title) : '') +
     '</h2>' +
     (form.speaker ? '<b>' + speakerName(form.speaker) + '</b>' : '') +
-    '<p>' +
-    form.text +
+    '<p id="formText">' +
+    bodyText(form.text) +
     '</p>'
   const hill = g.life.mountain
   let detail =
@@ -147,7 +155,7 @@ function writeForm(g: Simulation, form: Form) {
           serial(edition + 1) +
           ' &nbsp; / &nbsp; Vederi din București</figcaption></figure>'
     }
-    detail += '<div class="pencil"><small>Family album</small><p>' + note + '</p></div>'
+    detail += '<div class="pencil"><small>Family album</small><p>' + note + printed(note) + '</p></div>'
   }
   if (form.stamp && panel !== 'mountains' && panel !== 'rallyResults')
     detail += '<div class="ticket-stamp">' + form.stamp + '</div>'
@@ -168,7 +176,13 @@ function writeForm(g: Simulation, form: Form) {
         '</button>'
     )
     .join('')
-  node('balance').textContent = b.lei + ' lei'
+  node('balance').textContent =
+    panel === 'bill'
+      ? 'De plată 14 580 lei'
+      : panel === 'register' || panel === 'pipes' || panel === 'valves'
+        ? ''
+        : b.lei + ' lei'
+  node('lifeForm').setAttribute('aria-label', node('formHeading').querySelector('h2')!.firstChild!.textContent!)
   node('lifeForm').scrollTop = 0
 }
 
@@ -245,6 +259,23 @@ export function lifeHud() {
     work = node('factoryShift'),
     journey = node('journey')
   const board = node('hud')
+  let before: Element | null = null
+  /** Focus follows the chosen row, so a screen reader hears what E would do.
+   * The fitting rail keeps it on the sheet, where Enter means the till. */
+  function focusPanel(l: Simulation['life'], moved: boolean) {
+    const active = document.activeElement
+    const inside = sheet.contains(active)
+    if (!l.panel || sheet.hidden) {
+      if (inside) (active as HTMLElement).blur()
+      if (inside && before instanceof HTMLElement && before !== document.body) before.focus()
+      before = null
+      return
+    }
+    before ??= active
+    const rows = l.panel === 'clothes' || l.panel === 'broadcast' ? [] : node('goodsList').children
+    if (!inside || (moved && rows.length))
+      ((rows[l.selected] ?? sheet) as HTMLElement).focus({ preventScroll: true })
+  }
   window.addEventListener('resize', () => {
     selection = -1
   })
@@ -357,8 +388,10 @@ export function lifeHud() {
       ;(ticket.lastElementChild as HTMLElement).style.transform =
         'scaleX(' + (q.ready ? (q.waiting ? 1 : q.grace / 24) : q.fraction) + ')'
     }
+    let moved = false
     if (l.panel === 'broadcast') {
       sheet.dataset.page = 'broadcast'
+      sheet.setAttribute('aria-label', 'Television')
       const set = node('televisor')
       const status = set.querySelector('b')!
       if (status.textContent !== l.home.message) status.textContent = l.home.message
@@ -374,6 +407,7 @@ export function lifeHud() {
       if (l.panel === 'wireless') radioView(g)
       if (selection !== l.selected) {
         selection = l.selected
+        moved = true
         if (l.panel === 'clothes') {
           const item = department[l.wardrobe]
           const verb = p.owns(l.wardrobe) ? 'Wear ' + item.name : 'Buy ' + item.name + ' · ' + item.price + ' lei'
@@ -385,8 +419,9 @@ export function lifeHud() {
         })
       }
       const warning = node('formMessage')
-      if (warning.textContent !== l.message) warning.textContent = l.message
+      bilingual(warning, l.message)
     }
+    focusPanel(l, moved)
     if (l.shift) {
       const s = l.shift
       // Refresh counts as soon as the answer lands, including part 8.

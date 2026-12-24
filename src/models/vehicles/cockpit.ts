@@ -415,7 +415,9 @@ function fascia(p: Profile, group: T.Group) {
     print = instruments(p)
   // Follow the folded roof corners with the headliner, leaving the dials
   // and rear-view mirror in their calibrated positions.
-  const liner = p.fit || p.classic ? new Trim() : f
+  // These three share the folded roof press, so their lining must follow it too.
+  const folded = p.fit || p.classic || p.style === Trabant || p.style === Logan || p.style === Volga
+  const liner = folded ? new Trim() : f
   trimCabin(liner, p, print)
   if (liner !== f) f.include(p.press(liner.finalize()))
   const { seatX, seatY, seatZ } = p.size

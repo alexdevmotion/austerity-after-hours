@@ -1,10 +1,26 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
-import { bindControls } from '../src/controls.ts'
+import { bindControls, typed } from '../src/controls.ts'
 import { mouseActivation } from '../src/mouse.ts'
 import { cellSize } from '../src/action.ts'
 import { rendezvous } from '../src/plan/districts.ts'
+
+test('The typewriter follows the letter, or the position where the layout has no such letter', () => {
+  for (const [key, code, types] of [
+    ['a', 'KeyQ', 'KeyA'],
+    ['Z', 'KeyY', 'KeyZ'],
+    ['ș', 'Semicolon', 'KeyS'],
+    ['Ă', 'BracketLeft', 'KeyA'],
+    ['ф', 'KeyA', 'KeyA'],
+    ['й', 'KeyQ', 'KeyQ'],
+    ['α', 'KeyA', 'KeyA'],
+    ['Enter', 'Enter', 'Enter'],
+    ['Dead', 'Quote', 'Quote'],
+    [' ', 'Space', 'Space'],
+  ])
+    assert.equal(typed({ key }, code), types, key)
+})
 
 const send = (to, type, detail = {}) =>
   to.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), detail))
@@ -44,7 +60,6 @@ function session(t, support = 'capture') {
     view: { renderer: { domElement: world } },
     keys: new Set(),
     sim: g,
-    sensitivity: 1,
     hud: { map: false },
     establishing: 0,
     photo: false,

@@ -5,6 +5,7 @@ import { familyDuration } from '../../audio/family-lines.ts'
 import type { Homecoming } from '../../life/homecoming.ts'
 import type { Simulation } from '../../simulation.ts'
 import { smallPrint } from '../../photo/album.ts'
+import { bilingual } from '../../subtitles.ts'
 import './homecoming.css'
 
 type Person = ReturnType<typeof makePerson>
@@ -82,7 +83,7 @@ export function familyScene(scene: T.Scene, hud: HTMLElement) {
   let original: HTMLCanvasElement | undefined
   let last = ''
   function display(f: Homecoming) {
-    const msg = f.error || (f.line ? 'Tata   /   ' + f.line.text : '')
+    const msg = f.error || (f.line?.text ?? '')
     const instructions = f.captured
       ? (f.saved ? 'Framed at No. 16' : 'Session only') +
         '      ·      Space   Retake      ·      Enter   Save PNG      ·      E   Leave'
@@ -96,7 +97,7 @@ export function familyScene(scene: T.Scene, hud: HTMLElement) {
     if (last === msg + instructions) return
     last = msg + instructions
     caption.hidden = !msg
-    caption.textContent = msg
+    bilingual(caption, msg, f.line && !f.error ? 'Tata   /   ' : '')
     controls.textContent = instructions
     picture.hidden = !f.captured
     matte.classList.toggle('exposed', f.captured)

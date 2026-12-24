@@ -1,3 +1,4 @@
+import { atSea } from '../litoral.ts'
 import { distance } from '../world.ts'
 import type { Life } from '../life/life.ts'
 import { stations, type Station } from '../life/places.ts'
@@ -59,6 +60,16 @@ export class Holiday {
     this.match = undefined
     this.chess = undefined
     this.result = undefined
+  }
+  /** The fifth stamp closes the summer, once its card is put away. The ledger
+   * remembers it, so a reload in between still pays and nothing pays twice. */
+  farewell() {
+    const g = this.life.g
+    if (this.stamps < 5 || g.pocket.book.summer || !atSea(g.player)) return
+    if (!g.pocket.post('Bilet la mare · complet', 55, {}, { summer: true })) return
+    g.cue('applause')
+    g.notice('Bilet la mare   /   Five stamps complete   ·   +55 lei', 6)
+    g.line('Radio Vacanța|Tovarășul Ilie are biletul complet. Ne vedem la anul!')
   }
   private voucher() {
     const l = this.life,
@@ -142,7 +153,7 @@ export class Holiday {
       b.hotelKey === 1
         ? to('catalin', 'Camera 208', 'Bring the key to Cătălin at the Obelisk')
         : b.hotelKey === 0
-          ? to('lostKey', 'Cheia din nisip', 'Look north, opposite the wreck of the Evanghelia')
+          ? to('lostKey', 'Cheia din nisip', 'Look north, opposite the wreck of the Evangelia')
           : to('loudspeaker', 'Radio Vacanța', 'Ask Gelu for a dedication · 1 leu')
     const car: Choice = {
       title: 'Dacia 1310 TX',
@@ -168,10 +179,10 @@ export class Holiday {
           title: b.holiday ? 'Bun venit la mare!' : pass,
           speaker: 'Nadia',
           text: b.holiday
-            ? '„Cu biletul ăsta vă cazați la Forum.“ Show your pass at the hotel. Ask me for the blue Dacia any time.'
+            ? '„Cu biletul ăsta vă cazați la Forum.” Show your pass at the hotel. Ask me for the blue Dacia any time.'
             : b.shifts
-              ? '„De la uzină? Vă trec la sindicat.“ Your pay slip cuts the fare. A room, entry to Ring and the blue Dacia all summer.'
-              : '„Cu sindicatul sau pe cont propriu?“ A pass covers Hotel Forum, Disco Ring and the blue Dacia. Work a factory shift for a discount.',
+              ? '„De la uzină? Vă trec la sindicat.” Your pay slip cuts the fare. A room, entry to Ring and the blue Dacia all summer.'
+              : '„Cu sindicatul sau pe cont propriu?” A pass covers Hotel Forum, Disco Ring and the blue Dacia. Work a factory shift for a discount.',
           stamp: b.holiday ? 'B.T.T.' : undefined,
           choices: [
             b.holiday
@@ -224,8 +235,8 @@ export class Holiday {
           title: 'Hotel Forum',
           speaker: 'Silvia',
           text: b.holiday
-            ? '„V-am păstrat camera cu vedere la mare.“ Rest as long as you like on your B.T.T. pass.'
-            : '„Mai avem o cameră.“ A bed costs 12 lei. A holiday pass covers every stay.',
+            ? '„V-am păstrat camera cu vedere la mare.” Rest as long as you like on your B.T.T. pass.'
+            : '„Mai avem o cameră.” A bed costs 12 lei. A holiday pass covers every stay.',
           choices: [
             {
               title: 'Răsăritul',
@@ -255,10 +266,10 @@ export class Holiday {
           speaker: 'Gelu',
           text:
             b.hotelKey === 2
-              ? '„Ați auzit? Și-a găsit cheia!“ One leu for a dedication. Stand by a speaker and listen for your request.'
+              ? '„Ați auzit? Și-a găsit cheia!” One leu for a dedication. Stand by a speaker and listen for your request.'
               : b.hotelKey === 1
-                ? '„Ai găsit-o? E la Obelisc, cu gașca.“ Take it to Cătălin from Brașov.'
-                : '„Cătălin din Brașov a pierdut cheia.“ He last had it by the shipwreck. Look for the wooden tag on the sand.',
+                ? '„Ai găsit-o? E la Obelisc, cu gașca.” Take it to Cătălin from Brașov.'
+                : '„Cătălin din Brașov a pierdut cheia.” He last had it by the shipwreck. Look for the wooden tag on the sand.',
           choices: [
             ...(b.hotelKey === 2 ? [] : [key]),
             {
@@ -291,10 +302,10 @@ export class Holiday {
           speaker: 'Cătălin',
           text:
             b.hotelKey === 2
-              ? '„Să trăiești! Eu o căutam în mare.“ Thanks for saving my deposit. We’re heading to Ring tonight.'
+              ? '„Să trăiești! Eu o căutam în mare.” Thanks for saving my deposit. We’re heading to Ring tonight.'
               : b.hotelKey === 1
-                ? '„Asta e! Două sute opt!“ That’s the one. I thought I’d have to sleep on the beach.'
-                : '„Am scotocit nisipul toată ziua.“ I had it with me this morning, opposite the wreck. Room 208. Can you look?',
+                ? '„Asta e! Două sute opt!” That’s the one. I thought I’d have to sleep on the beach.'
+                : '„Am scotocit nisipul toată ziua.” I had it with me this morning, opposite the wreck. Room 208. Can you look?',
           choices: [
             b.hotelKey === 1
               ? {

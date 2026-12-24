@@ -2,7 +2,7 @@
 
 **București, 20 decembrie 2039.** Pe scara B nu curge apă caldă de o lună. În aplicație, Ilie de la 16 a consumat 972 m³. La contestație a primit o poză cu robinetul deschis. Al lor.
 
-[**Play offline**](play/Grand-Theft-Austerity.zip) · [Single HTML file](play/Austerity.html) · [15-second teaser](social/teaser/Grand-Theft-Austerity-Doar-ma-uit.mp4) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
+[**Play in a browser**](https://austerity-after-hours.pages.dev) · [Play offline](play/Grand-Theft-Austerity.zip) · [Single HTML file](play/Austerity.html) · [15-second teaser](social/teaser/Grand-Theft-Austerity-Doar-ma-uit.mp4) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
 
 ![The main menu shows Ilie Bolojănescu holding the stolen meter as a yellow Dacia outruns the Miliția](docs/progress/scara-b/menu.webp)
 
@@ -10,7 +10,7 @@
 
 Fifty years after the Revolution, the Party is back. So are ration cards. You play Ilie Bolojănescu, the man billed for a swimming pool in Primăverii. The neighbours are on your side. The Miliția has the faster car.
 
-Click **New story** to start with mouse look. Follow the gold marker to Mara Scărescu at the Ministry gate and press **E** to read the maintenance bill. Look for its serial number under the stairs. The game saves each new objective. Dialogue is in Romanian, with controls and objectives in English.
+Click **New story** to start with mouse look. Follow the gold marker to Mara Scărescu at the Ministry gate and press **E** to read the maintenance bill. Look for its serial number under the stairs. The game saves each new objective. Dialogue is in Romanian, with controls and objectives in English. English subtitles start on unless your browser lists Romanian. Switch them under **Settings → Subtitles**.
 
 The [story guide](docs/scara-b.md) covers the four acts and both endings. Open **Garage** to try any of the vehicles right away. **București ’89** takes you into the earlier world, with its own saved outing.
 
@@ -45,12 +45,12 @@ On your next visit, open **București ’89 → Continue outing** to pick up whe
 
 ## After dark
 
-Choose one of four events from the title, or press **M** then **N** in the street to pin a venue. **E** begins at the venue. **F** also starts Motorcade by taking its van. **X** abandons an event. Quick starts offer a timed **Enter** retry after a result.
+Choose one of four events from the title, or press **M** then **N** in the street to pin a venue. All four quick starts begin at night. **E** begins at the venue. **F** also starts Motorcade by taking its van. **X** abandons an event. Quick starts offer a timed **Enter** retry after a result.
 
 | Event | Goal | Win |
 | --- | --- | ---: |
 | The night shift | Box Doru, Vera and Anton at Luna Park. Break a high guard with **V**, then use a quick combo against a braced opponent. | 125 lei |
-| Motorcade | Take the Ministry van at Uzinele Roșii, break contact and keep the vehicle. | 180 lei |
+| Motorcade | Take the Ministry van at Uzinele Roșii. From four stars, get it 650 m clear and lose the patrols. | 180 lei |
 | Sound check | Light 15 floating speakers at Portul Liber with Pulse, Scatter and Arc. | 72 lei |
 | Outer circuit | Drive the 4.73 km ring from Băneasa through all 32 timing gates. | 210 lei |
 
@@ -68,13 +68,13 @@ Take the ARO west past the last traffic lights. The boulevard runs out between g
 
 The new bridges carry the road past the beltway to Casa Scînteii, Sala Palatului, Unirea and the old National Theatre. Look for red I.T.B. shelters, the 060-EA trains and the steelworks lights.
 
-Try pushing through a fence, felling a tree or breaking a bridge railing. A small car loses more speed than a truck on impact. Back out of the shallows before the engine floods. A tow returns the car to shore with its damage and wanted level intact. On foot, Ilie can wade across the river and climb the Palace steps.
+Try pushing through a fence, felling a tree or breaking a bridge railing. A small car loses more speed than a truck on impact. Back out of the shallows before the engine floods. A tow returns the car to shore with its damage and wanted level intact. On foot, Ilie can wade across the river and climb the Palace steps. **T** gets him out of the water.
 
 [Watch the gameplay clip with sound](docs/progress/fringe/Marginea-Orasului.mp4) · [See the development shots](docs/progress/fringe/)
 
 ## Planul cincinal
 
-Choose **Street Jobs** to start a side story with a suggested vehicle. Use **1–5** to choose, **G** to swap cars on driving jobs, **Enter** to visit the location and **E** to begin there. For a first run, try **3** in the M3. Deliver the copies without wrecking the tape, then shake the patrols.
+Choose **Street jobs** to start a side story with a suggested vehicle. Use **1–5** to choose, **G** to swap cars on driving jobs, **Enter** to visit the location and **E** to begin there. For a first run, try **3** in the M3. Deliver the copies without wrecking the tape, then shake the patrols. If it goes wrong, **Enter** starts the job again.
 
 | Lumină la bloc | Caseta cu probă |
 | --- | --- |
@@ -103,17 +103,17 @@ Use a keyboard and mouse or a [standard gamepad](docs/gamepad.md). Press **Esc**
 | Key | Action |
 | --- | --- |
 | Move the mouse | Clicking New story, Continue or Resume captures the pointer. After a keyboard start, click the game once to look around. If capture is blocked, drag to look or click to retry. |
-| W A S D · L · Shift | Move relative to the camera · Toggle walk and jog · Sprint |
+| W A S D · L · Shift | Move relative to the camera, or accelerate, brake, reverse and steer in a vehicle · Toggle walk and jog · Sprint |
 | C | First or third person on foot, cabin or chase view in a car, take a free seat on a train |
-| Arrows | Turn and tilt the camera on foot. Steer, accelerate, brake and reverse in a vehicle. |
+| Arrows | Turn and tilt the camera on foot. Drive a vehicle, like W A S D. |
 | Space | Jump on foot, apply the handbrake, advance a PECO queue or wait for a train |
 | E | Use the displayed interaction, talk, pay, board a train or start an event |
 | F | Take or leave a car. Tap again during the approach to cancel. Hold left or right with **F** to favour that exit side. |
 | 1 · 2 · 3 · 4 · 5 · 6 | Fists · Pulse · Scatter · Arc · Spanner · Signal pistol. The wheel cycles through unlocked weapons. |
 | Left mouse or J | Strike or fire. Hold for a chain of attacks. The signal pistol fires once per press. |
-| V · G · Z or Ctrl | Heavy attack · Hold guard or time the press to parry · Dodge in your movement direction |
+| V · G · Z | Heavy attack · Hold guard or time the press to parry · Dodge in your movement direction |
 | Right mouse · Q · R | Hold to aim · Draw or stow · Recharge |
-| T | Call or recover your car. Hold while stationary or alongside to repair. Owning the spanner reduces repair time. |
+| T | Call or recover your car, or get out of the river on foot. Hold while stationary or alongside to repair. Owning the spanner reduces repair time. |
 | R · Shift R · H · Hold B in a car | Radio station · Next Radio Plan track · Horn · Look behind |
 | Shift H in a police vehicle | Toggle the siren. Civilian drivers try to move over when there is a clear lane. |
 | I · K | Open bag and wallet · Inspect achievements |
@@ -126,7 +126,7 @@ Use a keyboard and mouse or a [standard gamepad](docs/gamepad.md). Press **Esc**
 
 ### Getting away
 
-You can take the occupied Miliția cruiser **from the opening street at AFI**. Look towards it and press **F** when the prompt appears. Ilie will hail a rolling driver up to about 50 km/h, wait for the vehicle to settle and find a clear route to the door. A driver needs space to get out. If a car is wedged against a wall, try another angle. Opening an occupied police car brings a pursuit. Steer around the barrier before accelerating. Slow to about 20 km/h or less to get out.
+You can take the occupied Miliția cruiser **from the opening street at AFI**. Press **F** from where you start, or walk up to it until the prompt appears. Ilie will hail a rolling driver up to about 50 km/h, wait for the vehicle to settle and find a clear route to the door. A driver needs space to get out. If a car is wedged against a wall, try another angle. Opening an occupied police car brings a pursuit. Steer around the barrier before accelerating. Slow to about 20 km/h or less to get out.
 
 In a fight, press **G** as the strike comes in. A timed guard opens a short counter. Follow the button shown above the belt. With an emitter drawn and the guard released, **J** still fires and **V** takes the counter. Each emitter has its own charge pack. The spanner costs 54 lei at Tehnometal, or you can earn one with a perfect factory shift.
 
@@ -148,9 +148,9 @@ Pick one of [31 vehicles](docs/fleet.md). Press **F** for the six fast cars, **C
 
 Use a current desktop browser with WebGL 2. Unzip the [portable edition](play/Grand-Theft-Austerity.zip) and open **Austerity.html**. The [same file](play/Austerity.html) also works on its own, with the city, models, artwork, fonts and soundtrack included. Keep the same browser and file location to retain local saves. A hosted build and a local file have separate storage. If your browser blocks file storage, run the development server from this checkout.
 
-The default **Balanced** preset limits the main render to 1.9 megapixels and refreshes wet-road reflections every other frame. **Cinema** raises the cap to 3.6 megapixels and updates reflections each frame. **Performance** limits the main render to 0.99 megapixels and simplifies reflections. Switch under **Settings** at the title or pause screen.
+The default **Balanced** preset limits the main render to 1.9 megapixels and refreshes wet-road reflections every other frame. **Cinema** raises the cap to 3.6 megapixels and updates reflections each frame. **Performance** limits the main render to 0.99 megapixels and turns street reflections off. Switch under **Settings → Graphics** at the title or pause screen. On Balanced and Performance the resolution drops by itself when the game slows down and recovers when it can.
 
-On Balanced and Cinema, **Settings → Driving blur** softens passing scenery at speed. It starts off if your system requests reduced motion. The windscreen, gauges and controls stay sharp.
+On Balanced and Cinema, **Settings → Driving blur** softens passing scenery at speed. It starts off if your system requests reduced motion. The windscreen, gauges and controls stay sharp. The same page has brightness, look speed, inverted look, controller vibration and separate volumes for music, voices and effects.
 
 ## Develop
 
@@ -166,6 +166,8 @@ npm run portable
 # Optional distribution archive with the zip command
 zip -j -X -9 play/Grand-Theft-Austerity.zip play/Austerity.html play/START.txt
 ```
+
+The game is on Cloudflare Pages. A push doesn’t publish it. Upload the build with `npx wrangler pages deploy dist --project-name austerity-after-hours --branch main`. Use `--branch preview` for a trial address first. [`public/_headers`](public/_headers) caches the built assets for a year, as [`vercel.json`](vercel.json) does on Vercel. Link previews use `public/social.jpg` and `public/icon.png`, with the site address from [`.env`](.env). The standalone file leaves the previews out. A phone or tablet without a controller gets a short page with a link to send to a computer.
 
 The game uses TypeScript, Three.js, Planck, WebGL 2 and Web Audio. The simulation runs at 60 fixed steps per game second. The renderer shares mesh data, batches the city by block and switches to lower-detail crowds with distance. See the [cast](docs/people.md), [city](docs/city.md), [audio](docs/audio.md) and [input-driven campaign replay](docs/playthrough.md).
 

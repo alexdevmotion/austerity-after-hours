@@ -42,6 +42,7 @@ function studio() {
     storyReady: true,
     ready: true,
     bus: node,
+    fader: node,
     background: node(),
     events,
     loops,
@@ -166,8 +167,15 @@ test('both endings, all story beats, tower cuts and alerts have matching takes w
     f.radioReady = false
     assert.equal(booth.update(scene, true), false)
     assert.equal(booth.update(scene, false), true)
+    // A reply lets the sting before it ring out. The opening, a new wanted star and the ending speak at once.
+    const pause = key === 'storyRetry' ? 1.1 : /^story(Brief|Air|Heat|Free|Block)/.test(key) ? 0 : 0.7
+    assert.equal(f.events.length, pause ? 0 : 1, key)
+    clock(f, pause)
+    assert.equal(booth.update(scene, false), true)
     assert.equal(f.events.at(-1).key, key)
-    clock(f, duration + 0.03)
+    assert.equal(booth.talking, true)
+    assert.ok(pause + duration < 7.4, key + ' outlasts its subtitle')
+    clock(f, pause + duration + 0.03)
     assert.equal(booth.update(scene, false), false)
     assert.equal(booth.update(scene, false), false)
     assert.equal(f.events.length, 1)
@@ -745,9 +753,9 @@ test('the line, till and factory sound different, and named character cues do no
   assert.equal(phrases.size, speakers.length)
 })
 
-test('the shutter and film wind sound through the master mute while the street is paused', () => {
+test('the shutter and film wind bypass the paused street but follow the effects volume', () => {
   const f = studio()
-  f.master = {}
+  f.direct = { effects: {} }
   for (const [action, outputIndex] of [
     ['burst', 5],
     ['note', 8],
@@ -755,7 +763,7 @@ test('the shutter and film wind sound through the master mute while the street i
   ]) {
     const play = f[action]
     f[action] = (...args) => {
-      assert.equal(args[outputIndex], f.master, action)
+      assert.equal(args[outputIndex], f.direct.effects, action)
       play(...args)
     }
   }

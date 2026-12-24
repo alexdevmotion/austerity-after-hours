@@ -399,7 +399,7 @@ for i, key in enumerate(archive):
 
 out = repo / 'src' / 'audio'
 (out / 'bulletins.json').write_text(json.dumps(bulletins | motor_pool, ensure_ascii=False, indent=2) + '\n')
-(out / 'airwaves.json').write_text(json.dumps(intercepts | pirate, ensure_ascii=False, indent=2) + '\n')
+(out / 'airwaves.json').write_text(json.dumps(addresses | intercepts | pirate, ensure_ascii=False, indent=2) + '\n')
 (out / 'field.json').write_text(json.dumps(index, indent=2) + '\n')
 subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(rate), '-ac', '1',
                 '-i', '-', '-codec:a', 'libmp3lame', '-b:a', '112k', str(out / 'field.mp3')],

@@ -151,6 +151,8 @@ export class Life {
   moving?: Transition
   energy = 0
   fed = -10
+  seated = false
+  private clockedIn = Infinity
   drink = -100
   contactUntil = 0
   readonly lines: Queue[]
@@ -423,7 +425,7 @@ export class Life {
         label: 'Alimentara   /   Cartierul Est',
         title:
           distance(g.waypoint, stations.ration) < distance(g.waypoint, stations.fruit)
-            ? 'Lapte și pîine'
+            ? 'Lapte și pâine'
             : 'Portocale',
         hint: 'Go to the back of the queue outside.',
       }
@@ -538,7 +540,18 @@ export class Life {
     if (isOuting(id)) {
       const r = routes[id]
       let hint = r.hint
-      if (id === 'ignat' && g.pocket.book.ignat) hint = 'Meet the family at the long table.'
+      const book = g.pocket.book
+      if (id === 'ignat' && book.ignat)
+        hint =
+          book.portions === 7 ? 'Everyone has eaten. B for the bus home.' : 'Meet the family at the long table.'
+      else if (id === 'ignat' && this.fed > 0)
+        hint = this.seated
+          ? 'The pig is spared. B for the bus home.'
+          : 'The pig is fed. Veta kept you a place at the long table.'
+      else if (id === 'ignat' && book.visits & 128) hint = 'Choose what happens at the pen. There is no hurry.'
+      if (id === 'works' && book.shifts > this.clockedIn)
+        hint = 'Shift paid. B for the bus to the restocked shops.'
+      if (id === 'promenade' && book.papers) hint = 'Try the cake shop, the car hire desk or the metro.'
       if (id === 'line' && g.pocket.book.ration)
         hint = g.pocket.hasBasket
           ? 'Take groceries to Mioara by the stool.'
@@ -577,11 +590,13 @@ export class Life {
     this.plate = -1
     this.broadcast = false
     this.fed = -10
+    this.seated = false
     this.drink = -100
     for (const q of this.lines) q.reset()
   }
   ready(id: Outing) {
     this.quick = id
+    this.clockedIn = this.g.pocket.book.shifts
     this.setClock({ line: 6.42, works: 15.22, promenade: 16.05, ignat: 16.18, sea: 10.33, pass: 9.25 }[id])
     const g = this.g
     g.pitch = id === 'line' ? -0.042 : id === 'works' ? 0.079 : id === 'ignat' ? 0.131 : -0.036
@@ -710,7 +725,7 @@ export class Life {
     if (resumed) this.metro.say('Magistrala II   /   ' + metroStops[index].name + '   ·   Ticket valid')
   }
   trackStation(id: Station) {
-    if (this.g.plan.restricted || this.g.plan.ride)
+    if (this.g.plan.routed || this.g.plan.ride)
       return this.error('Finish your current mission before changing the route.')
     this.close()
     this.g.plan.track(null)
@@ -853,7 +868,8 @@ export class Life {
       return {
         verb,
         act: () => {
-          if (id === 'host') g.pocket.visit(7)
+          if (id === 'host' && g.pocket.visit(7) && g.pocket.post('', 0, { bread: 1 }))
+            g.notice('Veta gave you a loaf   /   I   Open bag', 5)
           if (id === 'concert') g.pocket.visit(3)
           if (id === 'clothes' || id === 'fitting' || id === 'electro' || id === 'pots') g.pocket.visit(6)
           if (g.waypoint === stations[id] || (this.tracked && distance(g.player, this.tracked) < 10))
@@ -905,7 +921,9 @@ export class Life {
         ? rack.indexOf(this.outfit)
         : page === 'wireless'
           ? Math.max(0, this.home.wireless.channel - 1)
-          : 0
+          : page === 'valves' || page === 'aviz' // Both open under a key that may still be in use.
+            ? -1
+            : 0
     this.panelTime = 0
     this.rotation = 0.15
     this.message = ''
@@ -920,6 +938,7 @@ export class Life {
     else if (
       [
         'bill',
+        'aviz',
         'register',
         'paper',
         'article',
@@ -1067,7 +1086,8 @@ export class Life {
         ? 1
         : 0
     if (d) {
-      this.selected = (this.selected + n + d) % n
+      // With nothing chosen yet, up starts at the last row and down at the first.
+      this.selected = (Math.max(this.selected, d < 0 ? 0 : -1) + n + d) % n
       this.g.cue('key')
     }
   }
@@ -1131,7 +1151,7 @@ export class Life {
     if (g.waypoint) g.plan.track(null)
     if (g.pocket.hasBasket) {
       g.waypoint = stations.basket
-      g.line('Tanti Mioara|Cînd ai de toate, adu-mi și mie sacoșa!')
+      g.line('Tanti Mioara|Când ai de toate, adu-mi și mie sacoșa!')
     }
   }
   wear(style: Wardrobe) {
@@ -1365,11 +1385,28 @@ export class Life {
     if (this.quick) g.save(g.state)
   }
   feed() {
-    if (!this.g.pocket.post('', 0, { bread: -1 })) return this.error('Bring a loaf from Alimentara')
+    if (!this.g.pocket.post('', 0, { bread: -1 }))
+      return this.error(
+        this.g.pocket.book.visits & 128 ? 'Bring a loaf from Alimentara' : 'Ask Veta for a loaf at the gate'
+      )
     this.close()
     this.fed = this.g.time
     this.g.cue('bite')
     this.g.line('Nea Petre|Îți mai dăm o bucată, să nu zici că te-am uitat.')
+    if (!this.g.pocket.book.ignat) this.g.waypoint = stations.table
+  }
+  /** The pig is spared: the family meal closes the visit without the sacrifice. */
+  sitDown() {
+    const g = this.g
+    if (this.panel !== 'table' || this.fed <= 0 || g.pocket.book.ignat) return
+    this.close()
+    g.plan.track(null)
+    g.state.health = g.hero.hp = 100
+    this.seated = true
+    g.cue('applause')
+    g.notice('Masa din curte   /   Full health   ·   B for the bus home', 6)
+    g.line('Tanti Veta|Lasă-l să mai crească. Azi mâncăm fasole.')
+    g.save(g.state)
   }
   trade() {
     if (!this.g.pocket.post('Schimb · sat', 0, { oil: -1, bread: 2 }))
@@ -1442,6 +1479,7 @@ export class Life {
     }
   }
   tick(dt: number) {
+    this.holiday.farewell()
     this.home.listening?.tick(dt)
     this.sunday.tick(dt)
     this.residents.update(this.g, dt)

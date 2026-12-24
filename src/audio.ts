@@ -1,4 +1,5 @@
 import type { CueKind } from './action.ts'
+import type { Channel } from './preferences.ts'
 import type { PropKind } from './world.ts'
 import { breakSound } from './audio/breaks.ts'
 import { SpannerAudio } from './audio/iron.ts'
@@ -13,7 +14,7 @@ import { MountainAudio } from './audio/mountain/index.ts'
 import { aboard } from './audio/mountain/landscape.ts'
 import { StationStrip } from './audio/mountain/calls.ts'
 import { atSea, lakeDepth, seaDepth } from './litoral.ts'
-import { Field, clamp, variation, type Clip } from './audio/field.ts'
+import { Field, clamp, loudness, variation, type Clip } from './audio/field.ts'
 import { Foley, type Surroundings } from './audio/foley.ts'
 import { Score } from './audio/score.ts'
 import { RadioPlan } from './audio/program.ts'
@@ -143,7 +144,17 @@ export type Source =
   | 'Telecabină'
   | LocalSource
 const attenuation = (distance: number) => 1 / (1 + (distance / 12) ** 2)
+/** The evening act has its own music on foot. */
+const afterHours = new Set(['tower', 'hold', 'gate', 'lift', 'desk'])
 const storyAddress = (stage?: string) => stage === 'hold' || stage === 'lift' || stage === 'desk'
+
+/** What the Settings page plays while each volume slider moves. */
+const samples: Record<Channel, [clip: Clip, level: number]> = {
+  master: ['stingPing', 0.6],
+  music: ['stingStart', 0.55],
+  voices: ['cneExact', 0.6],
+  effects: ['door', 0.64],
+}
 
 /** Audio is optional. Only allocate the context in response to a user gesture. */
 export class Sound {
@@ -177,6 +188,7 @@ export class Sound {
   private receiver = new Receiver()
   private muted = false
   private paused = false
+  private sampleEnd = 0
   private hornEnd = 0
   private lastHit = -2
   private lastSplash = -2
@@ -202,8 +214,11 @@ export class Sound {
   private recorderAfter = 0
   private identEnd = 0
 
+  private started = false
+  private menuTick = 0
+
   private updateGate = () => {
-    this.onGestureNeeded?.(!this.muted && this.sound?.f.ctx.state === 'suspended')
+    this.onGestureNeeded?.(this.started && !this.muted && this.sound?.f.ctx.state === 'suspended')
   }
 
   /** Gamepad events can arrive before a browser accepts user activation. */
@@ -212,7 +227,7 @@ export class Sound {
     if (ctx && !this.muted && ctx.state !== 'running') void ctx.resume().catch(this.updateGate)
   }
 
-  start() {
+  private open() {
     if (!window.AudioContext) return
     try {
       if (!this.sound) {
@@ -234,10 +249,43 @@ export class Sound {
         }
         f.ctx.addEventListener('statechange', this.updateGate)
       }
-      this.mute(this.muted)
-      this.enable()
+      return this.sound.f
     } catch (error) {
       console.warn('Audio could not start', error)
+    }
+  }
+
+  /** The menus have sounds of their own and need no recordings. Call from a click or a key. */
+  wake() {
+    if (!this.open()) return
+    this.mute(this.muted)
+    this.enable()
+  }
+
+  /** Call from a click or a key. `city` settles when the city's own files are
+   * in, so the recordings don't compete with them for a slow connection. */
+  start(city?: Promise<unknown>) {
+    this.started = true
+    void this.open()?.request(city)
+    this.wake()
+  }
+
+  /** The highlight moves like a channel switch. A choice lands like a rubber stamp. */
+  menu(sound: 'focus' | 'confirm') {
+    const f = this.sound?.f
+    if (!f || this.muted || f.ctx.state !== 'running') return
+    const now = f.ctx.currentTime,
+      out = f.direct.effects
+    if (sound === 'confirm') {
+      f.note('sine', now, 172, 0.13, 0.3, 0, 0.55, 0.002, out)
+      f.burst(now, 640, 0.07, 0.42, 0, out, 0.002)
+      f.burst(now + 0.014, 2700, 0.03, 0.1, 0, out, 0.001)
+      // The page it opens moves the highlight too.
+      this.menuTick = now + 0.12
+    } else if (now >= this.menuTick) {
+      f.burst(now, 2350 * variation(0.06), 0.022, 0.11, 0, out, 0.001)
+      f.note('sine', now, 1240, 0.035, 0.022, 0, 0.92, 0.001, out)
+      this.menuTick = now + 0.04
     }
   }
 
@@ -264,7 +312,27 @@ export class Sound {
     }
     if ((muted || this.paused) && this.speech && (!this.speech.priority || this.speech.notice)) this.silence(f)
     f.game.gain.setTargetAtTime(this.paused ? 0 : this.tape ? 0.18 : 1, f.ctx.currentTime, 0.02)
-    f.master.gain.setTargetAtTime(muted ? 0 : 0.92, f.ctx.currentTime, 0.02)
+    f.master.gain.setTargetAtTime(muted ? 0 : 0.92 * loudness('master'), f.ctx.currentTime, 0.02)
+    f.balance()
+  }
+
+  /** Follow a volume slider, with a short sound at the new level. */
+  adjust(channel: Channel) {
+    this.muted = !loudness('master')
+    this.start()
+    const f = this.sound?.f
+    if (!f || this.muted || f.ctx.currentTime < this.sampleEnd) return
+    const at = f.ctx.currentTime + 0.05
+    const [clip, level] = samples[channel]
+    const seconds = f.shot(clip, at, level, 0, 1, channel === 'master' ? f.master : f.direct[channel])
+    this.sampleEnd = at + seconds * 0.7
+  }
+
+  /** A new story opens on television, and its jingle can only start with the
+   * first frame. Give a slow line a moment to deliver it, then go ahead. */
+  async opening() {
+    if (this.sound && !this.muted)
+      await Promise.race([this.sound.f.loadJingle(), new Promise((go) => setTimeout(go, 1500))])
   }
 
   /** The station signature follows the 1.5 s opening cut. */
@@ -459,7 +527,9 @@ export class Sound {
         ? 'silent'
         : mix === 'plan'
           ? fallback
-          : mix
+          : mix === 'city' && afterHours.has(scene?.stage ?? '')
+            ? 'tower'
+            : mix
     score.update(scoreMix, heat, Math.max(seaside, streetMusic ? neighbourhood.music : 0))
     if (this.forecourt.occupied || guided) return
     if (this.speech?.source === 'Radio Plan' && !radio) this.silence(f)
@@ -469,10 +539,12 @@ export class Sound {
       this.cast.update(f, scene.speaker)
     const priority = this.speech?.priority && this.speech.end > f.ctx.currentTime
     if (
-      neighbours.update(scene, !!(priority || party || scene?.intro || this.tape)) ||
+      neighbours.update(scene, !!(priority || scene?.intro || this.tape)) ||
       (inLine && !this.tape && !priority)
     ) {
       this.silence(f)
+      // Leave a breath before the radio answers a neighbour.
+      this.recorderAfter = f.ctx.currentTime + 1.5
       return
     }
     if (this.tape) {
@@ -679,7 +751,7 @@ export class Sound {
     const pilot = source === 'Copilot'
     const studio = source === 'Radio Plan' || source === recorderStation
     for (const [gain, target] of [
-      [f.street.gain, source === 'Miliția' || pilot ? 0.26 : priority || studio ? 0.53 : 0.8],
+      [f.scene.gain, source === 'Miliția' || pilot ? 0.26 : priority || studio ? 0.53 : 0.8],
       [f.music.gain, studio ? 0.46 : priority ? 0.54 : 0.69],
     ] as const) {
       gain.cancelScheduledValues(now)
@@ -798,7 +870,7 @@ export class Sound {
     const { f, foley } = this.sound
     const now = f.ctx.currentTime + 0.005
     if (event === 'till' && this.metro?.active) return this.metro.receipt(now)
-    this.recorder.cue(event, now)
+    this.recorder.cue(event === 'waterOn' ? 'win' : event, now)
     const room = this.metro?.active ? this.metro.room : f.space
     switch (event) {
       case 'ticket':
@@ -888,7 +960,7 @@ export class Sound {
     if (kind === 'tape' && clip && (replay || !this.paused)) {
       this.endTape()
       this.silence(f)
-      const current = { bus: f.bus(f.master, 1), end: Infinity, sources: [] as AudioBufferSourceNode[] }
+      const current = { bus: f.bus(f.direct.voices, 1), end: Infinity, sources: [] as AudioBufferSourceNode[] }
       this.tape = current
       const play = () => {
         if (this.tape !== current) return
@@ -914,7 +986,7 @@ export class Sound {
         current.end = now + seconds + 0.17
       }
       if (f.ready) play()
-      else void f.loaded.then(play)
+      else void f.request().then(play)
       return
     }
     if (this.paused) return
@@ -936,12 +1008,15 @@ export class Sound {
     f.game.gain.setTargetAtTime(this.paused ? 0 : 1, f.ctx.currentTime, 0.076)
   }
 
-  /** Immediate, panned towards the opening of a physical roadblock. */
+  /** Immediate, panned towards the opening of a physical roadblock. Returns
+   * false while a neighbour is talking, so that the call can wait. */
   roadblock(side: -1 | 1) {
-    if (!this.sound || this.muted || this.paused) return
+    if (!this.sound || this.muted || this.paused) return true
+    if (this.sound.neighbours.talking) return false
     const f = this.sound.f
     this.announcer.defer(f.ctx.currentTime)
     this.transmit(f, side === -1 ? 'left' : 'right', 'Miliția', side * 0.48, 0.91, true)
+    return true
   }
 
   pirate(unlocked: boolean, tune = false) {

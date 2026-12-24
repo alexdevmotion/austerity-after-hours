@@ -73,6 +73,7 @@ const init = () => ({
   volleyWins: 0,
   mates: 0,
   dance: 0,
+  summer: false,
   requests: 0,
   // One strip of cumulative split stamps per A.C.R. stage. The last is
   // the finish time. Empty strips leave older household saves eligible.
@@ -112,6 +113,7 @@ function parse(raw: string | null) {
       'signal',
       'holiday',
       'forum',
+      'summer',
     ] as const)
       clean[k] = data[k] === true
     if (clean.signal && valid(data.flares, flareCapacity)) clean.flares = data.flares

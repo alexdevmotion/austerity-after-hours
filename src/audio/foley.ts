@@ -138,6 +138,7 @@ export class Foley {
   private bellAt = 0
   private strides = new WeakMap<Actor, number>()
   private gustAt = -60
+  private dripAt = 0
   private steps = new Footfalls()
   private foot = 0
   private speed = 0
@@ -322,12 +323,12 @@ export class Foley {
 
   horn(style: number, at: number) {
     const pitch = engineFor(style).horn ?? [0.93, 0.87, 1.07, 0.97, 1, 0.96, 0.83][style] ?? 0.93
-    if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.34, -0.08, pitch, this.room)
+    if (vehicles[style]?.heavy) return this.f.shot('airHorn', at, 0.64, -0.08, pitch, this.room)
     if (style === 14 || style === 19 || style === 21) {
-      this.f.shot('horn', at + 0.024, 0.22, 0.17, style === 14 ? 0.92 : pitch * 1.21, this.room)
-      return this.f.shot('horn', at, 0.29, -0.12, pitch, this.room)
+      this.f.shot('horn', at + 0.024, 0.42, 0.17, style === 14 ? 0.92 : pitch * 1.21, this.room)
+      return this.f.shot('horn', at, 0.55, -0.12, pitch, this.room)
     }
-    return this.f.shot('horn', at, 0.34, -0.08, pitch, this.room)
+    return this.f.shot('horn', at, 0.64, -0.08, pitch, this.room)
   }
 
   ignite(style: number, at: number, repaired = false) {
@@ -389,11 +390,18 @@ export class Foley {
     this.wind((0.032 + 0.039 * wind + 0.068 * storm) * outdoors, 0.76 + 0.08 * wind, -0.48 * directionOfWind, 0.45)
     this.gust((0.016 + 0.025 * wind + 0.09 * storm) * outdoors, 1.04 + 0.13 * storm, 0.73 * directionOfWind, 0.3)
     this.rain(
-      (frozen ? 0.012 : (0.033 + 0.022 * wind + 0.102 * storm) * rain) * damp,
+      (frozen ? 0.012 : (0.1 + 0.066 * wind + 0.102 * storm) * rain) * damp,
       frozen ? 0.46 : 0.94 + 0.1 * storm,
       0,
       0.45
     )
+    // Gutters and awnings around anyone on foot.
+    const dripping = driving || frozen || scene?.indoors ? 0 : rain * outdoors
+    if (dripping > 0.05 && now >= this.dripAt) {
+      const drop = (0.05 + 0.06 * Math.random()) * dripping
+      f.burst(now, 1900 + 1700 * Math.random(), 0.045, drop, 1.6 * Math.random() - 0.8, f.outside, 0.001)
+      this.dripAt = now + (0.09 + 0.17 * Math.random()) / dripping
+    }
 
     const x = scene?.player.x ?? 0,
       z = scene?.player.z ?? 0

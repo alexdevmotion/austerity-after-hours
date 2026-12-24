@@ -7,6 +7,10 @@ import nina from './nina-lines.json' with { type: 'json' }
 
 const side: Record<string, number> = { 'Tanti Mioara': -0.21, Rodica: 0.19, Nae: -0.26, Viorica: 0.22 }
 
+/** Seconds to leave for the sting a line answers, or for the arrest itself. */
+const beat = (cue: string) =>
+  cue === 'storyRetry' ? 1.1 : /^story(Brief|Air|Heat|Free|Block)/.test(cue) ? 0 : 0.7
+
 /** These lines already have subtitles in the story, shop window or queue.
  * Match the complete text and speaker. An edited line remains silent
  * until it has a new recording, and a menu never speaks for someone else. */
@@ -20,6 +24,7 @@ export class Neighbours {
   private speaking = false
   private requested?: 'shoppers' | 'nina'
   private latestStart = 0
+  private from = 0
   private ring?: { end: number; gain: AudioParam }
 
   constructor(
@@ -38,6 +43,10 @@ export class Neighbours {
     this.hangUp()
     this.cradle(true)
     this.ring = ring
+  }
+
+  get talking() {
+    return this.speaking && !this.take.ended
   }
 
   private hangUp() {
@@ -90,6 +99,7 @@ export class Neighbours {
       this.take.stop(true)
       this.cue = cue
       this.latestStart = now + (campaign || atReturns ? 1.2 : 0.19)
+      this.from = now + (campaign ? beat(cue) : 0)
       this.done = !!cue && !this.ring && now < (this.heard.get(cue) ?? 0)
     }
     if (this.ring && cue?.startsWith('phone')) {
@@ -109,6 +119,7 @@ export class Neighbours {
       this.pause()
       return false
     }
+    if (now < this.from) return true
     if (!this.speaking) {
       if ((shopper || atReturns) && !this.take.elapsed && now > this.latestStart) return false
       const position = side[scene?.speaker ?? ''] ?? 0

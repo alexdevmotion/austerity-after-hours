@@ -2,9 +2,9 @@
 
 ## Grand Theft Austerity · S-a dat apă!
 
-The local build passed TypeScript, 835 automated tests, 12 character rig checks, the production build and the single-file build. Vite flagged large JavaScript chunks. The [playthroughs](playthrough.md) use the city exported from the running game, with 12,752 city solids, 906 further fixtures and 1,818 camera obstacles.
+The build of 24 December 2026 passed TypeScript, 859 unit tests, the audio and vehicle checks, 12 character rig checks, the production build and the single-file build. Vite flagged large JavaScript chunks. The [playthroughs](playthrough.md) use the city exported from the running game, with 12,753 city solids, 906 further fixtures and 1,818 camera obstacles.
 
-All 27 replay cases passed, including the passbook and bottle returns, the extended night drives and the mountain return trip. The results below use simulated time and ordinary game inputs.
+All 24 scripted playthroughs passed, including the passbook and bottle returns, the extended night drives and the mountain return trip. The results below use simulated time and ordinary game inputs.
 
 | Check | Result |
 | --- | --- |
@@ -18,6 +18,15 @@ All 27 replay cases passed, including the passbook and bottle returns, the exten
 | Chase camera | No close-camera failures in 54,436 frames across 62 runs. |
 | Five-star chases | The Tico, ARO, DAC and Porsche each cleared the roadblock once and escaped. Stopping with the handbrake led to detention in all four. The Tico also got caught after missing its turn. |
 | Passbook | A pedestrian walked around the stopped Dacia at the coastal crossing. The 1,745 m drive home ended at the family portrait with 100% condition. |
+
+### Menus, papers and failed starts
+
+These ran in Chromium on Linux with software WebGL 2.
+
+- Settings fit without cut-off values at 23 window sizes from 390 × 844 to 1920 × 1080. Narrow and portrait windows scroll to **Back**.
+- With English subtitles on, the four newspapers, eight postcards, all four letters from Anica and the counters fit at 1280 × 720.
+- With the main script blocked, the page says so and offers **Reload**. After a lost graphics context, **Esc** and **Resume** return to the same notice until the browser hands the context back.
+- On the Cloudflare preview, all 110 files matched the local build. A first visit reached the street with 89 requests and 37 MB, no failed request and no other host.
 
 ### Sound, controls and street encounters
 

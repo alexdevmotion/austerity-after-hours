@@ -1,3 +1,4 @@
+import { printed } from '../subtitles.ts'
 import type { Form } from './counters.ts'
 import type { Life } from './life.ts'
 
@@ -79,6 +80,7 @@ export class Risers {
             `<span class="${i < this.floor ? 'signed' : i === this.floor ? 'asking' : ''}">${label} ${i < this.floor ? '✓' : ''}</span>`
         )
         .join('')}</div>
+      <p class="consent" lang="ro">Canal 0 cere acordul tuturor celor filmați. Blocul semnează. Bazinul n-a fost întrebat.${printed('Canal 0 cere acordul tuturor celor filmați. Blocul semnează. Bazinul n-a fost întrebat.')}</p>
       <p>Repeat the knocks in order. Use the arrows or tap a pipe.</p>
       <div class="knocks" role="status" aria-label="Knock ${this.note + 1} of ${floors[this.floor].notes.length}">${floors[
         this.floor

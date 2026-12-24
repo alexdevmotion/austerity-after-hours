@@ -22,7 +22,7 @@ class Channel {
     if (this.localLevel === volume || !this.f.ready) return
     this.localLevel = volume
     this.local ??= this.f.loop(this.van ? 'sirenVan' : 'sirenCar', this.f.outside)
-    this.local(volume * (this.van ? 0.077 : 0.065), 0.96, 0, 0.055)
+    this.local(volume * (this.van ? 0.23 : 0.195), 0.96, 0, 0.055)
   }
 
   update(dt: number, unit: Patrol | undefined, distance: number, volume: number, pan: Pan) {
@@ -34,8 +34,8 @@ class Channel {
     this.voice ??= this.f.loop(this.van ? 'sirenVan' : 'sirenCar', this.f.outside)
     const radial = unit === this.source && dt > 0 ? (distance - this.previous) / dt : 0
     const doppler = Math.min(1.13, Math.max(0.885, 343 / (343 + Math.max(-55, radial))))
-    const falloff = (1 - distance / range) ** 2 / (1 + (distance / 38) ** 2)
-    this.voice((this.van ? 0.103 : 0.094) * volume * falloff, doppler, pan(unit, distance), 0.085)
+    const falloff = (1 - distance / range) ** 2
+    this.voice((this.van ? 0.216 : 0.197) * volume * falloff, doppler, pan(unit, distance), 0.085)
     this.previous = distance
     this.source = unit
   }

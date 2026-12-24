@@ -1,13 +1,14 @@
 import { waterMeter } from './models/meter.ts'
 import { atlasInk } from './render/ink.ts'
 import * as T from 'three'
+import { dispatchRoom, lobbyFittings, paperwork } from './render/dispatch-room.ts'
 import { joinery, workstation } from './render/workspace.ts'
 import { headquarters } from './render/park.ts'
 import { detailInterior } from './interior'
 import { penumbra } from './city/atlas.ts'
 import { Batch, surface, tagProp } from './city/batch'
 import { makeWeatheredMaterial } from './city/surfaces'
-import { facade, contacts, workDesks } from './obstacles.ts'
+import { facade, contacts } from './obstacles.ts'
 import type { Actor } from './physics.ts'
 import { makePerson } from './models'
 import { kiosks, sites } from './world.ts'
@@ -156,14 +157,8 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     b(22, 2.32, z, 0.62, 4.64, 0.62, 0x98869c)
     b(21.67, 2.32, z, 0.06, 4.55, 0.11, 0xfabf74)
   }
-  front.beginProp('cabinet', 'afi:storage')
-  front.pool(24, 19, 5.2, 6.1)
-  b(24, 0.5, 19, 3, 1, 4, 0x43354f)
-  front.endProp()
-  front.beginProp('bench', 'afi:bench')
-  front.pool(22, 36, 8.6, 3.8)
-  b(22, 0.6, 36, 6, 1.2, 1.51, 0x534563)
-  front.endProp()
+  const paper = paperwork()
+  lobbyFittings(campus, front, paper)
   const roomShade = new Batch()
   const room = new Batch(roomShade)
   party.surface = surface.light
@@ -182,18 +177,7 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     party.box(25, 4.63, z, 15, 0.06, 0.16, z % 8 ? 0xffce80 : 0x75dfef)
     party.box(32.9, 2.23, z, 0.09, 4.4, 0.23, z % 8 ? 0xffce80 : 0x75dfef)
   }
-  for (const { x, z } of workDesks) {
-    const desk = room.beginProp('bench', 'afi:desk:' + z)
-    room.pool(x, z, 4.7, 2.4)
-    party.beginProp('bench', desk, 'hide')
-    b(x, 0.46, z, 3, 0.92, 1.36, 0x534053)
-    for (const dx of [-0.9, 0.8]) {
-      b(x + dx, 1.23, z, 0.73, 0.6, 0.16, dark)
-      party.box(x + dx, 1.25, z + 0.09, 0.66, 0.43, 0.04, 0x42ebbf)
-    }
-    room.endProp()
-    party.endProp()
-  }
+  const dispatch = dispatchRoom(office, room, party, paper)
   for (let i = 0; i < 50; i++) {
     b(18 + ((i * 3.13) % 11), 0.038 + i * 0.0002, 16 + ((i * 7.57) % 22), 0.21, 0.005, 0.29, 0xb7a3a4)
   }
@@ -247,10 +231,23 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     const g = new Batch()
     g.box(x, 1.2, z, 1.34, 2.4, 0.76, dark)
     g.box(x, 2.52, z, 1.5, 0.24, 0.84, 0x50ffdf)
+    for (const side of [-1, 1]) {
+      for (let k = 0; k < 9; k++) {
+        g.box(x, 0.25 + k * 0.074, z + 0.394 * side, 1.1, 0.039, 0.025, steel)
+        g.box(x + 0.684 * side, 0.25 + k * 0.074, z, 0.025, 0.039, 0.5, steel)
+      }
+      g.box(x, 1.14, z + 0.39 * side, 1.1, 0.42, 0.06, 0x48f8c5)
+    }
     const id = 'relay:' + i
     tagProp(g.emit(scene, mat, 'Relay ' + i), id)
     const label = sign(scene, x, 1.8, z + 0.4, 1.27, 0.65, pirate[i], '#881833', '#fff8dc', 0)
+    // Both signs share a material, so a pirated relay turns green on each side.
+    const back = label.clone()
+    back.position.z = z - 0.4
+    back.rotation.y = Math.PI
+    scene.add(back)
     tagProp(label, id)
+    tagProp(back, id)
     return label
   })
   const people = contacts.map((_, i) =>
@@ -269,14 +266,15 @@ export function createHouse(scene: T.Scene, clouds: T.Texture) {
     hacked: number[],
     cast: Actor[],
     upstairs: boolean,
-    supply?: WaterSupply
+    supply?: WaterSupply,
+    free = stage === 'free'
   ) => {
-    const free = stage === 'free'
-    seal.visible = barricade.visible = stage !== 'lift' && stage !== 'desk' && !free
+    seal.visible = barricade.visible = !['lift', 'desk', 'free'].includes(stage)
     for (const flag of flags) flag.visible = !free
     detail(time, free)
     towerDetails(time, free)
-    station(time, free, upstairs, supply)
+    station(time, free, upstairs, stage === 'free' ? supply : undefined)
+    if (upstairs) dispatch(free, supply)
     roomPaint.color.set(free ? 0xffffff : 0xcfbbad)
     lit.visible = free
     rack.visible = stage === 'brief' || stage === 'meter'

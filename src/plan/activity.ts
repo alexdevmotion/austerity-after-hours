@@ -33,6 +33,7 @@ type Ride = {
   run: Run
 }
 export const limits = { taxi: 125, video: 75, rally: 180 }
+const repeatFee = 8
 export const finishLine = (r: Ride) => r.id === 'video' && r.index === copies.length
 export function tips(r: Ride) {
   return Math.max(1, Math.round((limits.taxi - r.time) * 1.25 + 90 - r.penalty))
@@ -46,6 +47,9 @@ export class Plan {
   cinema: Cinema
   cab: Cab
   ride: Ride | null = null
+  /** The street job this session was opened for. */
+  quick?: Job
+  private failedUntil = 0
   private horns: number[] = []
   private gearTime = 0
   fruit = -30
@@ -73,6 +77,10 @@ export class Plan {
       null
     )
   }
+  /** Losing the job the session was opened for offers another go on the spot. */
+  get retry() {
+    return this.g.testDrive && !this.ride && this.g.time < this.failedUntil ? this.quick : undefined
+  }
   get goal() {
     const r = this.ride
     if (r) return routes[r.id][r.index] ?? null
@@ -91,19 +99,28 @@ export class Plan {
     if (r?.id !== 'rally' || r.time > this.targetTime + 1.35) return null
     return paceAt(this.archive.ghost, r.time)
   }
-  get restricted() {
+  /** The current mission or event decides where the GPS points. */
+  get routed() {
     const g = this.g
     return (
       !!g.night.active ||
       !!g.life.sunday.phase ||
-      g.state.upstairs ||
       g.raceIndex >= 0 ||
       ['escape', 'evade', 'hold', 'gate', 'desk'].includes(g.state.stage) ||
       (g.driveMode === 'Pursuit' && !g.chaseResult)
     )
   }
+  /** Nothing else can begin here. */
+  get restricted() {
+    return this.g.state.upstairs || this.routed
+  }
+  open(job?: Job) {
+    this.quick = job
+    this.failedUntil = 0
+    if (job) this.track(job)
+  }
   track(target: Tracking | null) {
-    if (this.ride || this.g.raceIndex >= 0 || (target && this.restricted)) return
+    if (this.ride || this.g.raceIndex >= 0 || (target && this.routed)) return
     this.g.trackFile = false
     this.g.waypoint = null
     this.tracking = target
@@ -272,7 +289,9 @@ export class Plan {
     this.panel = null
     if (id && message) {
       this.g.lineEnd = 0
-      this.g.notice(message + '  /  M to reroute', 4)
+      const again = this.g.testDrive && this.quick === id
+      if (again) this.failedUntil = this.g.time + 8
+      this.g.notice(message + (again ? '  /  Enter to try again' : '  /  M to reroute'), again ? 8 : 4)
       this.g.cue('fail')
     }
   }
@@ -281,8 +300,12 @@ export class Plan {
     const reward = !this.archive.complete
     const reveal = id === 'power' && !this.archive.done.has('power')
     if (reveal) this.reveal = { start: g.time, yaw: g.viewYaw, pitch: g.pitch }
+    // The desk jobs take seconds. Paying in full for every repeat would make
+    // them the only work worth doing.
+    const repeat = (id === 'press' || id === 'power') && this.archive.done.has(id)
     const best = this.archive.score(id, n, run)
-    g.pocket.post(papers[id].name, { press: 55, power: 80, video: 110, taxi: n, rally: 175 }[id])
+    const fee = { press: 55, power: 80, video: 110, taxi: n, rally: 175 }[id]
+    g.pocket.post(papers[id].name, repeat && !best ? repeatFee : fee)
     this.result = {
       id,
       best,
@@ -417,7 +440,7 @@ export class Plan {
       if (typeof t === 'string')
         return {
           title: papers[t].name,
-          label: 'Planul Cincinal  /  0' + (jobs.indexOf(t) + 1),
+          label: 'Planul cincinal  /  0' + (jobs.indexOf(t) + 1),
           hint: papers[t].start,
         }
       return {

@@ -527,7 +527,7 @@ export class Sunday {
       issuer: 'PECO   /   23 August',
       title: 'La benzinărie',
       speaker: 'Cora',
-      text: 'Un drum duminică? Pick a car for the parcel run. Take the wheel and press E at the tail of the petrol queue.',
+      text: '„Un drum duminică?” Pick a car for the parcel run. Take the wheel and press E at the tail of the petrol queue.',
       choices: [
         ...(g.pocket.book.passbook === 4 ? [bring(8, 'Dacia tatei', registration(8, 'prize'), 0, true)] : []),
         bring(0, 'Dacia mea', plateFor(0), 0),

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { indirectShader, resolveLight } from './indirect.ts'
 import { headlamps } from './headlamps.ts'
 import { drivingShutter, shutterShader } from './shutter.ts'
+import { preferences } from '../preferences.ts'
 
 export type FilmSettings = { exposure: number; aperture: number; stock: number }
 
@@ -50,7 +51,7 @@ const finishShader = /*glsl*/ `
   uniform sampler2D image,glow,zBuffer;
   uniform vec2 pixel;
   uniform vec2 focus;
-  uniform float exposure,stock;
+  uniform float exposure,stock,gamma;
   uniform float time,alert,amount,hit,indoors,details,tape;
   uniform vec2 clipDepth;
   float luma(vec3 x){return dot(x,vec3(.22,.69,.09));}
@@ -124,11 +125,11 @@ const finishShader = /*glsl*/ `
     c*=exposure;
     float y=luma(c);
     // Retain warm light in the midtones and push the shadow hue toward cool steel.
-    c=mix(vec3(y),c,.928);
-    c*=mix(vec3(.83,.99,1.07),vec3(1.11,1.014,.92),smoothstep(.02,.42,y));
+    c=max(mix(vec3(y),c,1.16),0.);
+    c*=mix(vec3(.9,.98,1.03),vec3(1.14,1.015,.89),smoothstep(.02,.42,y));
     c=curve(c*mix(1.13,1.19,indoors));
     c=c*.993+vec3(.003,.005,.006);
-    c*=1.-.56*vign;
+    c*=1.-.34*vign;
     c+=hit*vec3(.53,.04,.019)*smoothstep(.065,.48,vign);
     c+=alert*vec3(.20,.007,.003)*smoothstep(.21,.41,vign);
     if(tape>0.){
@@ -148,7 +149,7 @@ const finishShader = /*glsl*/ `
       c=silver*vec3(1.,.992,.961)+.003;
     }
     if(stock==2.)c=mix(vec3(luma(c)),c,1.24)*vec3(.933,1.011,1.146)+vec3(.009,.001,.012);
-    gl_FragColor=vec4(max(c,vec3(0.)),1.);
+    gl_FragColor=vec4(pow(max(c,vec3(0.)),vec3(gamma)),1.);
     #include <colorspace_fragment>
     gl_FragColor.rgb+=(grain(gl_FragCoord.xy)-.5)*.017;
   }
@@ -211,6 +212,7 @@ export function film(renderer: T.WebGLRenderer) {
       focus: { value: new T.Vector2() },
       exposure: { value: 1 },
       stock: { value: 0 },
+      gamma: { value: 1 },
       amount: { value: 1 },
       time: { value: 0 },
       alert: { value: 0 },
@@ -264,6 +266,8 @@ export function film(renderer: T.WebGLRenderer) {
     clipDepth.value.set(1 / view.near, 1 / view.far)
     lens.exposure.value = photo?.exposure ?? 1
     lens.stock.value = photo?.stock ?? 0
+    // Lift or lower the midtones. Black and white stay where they are.
+    lens.gamma.value = 1 / preferences.brightness
     lens.focus.value.set(focus, ((photo?.aperture ?? 15) * screen.height) / 720)
     const sun = blur.uniforms.sun.value
     sun.z = 0

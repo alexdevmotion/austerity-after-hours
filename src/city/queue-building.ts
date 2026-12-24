@@ -444,10 +444,107 @@ function ledNumber(root: T.Group, material: T.Material, value: string) {
   return mesh
 }
 
-export function luggage(root: T.Group, material: T.Material, office: boolean, index: number) {
+// A jerrycan or a zinc pail, hanging by its handle from (x, y, z).
+function vessel(g: Batch, x: number, y: number, z: number, i: number) {
+  if (i % 3 === 2) {
+    const zinc = 0xa9b2b0
+    round(
+      g,
+      x,
+      y - 0.45,
+      z,
+      [
+        [0, 0.02],
+        [0.1, 0],
+        [0.142, 0.272],
+        [0.151, 0.28],
+        [0.138, 0.272],
+        [0.13, 0.215],
+        [0, 0.215],
+      ],
+      zinc,
+      12
+    )
+    for (const s of [-1, 1]) g.strut([x, y, z + s * 0.03], [x, y - 0.18, z + s * 0.143], 0.006, steel)
+    g.strut([x, y, z - 0.035], [x, y, z + 0.035], 0.012, 0x79553a)
+    return
+  }
+  const tint = [0x2f6fa8, 0xd8d4c2, 0, 0x3f7d5a, 0xb6402f][i % 5] || 0xd9a92f
+  g.box(x, y - 0.27, z, 0.152, 0.3, 0.26, tint, true)
+  g.box(x, y - 0.09, z + 0.012, 0.118, 0.06, 0.2, tint)
+  g.box(x, y - 0.045, z + 0.082, 0.05, 0.05, 0.05, i % 2 ? red : dark)
+  g.box(x, y - 0.002, z - 0.02, 0.032, 0.026, 0.15, tint, true)
+  for (const s of [-1, 1]) {
+    g.box(x, y - 0.035, z - 0.02 + s * 0.064, 0.032, 0.05, 0.022, tint)
+    g.box(x + s * 0.078, y - 0.27, z, 0.008, 0.21, 0.17, tint)
+  }
+}
+
+// A cast-iron street tap over its drain, and the canisters which hold a
+// place in the line for neighbours who went back upstairs.
+function tap(g: Batch) {
+  const b = g.box.bind(g)
+  g.surface = surface.metal
+  g.pool(0, 0.2, 1.3, 1.9)
+  b(0, 0.05, 0.2, 0.74, 0.1, 0.98, 0x77756d)
+  b(0, 0.103, 0.42, 0.42, 0.012, 0.4, dark)
+  for (let i = -3; i <= 3; i++) b(i * 0.056, 0.113, 0.42, 0.018, 0.012, 0.4, steel)
+  round(
+    g,
+    0,
+    0.1,
+    0,
+    [
+      [0.178, 0],
+      [0.178, 0.09],
+      [0.128, 0.14],
+      [0.112, 0.78],
+      [0.15, 0.82],
+      [0.15, 0.9],
+      [0.122, 0.94],
+      [0.122, 1.1],
+      [0.16, 1.14],
+      [0.128, 1.24],
+      [0.03, 1.31],
+      [0, 1.32],
+    ],
+    green,
+    12
+  )
+  for (let i = 0; i < 12; i++) {
+    const a = ((i + 0.5) * tau) / 12
+    g.strut(
+      [0.13 * Math.sin(a), 0.26, 0.13 * Math.cos(a)],
+      [0.115 * Math.sin(a), 0.86, 0.115 * Math.cos(a)],
+      0.009,
+      mint
+    )
+  }
+  g.strut([0, 0.98, 0.1], [0, 1, 0.36], 0.036, steel)
+  g.strut([0, 1, 0.35], [0, 0.9, 0.42], 0.036, steel)
+  g.strut([-0.1, 1.12, 0], [-0.36, 1.3, 0.02], 0.02, steel)
+  b(-0.37, 1.31, 0.02, 0.07, 0.07, 0.07, red)
+  g.strut([0, 1.38, 0], [0, 2.22, 0], 0.022, steel)
+  g.surface = surface.canvas
+  vessel(g, 0, 0.565, 0.42, 2)
+  for (const [i, [x, z]] of [
+    [0.03, 1.8],
+    [-0.03, 4.2],
+    [0.02, 5.36],
+    [-0.08, 5.72],
+    [0.05, 6.1],
+  ].entries())
+    vessel(g, x, 0.425, z, [1, 3, 0, 4, 6][i])
+  g.frame(0, 0, -Math.PI / 2)
+  placard(g, 0, 1.95, 0.03, 0.86, 0.42, ink.hours)
+  g.frame()
+}
+
+export function luggage(root: T.Group, material: T.Material, office: boolean | undefined, index: number) {
   const g = new Batch()
   g.surface = surface.canvas
-  if (office) {
+  if (office === undefined) vessel(g, 0, 0, 0, index)
+  else if (office) {
     g.box(0, -0.106, 0, 0.274, 0.356, 0.049, index ? 0xb37646 : 0x26718a, true)
     for (let i = 0; i < 5; i++) g.box(0, -0.103, 0.026 + i * 0.004, 0.259, 0.338, 0.004, linen)
     g.panel(0.014, -0.109, 0.048, 0.207, 0.311, ink.clip)
@@ -477,11 +574,23 @@ export function luggage(root: T.Group, material: T.Material, office: boolean, in
       green
     )
   }
-  const bag = g.emit(root, material, office ? 'Dosar cu șină' : 'Sacoșă')
-  return bag
+  return g.emit(root, material, office === undefined ? 'Canistră' : office ? 'Dosar cu șină' : 'Sacoșă')
 }
 
-export function buildCounter(root: T.Group, g: Batch, material: T.Material, office: boolean) {
+export function buildCounter(root: T.Group, g: Batch, material: T.Material, office?: boolean) {
+  if (office === undefined) {
+    tap(g)
+    const post = g.emit(root, material, 'Cișmea')
+    const jet = new Batch()
+    jet.surface = surface.canvas
+    jet.strut([0, 0.9, 0.42], [0, 0.34, 0.43], 0.013, 0xbfdde6)
+    const water = jet.emit(root, material, 'Apă')
+    return (t: number, _closed: number, free: boolean, range: number) => {
+      post.castShadow = range < 71
+      // It coughs up a little whenever the line moves, and runs once the water is back.
+      water.visible = free || (t > 0 && t < 2.3)
+    }
+  }
   shell(g, office)
   if (office) officeFixture(g)
   else market(g)

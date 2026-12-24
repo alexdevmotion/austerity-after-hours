@@ -2,7 +2,7 @@ import type { Actor } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
 import { angle, clamp, distance, local, type Box, type Pose, type Scenery } from '../world.ts'
 
-function spot(x: number, z: number, yaw: number, office: boolean, marks: number[][]) {
+function spot(x: number, z: number, yaw: number, office: boolean | undefined, marks: number[][]) {
   const centre = { x, z, yaw }
   const line = marks.map(([u, v, seed, turn]) => ({
     ...local(centre, u, v),
@@ -12,7 +12,9 @@ function spot(x: number, z: number, yaw: number, office: boolean, marks: number[
   return { ...centre, office, line }
 }
 
-// Both queues occupy the pedestrian forecourt, behind the perimeter footpaths.
+// Both kiosks occupy the pedestrian forecourt, behind the perimeter footpaths.
+// The third queue has no kiosk. It keeps to the wall by a street tap, clear of
+// the passers-by, who walk 9.9 to 11.3 m from the middle of the road.
 export const counters = [
   spot(-280.7, 245.4, -Math.PI / 2, true, [
     [-0.71, 2.47, 33, 0.12],
@@ -24,6 +26,12 @@ export const counters = [
     [-0.52, 3.62, 36, 0.27],
     [-0.75, 4.78, 20, -0.25],
     [-0.58, 5.94, 38, 0.12],
+  ]),
+  spot(-212.55, -114.4, Math.PI, undefined, [
+    [-0.04, 1.12, 24, 0.1],
+    [-0.01, 2.36, 31, -0.21],
+    [-0.09, 3.52, 41, 0.16],
+    [-0.02, 4.8, 29, -0.1],
   ]),
 ]
 export type Counter = (typeof counters)[number]
@@ -109,6 +117,7 @@ export const marketCrates = [
 // Both kiosks face along the X axis, so widths and depths exchange axes.
 // Thin overhead awnings remain open underneath for a person on the pavement.
 export const queueSolids = counters.flatMap((p) => {
+  if (p.office === undefined) return []
   const block = (
     x: number,
     z: number,
@@ -139,3 +148,5 @@ export const queueSolids = counters.flatMap((p) => {
         ...marketCrates.map(({ x, z, w, d, id }) => block(x, z, w, d, 0.84, 'wood', { id, kind: 'crate' })),
       ]
 })
+
+export const standpipe: Box = { x: counters[2].x, z: counters[2].z, w: 0.36, d: 0.36, height: 1.42, kind: 'metal' }

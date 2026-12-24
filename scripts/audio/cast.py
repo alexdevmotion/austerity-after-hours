@@ -105,7 +105,7 @@ def record(studio):
     direction = {
         'N-au zis ce bagă, să știi.': ('Nau zis ce bagă, să știi.', 1.11),
         'Lasă sacoșa, ți-o păzesc eu!': ('Lasă sacoșa, ți-o păzesc eu.', 1.02),
-        'Cartela la îndemînă, vă rog!': ('Cartela la îndemână, vă rog.', 1.14),
+        'Cartela la îndemână, vă rog!': ('Cartela la îndemână, vă rog.', 1.14),
         'Se dă ulei! Ai sticlă?': ('Se dă ulei! Ai, sticlă?', 1.18),
     }
     for key, line in captions.items():

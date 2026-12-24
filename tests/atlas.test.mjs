@@ -4,9 +4,9 @@ import { Simulation } from '../src/simulation.ts'
 import { Physics } from '../src/physics.ts'
 import { countersOnMap, stations, routes, mapStops } from '../src/life/places.ts'
 import { destinations, timetable } from '../src/life/transit.ts'
-import { focusSheet, nextSheet, mapPoint, panMap, paperCursor } from '../src/cartography.ts'
+import { focusSheet, frameMap, nextSheet, mapPoint, panMap, paperCursor } from '../src/cartography.ts'
 import { sheetAt, sheets, inserts } from '../src/life/atlas.ts'
-import { navigation, stageRoute, mapUnit, mapWaypoint } from '../src/trails.ts'
+import { navigation, stageRoute, mapSpan, mapUnit, mapWaypoint } from '../src/trails.ts'
 import { distance, pathLength } from '../src/world.ts'
 import { waterDepth } from '../src/water.ts'
 import { footpath, Directions } from '../src/life/footpath.ts'
@@ -161,4 +161,37 @@ test('Walking guidance avoids a parked car right after exiting from the driver s
   assert.deepEqual(guide.route(space, door, car, 0.2), [door, car])
   car.active = false
   assert.deepEqual(footpath(space, driver, door), [driver, door])
+})
+
+test('The map opens on the player with the destination in the frame, and never beyond the sheet', () => {
+  for (const [player, goal] of [
+    [{ x: -294, z: 224 }, null],
+    [
+      { x: -294, z: 224 },
+      { x: -260, z: -117 },
+    ],
+    [
+      { x: 380, z: 380 },
+      { x: -380, z: -380 },
+    ],
+    // The forum in Costinești and the chalet at Bâlea: the two farthest corners.
+    [
+      { x: -294, z: 224 },
+      { x: 1018, z: 1052 },
+    ],
+    [
+      { x: 1018, z: 1052 },
+      { x: -1696, z: -1869 },
+    ],
+  ]) {
+    const seen = frameMap({}, player, goal)
+    for (const p of [player, goal])
+      if (p)
+        assert.ok(
+          Math.max(Math.abs(p.x - seen.x), Math.abs(p.z - seen.z)) < seen.span / 2,
+          JSON.stringify([p, seen])
+        )
+    if (!goal) assert.ok(seen.span < 900, 'only the central city, not the mountains')
+  }
+  assert.equal(frameMap({}).span, mapSpan, 'the bus network shows the whole sheet')
 })

@@ -12,7 +12,7 @@ export class LiveBand {
   private delay = 0
 
   constructor(private f: Field) {
-    this.stage = f.bus(f.game, 0)
+    this.stage = f.bus(f.fader('music', f.game), 0)
     this.backing = new Take(f, f.bus(this.stage, 0.79), 0.004)
   }
 

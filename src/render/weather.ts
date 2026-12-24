@@ -6,7 +6,7 @@ import { footImpressions, type Walker } from './life/footprints.ts'
 import { flurries } from './life/flurries.ts'
 import { type Simulation } from '../simulation.ts'
 import { type Fire } from '../atmosphere.ts'
-import { distance, local, sites } from '../world.ts'
+import { distance, inLobby, local } from '../world.ts'
 import { type Sound } from '../audio.ts'
 
 // The plume is made of separate rising, wind-drifted volumes. Advecting
@@ -234,7 +234,7 @@ export function weather(scene: T.Scene, grain: T.Texture, sources: Fire[], audio
       flash = -1
     }
     lastTime = t
-    const outdoors = !g.state.upstairs && !g.life.indoors && distance(g.player, sites.lift) > 9
+    const outdoors = !g.state.upstairs && !g.life.indoors && !inLobby(g.player)
     const winter = outdoors ? g.life.winter : 0
     const intensity = rainfall(g)
     if (t >= next) {

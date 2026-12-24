@@ -3,6 +3,7 @@ import { inPass } from '../carpati.ts'
 import { groundY } from '../render/carpati/grade.ts'
 import { crossing } from '../render/carpati/cabins/line.ts'
 import { km, rallyClock } from './rally.ts'
+import { subtitle } from '../subtitles.ts'
 import './hud.css'
 
 const stops = ['←', '↑', '↓', '→']
@@ -29,7 +30,7 @@ export function passStrip(root: HTMLElement) {
     </div>
     <div class="cueSheet">
       <svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path/></svg>
-      <div><b></b><small></small></div>
+      <div><b></b><small lang="ro"></small><small class="english" lang="en"></small></div>
     </div>
     <div class="gearStrip"><b></b><span></span></div>
     <div class="startClock"><b></b><small></small></div>
@@ -59,7 +60,8 @@ export function passStrip(root: HTMLElement) {
     symbol = find('.cueSheet svg'),
     curve = symbol.firstElementChild!,
     distance = find('.cueSheet b'),
-    voice = find('.cueSheet small')
+    voice = find('.cueSheet small'),
+    english = find('.cueSheet .english')
   const gearbox = find('.gearStrip'),
     gear = find('.gearStrip b'),
     grade = find('.gearStrip span')
@@ -186,5 +188,6 @@ export function passStrip(root: HTMLElement) {
     cue.dataset.bend = mark
     text(distance, Math.round(note.distance) + ' m')
     text(voice, note.text.replace(/\.$/, ''))
+    text(english, subtitle(note.text).replace(/\.$/, ''))
   }
 }

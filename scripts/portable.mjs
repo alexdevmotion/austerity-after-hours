@@ -30,6 +30,7 @@ const html = (await readFile('index.html', 'utf8'))
       notices.replaceAll('&', '&amp;').replaceAll('<', '&lt;') +
       '</template></body>'
   )
+  .replace(/<!-- Link previews[^]*end of link previews -->/, '')
   .replace('<link rel="preload" href="/src/materials/apometru.webp" as="image">', '')
   .replace('/star.svg', 'data:image/svg+xml;base64,' + icon)
   .replace('</head>', () => '<style>' + css + '</style></head>')

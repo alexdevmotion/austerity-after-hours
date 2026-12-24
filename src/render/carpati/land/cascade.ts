@@ -149,7 +149,7 @@ function sheets() {
   return geo
 }
 function bed(root: T.Group, palette: Palette) {
-  const ledges = new T.InstancedMesh(shard(true), palette.mica, 446)
+  const ledges = new T.InstancedMesh(shard(false), palette.mica, 446)
   const p = new T.Object3D(),
     c = new T.Color()
   let n = 0

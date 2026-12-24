@@ -1,5 +1,5 @@
 #arrival {
-  --side: clamp(23px, 6.65vw, 136px);
+  --side: clamp(23px, 6.65vw, 255px);
   --paper: #fff1d2;
   position: fixed;
   inset: 0;
@@ -46,7 +46,7 @@
 #arrival small,
 #arrival aside {
   font:
-    800 clamp(11px, 1.58vh, 26px)/1.12 Barlow,
+    800 clamp(11px, 1.58vh, 34px)/1.12 Barlow,
     sans-serif;
   letter-spacing: 0.116em;
   text-transform: uppercase;
@@ -64,10 +64,11 @@
   background: linear-gradient(90deg, #2679ce 33%, #ffe25a 33% 66%, #e83b32 66%);
 }
 #arrival h2 {
-  font: 900 min(8.76vw, 13.4vh)/0.91 var(--big);
+  font: 900 min(8.76vw, 13.4vh)/1.06 var(--big);
   text-transform: uppercase;
   max-width: 100%;
-  margin: 0.22em 0;
+  margin: 0.15em 0 0.06em;
+  padding-bottom: 0.16em;
   letter-spacing: -0.009em;
   mask-image: linear-gradient(#000c, #000b), var(--distress);
 }
@@ -75,7 +76,7 @@
   max-width: 23em;
   color: #e4e6df;
   font:
-    600 clamp(14px, min(2.34vh, 1.6vw), 36px)/1.45 Barlow,
+    600 clamp(14px, min(2.34vh, 1.6vw), 50px)/1.45 Barlow,
     sans-serif;
   text-wrap: pretty;
 }
@@ -86,7 +87,7 @@
   row-gap: 0.7em;
   margin-top: 3.4vh;
   font:
-    800 clamp(12px, min(1.86vh, 1.28vw), 27px)/1.5 Barlow,
+    800 clamp(12px, min(1.86vh, 1.28vw), 40px)/1.5 Barlow,
     sans-serif;
 }
 #arrival article div span {

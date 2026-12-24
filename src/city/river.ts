@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { grass, random, shop } from './atlas.ts'
-import { Batch, type Vec } from './batch.ts'
+import { Batch, surface, type Vec } from './batch.ts'
 import { bench, tree } from './street.ts'
 import { basins, channelWidth, halfChannel, riverZ } from './riverPath.ts'
 import type { Box } from '../world.ts'
@@ -103,7 +103,10 @@ function coffee(g: Batch, solids: Box[], x: number, z: number, side: number, i: 
   g.frame(x, z, side > 0 ? Math.PI : 0)
   solids.push({ x, z, w: 6.8, d: 3.6, height: 3.34 })
   g.box(0, 1.57, 0, 6.8, 3.14, 3.6, violet)
+  g.surface = surface.shopfront
   g.panel(0, 1.55, 1.81, 6.7, 3.1, shop(i))
+  g.panel(0, 1.55, -1.81, -6.7, 3.1, shop(i))
+  g.surface = surface.render
   g.box(0, 3.23, 0.6, 7.3, 0.27, 5.2, 0x9c3e51, true)
   g.box(0, 3.21, 3.22, 7.25, 0.12, 0.08, 0xff815b)
   for (const u of [-3.23, 3.23]) {
@@ -216,7 +219,8 @@ void main() {
   col+=free*vec3(.115,.23,.47)*(1.+sin(d*3.-5.*t+ripple*4.))*(1.-smoothstep(3.,11.,d));
   col*=.55+.45*smoothstep(0.,.17,edge);
   col=mix(col,haze,smoothstep(65.,308.,length(world-cameraPosition)));
-  gl_FragColor=vec4(col,.68);
+  // Looking along the water, let the reflection in the ground shader through.
+  gl_FragColor=vec4(col,mix(.72,.24,v*v));
   #include <colorspace_fragment>
 }
 `
@@ -247,8 +251,8 @@ export function riverScene(scene: T.Scene) {
     new T.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      side: T.DoubleSide,
-      forceSinglePass: true,
+      // The quads wind downwards. This also keeps the layer out of the mirror pass.
+      side: T.BackSide,
       uniforms: { clock, free, haze },
       vertexShader: `attribute vec2 bankLights;
     varying vec3 world; varying vec2 bank; varying vec2 lit;

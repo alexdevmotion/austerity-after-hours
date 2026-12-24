@@ -4,7 +4,7 @@ import { roadSpray } from './render/spray.ts'
 import { wheelGround } from './render/pavement.ts'
 import { fitment } from './render/fitment.ts'
 import { snowCover } from './life/weather.ts'
-import { distance, local, race, sites, type Point } from './world.ts'
+import { distance, inLobby, local, race, type Point } from './world.ts'
 import type { Simulation } from './simulation.ts'
 
 function glowTexture() {
@@ -133,8 +133,7 @@ export function effects(scene: T.Scene, grain: T.Texture) {
   return (g: Simulation) => {
     spray(g)
     dust.material.uniforms.time.value = g.time
-    dust.visible =
-      !g.state.upstairs && !g.life.indoors && g.life.winter < 0.3 && distance(g.player, sites.lift) > 9
+    dust.visible = !g.state.upstairs && !g.life.indoors && g.life.winter < 0.3 && !inLobby(g.player)
     tracks(g)
     patrol(g)
     const goal = g.goal

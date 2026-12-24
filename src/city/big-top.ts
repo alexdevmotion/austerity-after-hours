@@ -89,7 +89,15 @@ function walls(g: Batch) {
       m = (a + b) * 0.5
     g.frame(cx, cz)
     g.surface = surface.canvas
-    g.quad(panel(a, 0.01), panel(b, 0.01), panel(b, 8.31), panel(a, 8.31), i % 2 ? cream : red)
+    // Four pleats to a panel, in the shade of the eaves along the top.
+    for (let j = 0; j < 4; j++) {
+      const l = a + ((b - a) * j) / 4,
+        r = a + ((b - a) * (j + 1)) / 4
+      const [p, q] = j % 2 ? [radius + 0.21, radius] : [radius, radius + 0.21]
+      const ink = i % 2 ? cream : red
+      g.quad(panel(l, 0.01, p), panel(r, 0.01, q), panel(r, 6.4, q), panel(l, 6.4, p), ink)
+      g.quad(panel(l, 6.4, p), panel(r, 6.4, q), panel(r, 8.31), panel(l, 8.31), ink, undefined, 0.71)
+    }
     g.quad(
       panel(a, 0.091, radius - 0.146),
       panel(b, 0.091, radius - 0.146),
@@ -99,6 +107,7 @@ function walls(g: Batch) {
     )
     g.strut(panel(a, 0), panel(a, 9.12), 0.137, indigo)
     g.strut(panel(a, 8.4), panel(a, 0.04, radius + 1.79), 0.044, indigo)
+    g.strut(panel(a, 0, radius + 1.71), panel(a, 0.34, radius + 1.93), 0.052, 0x6b4a31)
     g.strut(panel(a, 6.52, radius - 0.21), panel(b, 6.52, radius - 0.21), 0.074, brass)
     for (let j = 0; j < 4; j++) {
       const left = panel(a + ((b - a) * j) / 4, 6.52, radius - 0.42)
@@ -121,6 +130,80 @@ function walls(g: Batch) {
     }
   }
   drapes(g, 645.18, cz, true)
+}
+
+const eaves = 8.05,
+  peak = 24.5,
+  spread = 26.35
+const roof = (a: number, t: number, drop = 0): Vec => {
+  const r = spread * (1 - t * 0.89)
+  return [Math.cos(a) * r, eaves + (peak - eaves) * t * t - drop, Math.sin(a) * r]
+}
+
+// A lining under the striped roof. Each gore hangs between two webbing straps
+// and the light of the lamp ring fades towards the eaves and the crown.
+function lining(g: Batch) {
+  const n = 32,
+    rows = 15
+  const row = (k: number) => 0.09 + (0.87 * k) / rows
+  for (let i = 0; i < n; i++) {
+    const a = (i * tau) / n,
+      m = ((i + 0.5) * tau) / n,
+      b = ((i + 1) * tau) / n
+    for (let k = 0; k < rows; k++) {
+      const t = row(k),
+        u = row(k + 1)
+      const r = spread * (1 - (t + u) * 0.445)
+      const shade = 0.55 + 0.5 * Math.exp(-(((r - 9.4) / 7.9) ** 2))
+      const ink = i % 2 ? 0xffe9c4 : 0xc22f34
+      const sag = (v: number) => 0.17 + 0.021 * spread * (1 - v * 0.89) * Math.sin(Math.PI * Math.min(1, v * 1.25))
+      g.quad(roof(a, t, 0.17), roof(m, t, sag(t)), roof(m, u, sag(u)), roof(a, u, 0.17), ink, undefined, shade)
+      g.quad(roof(m, t, sag(t)), roof(b, t, 0.17), roof(b, u, 0.17), roof(m, u, sag(u)), ink, undefined, shade)
+      const w = 0.075 / (spread * (1 - t * 0.89)),
+        v = 0.075 / (spread * (1 - u * 0.89))
+      g.quad(
+        roof(a - w, t, 0.21),
+        roof(a + w, t, 0.21),
+        roof(a + v, u, 0.21),
+        roof(a - v, u, 0.21),
+        brass,
+        undefined,
+        shade * 0.8
+      )
+    }
+  }
+}
+
+// Bolt ropes over the seams, a scalloped pelmet behind the pennants and
+// lamps strung from the mast to the eaves.
+function trimmings(g: Batch) {
+  const n = 32
+  for (let i = 0; i < n; i++) {
+    const a = (i * tau) / n
+    for (let k = 0; k < 4; k++) g.strut(roof(a, k / 4, -0.05), roof(a, (k + 1) / 4, -0.05), 0.045, 0xb98a4a)
+    if (Math.cos(a + tau / n / 2) > -0.87)
+      for (let j = 0; j < 3; j++) {
+        const at = (u: number, drop: number) => roof(a + ((j + u) * tau) / n / 3, 0.004, drop)
+        const ink = j % 2 ? cream : wine
+        g.quad(at(0, 0.88), at(0.5, 1.13), at(0.5, 0), at(0, 0), ink)
+        g.quad(at(0.5, 1.13), at(1, 0.88), at(1, 0), at(0.5, 0), ink)
+      }
+    if (i % 4) continue
+    const top: Vec = [0, peak + 2.2, 0],
+      foot = roof(a, 0, -0.35)
+    const along = (t: number): Vec => [
+      foot[0] * t,
+      top[1] + (foot[1] - top[1]) * t - 3.6 * t * (1 - t),
+      foot[2] * t,
+    ]
+    for (let k = 0; k < 12; k++) {
+      g.strut(along(k / 12), along((k + 1) / 12), 0.022, indigo)
+      const [x, y, z] = along((k + 1) / 12)
+      g.surface = surface.light
+      g.box(x, y - 0.09, z, 0.17, 0.2, 0.17, light, true)
+      g.surface = surface.canvas
+    }
+  }
 }
 
 function ring(g: Batch) {
@@ -273,6 +356,28 @@ function rigging(g: Batch, bulbs: Lamps) {
     g.strut(p(a, 15.72, 6.562), p(b, 15.72, 6.562), 0.058, i % 2 ? light : 0xff7c61)
     bulbs.add(g.point(low[0], low[1] - 0.14, low[2]), light)
   }
+  // Festoons from the lamp ring to the wall, away from the audience camera.
+  g.frame()
+  for (let i = -3; i <= 3; i++) {
+    const a = i * 0.6
+    const from: Vec = [ringX + 6.61 * Math.cos(a), 15.46, cz + 6.61 * Math.sin(a)]
+    const to: Vec = [cx + 23.9 * Math.cos(a), 8, cz + 23.9 * Math.sin(a)]
+    const along = (t: number): Vec => [
+      from[0] + (to[0] - from[0]) * t,
+      from[1] + (to[1] - from[1]) * t - 5.2 * t * (1 - t),
+      from[2] + (to[2] - from[2]) * t,
+    ]
+    for (let k = 0; k < 9; k++) {
+      g.surface = surface.canvas
+      g.strut(along(k / 9), along((k + 1) / 9), 0.02, indigo)
+      if (k === 8) continue
+      const [x, y, z] = along((k + 1) / 9)
+      g.surface = surface.light
+      g.box(x, y - 0.07, z, 0.11, 0.14, 0.11, light, true)
+      bulbs.add([x, y - 0.09, z], k % 2 ? 0xff9a5c : light)
+    }
+  }
+  g.frame(ringX, cz, circusAxis)
   for (const s of [-1, 1]) {
     const top = anchor(s)
     g.surface = surface.canvas
@@ -301,8 +406,10 @@ export function bigTop(d: District, canopy: Canopy) {
     walls(g)
     g.frame(cx, cz)
     g.pool(0, 0, 64, 63)
-    canopy(g, 0, 0, 8.05, 24.5, 26.35, 32)
+    canopy(g, 0, 0, eaves, peak, spread, 32)
     g.surface = surface.canvas
+    lining(g)
+    trimmings(g)
     turned(
       g,
       0,

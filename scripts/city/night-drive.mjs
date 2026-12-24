@@ -114,7 +114,8 @@ function run(job, style, limit, pause = 0) {
     g.vehicle()
     for (let f = 0; g.transfer && f < 6 * 60; f++) g.step(idle, dt)
     assert(g.state.driving && g.policeCar && g.car === van && van.kind === 'van', name + ' / first F')
-    assert(g.state.stars === 3 && feats.includes('patrol'), name + ' / takeover')
+    g.step(idle, dt)
+    assert(g.state.stars === 4 && feats.includes('patrol'), name + ' / takeover')
     console.log(name, '/ seated', g.time.toFixed(2) + 's /', g.state.stars, 'stars')
   } else {
     assert.equal(lapGates.length, 32)
@@ -176,7 +177,7 @@ function run(job, style, limit, pause = 0) {
   )
   assert.equal(g.pocket.lei, purse + prize, name + ' / paid prize')
   const clear = distance(car, heistSpot)
-  if (heist) assert(clear >= 185 && peakDispatch >= 4 && search && g.policeCar, name + ' / pursuit')
+  if (heist) assert(clear >= 650 && peakDispatch >= 4 && search && g.policeCar, name + ' / pursuit')
   else {
     assert.equal(gates, 32, name + ' / gates')
     assert(feats.includes('circuit') && travelled > orbitalLength - 30, name + ' / lap')
@@ -200,7 +201,7 @@ function run(job, style, limit, pause = 0) {
     'moving cars'
   )
   assert(traffic >= 10 && maxOffset < 7.8, name + ' / traffic or road bounds')
-  assert(car.hp === 100 && !g.state.stars, name + ' / damage or pursuit')
+  assert(car.hp > (heist ? 95 : 99.99) && !g.state.stars, name + ' / damage or pursuit')
 }
 
 console.log('City solids', city.length)

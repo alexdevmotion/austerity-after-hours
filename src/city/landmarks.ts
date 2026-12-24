@@ -1,4 +1,4 @@
-import { Batch, surface, type Vec } from './batch.ts'
+import { Batch, pigment, surface, type Vec } from './batch.ts'
 import { blank, broadcaster, facade, flag, grass, metro } from './atlas.ts'
 import { portico, serviceEntrance } from './palace.ts'
 import type { Box } from '../world'
@@ -122,6 +122,7 @@ export function mast(g: Batch, solids: Box[]) {
     g.pool(0, 8.61, 25, 4)
   }
   g.frame(x, z)
+  g.surface = surface.floodlit
   for (let k = 0; k < 14; k++) {
     const radius = (n: number) => 6.7 * (1 - n / 14) ** 2 + 0.53
     const a = radius(k),
@@ -136,12 +137,20 @@ export function mast(g: Batch, solids: Box[]) {
       g.strut([-a, base, a], [a, base, a], 0.11, col)
     }
   }
+  g.frame(x, z)
+  g.surface = surface.render
   for (const h of [32, 52, 62]) {
     g.box(0, h, 0, 8, 0.83, 8, 0x402c43, true)
     g.box(0, h + 0.55, 0, 8, 0.18, 8, 0xff5523, true)
+    g.surface = surface.beacon
+    for (const a of [-3.75, 3.75])
+      for (const b of [-3.75, 3.75]) g.box(a, h + 1.05, b, 0.8, 0.8, 0.8, 0xff442a, true)
+    g.surface = surface.render
   }
   g.box(0, 79, 0, 0.45, 14, 0.45, 0x57293a)
+  g.surface = surface.beacon
   g.box(0, 86, 0, 1, 1.5, 1, 0xff442a)
+  g.surface = surface.render
 }
 
 // Broken colonnade around the old metro square and a victory obelisk.
@@ -162,6 +171,10 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
       )
     }
   }
+  // Buildings shade the square at Universitate all day.
+  const turf = pigment(0xdcc8b6)
+    .clone()
+    .multiplyScalar(victory ? 1 : 1.25)
   for (let side = 0; side < 4; side++) {
     g.frame(x, z, (side * Math.PI) / 2)
     g.pool(0, 6, 18, 8)
@@ -171,12 +184,22 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
     }
     for (let k = 0; k < 3; k++) {
       const v = 6 + k * 10
-      g.quad([24, 0.01, v], [36, 0.01, v], [36, 0.01, v + 10], [24, 0.01, v + 10], 0xdcc8b6, grass)
+      g.quad([24, 0.01, v], [36, 0.01, v], [36, 0.01, v + 10], [24, 0.01, v + 10], turf, grass)
       if (v < 24) {
         const end = Math.min(24, v + 10)
-        g.quad([v, 0.01, 24], [end, 0.01, 24], [end, 0.01, 36], [v, 0.01, 36], 0xdcc8b6, grass)
+        g.quad([v, 0.01, 24], [end, 0.01, 24], [end, 0.01, 36], [v, 0.01, 36], turf, grass)
       }
     }
+    // A low stone kerb round the L of grass. Too low to stop a car, so it has no solid.
+    for (const [u, v, w, d] of [
+      [21, 36, 30, 0.24],
+      [36, 21, 0.24, 30],
+      [15, 24, 18, 0.24],
+      [24, 15, 0.24, 18],
+      [6, 30, 0.24, 12],
+      [30, 6, 12, 0.24],
+    ])
+      g.box(u, 0.07, v, w, 0.14, d, 0x9d8f84)
   }
   g.frame(x, z)
   g.beginProp('monument')
@@ -198,10 +221,10 @@ export function plaza(g: Batch, solids: Box[], x: number, z: number, victory: bo
       g.frame(x, z, (i * Math.PI) / 6)
       const r = 5,
         h = 2 + Math.sin(i * 3) * 0.85
-      g.box(0, 1.75 + h / 2, r, 0.57, h, 0.55, 0xff985b)
-      g.box(0, 1.8, r - 1.8, 0.13, 2, 0.13, 0xffaac5)
+      g.box(0, 1.75 + h / 2, r, 0.57, h, 0.55, i % 2 ? 0xd2a790 : 0xffdbc3)
+      g.box(0, 1.8, r - 1.8, 0.13, 2, 0.13, 0x6b5a4c)
     }
-    g.box(0, 4, 0, 1, 5, 1, 0x452642)
+    g.box(0, 4, 0, 1, 5, 1, 0x8f7a6c)
     g.box(0, 6, 0, 3, 3, 3, 0x12223b, true)
     for (let i = 0; i < 4; i++) g.frame(x, z, (i * Math.PI) / 2).panel(0, 6, 1.51, 2.9, 2.9, metro)
   }

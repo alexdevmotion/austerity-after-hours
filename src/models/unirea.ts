@@ -226,6 +226,7 @@ function dye(source: T.MeshStandardMaterial, id: Coat) {
   const [sleeves, trousers] = swatches[id]
   mat.onBeforeCompile = (shader, renderer) => {
     source.onBeforeCompile(shader, renderer)
+    shader.uniforms.uWaxed.value = 0
     shader.uniforms.uSleeve = { value: new T.Color(sleeves) }
     shader.uniforms.uTrouser = { value: new T.Color(trousers) }
     shader.uniforms.uSport = { value: Number(id === 'trening') }

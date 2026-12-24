@@ -69,7 +69,7 @@ Watch the cars move up or tap **Space** to advance a place. At the pump, press *
 
 ## 20 decembrie
 
-In Satul Nou, look for the carved gate and follow the dog into the yard. Trade oil for two fresh loaves, drink at the well, or carry bread to the pig. At the pen, you can leave the animal alone, feed it, or choose the Ignat sacrifice. A second prompt defaults to **Keep the pig**. Confirming the other choice cuts away to the family meal and permanently empties the pen on this profile.
+In Satul Nou, look for the carved gate and follow the dog into the yard. Trade oil for two fresh loaves, drink at the well, or carry bread to the pig. Veta gives you a loaf on your first visit. At the pen, you can leave the animal alone, feed it, or choose the Ignat sacrifice. Feed the pig and there is a place for you at the family table. A second prompt defaults to **Keep the pig**. Confirming the other choice cuts away to the family meal and permanently empties the pen on this profile.
 
 After the cut, collect plates at the table. Visit Nea Petre at the gate, Lenuța at the well and Tanti Veta by the cauldron. Finish serving to take home an extra helping.
 

@@ -26,7 +26,7 @@ const plates = [
   ['CENTRU', '#295942', '#efe7d9', 'BUCUREȘTI'],
   ['CENTURA', '#275176', '#fff1c8', 'INELUL   II'],
   ['MOTEL', '#7e3229', '#ffc791', 'BAR  •  RESTAURANT'],
-  ['SERVIS AUTO', '#273c45', '#d2edf1', 'VULCANIZARE'],
+  ['SERVICE AUTO', '#273c45', '#d2edf1', 'VULCANIZARE'],
   ['GARAJ  7', '#206968', '#f4e3bf', 'AUTOBUZE  •  REPARAȚII'],
   ['LIMONADĂ', '#355856', '#fbebaf', 'GHEAȚĂ  NATURALĂ'],
   ['DISCURI', '#542b46', '#ffbe94', 'MUZICĂ  UȘOARĂ'],

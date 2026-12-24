@@ -320,6 +320,10 @@
   color: #273d5f;
   margin: 0.1em 0 0.76em;
 }
+/* Both letters and their subtitles share one page. */
+.alpineLetter:has(.letterAnswer .english) {
+  font-size: 0.89em;
+}
 .alpineLetter > div:first-child {
   position: relative;
   background: #173c39;

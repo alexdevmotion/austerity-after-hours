@@ -44,7 +44,7 @@ type Beat = { title: string; hint: string; verb?: string; line: string; heat?: n
 export const beats: Record<Stage, Beat> = {
   brief: {
     title: 'The bill for Scara B',
-    hint: `Meet ${cast.mara} by the red seal. Press E to see the bill.`,
+    hint: `Meet ${cast.mara} by the red SIGILAT sign at the Ministry gate. Press E to read the bill.`,
     verb: 'Read the maintenance bill',
     line: 'Mama|Ilie, ia dă pe Canal 0. Suntem la televizor! Zic că avem apă caldă.',
   },
@@ -56,7 +56,7 @@ export const beats: Record<Stage, Beat> = {
   },
   load: {
     title: 'Find a getaway car',
-    hint: 'Load the meter in the yellow Dacia, or take another car with F.',
+    hint: 'Load the meter into the yellow Dacia, or take another car with F.',
     verb: 'Load meter & drive',
     line: 'Ilie|Ia uite, se învârte! Și nici nu mai e legat la țeavă.',
     heat: 1,
@@ -68,13 +68,13 @@ export const beats: Record<Stage, Beat> = {
   },
   alex: {
     title: 'Follow the bill',
-    hint: `Meet ${cast.alex}, the bookkeeper, on foot in Piața Victoriei.`,
-    verb: 'Compare the meter rolls',
+    hint: `Drive to Piața Victoriei. Get out with F and meet ${cast.alex}, the bookkeeper.`,
+    verb: 'Check the meter register',
     line: 'Alex, contabilul|Sunt la Victoriei. Adu-mi seria. Am lista de la avizier și lista care nu se pune la avizier.',
   },
   nicu: {
     title: `Find ${cast.nicu}`,
-    hint: 'Bring the pool invoice to the TV repair yard at Universitate on foot.',
+    hint: 'Drive to the TV repair yard at Universitate. Get out with F and hand over the pool invoice.',
     verb: 'Put the pool on TV',
     line: 'Alex, contabilul|Felicitări, Ilie. Aveți piscină la bloc. Bazinul e în Primăverii. La voi e doar factura.',
     heat: 2,
@@ -87,33 +87,33 @@ export const beats: Record<Stage, Beat> = {
   },
   petition: {
     title: 'Wake up Scara B',
-    hint: 'B for the bus to Alimentara. Go past the fruit stand to Anica at No. 17.',
+    hint: 'Press B for the bus to Alimentara. Scara B is past the fruit stand. Anica lives at No. 17.',
     verb: 'Knock on the heating pipes',
     line: 'Mara|Vor acordul tuturor pentru transmisie. Du-te acasă, la Anica. Ea are grupul blocului. Pe țeavă.',
   },
   tower: {
     title: 'Interrupt the Telejurnal',
-    hint: 'Reach the TV tower on foot. Lock all three feeds.',
+    hint: 'Drive to the TV tower and park outside the fence. Get out with F and lock all three feeds.',
     verb: 'Patch in the pool camera',
     line: 'Nicu, antenistul|Pe unu ai ședința de partid. Pe doi, vestiarul. Pe trei se vede cine înoată în apa voastră.',
   },
   hold: {
     title: 'Keep the pool on air',
-    hint: 'Stay within 55 m of the tower. Take cover in the yard.',
+    hint: 'Stay within 55 m of the tower for 25 seconds. Take cover in the yard.',
     line: 'Ilie · în direct|Bună seara. Sunt Ilie de la 16. Rog pe cine e în apa mea să iasă.',
     heat: 4,
   },
   gate: {
     title: 'Storm the Ministry',
-    hint: 'Return to Cotroceni. Ram the gate at 25 km/h or open it on foot.',
+    hint: 'Drive back to the Ministry in Cotroceni. Ram the gate at 25 km/h, or get out and press E.',
     verb: 'Rip off the Ministry seal',
     line: 'Mara|A ieșit tot blocul pe balcoane! Du-te la dispecerat, Ilie. Apa tot la ei curge.',
     heat: 5,
   },
   lift: {
     title: 'Take the lift',
-    hint: 'Walk into AFI Park 1 and take the lift to the dispatch office.',
-    verb: 'Dispecerat  /  Etajul 01',
+    hint: 'Walk into the Ministry and take the lift to the dispatch office on the first floor.',
+    verb: 'Lift to dispatch',
     line: 'Portarul|La unu, la repartizare. Dacă vă întreabă, de mine ați trecut cu programare.',
   },
   desk: {
@@ -124,18 +124,26 @@ export const beats: Record<Stage, Beat> = {
   },
   free: {
     title: 'Apă caldă pentru toți',
-    hint: 'M → City to find Scara B and four warm fountains.',
+    hint: 'Everyone has warm water. M → City shows Scara B and four warm fountains.',
     line: 'Mama|A venit, mamă! Închid, că se duce.',
     heat: 0,
   },
 }
 const blockEnding: Beat = {
   title: 'Scara B are apă caldă',
-  hint: 'Warm up at Scara B. M → City to find three radio relays and share the water.',
+  hint: 'Only Scara B has hot water. Take over three radio relays to share it. M → City finds them.',
   line: 'Mama|Avem apă! Vezi că te caută cineva la ușă. De la scara A. Cu prosopul.',
 }
 export function storyBeat(stage: Stage, supply?: WaterSupply) {
   return stage === 'free' && supply === 'block' ? blockEnding : beats[stage]
+}
+
+/** The neighbours have no hot water either, so they chip in. */
+export function storyPay(stage: Stage, supply?: WaterSupply): [string, number] | undefined {
+  if (stage === 'alex') return ['Mara · bani de benzină', 45]
+  if (stage === 'tower') return ['Scara B · chetă', 90]
+  if (stage === 'free')
+    return supply === 'block' ? ['Scara A · dușuri cu ora', 240] : ['Scara B · regularizare la apă', 240]
 }
 
 // Each cut is heard once per broadcast, even when Ilie leaves the signal radius.
@@ -145,11 +153,13 @@ export const onAir = [
   [20, 'Nicu, antenistul|Stai că dau mai tare. Se aude cum bat oamenii în țevi tocmai din Titan.'],
 ] as const
 
-export function destination(s: Stage, car: Point, neighbour: Point) {
+export function destination(s: Stage, car: Point, neighbour: Point, driving = false) {
   if (s === 'petition') return neighbour
   if (s === 'load') return car
   if (s === 'hold') return sites.tower
-  if (s === 'escape' || s === 'evade' || s === 'free') return null
+  // Any road out of the cordon will do. The next meeting gives it a direction.
+  if (s === 'escape') return driving ? sites.alex : car
+  if (s === 'evade' || s === 'free') return null
   return sites[s]
 }
 export function next(s: Stage) {

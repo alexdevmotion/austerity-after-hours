@@ -1,3 +1,4 @@
+import { redone } from '../paperwork.ts'
 import { clamp } from '../world.ts'
 import { dial, Wireless } from './wireless.ts'
 import { foundBook } from './passbook.ts'
@@ -172,7 +173,7 @@ export class Home {
         ]
       : []
     const toTv = go('television', 'Televizorul', 'Settle in for the evening programme')
-    const cook = go('stove', 'La bucătărie', 'Make supper in apartment 16')
+    const cook = go('stove', 'La bucătărie', 'Make supper at No. 16')
     const supper = go('neighbour', 'Apartamentul 17', 'Bring Anica the extra portion')
     switch (page) {
       case 'landing':
@@ -182,7 +183,7 @@ export class Home {
           speaker: 'Bilet pentru Ilie',
           text: g.state.supply
             ? 'A venit apa caldă! Cine a lăsat ligheanul albastru la etajul trei să vină să și-l ia.'
-            : 'Dacă pui de mîncare, vezi și de Anica de la 17. A venit de la schimbul trei. Iar ne-au oprit căldura.',
+            : 'Dacă pui de mâncare, vezi și de Anica de la 17. A venit de la schimbul trei. Iar ne-au oprit căldura.',
           stamp: 'Ap. 16   ·   First door on the left',
           choices: [
             ...(g.state.supply
@@ -211,6 +212,7 @@ export class Home {
                       l.close()
                       g.cue('win')
                       g.line('Tanti Anica|E caldă până-n Militari! Să vezi acum ce ne vine la întreținere.')
+                      g.hand(redone)
                       g.save(g.state)
                     },
                   },
@@ -251,7 +253,7 @@ export class Home {
             ? 'Tu ești, Ilie? Ai grijă cum pășești. N-a mai venit nimeni să schimbe becul pe scară.'
             : g.state.supply
               ? 'Am scos dopul de la cadă să văd dacă se duce. Se duce. Mai vine, nu?'
-              : 'Mi-am pus încă un pulover. Caloriferul e tot rece. Dacă-ți rămîne o porție, bate la mine.',
+              : 'Mi-am pus încă un pulover. Caloriferul e tot rece. Dacă-ți rămâne o porție, bate la mine.',
           choices: [
             b.packed
               ? {
@@ -282,7 +284,7 @@ export class Home {
                   select: () => this.cook(true),
                 },
                 {
-                  title: 'Lapte cu pîine',
+                  title: 'Lapte cu pâine',
                   detail: 'One loaf and one bottle of milk',
                   select: () => this.cook(false),
                 },
@@ -295,7 +297,7 @@ export class Home {
           title: 'Alo, ați primit ceva?',
           speaker: 'Doina',
           text:
-            (b.ration ? 'La lapte s-a terminat.' : 'Am și lapte și pîine, dacă veniți acum.') +
+            (b.ration ? 'La lapte s-a terminat.' : 'Am și lapte și pâine, dacă veniți acum.') +
             (b.fruit ? ' S-au dat și portocalele.' : ' Au mai rămas portocale la tarabă.') +
             ' Mazăre avem destulă.',
           choices: [

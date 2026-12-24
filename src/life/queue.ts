@@ -11,8 +11,8 @@ const gossip = [
   'Tanti Mioara|Lasă sacoșa, ți-o păzesc eu!',
   'Rodica|Mi-am adus și scăunelul.',
   'Rodica|Vezi dacă au adus butelii.',
-  'Tanti Mioara|M-am întors. Tot aici sînteți?',
-  'Doina|Cartela la îndemînă, vă rog!',
+  'Tanti Mioara|M-am întors. Tot aici sunteți?',
+  'Doina|Cartela la îndemână, vă rog!',
   'Tanti Mioara|Se dă ulei! Ai sticlă?',
 ]
 type Customer = { body: Actor; slot: number; exit: number }

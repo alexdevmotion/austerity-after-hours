@@ -18,7 +18,8 @@ export class Archive {
   ghost?: Run
   constructor(
     raw?: string | null,
-    private readonly save?: (s: string) => void
+    private readonly save?: (s: string) => void,
+    private readonly reload?: () => string | null
   ) {
     if (!raw) return
     try {
@@ -71,7 +72,22 @@ export class Archive {
   get medal() {
     return (this.best.rally ?? Infinity) < 57
   }
+  private better(id: Job, n: number) {
+    const old = this.best[id]
+    return !old || (id === 'taxi' ? n > old : n < old)
+  }
+  /** Another tab may have filed more work since this one opened. */
+  private merge(other: Archive) {
+    for (const id of other.done) this.done.add(id)
+    for (const id of jobs) {
+      const n = other.best[id]
+      if (!n || !this.better(id, n)) continue
+      this.best[id] = n
+      if (id === 'rally') this.ghost = other.ghost
+    }
+  }
   private persist() {
+    if (this.reload) this.merge(new Archive(this.reload()))
     this.save?.(
       JSON.stringify({ done: [...this.done], best: this.best, ghost: this.ghost, serviceStyle: vanStyle })
     )
@@ -85,8 +101,7 @@ export class Archive {
   score(id: Job, score: number, run?: Run) {
     if (!finite(score, 1e6)) return false
     const n = Math.max(0.01, Math.round(score * 100) / 100)
-    const old = this.best[id]
-    if (old && (id === 'taxi' ? n <= old : n >= old)) return false
+    if (!this.better(id, n)) return false
     this.done.add(id)
     this.best[id] = n
     if (id === 'rally') this.ghost = run

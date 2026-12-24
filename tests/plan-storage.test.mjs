@@ -2,6 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { archiveKey, Archive } from '../src/plan/archive.ts'
 import { Simulation } from '../src/simulation.ts'
+import { validCheckpoint } from '../src/checkpoint.ts'
+import { Profile } from '../src/achievements/profile.ts'
+import { tapes } from '../src/plan/districts.ts'
+import { stages } from '../src/story.ts'
 
 const key = 'after-hours:story:v1'
 async function profile(t) {
@@ -98,4 +102,56 @@ test('Unread checkpoints survive permission failures, failed removal hides stale
   assert.equal(storage.getItem(key), 'new after reset')
   assert.equal(disk.get(key), 'new after reset')
   assert.equal(storage.persistent, true)
+})
+
+test('Two open tabs add to one archive and one medal cabinet instead of replacing each other', () => {
+  const disk = new Map()
+  const shared = (Store, key) =>
+    new Store(
+      disk.get(key) ?? null,
+      (raw) => disk.set(key, raw),
+      () => disk.get(key) ?? null
+    )
+  const [first, second] = [shared(Archive, 'plan'), shared(Archive, 'plan')]
+  first.discover(tapes[0].id)
+  first.score('taxi', 80)
+  first.score('press', 20)
+  second.discover(tapes[1].id)
+  second.score('taxi', 60)
+  second.score('press', 12)
+  const kept = new Archive(disk.get('plan'))
+  assert.equal(kept.found, 2)
+  assert.deepEqual(kept.best, { taxi: 80, press: 12 })
+
+  const [older, newer] = [shared(Profile, 'merits'), shared(Profile, 'merits')]
+  newer.earn('pulse')
+  newer.earn('patrol')
+  older.earn('arc')
+  const cabinet = new Profile(disk.get('merits'))
+  assert.equal(cabinet.progress('spectrum'), 2)
+  assert.ok(cabinet.earned('patrol'))
+})
+
+test('A checkpoint with one bad number keeps its chapter', () => {
+  for (const stage of stages) {
+    const g = new Simulation(
+      [],
+      () => {},
+      () => {}
+    )
+    g.load(null)
+    g.load(JSON.stringify({ ...g.state, stage, integrity: null, stars: 99 }))
+    assert.equal(g.state.stage, stage === 'desk' ? 'lift' : stage)
+    assert.ok(validCheckpoint(g.state), stage)
+    for (let i = 0; i < 30; i++) g.step(new Set(), 1 / 60)
+  }
+  const g = new Simulation(
+    [],
+    () => {},
+    () => {}
+  )
+  for (const junk of ['{', '[]', '7', '{"stage":"moon"}']) {
+    g.load(junk)
+    assert.equal(g.state.stage, 'brief')
+  }
 })

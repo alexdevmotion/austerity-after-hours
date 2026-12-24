@@ -17,7 +17,7 @@ export const signs = {
   rescue: ['Salvamont', 'Call in at Salvamont'],
   cableLow: ['Telecabină · Cascadă', 'Ascend to the lake'],
   workshop: ['Cârțișoara', 'Visit the mechanic'],
-  villageBread: ['Pîine cu cartofi', 'Visit the village baker'],
+  villageBread: ['Pâine cu cartofi', 'Visit the village baker'],
   villagePost: ['Oficiul P.T.T.R.', 'Send a postcard home'],
   hiker: ['Poteca de pe mal', 'Speak to the hikers'],
 } as const

@@ -62,7 +62,7 @@ export function coatPanels(f: Forms) {
         b = Math.cos(a)
       const [y, w, d, z] = pattern[j]
       const open = 1 - smooth(y, hem, 0.087)
-      const gap = open * (b > 0 ? 0.041 : 0.029)
+      const gap = open * (b > 0 ? 0.041 : 0.003)
       const x = gap + (w - gap) * Math.sin(a) ** power
       const length = y + open * (0.009 * s + 0.014 * b * b + 0.009 * Math.sin(a * 4))
       return [s * x, length, z + Math.sign(b) * d * Math.abs(b) ** power]

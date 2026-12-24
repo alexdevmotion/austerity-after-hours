@@ -11,6 +11,8 @@ import './flare.test.mjs'
 import './wings.test.mjs'
 import './summer.test.mjs'
 import './water.test.mjs'
+import './menu.test.mjs'
+import './mixer.test.mjs'
 import { Announcer, ident } from '../../src/audio/broadcast.ts'
 import { Score } from '../../src/audio/score.ts'
 import { Dispatch } from '../../src/audio/dispatch.ts'
@@ -140,7 +142,7 @@ test('eight transmissions, five job tags and the intercepted warnings have playa
   radio.report('power', 421)
   radio.reset()
   assert.equal(radio.select(422), undefined)
-  for (const key of ['chase', 'left', 'right']) heard.add(key)
+  for (const key of ['chase', 'left', 'right', 'pa0', 'pa1', 'pa2', 'pa3', 'pa4', 'pa5']) heard.add(key)
   assert.deepEqual([...heard].sort(), Object.keys(scripts).sort())
   for (const key of heard) assert.ok(duration(key) > 1 && duration(key) < 9, key)
   assert.match(scripts.left, /stânga/)
