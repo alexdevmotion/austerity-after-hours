@@ -21,7 +21,7 @@ import { type Simulation } from './simulation.ts'
 import { distance, inLobby } from './world.ts'
 import { fightPlaza, portGallery } from './outer.ts'
 import { offices } from './plan/districts.ts'
-import { updateVehicleLight } from './models/vehicles/surroundings.ts'
+import { updateVehicleLight, vehicleLight } from './models/vehicles/surroundings.ts'
 import skyUrl from './materials/cloudfront.webp?url'
 
 installAir()
@@ -177,6 +177,7 @@ export function createView(canvas: HTMLCanvasElement) {
       sun.shadow.map = null
     }
     wide.resize(mode)
+    vehicleLight.terrain.value.w = mode
     camera.aspect = w / h
     camera.updateProjectionMatrix()
     frame = 0

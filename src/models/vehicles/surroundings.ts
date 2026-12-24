@@ -4,6 +4,10 @@ import type { Point } from '../../world.ts'
 import { carRain } from './rain.ts'
 import { wiperThreshold } from '../../life/weather.ts'
 import { windscreen } from './blades.ts'
+import { elevation } from '../../carpati/terrain.ts'
+import { canopy } from '../../borgo/wood.ts'
+import { borgoAir } from '../../render/air.ts'
+import { passSummer } from '../../life/weather.ts'
 
 const columns = 512,
   range = 92,
@@ -126,7 +130,65 @@ export class StreetProfile {
   }
 }
 
-const profile = new StreetProfile()
+const bearings = 96,
+  reachOf = [7, 13, 24, 45, 90, 190, 420, 900]
+/** Ridges and treetops around the car, for the two mountain regions. A few
+ * bearings are surveyed per frame, so the whole ring follows within half a
+ * second and costs a fraction of a millisecond. Flat country stays at zero. */
+export class Skyline {
+  readonly data = new Float32Array(bearings * 4)
+  readonly texture = new T.DataTexture(this.data, bearings, 1, T.RGBAFormat, T.FloatType)
+  private next = 0
+  private flat = true
+
+  constructor() {
+    this.texture.wrapS = T.RepeatWrapping
+    this.texture.magFilter = T.LinearFilter
+    this.texture.needsUpdate = true
+  }
+
+  /** `forest` is the share of trees between the road and the first ridge. */
+  update(p: Point, level: number, forest: number, budget = 4) {
+    if (!forest) {
+      if (!this.flat) this.texture.needsUpdate = !!this.data.fill(0)
+      this.flat = true
+      return
+    }
+    if (this.flat) budget = bearings
+    this.flat = false
+    for (let i = 0; i < budget; i++) {
+      this.survey(this.next, p, level)
+      this.next = (this.next + 1) % bearings
+    }
+    this.texture.needsUpdate = true
+  }
+
+  private survey(i: number, p: Point, level: number) {
+    const angle = ((i + 0.5) / bearings - 0.5) * turn
+    const x = Math.sin(angle),
+      z = -Math.cos(angle)
+    let slope = 0,
+      far = reachOf[0],
+      trees = 0
+    for (const d of reachOf) {
+      const u = p.x + x * d,
+        v = p.z + z * d
+      const y = elevation(u, v)
+      // The pass is bare rock and grass above 150 metres.
+      const wood = u > 520 ? canopy(u, v) : d > 9 ? Math.max(0, Math.min(1, (165 - y) / 45)) * 0.85 : 0
+      const rise = (y - level - 1 + wood * 13) / d
+      if (rise > slope) {
+        slope = rise
+        far = d
+        trees = wood
+      }
+    }
+    this.data.set([slope, far, trees, 1], i * 4)
+  }
+}
+
+const profile = new StreetProfile(),
+  skyline = new Skyline()
 export const vehicleLight = {
   weather: { value: new T.Vector4() },
   daylight: { value: new T.Vector4(-0.104, 0.177, -0.979, 0) },
@@ -136,6 +198,10 @@ export const vehicleLight = {
   cloudFront: { value: null as T.Texture | null },
   streetProfile: { value: profile.texture },
   streetOrigin: { value: profile.origin },
+  skyline: { value: skyline.texture },
+  /** Road level, share of forest, mud on the road, and the picture preset, set
+   * by the view when it is resized. Materials compile for 0 or for the rest. */
+  terrain: { value: new T.Vector4(0, 0, 0, 1) },
 }
 
 /** Call once before drawing any views of this frame, including the mirrors. */
@@ -165,4 +231,11 @@ export function updateVehicleLight(
   }
   vehicleLight.cloudFront.value = cloud
   profile.update(space, focus, time)
+  const east = borgoAir(focus),
+    pass = passSummer(focus.x, focus.z)
+  const level = east || pass ? elevation(focus.x, focus.z) : 0
+  const forest = Math.max(east, pass * Math.max(0, Math.min(1, (190 - level) / 60)))
+  const { terrain } = vehicleLight
+  terrain.value.set(level, forest, Math.max(east * 0.9, pass * 0.35, winter * 0.3), terrain.value.w)
+  if (terrain.value.w) skyline.update(focus, level, Math.max(east, pass))
 }

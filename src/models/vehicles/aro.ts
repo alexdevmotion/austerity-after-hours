@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { contact, glow } from '../forms.ts'
+import { glow } from '../forms.ts'
 import { Coach, clamp } from './fabrication.ts'
 import { clean, DamageRig, displace, type VehicleDamage } from './damage.ts'
 import { makeEnamel, roadLight } from './enamel.ts'
@@ -98,7 +98,7 @@ export function makeAro(detailed: boolean) {
       }
       lamps.push(lamp(body, s, false), lamp(body, s, true))
     }
-  } else contact(root, size.w * 1.72, size.d * 1.52)
+  } else roadLight(root, axle, size.w, size.d)
   const ride = new Ride(body, finish, axle, 'utility', !detailed, 15)
   let damage = clean
   function animate(

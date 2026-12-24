@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { contact, glow } from '../forms.ts'
+import { glow } from '../forms.ts'
 import { Coach, clamp } from './fabrication.ts'
 import { clean, DamageRig, displace, type VehicleDamage } from './damage.ts'
 import { makeEnamel, roadLight } from './enamel.ts'
@@ -118,7 +118,7 @@ export function makeTruck(style: Style, detailed: boolean) {
       stop.push(lamps(body, spec, s, true))
       beams.push(lamps(body, spec, s, false))
     }
-  } else contact(root, size.w * 1.67, size.d * 1.54)
+  } else roadLight(root, hub, size.w, size.d)
   const ride = new Ride(body, finish, hub, 'freight', !detailed, style)
   function animate(
     time: number,

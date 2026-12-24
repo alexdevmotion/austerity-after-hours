@@ -259,8 +259,10 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
       : van
         ? roadLight(root, hub, ministryVan.w, ministryVan.d, 0.848)
         : roadLight(root, p.hub, p.size.w, p.size.d, p.lamp(1, true)[0])
-  if (!drivable && !queue)
-    contact(root, tram ? 4.7 : van ? 3.7 : p.size.w * 1.9, tram ? 21 : van ? 7.95 : p.size.d * 1.52)
+  if (!drivable && !queue) {
+    if (tram) contact(root, 4.7, 21)
+    else roadLight(root, hub, van ? ministryVan.w : p.size.w, van ? ministryVan.d : p.size.d)
+  }
   const wheels: T.Mesh[] = [],
     brakes: ReturnType<typeof flare>[] = [],
     lights: ReturnType<typeof flare>[] = [],
