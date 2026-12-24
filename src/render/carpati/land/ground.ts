@@ -71,7 +71,7 @@ function patch(u: number, v: number, step: number, atlas?: Uint8Array, size = 1)
 
 /** Lays the ground a row at a time. The last step returns the update for streaming detail. */
 export function* mountains(root: T.Group, palette: Palette) {
-  divide(root, palette.land)
+  divide(root, palette.horizon)
   yield
   const tiles: {
     x: number

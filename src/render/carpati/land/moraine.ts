@@ -3,44 +3,11 @@ import { elevation, nearestPass, trailStop } from '../../../carpati/terrain.ts'
 import { hash, noise } from '../../../carpati/terrain/field.ts'
 import { highLake, pool, waters } from '../../../carpati/terrain/shore.ts'
 import type { Palette } from './paint.ts'
+import { mountainPine } from '../../flora/pine.ts'
 import { clump, shard } from './scree.ts'
-import { firs } from './spruce.ts'
-
-// Prostrate pine grows in overlapping rings. Its bent, short shoots share
-// the forest needle map, but the silhouette sits close to the rocks.
-function creepingPine() {
-  const pos: number[] = [],
-    uv: number[] = [],
-    faces: number[] = [],
-    normals: number[] = []
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * 2 * Math.PI,
-      x = Math.sin(a),
-      z = Math.cos(a),
-      r = 0.61 + 0.18 * hash(336, i)
-    const h = 0.68 + 0.29 * hash(i, 51)
-    const start = pos.length / 3
-    for (const side of [-1, 1]) {
-      const dx = z * side * 0.48,
-        dz = -x * side * 0.48
-      pos.push(r * x * 0.27 + dx, -0.17, r * z * 0.27 + dz, r * x + dx, h, r * z + dz)
-      normals.push(0.46 * x, 0.72, 0.46 * z, 0.52 * x, 0.84, 0.52 * z)
-      const u = (i % 2 === 0 ? 0.251 : 0.749) + side * 0.246
-      uv.push(u, 0.124, u, 0.993)
-    }
-    faces.push(start, start + 2, start + 3, start, start + 3, start + 1)
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
-  geo.setIndex(faces)
-  return geo
-}
 
 export function moraine(root: T.Group, palette: Palette) {
-  const pine = firs(),
-    shoots = creepingPine(),
+  const pine = mountainPine(),
     gravel = shard(false),
     herbs = clump()
   const grass = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -60,7 +27,7 @@ export function moraine(root: T.Group, palette: Palette) {
       pose.updateMatrix()
       o.setMatrixAt(j / 6, pose.matrix)
       const tint = hash(j, 152)
-      if (g === shoots) c.setRGB(1.59 + 0.49 * seed, 1.28 + 0.32 * tint, 0.64 - 0.38 * tint)
+      if (g === pine.geometry) c.setRGB(1 + 0.16 * tint, 1 + 0.1 * seed, 1)
       else if (g === herbs) c.setRGB(1.02, 0.96, 0.89 + tint * 0.36)
       else c.setRGB(0.86 + 0.24 * tint, 0.84 + 0.22 * tint, 0.79 + 0.21 * tint)
       o.setColorAt(j / 6, c)
@@ -110,7 +77,7 @@ export function moraine(root: T.Group, palette: Palette) {
           flowers.push(x, h - 0.071, z, 1.06 + 0.434 * w, 0.6 + 0.24 * w, seed)
         }
       }
-    scatter('Jnepeni', shrubs, shoots, pine.material, 201)
+    scatter('Jnepeni', shrubs, pine.geometry, pine.material, 201)
     scatter('Depuneri glaciare', stones, gravel, palette.mica, 132)
     scatter('Flori de stîncă', flowers, herbs, grass, 99)
   }

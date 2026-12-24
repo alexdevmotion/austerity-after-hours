@@ -32,7 +32,7 @@ export function buildCabins(
   const { material } = paint
   const { lot, solids, overhangs, cull, finish } = blocks(parent, material)
   cableway(lot)
-  const trees = forecourts(lot, parent)
+  forecourts(lot)
   roadClub(lot)
   vidraru(lot)
   chalet(lot)
@@ -54,7 +54,6 @@ export function buildCabins(
     cars.update(p, g.life.wardrobe)
     parent.visible = p.x < -344 && p.z < -341
     if (!parent.visible) return
-    trees(p)
     fields(p)
     parcels(g, p)
     sheep(g.time, p)

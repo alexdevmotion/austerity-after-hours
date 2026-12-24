@@ -1,6 +1,6 @@
-import { contact } from './contact.ts'
 import * as T from 'three'
 import {
+  arch,
   nearestPass,
   passAt,
   passDepth,
@@ -9,11 +9,15 @@ import {
   trailStop,
   tunnel,
 } from '../../../carpati/terrain.ts'
-import { bedrock, hash, noise, padDistance } from '../../../carpati/terrain/field.ts'
+import { bedrock, elevation, hash, noise, padDistance, viaducts } from '../../../carpati/terrain/field.ts'
 import { smooth } from '../../../carpati/terrain/shore.ts'
-import { firs } from './spruce.ts'
-import { clump, shard } from './scree.ts'
+import { plantForest, undergrowth, type Cover, type Plant, type Species } from '../../flora/index.ts'
+import { saplings } from '../cabins/forecourts.ts'
+import { contact } from './contact.ts'
+import { outcrop, roadside } from './crags.ts'
+import { trailDistance } from './meadow.ts'
 import type { Palette } from './paint.ts'
+import { shard } from './scree.ts'
 
 const stops = Object.values(terraces).map((t) => ({ ...t, cos: Math.cos(t.yaw), sin: Math.sin(t.yaw) }))
 function free(x: number, z: number, r: number) {
@@ -31,23 +35,42 @@ function free(x: number, z: number, r: number) {
   return true
 }
 
-/** Each plant or rock is a run of ten numbers: position, scale, yaw, tint and
- * the x and z of the ground's normal where it should lie along the slope. */
-type Grove = { pines: number[]; blocks: number[]; grasses: number[] }
+/** Each rock is a run of ten numbers: position, scale, yaw, tint and the x
+ * and z of the ground's normal where it should lie along the slope. */
 const stride = 10
-type Level = { mesh: T.InstancedMesh; range: number; far: T.BufferGeometry; near?: T.BufferGeometry }
+type Level = {
+  mesh: T.InstancedMesh
+  range: number
+  far: T.BufferGeometry
+  near?: T.BufferGeometry
+  close: number
+}
+
+/** Beech and maple climb to about 120 metres, spruce and fir go on alone. */
+function species(y: number, pick: number): Species {
+  const high = smooth(48, 128, y + 26 * (pick - 0.5))
+  const broad: Species[] = ['beech', 'beech', 'beech', 'maple', 'birch', 'beech', 'oak', 'maple', 'birch']
+  if (pick * 1.02 < 0.74 * (1 - high)) return broad[Math.floor(pick * 977) % broad.length]
+  return (pick * 613) % 1 < 0.3 ? 'fir' : 'spruce'
+}
+const unit = (a: number, b: number) => 0.5 + 0.5 * hash(a, b)
 
 function* places() {
-  const cells = new Map<number, Grove>()
+  const plants = saplings()
+  const blocks = new Map<number, number[]>()
   function cell(x: number, z: number) {
     const n = Math.floor(-x / 234) + 16 * Math.floor(-z / 234)
-    let q = cells.get(n)
-    if (!q) cells.set(n, (q = { pines: [], blocks: [], grasses: [] }))
+    let q = blocks.get(n)
+    if (!q) blocks.set(n, (q = []))
     return q
   }
+  const tree = (kind: Species, x: number, y: number, z: number, height: number, i: number, j: number) => {
+    // The season has only begun to turn, birch and maple first.
+    const early = kind === 'maple' || kind === 'birch' || kind === 'dogwood' ? 0.2 : 0
+    const turn = Math.max(0, 0.13 + early + 0.42 * noise(x * 0.021, z * 0.021) + 0.24 * hash(i + 9, j - 41))
+    plants.push({ species: kind, x, y, z, height, yaw: Math.PI * hash(j, i * 3), turn: Math.min(0.85, turn) })
+  }
   // Irregular groves thin out on bare scree and in the wet valley floors.
-  // The final few metres on each approach are denser to give the road a
-  // soft verge and a natural rhythm of sun and shade.
   for (let i = 0; i < 229; i++) {
     if (i % 12 === 11) yield
     for (let j = 0; j < 229; j++) {
@@ -64,27 +87,16 @@ function* places() {
       const incline = (y > 25 || d > 17) && (grow > -0.32 || y > 95)
       const dx = incline ? (bedrock(x + 3.1, z, p) - y) / 3.1 : 0,
         dz = incline ? (bedrock(x, z + 3.1, p) - y) / 3.1 : 0
-      const steep = smooth(0.41, 1.15, Math.abs(dx) + Math.abs(dz))
-      const f = (1 - smooth(104, 188, y + 22 * grow + 9 * density)) * (1 - steep)
-      if (f > 0.008 && grow < 0.12 + 1.32 * density + 0.63 * f - 1.11 * (1 - f) && y > 1 && d > 14) {
+      const steep = smooth(0.62, 1.35, Math.abs(dx) + Math.abs(dz))
+      const f = (1 - smooth(108, 196, y + 22 * grow + 9 * density)) * (1 - steep)
+      if (f > 0.008 && grow < 0.34 + 1.32 * density + 0.63 * f - 1.11 * (1 - f) && y > 1 && d > 13) {
         const height = (12.9 + 6.9 * place + 2.6 * hash(i + 55, j + 1)) * (0.42 + 0.58 * f)
-        const w = height * (0.387 + 0.103 * hash(i - 42, j + 201))
-        if (d > w * 0.6 + 10.2) {
-          const color = hash(i + 753, j - 78)
-          cell(x, z).pines.push(
-            x,
-            y - Math.min(2.8, 0.12 * height),
-            z,
-            w,
-            height,
-            w,
-            Math.PI * hash(j, i * 3),
-            color,
-            0,
-            0
-          )
+        if (d > height * 0.25 + 9.6) {
+          tree(species(y, unit(i + 753, j - 78)), x, y - 0.12, z, height, i, j)
+          continue
         }
-      } else if (y > 4 && grow > 0.76 - 0.17 * smooth(110, 262, y) + density * 0.49 - 0.13 * steep) {
+      }
+      if (y > 4 && grow > 0.76 - 0.17 * smooth(110, 262, y) + density * 0.49 - 0.13 * steep) {
         // Large blocks roll to the foot of a cliff. Only small stones find a ledge.
         if (steep > 0.55 && place > -0.3) continue
         const mountain = smooth(103, 248, y)
@@ -96,7 +108,7 @@ function* places() {
         const wide = size * (1.32 + 0.51 * hash(j, i)),
           h = size * (0.62 + 0.27 * mountain + 0.33 * grow)
         const yaw = Math.atan2(dx, dz) + hash(i, j + 21) * 0.87
-        cell(x, z).blocks.push(
+        cell(x, z).push(
           x,
           y - h * (0.12 + steep * 0.2),
           z,
@@ -112,98 +124,218 @@ function* places() {
     }
   }
   yield
-  for (let s = 231; s < passLength - 225; s += 3.14) {
+  // The hedge of the forest: hazel, dogwood, bramble and young spruce in
+  // drifts behind the ditch, with openings that leave the slope in view.
+  let row = 0
+  for (let s = 231; s < passLength - 225; s += 2.3) {
+    if (++row % 400 === 0) yield
     if (s > tunnel.start - 62 && s < tunnel.end + 62) continue
-    for (const d of [-1, 1]) {
-      const v = hash(Math.floor(s), 75 * d)
-      if (v < -0.28) continue
-      const r = 10.14 + (v + 0.28) * 3.54
-      const p = passAt(s + hash(Math.floor(s), d * 13) * 0.94, d * r)
-      if (!free(p.x, p.z, 0.55)) continue
-      const h = bedrock(p.x, p.z, nearestPass(p.x, p.z))
-      if (Math.abs(p.y - h) > 1.86) continue
-      const k = hash(d * 212, Math.floor(s))
-      const y = 0.7 + 0.41 * k
-      if (k < -0.601) {
-        const f = hash(Math.floor(s), d * 811) * 0.46 + 0.76
-        cell(p.x, p.z).blocks.push(p.x, h - f * 0.31, p.z, f * 1.3, f * 0.93, f * 0.61, p.yaw, k, 0, 0)
-      } else {
-        cell(p.x, p.z).grasses.push(p.x, h - 0.025, p.z, 1.76, y, 1.36, p.yaw + 2.8 * k, v, 0, 0)
-      }
+    if ([arch, ...viaducts].some((t) => s > t.start - 14 && s < t.end + 14)) continue
+    for (const side of [-1, 1]) {
+      const k = Math.round(s * 10)
+      const drift = noise(s * 0.034, side * 5 + 40) + 0.45 * hash(k, side * 13)
+      const r = 11.2 + 8.5 * unit(k, 75 * side)
+      const p = passAt(s + hash(k, side * 13) * 1.1, side * r)
+      if (!free(p.x, p.z, 0.7)) continue
+      const near = nearestPass(p.x, p.z)
+      const y = bedrock(p.x, p.z, near)
+      const lift = (y - p.y) / (r - 8.7)
+      if (near.distance < r - 0.3 || Math.abs(lift) > 1.1) continue
+      const low = 1 - smooth(92, 176, y + 12 * hash(k, 5))
+      const pick = unit(k, side * 811)
+      if (drift < 0.02 + 0.85 * (1 - low)) continue
+      const [kind, tall]: [Species, number] =
+        low < 0.35 || pick > 0.88
+          ? ['spruce', 2.2 + 3.4 * unit(k, 17)]
+          : pick < 0.3
+            ? ['hazel', 2.2 + 1.7 * unit(k, 17)]
+            : pick < 0.5
+              ? ['dogwood', 1.3 + 1.1 * unit(k, 17)]
+              : pick < 0.72
+                ? ['bramble', 0.7 + 0.5 * unit(k, 17)]
+                : ['fern', 0.7 + 0.45 * unit(k, 17)]
+      if (r < 10.6 + tall * 0.42) continue
+      tree(kind, p.x, y - 0.06, p.z, tall, k, side)
     }
   }
-  return cells
+  yield
+  // Young trees crowd to the light of the road wherever the forest reaches it.
+  for (let s = 233; s < passLength - 230; s += 4.4) {
+    if (++row % 300 === 0) yield
+    if (s > tunnel.start - 70 && s < tunnel.end + 70) continue
+    if ([arch, ...viaducts].some((t) => s > t.start - 22 && s < t.end + 22)) continue
+    for (const side of [-1, 1]) {
+      const k = Math.round(s * 10),
+        lot = unit(k, side * 37)
+      if (noise(s * 0.013, side * 6 + 11) + 0.35 * hash(k, side * 29) < -0.12) continue
+      const height = 5 + 8.5 * unit(k, side * 53)
+      const r = 11.4 + height * 0.26 + 13 * lot
+      const p = passAt(s + 1.6 * hash(k, side * 43), side * r)
+      if (!free(p.x, p.z, 2.4)) continue
+      const near = nearestPass(p.x, p.z)
+      const y = bedrock(p.x, p.z, near)
+      if (near.distance < r - 0.6 || Math.abs(y - p.y) > (r - 8.7) * 0.95) continue
+      if (unit(k, side * 61) < smooth(72, 150, y)) continue
+      tree(species(y, unit(k, side * 67)), p.x, y - 0.12, p.z, height, k, side)
+    }
+  }
+  return { plants, blocks }
 }
+
+const slope = new Map<number, number>()
+/** Rise per metre, sampled once for every three metres of ground. */
+function steepness(x: number, z: number) {
+  const i = Math.floor(-x / 3),
+    j = Math.floor(-z / 3),
+    id = i * 4096 + j
+  let v = slope.get(id)
+  if (v === undefined) {
+    const u = -(i + 0.5) * 3,
+      w = -(j + 0.5) * 3
+    const h = elevation(u, w)
+    v = Math.hypot(elevation(u + 1.5, w) - h, elevation(u, w + 1.5) - h) / 1.5
+    if (slope.size > 24000) slope.clear()
+    slope.set(id, v)
+  }
+  return v
+}
+const carpet: Cover = { grass: 0, fern: 0, leaves: 0, turn: 0 }
+/** What grows between the road and the rock. */
+function cover(shadeAt: (x: number, z: number) => number) {
+  return (x: number, z: number): Cover | undefined => {
+    if (x > -616 || z > -616 || passDepth(x, z) > -0.7) return
+    const p = nearestPass(x, z)
+    const ragged = 0.5 * noise(x * 0.9, z * 0.9) + 0.5 * noise(x * 0.13, z * 0.13)
+    if (p.distance < 8.35 + 0.7 * ragged) return
+    if (p.distance < 12)
+      for (const t of [arch, tunnel, ...viaducts]) if (p.s > t.start - 5 && p.s < t.end + 5) return
+    for (const t of stops)
+      if (Math.abs(x - t.x) < 90 && Math.abs(z - t.z) < 90 && padDistance(x, z, t) < 2.2) return
+    if (Math.abs(x + 1785) < 40 && Math.abs(z + 1798) < 40) {
+      if (trailDistance(x, z) < 1.55 + 0.4 * ragged || Math.hypot(x - trailStop.x, z - trailStop.z) < 3.5) return
+    }
+    const steep = steepness(x, z)
+    if (steep > 1.25 || (steep > 0.72 && ragged < 0.1)) return
+    const high = smooth(110, 260, p.distance < 60 ? p.y : elevation(x, z))
+    const under = Math.min(1, shadeAt(x, z) * 2.4) * (1 - high)
+    const verge = 1 - smooth(9, 15, p.distance)
+    const patch = 0.5 + 0.5 * noise(x * 0.07 + 5, z * 0.07)
+    carpet.grass = Math.min(
+      1,
+      (0.34 + 0.4 * patch + 0.45 * verge) * (1 - 0.62 * under) * (1 - 0.42 * high * (1 - verge))
+    )
+    carpet.fern = (1 - high) * (0.16 * verge * patch + 0.5 * under * patch)
+    carpet.leaves = (1 - high) * (0.12 + 0.75 * under)
+    carpet.turn = Math.max(0, 0.16 + 0.4 * high + 0.5 * (patch - 0.45) + 0.12 * verge)
+    return carpet
+  }
+}
+
 /** Plants a few rows at a time. The last step returns the update. */
 export function* woodland(root: T.Group, palette: Palette) {
-  const ao = contact(768, -610, -610, -1870)
-  const spruce = firs(),
-    farRock = shard(false),
-    nearRock = shard(true),
-    flowers = clump()
-  const stalk = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
-  const tree = new T.Object3D(),
+  const size = 768,
+    width = 1870
+  const ao = contact(size, -610, -610, -width)
+  const farRock = shard(false),
+    nearRock = shard(true)
+  const pose = new T.Object3D(),
     color = new T.Color(),
     up = new T.Vector3(0, 1, 0),
     normal = new T.Vector3(),
     lean = new T.Quaternion()
   const groups: Level[] = []
-  function plant(
-    species: string,
-    entries: number[],
-    material: T.Material,
+  function settle(
+    mesh: T.InstancedMesh,
     range: number,
     far: T.BufferGeometry,
-    near?: T.BufferGeometry
+    near?: T.BufferGeometry,
+    close = 48
   ) {
-    if (!entries.length) return
-    const mesh = new T.InstancedMesh(far, material, entries.length / stride)
-    mesh.name = species
-    for (let j = 0; j < entries.length; j += stride) {
-      tree.position.fromArray(entries, j)
-      tree.scale.fromArray(entries, j + 3)
-      if (material !== stalk) {
-        const canopy = material === spruce.material
-        ao.mark(entries[j], entries[j + 2], (canopy ? 1.43 : 1.04) * entries[j + 3] + 2.1, canopy ? 138 : 109)
-      }
-      const rake = material === palette.mica ? 0.39 : 0.018
-      tree.rotation.set(rake * hash(j, 3), entries[j + 6], rake * hash(j, 4), 'YXZ')
-      const nx = entries[j + 8],
-        nz = entries[j + 9]
-      if (nx || nz) tree.quaternion.premultiply(lean.setFromUnitVectors(up, normal.set(nx, 1, nz).normalize()))
-      tree.updateMatrix()
-      const k = entries[j + 7]
-      const c =
-        material === spruce.material
-          ? color.setRGB(1.09 + k * 0.38, 1.12 + k * 0.124, 1.04 - k * 0.23)
-          : color.setRGB(0.86 + 0.26 * k, 0.87 + 0.23 * k, 0.85 + 0.15 * k)
-      mesh.setMatrixAt(j / stride, tree.matrix)
-      mesh.setColorAt(j / stride, c)
-    }
     mesh.computeBoundingBox()
     mesh.boundingSphere = mesh.boundingBox!.getBoundingSphere(new T.Sphere())
     mesh.receiveShadow = true
     root.add(mesh)
-    groups.push({ mesh, range, far, near })
+    groups.push({ mesh, range, far, near, close })
+  }
+  function stones(entries: number[]) {
+    if (!entries.length) return
+    const mesh = new T.InstancedMesh(farRock, palette.mica, entries.length / stride)
+    mesh.name = 'Grohotiș'
+    for (let j = 0; j < entries.length; j += stride) {
+      pose.position.fromArray(entries, j)
+      pose.scale.fromArray(entries, j + 3)
+      ao.mark(entries[j], entries[j + 2], 1.04 * entries[j + 3] + 2.1, 109)
+      pose.rotation.set(0.39 * hash(j, 3), entries[j + 6], 0.39 * hash(j, 4), 'YXZ')
+      const nx = entries[j + 8],
+        nz = entries[j + 9]
+      if (nx || nz) pose.quaternion.premultiply(lean.setFromUnitVectors(up, normal.set(nx, 1, nz).normalize()))
+      pose.updateMatrix()
+      const k = entries[j + 7]
+      mesh.setMatrixAt(j / stride, pose.matrix)
+      mesh.setColorAt(j / stride, color.setRGB(0.86 + 0.26 * k, 0.87 + 0.23 * k, 0.85 + 0.15 * k))
+    }
+    settle(mesh, 621, farRock, nearRock)
   }
   yield
+  const { plants, blocks } = yield* places()
   let plots = 0
-  for (const plot of (yield* places()).values()) {
+  for (const plot of blocks.values()) {
     if (plots++ % 24 === 0) yield
-    plant('Pădure / molid', plot.pines, spruce.material, 1260, spruce.far, spruce.near)
-    plant('Grohotiș', plot.blocks, palette.mica, 621, farRock, nearRock)
-    plant('Pajiște', plot.grasses, stalk, 126, flowers)
+    stones(plot)
   }
+  // Undergrowth is drawn where the ground is shaded, so trees come first.
+  for (const p of plants) {
+    const low = p.height < 5
+    ao.mark(p.x, p.z, low ? p.height * 0.55 + 0.5 : 0.36 * p.height + 2.4, low ? 86 : 132)
+  }
+  yield
+  const cut = yield* roadside(free)
+  const shapes = [0, 1, 2].map((v) => ({ near: outcrop(v, true), far: outcrop(v, false) }))
+  yield
+  const reefs = new Map<string, typeof cut>()
+  for (const c of cut) {
+    // One shape for each stretch of the road: small groups, one draw each.
+    const id = `${Math.floor(c.x / 72)} ${Math.floor(c.z / 72)}`
+    const list = reefs.get(id)
+    if (list) list.push(c)
+    else reefs.set(id, [c])
+  }
+  for (const list of reefs.values()) {
+    const { near, far } = shapes[list[0].variant]
+    const mesh = new T.InstancedMesh(far, palette.mica, list.length)
+    mesh.name = 'Stîncă la marginea drumului'
+    list.forEach((c, i) => {
+      pose.position.set(c.x, c.y, c.z)
+      pose.scale.set(c.size, c.height, c.size * 0.92)
+      pose.rotation.set(c.pitch, c.yaw, c.pitch * 0.6, 'YXZ')
+      pose.updateMatrix()
+      mesh.setMatrixAt(i, pose.matrix)
+      mesh.setColorAt(i, color.setScalar(0.95 + 0.12 * hash(i, 77)))
+      ao.mark(c.x, c.z, c.size * 1.3 + 1, 96)
+    })
+    settle(mesh, 460, far, near, 30)
+  }
+  yield
+  const forest = yield* plantForest(root, plants, 'Pădure')
+  const { image } = ao.tex
+  const shadeAt = (x: number, z: number) => {
+    const i = Math.floor(((-x - 610) / width) * size),
+      j = Math.floor(((-z - 610) / width) * size)
+    return i < 0 || j < 0 || i >= size || j >= size ? 0 : (image.data as Uint8Array)[i + j * size] / 255
+  }
+  const meadow = undergrowth(root, elevation, cover(shadeAt))
   ao.tex.needsUpdate = true
   palette.common.shade.value = ao.tex
   return (camera: T.PerspectiveCamera, quality: number) => {
+    forest.update(camera, quality)
+    meadow.update(camera, quality)
     const k = quality === 0 ? 0.68 : 1
-    for (const { mesh, range, near, far } of groups) {
+    for (const { mesh, range, near, far, close } of groups) {
       const d = mesh.boundingBox!.distanceToPoint(camera.position)
       mesh.visible = d < range * k
       if (!mesh.visible) continue
       mesh.castShadow = d < 59 && range > 150
-      mesh.geometry = near && d < 48 * k ? near : far
+      mesh.geometry = near && d < close * k ? near : far
     }
   }
 }

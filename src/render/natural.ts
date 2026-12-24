@@ -1,10 +1,10 @@
 import * as T from 'three'
 
-const sheets = import.meta.glob<string>('../materials/natural/*.webp', {
-  eager: true,
-  query: '?url',
-  import: 'default',
-})
+/** Tests build the regions in Node, where the surfaces stay blank. */
+const drawn = typeof document !== 'undefined'
+const sheets = drawn
+  ? import.meta.glob<string>('../materials/natural/*.webp', { eager: true, query: '?url', import: 'default' })
+  : {}
 
 /** Metres covered by one tile of each photographed surface. */
 export const natural = {
@@ -42,7 +42,7 @@ export function surface(name: Natural): Surface {
   if (have) return have
   loader ??= new T.TextureLoader()
   const load = (kind: string, color = false) => {
-    const t = loader!.load(sheets[`../materials/natural/${name}_${kind}.webp`])
+    const t = drawn ? loader!.load(sheets[`../materials/natural/${name}_${kind}.webp`]) : new T.Texture()
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = 8
     if (color) t.colorSpace = T.SRGBColorSpace

@@ -1,6 +1,4 @@
-import * as T from 'three'
 import { terraces } from '../../../carpati/terrain.ts'
-import { firs } from '../land/spruce.ts'
 import { inside, type TerraceName } from '../../../carpati/places.ts'
 import { Batch, surface, type Vec } from '../../../city/batch.ts'
 import { lathe, slab } from '../../../city/litoral/shape.ts'
@@ -9,6 +7,7 @@ import { dark, iron, oak, red, sign, slate, zinc } from './fixtures.ts'
 import { planter } from './architecture.ts'
 import type { Lot } from './lots.ts'
 import { halo } from './lamps.ts'
+import type { Plant } from '../../flora/index.ts'
 
 const stripe = 0xe7dcbf
 function parking(g: Batch, f: Batch) {
@@ -128,10 +127,46 @@ export function tricolor(g: Batch, f: Batch, x: number, z: number, h: number) {
   )
 }
 
-type Saplings = Map<TerraceName, T.Matrix4[]>
-function verge(lot: Lot, stands: Saplings, id: TerraceName, at: number, d: number, w: number, turn = 0) {
-  const bases = stands.get(id) ?? []
-  stands.set(id, bases)
+/** Planted beds: terrace, place along its front, depth, length and turn. */
+const beds: [TerraceName, number, number, number, number][] = [
+  ['gate', 0, 53, 75, 0],
+  ['gate', -39, 31, 34, Math.PI / 2],
+  ['gate', 39, 31, 34, -Math.PI / 2],
+  ['dam', -32, 29, 25, Math.PI / 2],
+  ['dam', 28, 40, 13, 0],
+  ['falls', -21, 61, 72, 0],
+  ['falls', -58, 33, 40, Math.PI / 2],
+  ['falls', 57, 31, 28, -Math.PI / 2],
+  ['village', -70, 59, 68, Math.PI / 2],
+  ['village', 70, 54, 76, -Math.PI / 2],
+  ['village', 0, 95, 121, 0],
+]
+const row = (at: number, w: number) => {
+  const n = Math.max(2, Math.floor(w / 6.78))
+  return Array.from({ length: n }, (_, i) => ({
+    x: w * ((i + 0.52) / n - 0.5),
+    z: -0.482 + 1.207 * Math.sin(i * 21.56),
+    h: 7.833 + 5.556 * (0.5 + 0.5 * Math.cos(at + i * 34.113)),
+  }))
+}
+/** The spruces of the beds. The woodland plants them with the forest. */
+export function saplings(): Plant[] {
+  return beds.flatMap(([id, at, d, w, turn]) => {
+    const p = inside(terraces[id], at, d, turn),
+      c = Math.cos(p.yaw),
+      s = Math.sin(p.yaw)
+    return row(at, w).map(({ x, z, h }, i) => ({
+      species: i % 3 === 1 ? ('fir' as const) : ('spruce' as const),
+      x: p.x + c * x + s * z,
+      y: terraces[id].y + 0.226,
+      z: p.z - s * x + c * z,
+      height: h,
+      yaw: i * 3.183 + at,
+      turn: 0.1,
+    }))
+  })
+}
+function verge(lot: Lot, [id, at, d, w, turn]: (typeof beds)[number]) {
   const t = terraces[id]
   const p = inside(t, at, d, turn)
   lot(
@@ -139,23 +174,15 @@ function verge(lot: Lot, stands: Saplings, id: TerraceName, at: number, d: numbe
     p,
     t.y,
     (g, f) => {
-      const n = Math.max(2, Math.floor(w / 6.78))
       g.surface = surface.render
       g.box(0, 0.141, 0, w, 0.261, 5.249, 0x74704e)
       g.box(0, 0.187, 2.57, w, 0.354, 0.267, 0x938e7a)
       g.solid(0, 2.57, w, 0.25, 0.367, 'concrete')
-      for (let i = 0; i < n; i++) {
-        const x = w * ((i + 0.52) / n - 0.5)
-        const z = -0.482 + 1.207 * Math.sin(i * 21.56),
-          h = 7.833 + 5.556 * (0.5 + 0.5 * Math.cos(at + i * 34.113))
-        const [u, , v] = g.point(x, 0, z)
-        const matrix = new T.Matrix4().makeRotationY(i * 3.183 + at)
-        matrix.scale(new T.Vector3(h * 0.417, h, h * 0.417)).setPosition(u, t.y + 0.226, v)
-        bases.push(matrix)
+      row(at, w).forEach(({ x, z, h }, i) => {
         g.pool(x, z, h * 0.743, h * 0.719)
         g.solid(x, z, h * 0.039, h * 0.039, h * 0.647, 'wood')
         if (i % 2 === 0) planter(f, x + 1.272, 0.308, 2.41, 2.018)
-      }
+      })
     },
     66,
     500
@@ -164,45 +191,7 @@ function verge(lot: Lot, stands: Saplings, id: TerraceName, at: number, d: numbe
 
 /** The first 11.5 m of each bay are a turning apron. Paint and contact
  * marks share the traffic layout without adding kerbs beside the cars. */
-export function forecourts(lot: Lot, parent: T.Group) {
-  const stands: Saplings = new Map()
+export function forecourts(lot: Lot) {
   for (const t of Object.values(terraces)) lot('Carpați / parcare', t, t.y, parking, 62, 165)
-  verge(lot, stands, 'gate', 0, 53, 75)
-  verge(lot, stands, 'gate', -39, 31, 34, Math.PI / 2)
-  verge(lot, stands, 'gate', 39, 31, 34, -Math.PI / 2)
-  verge(lot, stands, 'dam', -32, 29, 25, Math.PI / 2)
-  verge(lot, stands, 'dam', 28, 40, 13)
-  verge(lot, stands, 'falls', -21, 61, 72)
-  verge(lot, stands, 'falls', -58, 33, 40, Math.PI / 2)
-  verge(lot, stands, 'falls', 57, 31, 28, -Math.PI / 2)
-  verge(lot, stands, 'village', -70, 59, 68, Math.PI / 2)
-  verge(lot, stands, 'village', 70, 54, 76, -Math.PI / 2)
-  verge(lot, stands, 'village', 0, 95, 121)
-  // Reuse the surrounding woodland's bark and needles without creating
-  // its atlas or a matrix buffer while the player is still in the city.
-  const groups = new Map<TerraceName, T.InstancedMesh>()
-  return (eye: T.Vector3) => {
-    for (const [id, bases] of stands) {
-      const t = terraces[id]
-      const d = (t.x - eye.x) ** 2 + (t.z - eye.z) ** 2
-      let trees = groups.get(id)
-      if (!trees && d < 620 ** 2) {
-        const { near, material } = firs()
-        trees = new T.InstancedMesh(near, material, bases.length)
-        trees.name = 'Carpați / molizi ' + id
-        trees.receiveShadow = trees.castShadow = true
-        for (let i = 0; i < bases.length; i++) trees.setMatrixAt(i, bases[i])
-        trees.computeBoundingSphere()
-        groups.set(id, trees)
-        parent.add(trees)
-      }
-      if (trees) {
-        trees.visible = d < 620 ** 2
-        if (trees.visible) {
-          const { near, far } = firs()
-          trees.geometry = d < 177 ** 2 ? near : far
-        }
-      }
-    }
-  }
+  for (const bed of beds) verge(lot, bed)
 }

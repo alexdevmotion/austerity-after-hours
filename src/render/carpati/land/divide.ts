@@ -48,12 +48,13 @@ function horizon(side: number) {
     for (let i = 0; i <= n; i++) {
       const along = east ? 1645 + (1757 * i) / n : -1080 + (4880 * i) / n
       const u = along + 23 * profile(along * 0.006, 0) + 3.6 * hash(i, seed)
-      const blade = cut(u * 0.0043, 2),
-        crack = cut(u * 0.0131, 3)
-      const spur = profile(u * 0.0023, 1)
-      const val = high ? 484 + 127 * spur + 72 * blade : 278 + 128 * spur + 56 * blade
+      const blade = cut(u * 0.0034, 2),
+        crack = cut(u * 0.0088, 3)
+      const spur = profile(u * 0.0016, 1)
+      // Long shoulders carry small teeth. A lone sharp peak would read as a cone.
+      const val = high ? 474 + 104 * spur + 62 * blade : 262 + 96 * spur + 44 * blade
       const height =
-        (val + 31 * crack + 17 * cut(u * 0.0218, 6) + 7 * profile(u * 0.056, 8) + 5 * hash(i, seed + 7)) *
+        (val + 17 * crack + 8 * cut(u * 0.021, 6) + 5 * profile(u * 0.051, 8) + 2 * hash(i, seed + 7)) *
         (east ? 0.77 * smooth(1646, 1904, along) : smooth(-1080, 129, along))
       const cliff = 1 - smooth(-350, 426, along)
       const toe = (high ? 2788 : 2501) - (east ? 0 : 381 * cliff)
@@ -63,11 +64,12 @@ function horizon(side: number) {
         const mid = Math.sin(Math.PI * Math.min(1, run))
         const layer = run * depth
         const rubble = mid * (6 * noise(u * 0.037, layer * 0.03) + 4 * hash(i, seed * j))
-        const rib = cut((u + layer * 0.35) * 0.0094, 12)
+        // Spurs run down between gullies and widen towards the valley.
+        const rib = cut((u + layer * 0.35) * 0.0094, 12) + 0.5 * cut((u - layer * 0.22) * 0.023, 14)
         const drift = mid * (34 * profile(along * 0.002, 9) + 7 * profile(along * 0.011, 7))
         const q = along + drift + mid * hash(i, j) * 2.65
-        const b = toe + layer + mid * (11 * rib + 14 * crack)
-        const y = height * (lift + mid * (0.081 * rib + 0.034 * crack)) + rubble - 5
+        const b = toe + layer + mid * (17 * rib + 14 * crack)
+        const y = height * (lift + mid * (0.105 * rib - 0.05 + 0.034 * crack)) + rubble - 5
         const x = east ? b - 3057 : side ? -b : -q
         const z = side ? -q : -b
         const s = base + i * lines.length + j
