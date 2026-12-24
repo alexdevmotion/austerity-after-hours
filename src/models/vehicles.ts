@@ -11,6 +11,7 @@ import {
   type VehicleDamage,
 } from './vehicles/damage.ts'
 import { makeEnamel, roadLight } from './vehicles/enamel.ts'
+import './vehicles/emblems/wear.ts'
 import { Ride } from './vehicles/ride.ts'
 import { Markings, stencil } from './vehicles/markings.ts'
 import { steeringWheel, wheel, rimFor, type Rim } from './vehicles/runningGear.ts'
@@ -48,6 +49,8 @@ function fabricate(kind: Kind, p: Profile, edition?: Edition) {
   const drivable = kind === 'dacia'
   if (kind === 'dacia' || kind === 'traffic') {
     const { f, panes, marks, doors } = p.vintage ? saloon(drivable, p, edition) : coachwork(p, drivable)
+    marks.fix(f)
+    for (const door of doors) door.labels?.fix(door.shell)
     return {
       steel: p.press(f.finalize()),
       glass: p.press(panes.finalize()),

@@ -1,3 +1,5 @@
+import { drawEmblem, type EmblemName } from './emblems/index.ts'
+import { stand } from './emblems/stand.ts'
 import { exteriorBlades } from './blades.ts'
 import type { P } from '../forms.ts'
 import {
@@ -230,20 +232,22 @@ function grille(f: Section, l: Layout) {
   if (f.detailed)
     for (let i = -15; i <= 15; i++)
       f.box(0x36322e, ((w - 0.065) * i) / 30, center, depth - 0.003, 0.011, h - 0.014, 0.012)
+  const name = (text: EmblemName, y: number, z: number) =>
+    f.include(stand(drawEmblem(text, f.detailed), [0, y, z, 0, 0, -1, 0, 1, 0]))
   if (tipper) {
     for (let i = -1; i <= 1; i++) {
       f.box(0xb24b21, 0, center + i * 0.164, depth - 0.022, w - 0.018, 0.065, 0.054, paint)
       f.box(0xdda05e, 0, center + i * 0.164 + 0.028, depth - 0.048, w - 0.032, 0.009, 0.009, 0.15)
     }
     f.bezel(0x39271f, 0, belt - 0.207, nose - 0.011, 0.622, 0.202, -0.031, 0.02, 0.08, 2)
-    f.marks.flat('DAC', [0, belt - 0.205, nose - 0.048], 0.529, 0.139, Math.PI)
+    name('dac', belt - 0.205, nose - 0.044)
     f.box(black, -0.638, center - 0.163, depth - 0.046, 0.415, 0.114, 0.044)
     f.marks.flat('6 TURBO', [-0.638, center - 0.162, depth - 0.072], 0.36, 0.082, Math.PI)
     for (let j = -5; j <= 5; j++) f.box(black, j * 0.113, 1.052, nose - 0.016, 0.093, 0.041, 0.045)
   } else {
     f.box(0x171816, 0, center + 0.046, depth - 0.023, 1.04, 0.173, 0.03)
-    f.marks.flat('R O M A N', [0, center + 0.055, depth - 0.043], 0.923, 0.118, Math.PI)
-    f.marks.flat('DIESEL', [0, center - 0.107, depth - 0.039], 0.426, 0.078, Math.PI)
+    name('roman', center + 0.055, depth - 0.039)
+    name('DIESEL', center - 0.107, depth - 0.02)
   }
   const bumper = tipper ? 0x383432 : rail
   const z = nose - 0.108,

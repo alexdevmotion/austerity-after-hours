@@ -18,8 +18,10 @@ import {
 } from '../../plates.ts'
 import { vehicles } from '../../fleet.ts'
 import { enamelPlate, outingTransfers, paintPlate, type Stamp, type Tile } from './period-plates.ts'
+import { drawEmblem, emblems, type EmblemName } from './emblems/index.ts'
+import { stand } from './emblems/stand.ts'
 import type { P } from '../forms.ts'
-import type { Surface } from './fabrication.ts'
+import type { Coach, Surface } from './fabrication.ts'
 
 export { classicPlates, periodPlates, prizePlate, sportPlates }
 const numbers = [
@@ -375,12 +377,75 @@ export function labelAt(label: string, u: number, v: number): [number, number] {
   return [(x + (0.009 + u * 0.982) * scale) / 4, 1 - (y + (0.038 + (1 - v) * 0.924) * scale) / rows]
 }
 
+/** Lettering that was cast rather than painted, by the name the bodies built
+ * in code use for it. The second name is what the nose of the same car wears. */
+const metal: Record<string, readonly [EmblemName, EmblemName?]> = {
+  'DACIA   1300': ['DACIA 1300'],
+  'DACIA   1310': ['DACIA 1310'],
+  'DACIA   1325': ['DACIA 1325'],
+  '1410  Sport': ['DACIA 1410'],
+  'DACIA   1100': ['DACIA 1100'],
+  'DACIA   500': ['DACIA 500'],
+  'U.A.P.': ['uap 1300', 'uap 1300'],
+  'D 6': ['uap 1300', 'uap 1300'],
+  'CLUB 11 R': ['Club 11 R'],
+  'N O V A': ['NOVA'],
+  'Tico  SX': ['Tico', 'Tico'],
+  Trabant: ['trabant script'],
+  ГАЗ: ['gaz', 'gaz'],
+  Волга: ['volga'],
+  'L A D A': ['LADA', 'lada black'],
+  'RENAULT   5': ['RENAULT 5'],
+  M3: ['m3', 'm3'],
+  '10.4': ['ARO 10'],
+  'A R O': ['aro', 'aro'],
+  'POLSKI FIAT': ['polski fiat', 'polski fiat'],
+  '126 p': ['126p'],
+  Wartburg: ['wartburg script', 'wartburg'],
+  Москвич: ['moskvich script'],
+  '412 ИЭ': ['no 412'],
+  АЗЛК: ['moskvich', 'moskvich'],
+  'Š K O D A': ['ŠKODA', 'skoda'],
+}
+const cast = (label: string, nose: boolean): EmblemName | undefined =>
+  metal[label]?.[nose ? 1 : 0] ?? (label in emblems ? (label as EmblemName) : undefined)
+
 /** A single enamel transfer sheet is shared across the fleet. */
 export class Markings {
   private xyz: number[] = []
   private uv: number[] = []
   private idx: number[] = []
+  private badges: { name: EmblemName; at: P; out: P; up: P }[] = []
+  /** Bolt an emblem to a body built in code. `fix` hands it to the steel. */
+  mount(name: EmblemName, fn: Surface) {
+    const at = fn(0.5, 0.5),
+      [l, r, d, u] = [fn(0.4, 0.5), fn(0.6, 0.5), fn(0.5, 0.4), fn(0.5, 0.6)]
+    const right = r.map((c, i) => c - l[i]),
+      up = u.map((c, i) => c - d[i]) as P
+    this.badges.push({
+      name,
+      at,
+      out: [
+        right[1] * up[2] - right[2] * up[1],
+        right[2] * up[0] - right[0] * up[2],
+        right[0] * up[1] - right[1] * up[0],
+      ],
+      up,
+    })
+  }
+  fix(f: Coach) {
+    for (const { name, at, out, up } of this.badges)
+      f.include(stand(drawEmblem(name, f.detailed), [...at, ...out, ...up]))
+    this.badges = []
+  }
   print(label: string | number, fn: Surface, nu = 4, nv = 2) {
+    if (typeof label === 'string') {
+      const a = fn(0, 0.5),
+        b = fn(1, 0.5)
+      // Broad lettering along a flank is paint.
+      const badge = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) < 0.36 && cast(label, b[0] < a[0])
+      if (badge) return this.mount(badge, fn)
+    }
     const i = typeof label === 'string' ? names.indexOf(label) : label
     if (i < 0 || i >= names.length) throw Error('Missing vehicle decal ' + label)
     const cell = cells[i]

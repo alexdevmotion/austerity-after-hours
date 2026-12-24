@@ -49,7 +49,7 @@ function uap(r: Relief, ink: Skin, z: number) {
 }
 
 export function uapShield(r: Relief, brightBand = true) {
-  const n = r.fine ? 6 : 3
+  const n = r.fine ? 5 : 3
   const [outer] = trace(shield, n)
   const face = inset([...outer].reverse(), 1.75)
   const split = at(0, 250)[1]

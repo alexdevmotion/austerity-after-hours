@@ -84,7 +84,6 @@ function pitesti(t: Tools) {
         for (let i = 0; i < 5; i++)
           block(iron, s * (0.1 + i * 0.056), 0.636, 0.028, 0.011, 0.025, 0.205, 0.002, 0.004)
     }
-    block(chrome, 0, 0.618, 0.126, 0.071, 0.047, trim, 0.008)
     badge('U.A.P.', 0, 0.618, 0.119, 0.058, 0.049)
     plate(0.362, 0.128)
   } else {
@@ -127,8 +126,7 @@ function cargo(t: Tools) {
         f.box(p.color, s * x, y + 0.008, t.Z(0.026), 0.18 - 0.009 * j, 0.007, 0.01, 0.24)
       }
     }
-    block(chrome, 0, 0.917, 0.104, 0.097, 0.034, trim, 0.017)
-    badge('D 6', 0, 0.917, 0.091, 0.067, 0.036)
+    badge('D 6', 0, 0.917, 0.091, 0.067, 0.017)
     plate(0.331, 0.129)
   } else {
     for (const s of signs) {
@@ -225,7 +223,7 @@ function eisenach(t: Tools) {
   if (front) {
     block(black, 0, 0.59, 1.385, 0.217, 0.019, 0.051, 0.039)
     for (let j = 0; j < 6; j++) block(chrome, 0, 0.508 + 0.034 * j, 0.804, 0.018, 0.041, 0.372, 0.003, 0.024)
-    badge('Wartburg', -0.174, 0.582, 0.263, 0.055, 0.046)
+    badge('Wartburg', 0, 0.592, 0.263, 0.055, 0.042)
     for (const s of signs) {
       lamp(t, s * 0.544, 0.591, 0.227, 0.149, 0.052, bone, chrome)
       lamp(t, s * 0.581, 0.251, 0.134, 0.061, 0.057, 0xf5dfbd, black)
@@ -259,8 +257,7 @@ function moscow(t: Tools) {
       lamp(t, s * 0.664, 0.632, 0.042, 0.145, 0.048, amber, chrome)
       block(chrome, s * 0.263, 0.632, 0.009, 0.197, 0.051, trim)
     }
-    block(chrome, 0, 0.64, 0.117, 0.125, 0.072, trim, 0.016)
-    badge('АЗЛК', 0, 0.641, 0.105, 0.089, 0.074)
+    badge('АЗЛК', 0, 0.641, 0.105, 0.089, 0.051)
     plate(0.354, 0.118)
   } else {
     for (const s of signs) {
@@ -292,9 +289,7 @@ function skoda120(t: Tools) {
       lamp(t, s * 0.527, 0.609, 0.198, 0.127, 0.055, bone, black)
       lamp(t, s * 0.503, 0.351, 0.175, 0.051, 0.123, amber, black)
     }
-    round(chrome, 0, 0.609, 0.054, 0.068, trim)
-    round(0x283834, 0, 0.609, 0.049, 0.071, 0.298)
-    badge('Š K O D A', 0, 0.608, 0.085, 0.032, 0.073)
+    badge('Š K O D A', 0, 0.608, 0.085, 0.032, 0.057)
     plate(0.357, 0.126)
   } else {
     block(black, 0, 0.614, 1.42, 0.199, 0.024, 0.086, 0.014)

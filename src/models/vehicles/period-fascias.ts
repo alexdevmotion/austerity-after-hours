@@ -156,18 +156,7 @@ function lastun({ p, f, front, hi, point, block, bright, badge, bumper, stripe, 
       }
       block(black, k * 0.164, 0.228, 0.296, 0.043, 0.088, 0.071, 0.006, 0.061)
     }
-    f.panel(
-      chrome,
-      [
-        point(-0.04, 0.559, 0.017),
-        point(0.04, 0.559, 0.017),
-        point(0.027, 0.518, 0.017),
-        point(0, 0.503, 0.017),
-        point(-0.027, 0.518, 0.017),
-      ],
-      0.473
-    )
-    f.panel(0x1d4374, [point(-0.032, 0.553, 0.021), point(0.032, 0.553, 0.021), point(0, 0.512, 0.021)], 0.314)
+    badge('lastun', 0, 0.54, 0.06, 0.06, 0.015)
     plate(0.347, 0.111)
   } else {
     block(black, 0, 0.596, 0.795, 0.19, 0.014, 0.078)
@@ -242,8 +231,7 @@ function trabant({ p, f, front, hi, point, badge, block, round, bright, bumper, 
       const y = 0.537 + i * 0.02
       f.rod(i % 2 ? steel : chrome, point(-0.378, y, 0.037), point(0.378, y, 0.037), 0.005, 5, 0.424)
     }
-    round(chrome, 0, 0.678, 0.057, 0.022, trim)
-    round(0x36413d, 0, 0.678, 0.05, 0.024, 0.195)
+    badge('sachsenring', 0, 0.678, 0.08, 0.08, 0.02)
     tube(
       f,
       chrome,
@@ -385,23 +373,7 @@ function logan({ p, f, front, hi, point, badge, block, bumper, stripe, plate }: 
   }
   const h = front ? 0.627 : 0.841,
     d = front ? 0.064 : 0.028
-  for (const [color, r, out] of [
-    [chrome, 1, d],
-    [0x164477, 0.844, d + 0.004],
-  ]) {
-    f.panel(
-      color,
-      [
-        [-0.073, 0.063],
-        [0.073, 0.063],
-        [0.056, -0.031],
-        [0, -0.076],
-        [-0.056, -0.031],
-      ].map(([x, y]) => point(x * r, h + y * r, out)),
-      0.387
-    )
-  }
-  badge('D A C I A', 0, h + 0.016, 0.092, 0.027, d + 0.009)
+  badge('dacia 2004', 0, h, 0.08, 0.08, d)
   plate(front ? 0.411 : 0.319, front ? 0.097 : 0.082)
 }
 const redReflector = 0x811718
@@ -458,8 +430,7 @@ function volga({ p, f, front, hi, point, badge, block, round, bright, bumper, st
           trim
         )
     }
-    block(chrome, 0, 0.654, 0.078, 0.127, 0.092, trim, 0.022, 0.03)
-    badge('ГАЗ', 0, 0.659, 0.071, 0.095, 0.095)
+    badge('ГАЗ', 0, 0.659, 0.071, 0.095, 0.094)
     plate(0.316, 0.113)
   } else {
     for (const y of [0.705, 0.794]) {
@@ -474,8 +445,7 @@ function volga({ p, f, front, hi, point, badge, block, round, bright, bumper, st
         hi ? 6 : 4
       )
     }
-    block(chrome, 0, 0.753, 0.08, 0.078, 0.035, trim, 0.017)
-    badge('ГАЗ', 0, 0.753, 0.065, 0.059, 0.039)
+    badge('ГАЗ', 0, 0.753, 0.065, 0.059, 0.019)
     badge('Волга', -0.422, 0.753, 0.216, 0.062, 0.025)
     badge('MAI EGAL', 0.417, 0.755, 0.244, 0.065, 0.025)
     badge('PROTOCOL', 0, 0.444, 0.31, 0.053, 0.019)

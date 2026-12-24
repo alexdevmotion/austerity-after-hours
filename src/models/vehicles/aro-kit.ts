@@ -2,7 +2,7 @@ import { atlasInk } from '../../render/ink.ts'
 import * as T from 'three'
 import { vehicles } from '../../fleet.ts'
 import { forestryPlate } from '../../plates.ts'
-import { enamelPlate, outingTransfers } from './period-plates.ts'
+import { enamelPlate, outingTransfers, paintPlate } from './period-plates.ts'
 import type { P } from '../forms.ts'
 import { Coach, mix, tau, type Surface } from './fabrication.ts'
 
@@ -128,13 +128,11 @@ export function forestryPaint() {
   text('S I L V I C', 379, 149, 354, 76, paper)
   box(29, 203, 530, 7, ocher)
   text('S E R V I C I U L    P R O T O C O L', 293, 230, 525, 34, paper)
-  box(600, 2, 422, 104, pitch)
-  box(605, 7, 412, 94, '#eae8df')
-  box(606, 8, 51, 92, '#183b77')
-  for (let j = 0; j < 12; j++)
-    disc(631 + Math.sin((j * tau) / 12) * 16, 36 + Math.cos((j * tau) / 12) * 16, 2.4, ocher)
-  text('RO', 632, 80, 40, 26, '#fff')
-  text(forestryPlate.replaceAll(' ', '  '), 836, 57, 334, 77, pitch)
+  g.save()
+  g.translate(600, 2)
+  g.scale(422 / 512, 104 / 128)
+  paintPlate(g, forestryPlate)
+  g.restore()
   text('IF  •  0244', 810, 169, 397, 82, paper)
   text('P A R C   A U T O', 810, 224, 391, 31, ocher)
   box(3, 263, 1018, 127, pine)

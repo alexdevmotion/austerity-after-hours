@@ -1,4 +1,4 @@
-import { arc, ellipse, inset, move, path, rect, type Loop } from './outline.ts'
+import { arc, ellipse, inset, move, path, rect, simplify, type Loop } from './outline.ts'
 import { chrome, enamel, jet, silver, type Relief, type Skin } from './relief.ts'
 import { letter } from './letters.ts'
 
@@ -262,25 +262,24 @@ export function polskiFiat(r: Relief, w = 96) {
 }
 
 /** Joined handwriting in bright metal. `d` is one or more pen lines. */
-export function script(r: Relief, d: string, w: number, weight: number, skin: Skin = chrome, n = r.fine ? 5 : 2) {
-  const lines = path(d, n)
-  const xs = lines.flat().map((p) => p[0]),
-    ys = lines.flat().map((p) => p[1])
+export function script(r: Relief, d: string, w: number, weight: number, skin: Skin = chrome) {
+  const pens = path(d, 10)
+  const xs = pens.flat().map((p) => p[0]),
+    ys = pens.flat().map((p) => p[1])
   const x0 = Math.min(...xs),
     x1 = Math.max(...xs),
     y0 = Math.min(...ys),
     y1 = Math.max(...ys),
     s = w / (x1 - x0)
-  lines.forEach((p, i) =>
-    r.line(scaled(p, s, (-s * (x0 + x1)) / 2, (-s * (y0 + y1)) / 2), weight, 0, 2.2 + 0.05 * (i % 3), skin, {
-      sides: r.fine ? 4 : 2,
-    })
-  )
+  pens.forEach((p, i) => {
+    const line = simplify(scaled(p, s, (-s * (x0 + x1)) / 2, (-s * (y0 + y1)) / 2), r.fine ? 0.3 : 1.6)
+    r.line(line, weight, 0, 2.2 + 0.05 * (i % 3), skin, { sides: r.fine ? 3 : 1 })
+  })
 }
 export const scripts = {
   // Волга, as on the wings of the GAZ-21 and 24.
   volga:
-    'M0 0 C4 24 10 42 16 50 C24 56 30 46 22 34 C18 28 12 27 8 27 C22 28 28 18 22 6 C18 -2 6 -2 0 0 M34 12 C28 26 40 30 44 20 C48 6 36 0 34 12 M44 20 C50 22 54 22 56 20 M56 2 C60 8 64 20 66 28 L74 2 C76 0 80 4 82 8 M98 28 C94 28 90 26 88 20 L84 0 M88 20 C96 30 100 28 98 20 M98 28 C100 22 108 30 114 26 C106 30 100 10 106 2 C112 0 118 12 120 26 C118 12 118 0 126 4',
+    'M4 0 L16 48 M8 45 C20 54 37 48 34 36 C32 28 22 25 11 26 C26 27 36 20 33 10 C30 -1 12 -4 3 3 M63 23 C53 32 42 22 42 10 C43 -2 57 -3 62 7 C67 17 65 25 57 27 C64 22 70 21 76 23 M70 1 C76 -3 80 1 82 7 L91 28 L94 5 C95 -1 100 -1 105 4 M103 20 C107 30 117 29 116 20 C115 12 107 9 107 3 C108 -2 116 -1 121 5 M146 22 C137 32 125 21 125 9 C126 -2 138 -3 143 8 L148 27 C144 14 144 2 149 0 C153 -1 157 2 160 6',
   // Москвич, as on the boot of the 412.
   moskvich:
     'M0 0 C6 10 12 34 16 48 L26 12 L44 48 C42 30 40 12 42 0 C44 -2 48 2 50 6 M62 8 C56 22 66 28 70 20 C74 8 64 0 62 8 M70 20 C74 22 78 22 80 20 M94 24 C84 28 78 6 86 2 C92 0 96 4 98 8 M106 28 L100 0 M118 26 C112 18 106 14 102 14 C108 12 110 2 118 4 M124 2 C128 22 136 30 136 20 C136 14 130 14 128 14 C136 14 136 2 128 1 C126 1 124 2 124 2 M146 28 C142 14 142 0 148 1 C156 4 160 18 162 28 C158 14 158 0 164 2 M176 28 C172 16 180 14 188 16 M192 28 L186 0 C188 -2 192 2 194 6',

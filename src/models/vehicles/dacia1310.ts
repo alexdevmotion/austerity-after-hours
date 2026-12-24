@@ -6,7 +6,7 @@ type Tools = ReturnType<typeof tooling>
 
 /** Recessed paired reflectors sit in the broad sloping mid-eighties mask.
  * The outer pair supplies the light centres used for the road projection. */
-export function txFace({ f, hi, point, block, bright, round, bumper, stripe, plate }: Tools) {
+export function txFace({ f, hi, point, badge, block, bright, round, bumper, stripe, plate }: Tools) {
   const mask = 0x22252a
   block(mask, 0, 0.608, 1.482, 0.258, 0.037, 0.103, 0.057, 0.062)
   block(0x0b0c0f, 0, 0.606, 0.633, 0.221, 0.04, 0.025, 0.013, 0.007)
@@ -31,35 +31,7 @@ export function txFace({ f, hi, point, block, bright, round, bumper, stripe, pla
     }
   }
 
-  // The pointed shield and its silver edge are part of the grille.
-  for (const [k, d, colour] of [
-    [1, 0.066, 0xc9cbc5],
-    [0.853, 0.067, 0x193046],
-  ]) {
-    f.panel(
-      colour,
-      [
-        point(-0.034 * k, 0.609 + k * 0.045, d),
-        point(0.034 * k, 0.609 + k * 0.045, d),
-        point(0.028 * k, 0.609 - k * 0.018, d),
-        point(0, 0.609 - k * 0.049, d),
-        point(-0.028 * k, 0.609 - k * 0.018, d),
-      ],
-      k === 1 ? trim : 0.21
-    )
-  }
-  if (hi) {
-    f.box(chrome, 0, 0.632, -2.131, 0.053, 0.008, 0.004, trim)
-    for (const x of [-0.015, 0, 0.015]) f.box(0x232627, x, 0.632, -2.134, 0.004, 0.005, 0.002)
-    tube(
-      f,
-      0xd1b47b,
-      [point(-0.016, 0.615, 0.069), point(0, 0.592, 0.069), point(0.012, 0.619, 0.069)],
-      0.003,
-      0.412,
-      5
-    )
-  }
+  badge('uap 1310', 0, 0.607, 0.07, 0.07, 0.066)
   const wrap = bumper(chrome, 0.415, 0.108, 0.817, 0.102, 0.339, trim)
   stripe(wrap, iron, 0.11, 0.074, 0.16)
   // Vented lower air dam. It turns up under both front wings.

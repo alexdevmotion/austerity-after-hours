@@ -88,9 +88,9 @@ export function oltcit(r: Relief, size = 78) {
 
 /** The arch over the letters is the M.A.N. mark of the licence cab, with
  * Büssing's lion of Brunswick from 1972. */
-export function man(r: Relief, w = 330) {
-  const h = w * 0.21
-  letter(r, 'MAN', { h, weight: h * 0.33, gap: 0.1, fit: w, z: 0, depth: 7, skin: chrome })
+export function man(r: Relief, w = 420) {
+  const h = w * 0.175
+  letter(r, 'MAN', { h, weight: h * 0.36, gap: 0.3, fit: w, z: 0, depth: 7, skin: chrome })
 }
 export function lion(r: Relief, w = 96) {
   const s = w / 120

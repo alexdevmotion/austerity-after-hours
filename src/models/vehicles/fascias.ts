@@ -18,6 +18,7 @@ import {
   type Surface,
 } from './fabrication.ts'
 import { Markings } from './markings.ts'
+import type { EmblemName } from './emblems/index.ts'
 import { periodFascia } from './period-fascias.ts'
 import { sportFascia } from './sport-fascias.ts'
 import { Break, Nova, Cielo, Liberta, Papuc, Tico, Lastun, Volga, Turbo, type Profile } from './profiles.ts'
@@ -120,66 +121,16 @@ function grille(p: Profile, f: Coach, x: number, y: number, h: number, taper: nu
   }
 }
 
-function emblem(p: Profile, f: Coach, z: number, y: number, rear = false) {
+const shields: Partial<Record<number, EmblemName>> = {
+  [Break]: 'uap 1300',
+  [Papuc]: 'uap 1310',
+  [Nova]: 'dacia 1990',
+  [Liberta]: 'dacia 1990',
+}
+function emblem(p: Profile, marks: Markings, z: number, y: number, rear = false) {
   const s = rear ? 1 : -1
-  if (p.taxi) {
-    for (const sign of [-1, 1]) {
-      tube(
-        f,
-        chrome,
-        line(12, (u) => [sign * 0.064 * u, y - 0.014 + 0.036 * u - 0.021 * Math.sin(u * Math.PI), z]),
-        0.005,
-        trim,
-        5
-      )
-      tube(
-        f,
-        chrome,
-        line(12, (u) => [sign * 0.064 * u, y + 0.031 - 0.009 * u + 0.004 * Math.sin(u * Math.PI), z]),
-        0.005,
-        trim,
-        5
-      )
-      f.rod(chrome, [sign * 0.009, y - 0.013, z], [sign * 0.024, y + 0.019, z], 0.005, 5, trim)
-    }
-  } else if (p.club) {
-    tube(
-      f,
-      chrome,
-      line(10, (u) => [0.049 * Math.sin(u * tau), y + 0.041 * Math.cos(u * tau), z]),
-      0.006,
-      trim,
-      5
-    )
-    for (const d of [-1, 1])
-      f.rod(chrome, [0, y + 0.021, z + s * 0.003], [d * 0.039, y - 0.015, z + s * 0.003], 0.007, 5, trim)
-  } else {
-    f.panel(
-      0xaea999,
-      [
-        [-0.041, y + 0.044, z],
-        [0.041, y + 0.044, z],
-        [0.032, y - 0.014, z],
-        [0, y - 0.041, z],
-        [-0.032, y - 0.014, z],
-      ],
-      trim
-    )
-    const t = z + s * 0.003
-    f.panel(
-      0x222730,
-      [
-        [-0.033, y + 0.037, t],
-        [0.033, y + 0.037, t],
-        [0.023, y - 0.009, t],
-        [0, y - 0.03, t],
-        [-0.023, y - 0.009, t],
-      ],
-      0.07
-    )
-    for (const d of [-1, 1])
-      f.rod(0xe4c993, [d * 0.016, y + 0.026, t + s * 0.003], [0, y - 0.009, t + s * 0.003], 0.004, 4, 0.51)
-  }
+  const name = p.taxi ? 'daewoo' : p.club ? 'oltcit' : (shields[p.style] ?? 'uap 1300')
+  marks.mount(name, (u, v) => [s * (u - 0.5) * 0.08, y + (v - 0.5) * 0.08, z])
 }
 
 function headlights(p: Profile, f: Coach, marks: Markings) {
@@ -242,7 +193,7 @@ function headlights(p: Profile, f: Coach, marks: Markings) {
       if (small) f.bezel(amber, s * 0.505, 0.341, z - 0.084, 0.144, 0.043, -0.021, 0.014, 2.4, 2)
     }
   }
-  if (!small) emblem(p, f, z - 0.049, y)
+  if (!small) emblem(p, marks, z - 0.043, y)
   if (pickup) {
     // Steel loop and bash plate on the utility truck.
     tube(
@@ -364,7 +315,7 @@ function rearLights(p: Profile, f: Coach, marks: Markings) {
     marks.flat(name, [-pos, tagY, z + 0.018], style === Break || style === Liberta ? 0.279 : 0.199, 0.044)
     marks.flat(series, [pos, p.taxi ? 0.604 : tagY, z + 0.018], style === Nova ? 0.105 : 0.167, 0.043)
     if (p.taxi) {
-      emblem(p, f, z + 0.032, 0.733, true)
+      emblem(p, marks, z + 0.018, 0.733, true)
       tube(
         f,
         0x45381f,

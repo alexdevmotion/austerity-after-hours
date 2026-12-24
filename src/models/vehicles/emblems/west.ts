@@ -160,7 +160,7 @@ export function word(
     const a = middle - (under ? -1 : 1) * step * spread
     const turn = a - Math.PI / 2 + (under ? Math.PI : 0)
     r.turn(radius * Math.cos(a), radius * Math.sin(a), turn, () =>
-      letter(r, c, { h: Math.abs(h), weight: Math.abs(h) * 0.2, z, depth: 0.6, skin })
+      letter(r, c, { h: Math.abs(h), weight: Math.abs(h) * 0.2, z, depth: 0.6, skin, n: 3 })
     )
   })
 }
@@ -219,8 +219,8 @@ export function porsche(r: Relief, h = 62) {
     r.face(
       scaled(
         [
-          [-Math.sqrt(Math.max(0, 1 - ((y + 4) / 47) ** 2)) * 33, y + 5.6],
-          [-Math.sqrt(Math.max(0, 1 - ((y + 4) / 47) ** 2)) * 32, y],
+          [-Math.sqrt(Math.max(0, 1 - ((y + 4) / 47) ** 2)) * 30, y + 5.6],
+          [-Math.sqrt(Math.max(0, 1 - ((y + 4) / 47) ** 2)) * 28, y],
           [-1.5, y],
           [-1.5, y + 5.6],
         ],
@@ -273,6 +273,8 @@ export function porsche(r: Relief, h = 62) {
     z: top,
     depth: 0.6,
     skin: jet,
+    n: 2,
+    sides: 1,
   })
   r.slab(
     scaled(path('M-14 21 L14 21 L14 0 C13 -10 6 -15 0 -19 C-6 -15 -13 -10 -14 0 Z', 4)[0], s),
@@ -291,7 +293,7 @@ export function porsche(r: Relief, h = 62) {
 /** Milan: the red cross of the commune and the serpent of the Visconti. */
 export function alfa(r: Relief, d = 74) {
   const R = d / 2,
-    n = r.fine ? 36 : 14
+    n = r.fine ? 26 : 14
   let z = r.fine ? 1.6 : 2.2
   if (r.fine) r.slab(ellipse(0, 0, R, R, n), 0, 2.8, chrome, 0.5, [ellipse(0, 0, R * 0.95, R * 0.95, n)])
   else r.slab(ellipse(0, 0, R, R, n), 0, 2, chrome, 0.5)
@@ -322,7 +324,7 @@ export function alfa(r: Relief, d = 74) {
   )
   const snake = path(
     'M10 -44 C38 -40 40 -20 22 -16 C6 -12 10 2 26 4 C44 8 38 24 24 26 C16 28 18 38 28 42',
-    r.fine ? 5 : 2
+    r.fine ? 4 : 2
   )[0]
   r.line(scaled(snake, k / 50), k * 0.13, z, 1, enamel(0x1d6a39), { sides: r.fine ? 4 : 2 })
   if (!r.fine) return

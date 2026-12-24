@@ -538,17 +538,7 @@ function face(f: Coach, marks: Markings, profile: Profile, color: number, plate:
       for (let j = 0; j < bars; j++) {
         tube(f, iron, strip(0.502 + (0.193 * j) / (bars - 1), 0.033, 0.422), 0.006, 0.39, 4)
       }
-      f.bezel(0x989893, 0, 0.603, -2.091, 0.089, 0.129, -0.018, 0.021, 0.62)
-      f.bezel(0x354849, 0, 0.61, -2.111, 0.063, 0.095, -0.004, 0.012, 0.22)
-      f.panel(
-        0xceb975,
-        [
-          [-0.022, 0.649, -2.117],
-          [0, 0.575, -2.117],
-          [0.021, 0.651, -2.117],
-        ],
-        0.26
-      )
+      marks.mount('uap 1300', (u, v) => [(0.5 - u) * 0.07, 0.603 + (v - 0.5) * 0.07, -2.1])
     } else {
       tube(f, chrome, strip(0.736, 0.014), 0.009, trim)
       tube(f, black, strip(0.72, 0.012), 0.006, 0.27, 4)

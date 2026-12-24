@@ -118,22 +118,7 @@ function dacia(t: Tools) {
       }
     }
   }
-  const shield = (scale: number, d: number) =>
-    [
-      [-0.052, 0.062],
-      [0.052, 0.062],
-      [0.043, -0.029],
-      [0, -0.068],
-      [-0.043, -0.029],
-    ].map(([x, y]) => point(x * scale, 0.595 + y * scale, d))
-  f.panel(chrome, shield(1, 0.054), trim)
-  f.panel(blue, shield(0.82, 0.058), paint)
-  badge('D A C I A', 0, 0.624, 0.071, 0.023, 0.06)
-  f.panel(
-    ivory,
-    [point(-0.027, 0.601, 0.061), point(0, 0.576, 0.062), point(0.028, 0.6, 0.061), point(0, 0.562, 0.062)],
-    0.26
-  )
+  badge('uap 1310', 0, 0.592, 0.07, 0.07, 0.036)
 }
 
 function lada(t: Tools) {
@@ -151,8 +136,7 @@ function lada(t: Tools) {
       if (hi) block(black, s * x, 0.648 - x * 0.112, 0.096, 0.015, 0.112, 0.104)
     }
   }
-  block(chrome, 0, 0.668, 0.085, 0.087, 0.042, trim)
-  badge('L A D A', 0, 0.669, 0.071, 0.065, 0.045)
+  badge('L A D A', 0, 0.669, 0.071, 0.065, 0.03)
 }
 
 function renault(t: Tools) {

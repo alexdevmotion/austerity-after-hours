@@ -85,6 +85,23 @@ export const rect = (x: number, y: number, w: number, h: number, r = 0, n = 4): 
   return [...corner(1, 1, 0), ...corner(-1, 1, 1), ...corner(-1, -1, 2), ...corner(1, -1, 3)]
 }
 export const move = (p: Loop, f: (x: number, y: number) => V): Loop => p.map(([x, y]) => f(x, y))
+/** Drops the points of an open line that lie within `slack` of it. */
+export function simplify(p: Loop, slack: number): Loop {
+  if (p.length < 3) return p
+  const [ax, ay] = p[0],
+    [bx, by] = p[p.length - 1]
+  const long = Math.hypot(bx - ax, by - ay)
+  let far = 0,
+    at = 0
+  for (let i = 1; i < p.length - 1; i++) {
+    const [x, y] = p[i]
+    const d =
+      long > 1e-6 ? Math.abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / long : Math.hypot(x - ax, y - ay)
+    if (d > far) [far, at] = [d, i]
+  }
+  if (far <= slack) return [p[0], p[p.length - 1]]
+  return [...simplify(p.slice(0, at + 1), slack).slice(0, -1), ...simplify(p.slice(at), slack)]
+}
 export const mirror = (p: Loop): Loop => move([...p].reverse(), (x, y) => [-x, y])
 
 /** Shrink an outline by `d`, or grow it when `d` is negative. */

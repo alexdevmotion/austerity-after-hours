@@ -18,6 +18,8 @@ import {
   mix,
   clamp,
 } from './fabrication.ts'
+import { drawEmblem } from './emblems/index.ts'
+import { stand } from './emblems/stand.ts'
 import { wingMirror } from './mirrors.ts'
 import {
   axle,
@@ -273,7 +275,7 @@ function bonnet(f: Shell) {
     for (const dz of [s * 0.444, s * 0.794])
       for (const y of [0.66, 0.982]) f.rod(chrome, [dz, y, -2.033], [dz, y, -2.039], 0.007, 6, 0.33)
   }
-  f.labels.flat('crest', [0, 0.795, -2.059], 0.166, 0.177, Math.PI)
+  f.include(stand(drawEmblem('aro', f.detailed), [0, 0.795, -2.054, 0, 0, -1, 0, 1, 0]))
   f.bezel(0x292c2c, 0, 0.525, -1.944, 1.77, 0.196, -0.174, 0.031, 0.127, 2)
   for (const s of [-1, 1]) {
     const x = s * 0.581

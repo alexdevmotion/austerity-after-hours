@@ -1,7 +1,7 @@
 import { atlasInk } from '../../render/ink.ts'
 import * as T from 'three'
 import { truckPlates } from '../../plates.ts'
-import { enamelPlate, outingTransfers } from './period-plates.ts'
+import { enamelPlate, outingTransfers, paintPlate } from './period-plates.ts'
 import type { P } from '../forms.ts'
 import type { Surface } from './fabrication.ts'
 
@@ -52,18 +52,9 @@ export function truckStencil() {
     const cream = '#ede4c9',
       carbon = '#1b1a16'
     if (i < 2) {
-      c.fillStyle = carbon
-      c.fillRect(6, 5, 500, 118)
-      c.fillStyle = '#efece3'
-      c.fillRect(11, 10, 490, 108)
-      c.fillStyle = '#143684'
-      c.fillRect(11, 10, 60, 108)
-      for (let k = 0; k < 12; k++) {
-        c.fillStyle = '#fed782'
-        c.fillRect(39 + 17 * Math.cos((k * Math.PI) / 6), 40 + 17 * Math.sin((k * Math.PI) / 6), 4, 4)
-      }
-      label('RO', 30, 41, 95, 49, '#fff')
-      label(title, 102, 286, 70, 394, carbon)
+      paintPlate(c, title)
+      c.restore()
+      return
     } else if (i === 2) {
       // Angular, punched out letters in the style of the Brașov grille castings.
       c.translate(5, 0)

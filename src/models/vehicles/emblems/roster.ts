@@ -10,7 +10,8 @@ export type Mount =
   | 'script_side_l'
   | 'script_side_r'
   | 'hub_badge'
-export type Worn = { mount: Mount; name: EmblemName; shift?: [number, number] }
+/** `key` tells apart two badges on one mount. */
+export type Worn = { mount: Mount; key: string; name: EmblemName; shift?: [number, number] }
 
 type Set = {
   front: EmblemName
@@ -20,6 +21,8 @@ type Set = {
   /** On both flanks. */
   side?: EmblemName
   hub?: EmblemName
+  /** More badges on the nose, this far above the first one. */
+  nose?: [EmblemName, number][]
   /** Metres along the panel from a socket that sits in the middle, right and up. */
   shift?: Partial<Record<Mount, [number, number]>>
 }
@@ -42,7 +45,8 @@ const sets: Record<number, Set> = {
   12: { front: 'sachsenring', rear: 'trabant script', right: '601 S' },
   13: { front: 'dacia 2004', rear: 'dacia 2004', left: 'DACIA', right: 'LOGAN' },
   14: { front: 'gaz', rear: 'gaz', right: 'volga', side: 'ГАЗ-24' },
-  15: { front: 'aro', rear: 'aro', right: 'ARO 244', side: 'no 244' },
+  // The spare wheel hides most of the door.
+  15: { front: 'aro', rear: 'aro', side: 'no 244', shift: { badge_rear: [0.13, 0] } },
   16: { front: 'uap 1310', rear: 'DACIA 1410', right: 'SPORT' },
   17: { front: 'lada black', rear: 'LADA', right: 'VFTS' },
   18: { front: 'renault', rear: 'RENAULT 5', right: 'turbo' },
@@ -72,7 +76,14 @@ const sets: Record<number, Set> = {
   42: { front: 'opel', rear: 'OPEL', right: 'KADETT' },
   43: { front: 'ford', rear: 'ford', right: 'Capri' },
   44: { front: 'УАЗ', rear: 'УАЗ-469' },
-  45: { front: 'man', rear: 'man', side: '19.280' },
+  45: {
+    front: 'man',
+    rear: 'man',
+    nose: [
+      ['19.280', -0.115],
+      ['lion', -0.235],
+    ],
+  },
   46: { front: 'aro', rear: 'aro', right: 'ARO 240', side: 'no 240' },
   47: { front: 'uap 1310', rear: 'DACIA 1410' },
   48: { front: 'sachsenring', rear: 'trabant script', right: 'Tramp' },
@@ -82,7 +93,8 @@ export const styles = Object.keys(sets).map(Number)
 export function wornBy(style: number): Worn[] {
   const set = sets[style]
   if (!set) return []
-  const at = (mount: Mount, name?: EmblemName) => (name ? [{ mount, name, shift: set.shift?.[mount] }] : [])
+  const at = (mount: Mount, name?: EmblemName) =>
+    name ? [{ mount, key: mount, name, shift: set.shift?.[mount] }] : []
   return [
     ...at('badge_front', set.front),
     ...at('badge_rear', set.rear),
@@ -91,5 +103,11 @@ export function wornBy(style: number): Worn[] {
     ...at('script_side_l', set.side),
     ...at('script_side_r', set.side),
     ...at('hub_badge', set.hub),
+    ...(set.nose ?? []).map(([name, up], i): Worn => ({
+      mount: 'badge_front',
+      key: `nose${i + 1}`,
+      name,
+      shift: [0, up],
+    })),
   ]
 }
