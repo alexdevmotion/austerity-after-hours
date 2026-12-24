@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surface, weave } from './surface/index.ts'
 
 const { smoothstep: smooth } = T.MathUtils
 const columns = 40,
@@ -82,7 +83,7 @@ export class Locks {
   add({ path, half, taper, tint, shade, root = 0.36, phase }: Lock) {
     const { xyz, rgb, lock, index, centre } = this
     const along = path.length - 1
-    const start = lock.length / 3
+    const start = lock.length / 4
     for (let j = 0; j <= along; j++) {
       const s = j / along
       axis.subVectors(path[Math.min(along, j + 1)], path[Math.max(0, j - 1)]).normalize()
@@ -102,7 +103,8 @@ export class Locks {
         // Dark at the root and in the fold beneath each edge.
         const light = shade * (root + (1.08 - root) * smooth(s, 0, 0.42)) * (1 - 0.34 * u * u)
         rgb.push(tint.r * light, tint.g * light, tint.b * light)
-        lock.push(u * half, s, phase)
+        // The last number is the distance in from the edge of the lock.
+        lock.push(u * half, s, phase, (1 - Math.abs(u)) * w)
         if (i && j) {
           const n = start + j * (across + 1) + i
           index.push(n - across - 2, n - across - 1, n, n - across - 2, n, n - 1)
@@ -110,16 +112,16 @@ export class Locks {
       }
     }
   }
-  build(name: string, weave: T.Texture) {
+  build(name: string, _weave?: T.Texture) {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))
     geo.setAttribute('color', new T.Float32BufferAttribute(this.rgb, 3))
-    geo.setAttribute('lock', new T.Float32BufferAttribute(this.lock, 3))
+    geo.setAttribute('lock', new T.Float32BufferAttribute(this.lock, 4))
     geo.setIndex(this.index)
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
     const sway = { value: new T.Vector3() }
-    const mesh = new T.Mesh(geo, strands(weave, sway))
+    const mesh = new T.Mesh(geo, strands(sway))
     mesh.name = name
     mesh.castShadow = mesh.receiveShadow = true
     /** `sway` is the tip offset in the head's frame, in metres. */
@@ -127,13 +129,13 @@ export class Locks {
   }
 }
 
-function strands(weave: T.Texture, sway: { value: T.Vector3 }) {
+function strands(sway: { value: T.Vector3 }) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: T.DoubleSide })
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uWeave = { value: weave }
+    surface(shader)
     shader.uniforms.uSway = sway
     shader.vertexShader =
-      'attribute vec3 lock; varying vec3 vLock; uniform vec3 uSway;\n' +
+      'attribute vec4 lock; varying vec4 vLock; uniform vec3 uSway;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -141,20 +143,32 @@ function strands(weave: T.Texture, sway: { value: T.Vector3 }) {
         transformed += uSway * lock.y * lock.y * (.7 + .3 * sin(lock.z * 9.));`
       )
     shader.fragmentShader =
-      'varying vec3 vLock; uniform sampler2D uWeave;\n' +
+      'varying vec4 vLock;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          float strand = texture2D(uWeave, vec2(vLock.x * 4.7 + vLock.z, vLock.y * .017 + vLock.z)).r;
-          diffuseColor.rgb *= .32 + 1.32 * strand;`
+          // Hairs run the length of the lock. Each lock shows its own part of
+          // the print and frays into single hairs at the sides and the tip.
+          vec2 comb = vec2(vLock.x + vLock.z, vLock.y * .035 + vLock.z);
+          Chart chart = Chart(comb, dFdx(comb), dFdy(comb));
+          vec3 relief = swatch(chart, ${weave('strands', 0.62)});
+          float rim = 1. - smoothstep(0., .0016 + fwidth(vLock.x), vLock.w);
+          float frayed = .8 * rim + .95 * smoothstep(.55, 1., vLock.y);
+          if (relief.z < frayed) discard;
+          diffuseColor.rgb *= .25 + .8 * relief.z;`
         )
         .replace(
-          '#include <opaque_fragment>',
-          `float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
-          outgoingLight += diffuseColor.rgb * .115 + vec3(.05, .047, .046) * rim * strand;
-          #include <opaque_fragment>`
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          vec3 across, down;
+          axes(normal, chart.dx, chart.dy, across, down);
+          normal = emboss(normal, relief.xy * vec2(.6, 0.), chart);
+          gHair = 1.;
+          gStrand = normalize(down + across * relief.x * .02 + vec3(0., 1e-6, 0.));
+          gOpen = .45 + .55 * smoothstep(0., .5, vLock.y);`
         )
   }
+  mat.customProgramCacheKey = () => 'locks'
   return mat
 }

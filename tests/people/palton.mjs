@@ -63,10 +63,11 @@ function crown(body, shell) {
   let minimum = Infinity,
     strands = 0
   const base = body.geometry
-  for (let i = 0; i < base.attributes.position.count; i++) {
+  // Hair the crown flattens is left out of the outfit's index.
+  for (const i of new Set(base.index.array)) {
     if (base.attributes.skinIndex.getX(i) !== head || base.attributes.uv1.getX(i) > 0.14) continue
     const tip = at(base, i)
-    if (tip.y < 0.087) continue
+    if (tip.y < 0.076) continue
     strands++
     ray.direction.subVectors(tip, ray.origin).normalize()
     const length = ray.origin.distanceTo(tip)
@@ -76,7 +77,7 @@ function crown(body, shell) {
         clearance = Math.max(clearance, hit.distanceTo(ray.origin) - length)
     minimum = Math.min(minimum, clearance)
   }
-  check(strands > 500 && minimum > 0.002, 'Ilie’s hair has broken through his cap')
+  check(strands > 40 && minimum > 0.002, 'Ilie’s hair has broken through his cap')
   return { start, strands, clearanceMm: Math.round(minimum * 10000) / 10 }
 }
 

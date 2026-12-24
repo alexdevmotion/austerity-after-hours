@@ -184,6 +184,11 @@ export class Forms {
     for (let i = 1; i < points.length; i++) this.rod(c, points[i - 1], points[i], r, 5, shine)
   }
 
+  /** Vertices so far, to remember which belong to a panel. */
+  get length() {
+    return this.finish.length
+  }
+
   geometry(rigged = false) {
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(this.xyz, 3))

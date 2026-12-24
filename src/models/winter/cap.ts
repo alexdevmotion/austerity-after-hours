@@ -61,11 +61,15 @@ export function flatCap(f: Forms) {
     [0.187, 0.002, 0.002, -0.016, 0],
   ]
   function point(i: number, j: number): P {
-    const [y, rx, rz, z, slope] = crown[j]
+    // A pressed cap sits low, with the crown pulled forward on the peak.
+    const [high, wide, deep, z, slope] = crown[j]
+    const y = 0.087 + (high - 0.087) * 0.74,
+      rx = wide * (1 - 0.05 * Math.sin((Math.PI * j) / 9)),
+      rz = deep * (1 - 0.04 * Math.sin((Math.PI * j) / 9))
     const a = (i * Math.PI) / 24
     const fold = 1 - 0.018 * Math.cos(8 * a)
     const forward = Math.cos(a)
-    const gather = (1 - j / 9) * Math.sin(a * 5 - 0.34 * j) * 0.0023
+    const gather = (1 - j / 9) * (Math.sin(a * 5 - 0.34 * j) * 0.0023 + Math.sin(a * 11 + 0.9 * j) * 0.0014)
     const x = rx * Math.sin(a) * fold
     const tuck = 0.016 * Math.max(0, forward) ** 5 * Math.min(1, Math.max(0, (4 - j) * 0.5))
     return [
@@ -100,5 +104,5 @@ export function flatCap(f: Forms) {
       tweed
     )
   }
-  f.ball(0x53463b, -0.004, 0.187, -0.016, 0.009, 0.0055, 0.009, 12, tweed)
+  f.ball(0x53463b, -0.004, 0.161, -0.016, 0.009, 0.0055, 0.009, 12, tweed)
 }

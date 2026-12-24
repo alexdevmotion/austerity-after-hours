@@ -10,7 +10,8 @@ import { nodeLibrary } from '../node-assets'
 import { buildHuman, type Character } from '../../src/core/human'
 import { morphedPositions, type MeshData } from '../../src/core/mesh'
 import { exportGLB } from '../../src/export/glb'
-import { cast } from './cast'
+import { cast, cuts } from './cast'
+import { drape, hems, portrait } from './drape'
 import { kit } from './kit'
 import { makeAtlas } from './atlas'
 import { motions } from './motions'
@@ -63,11 +64,19 @@ function ambientOcclusion(
   return out
 }
 
-async function dressed(c: Character) {
+const key3 = (p: ArrayLike<number>, i: number) =>
+  [0, 1, 2].map((d) => Math.round(p[i * 3 + d] * 1e4)).join()
+
+async function dressed(c: Character, body: MeshData) {
   const name = c.params.name
   const hero = name === 'Ilie',
     detail = hero || name === 'Mara'
   const original = c.mesh
+  const follow = await drape(c, body, cuts[name])
+  const lips = hems(original)
+  portrait(original)
+  // Spend the triangles where people look.
+  lips.push(...original.groups[original.groups.length - 1].indices)
   const atlas = await makeAtlas(c, lib)
   const parts = kit(c)
   const pos = Array.from(morphedPositions(original)),
@@ -82,7 +91,9 @@ async function dressed(c: Character) {
   const tint = new T.Color()
   for (const g of original.groups) {
     const mat = original.materials[g.material]
-    if (mat.name === 'Skin details' || (name === 'Nicu' && mat.name.endsWith('lenses'))) continue
+    if (/Skin details|Boot shafts/.test(mat.name) || (name === 'Nicu' && mat.name.endsWith('lenses'))) continue
+    // Nobody here has bellows pockets on the thigh.
+    if (mat.name === 'Cargo pants' && g.indices.length < 900) continue
     const skin = /Skin|Mouth/.test(mat.name)
     const eyes = mat.name === 'Eyes'
     const hair = /Hair|Beard|Buzz|Eyebrows/.test(mat.name)
@@ -154,15 +165,8 @@ async function dressed(c: Character) {
         if (y > 0.956) pos[i * 3 + 1] += 0.0013 * Math.sin(191 * x + 58 * z)
       } else if (mat.name === 'Eyes') tint.multiplyScalar(0.78)
       if (clothes || mat.name === 'Shoes') {
-        const puff =
-          Math.sin(9 * x + 12 * z + 54 * pos[i * 3 + 1]) + 0.42 * Math.sin(105 * pos[i * 3 + 1] - 35 * x + 35 * z)
-        const folds = 1 - Math.min(0.62, Math.abs(y - 0.31) * 7, Math.abs(y - 0.66) * 5)
-        const stains = 0.12 * Math.sin(33 * x + 25 * z + 37 * y) * Math.sin(17 * x + 104 * y - 0.47)
         const dust = Math.max(0, 0.39 - y) * 1.47
-        tint.multiplyScalar(0.93 + folds * puff * 0.13 + stains)
-        tint.lerp(new T.Color('#846650'), dust * 0.35)
-        if (clothes && mat.name !== 'Outfit' && !/jacket|overcoat|uniform/i.test(mat.name))
-          for (let k = 0; k < 3; k++) pos[3 * i + k] += norms[3 * i + k] * puff * folds * 0.0038
+        tint.lerp(new T.Color('#846650'), dust * 0.2)
       }
       if (skin && mat.name === 'Skin') {
         // Under jackets and trousers, reduce poke-through at compressed knees and elbows.
@@ -182,7 +186,9 @@ async function dressed(c: Character) {
     const { position, normal, uv: map } = geometry.attributes
     tint.set(color)
     for (let i = 0; i < position.count; i++) {
-      pos.push(position.getX(i), position.getY(i), position.getZ(i))
+      const at = [position.getX(i), position.getY(i), position.getZ(i)] as const
+      const pulled = joint === skull ? [0, 0, 0] : follow(...at)
+      pos.push(...at.map((v, k) => v + pulled[k]))
       norms.push(normal.getX(i), normal.getY(i), normal.getZ(i))
       uv.push(...atlas.uv(patch, map.getX(i), map.getY(i)))
       const wear =
@@ -337,6 +343,9 @@ async function dressed(c: Character) {
     dedup()
   )
   const p = prim.getAttribute('POSITION')!.getArray() as Float32Array
+  // The turned edge of a hem is thinner than the error the simplifier may make.
+  const edges = new Set(lips.map((i) => key3(positions, i)))
+  const lock = Uint8Array.from({ length: p.length / 3 }, (_, i) => Number(edges.has(key3(p, i))))
   const uvOut = prim.getAttribute('TEXCOORD_0')!.getArray() as Float32Array
   const norm = prim.getAttribute('NORMAL')!.getArray() as Float32Array
   const attrs = new Float32Array((p.length / 3) * 5)
@@ -351,13 +360,13 @@ async function dressed(c: Character) {
       attrs,
       5,
       [0.007, 0.007, 0.007, 0.028, 0.028],
-      null,
+      far ? null : lock,
       Math.min(indices.length, 3 * n),
       far ? 0.095 : 0.006,
       far ? ['Permissive', 'Prune'] : ['Prune']
     )[0]
   const near = keep(
-    hero ? 52000 : detail ? 38000 : ['Alex', 'Nicu', 'Inspector', 'Doru'].includes(name) ? 22500 : 16000
+    hero ? 42000 : detail ? 34000 : 25000
   )
   prim.getIndices()!.setArray(Uint32Array.from(near))
   let distant = 0
@@ -403,5 +412,10 @@ async function dressed(c: Character) {
 for (const cfg of cast)
   if (process.argv.length === 3 || process.argv.slice(3).includes(cfg.name)) {
     const ch = await buildHuman(lib, cfg)
-    await dressed(ch)
+    const nude = await buildHuman(lib, {
+      ...cfg,
+      ...{ outfit: 'none', top: 'none', jacket: 'none', bottom: 'none', hat: 'none', shoes: 'none', carry: 'none' },
+      ...{ hair: 'none', facialHair: 'none', accessories: [], faceShapes: false, underwear: false },
+    })
+    await dressed(ch, nude.mesh)
   }

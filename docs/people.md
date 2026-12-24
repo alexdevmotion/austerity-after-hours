@@ -166,6 +166,22 @@ The characters and garment designs are fictional. All fitted clothing and props 
 
 The older women's aprons and warm vests draw on [the Romanian Peasant Museum's archive of women in Oltenia](https://arhiva.muzeultaranuluiroman.ro/arhiva/femei-din-oltenia) and [the National Heritage Institute's record of a sheepskin vest](https://clasate.cimec.ro/Detaliu.asp?k=335B699A40D440D3B75BC3D57525470F&tit=pieptar--pieptar-femeiesc). The Bazna's pale shoulder belt and stocky build follow [the Turda agricultural research station's breed description](https://scdaturda.ro/wp-content/uploads/2013/11/RAPORT-%C5%9ETIIN%C5%A2IFIC-2013.pdf#page=44). The household's brown mixed-breed dog borrows its stance and folded ears from [the Carpathian Shepherd standard](https://www.carpatin.net/ro/standard/).
 
+## Skin, cloth and hair
+
+`surface(shader)` in `src/models/surface/index.ts` is the shared look of every person. Call it first in `onBeforeCompile` on a standard material. It provides scanned cloth, leather and skin at their true scale, light that bleeds past the edge of a cheek, sky reflections in eyes and wet leather, and highlights along the strands of hair. Everything scales with the lights of the scene, so nobody glows at night. Performance skips the reflections of small creases through `setSurfaceQuality`, which `setCastQuality` calls.
+
+`swatches.webp` holds eleven greyscale layers with slope and brightness. Cloth and leather come from CC0 scans. Rebuild it with `python3 -I scripts/people/swatches.py SCANS src/models/people/surface/swatches.webp`.
+
+`visageOf(key, seed)` gives the seven citizens' bodies 28 faces with their own hair colour, complexion, stubble and years. `withFace` warps the head before the eyelids and lips are located, so every expression works on every face. It also lets idle fingers curl, and shaves off some of the moustaches. Residents who hold a bag, a book or a hose keep the flat hand their grip was fitted to.
+
+Ilie's overcoat, cap and scarf are cut in code under `src/models/winter`. The folds of the coat come from a cloth simulation of that exact pattern, stored as offsets in `palton.bin`. A changed pattern has another vertex count and falls back to the plain cut until the simulation runs again. Open `/scripts/people/studio.html` on the dev server, save `JSON.stringify(studio.coat())` as `coat.json`, then run:
+
+```sh
+BLENDER=/path/to/python-with-bpy node scripts/people/coat.mjs coat.json src/models/people/surface/palton.bin
+```
+
+The studio page shows anyone in the cast without the city: `studio.cast([['ilie', 0, undefined, { wardrobe: 'palton' }]])`, then `studio.view([0.3, 1.66, 1], [0, 1.6, 0], 24, 'day')`.
+
 ## Asset checks
 
 Run `node scripts/people/check.mjs` to validate the shipped geometry, surface channels, bone names, facial shapes and animation contracts without installing authoring dependencies. The regular TypeScript and Vite builds use only the generated files and Three.js. The portable build embeds the same GLBs and [asset credits](../public/people/NOTICE.txt).
@@ -192,7 +208,7 @@ await import('/tests/people/walking.mjs').then(({ checkMovement }) => checkMovem
 
 ## Rebuilding the art
 
-The five TypeScript files in `scripts/people` are an offline recipe for the pinned [Ara 3D Gen source](https://github.com/olatunde85/3d-gen/tree/3f58a69b0832b07e298f2ca410179f4080657945). Run them inside that checkout. Its asset loader and character compiler supply the relative imports. Keep this toolchain in a separate directory. The commands below start in the game repository and use Node 24, npm and git. Downloading the MakeHuman source and clothing library requires several hundred megabytes.
+The TypeScript files in `scripts/people`, apart from `studio.ts`, are an offline recipe for the pinned [Ara 3D Gen source](https://github.com/olatunde85/3d-gen/tree/3f58a69b0832b07e298f2ca410179f4080657945). Run them inside that checkout. Its asset loader and character compiler supply the relative imports. Keep this toolchain in a separate directory. The commands below start in the game repository and use Node 24, npm and git. Downloading the MakeHuman source and clothing library requires several hundred megabytes. Clothes are hung by Blender's cloth solver, so `BLENDER` must point at a Python with the `bpy` 5.2 module.
 
 ```sh
 game="$PWD"
@@ -209,7 +225,7 @@ git -C vendor/mh sparse-checkout set makehuman/data
 git -C vendor/mh checkout --detach a8bc2d54ff0ac92e78ff71431b1023eda42bf482
 ./node_modules/.bin/tsx scripts/setup-assets.ts
 mkdir -p scripts/people
-cp "$game"/scripts/people/*.ts scripts/people/
+cp "$game"/scripts/people/{bake,atlas,cast,kit,motions,drape}.ts "$game"/scripts/people/drape.py scripts/people/
 ./node_modules/.bin/tsx scripts/people/bake.ts "$game/src/models/people"
 cd "$game"
 node scripts/people/check.mjs
@@ -217,7 +233,7 @@ node scripts/people/check.mjs
 
 Append one or more cast names such as `Ilie Mara` to the bake command to rebuild those models only. The original [CC0 system archive](https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip) had SHA-256 `b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107`. The library also obtains optional community packs. The game uses the core MakeHuman meshes, garments, hair and textures plus procedural surfaces. The walk and run data are retargeted from CMU. Their [terms](https://mocap.cs.cmu.edu/faqs.php) permit games and prohibit direct resale of motion data.
 
-`cast.ts` defines body proportions, age and clothing. `kit.ts` builds the custom packs, work badges, scarves, straps and boot details in rig space. `atlas.ts` packs only visible skin UVs, garments and insignia into WebP atlases. It adds scuffs and facial weathering. `motions.ts` fits action poses and the steering wheel. `bake.ts` samples ambient occlusion, adds facial and equipment motion, prunes static channels and compresses both detail levels with Meshoptimizer.
+`cast.ts` defines body proportions, age and clothing. `kit.ts` builds the custom packs, work badges, scarves, straps and boot details in rig space. `atlas.ts` packs only visible skin UVs, garments and insignia into WebP atlases. It adds scuffs and facial weathering. `motions.ts` fits action poses and the steering wheel. `drape.ts` gives each garment enough cloth, lengthens sleeves and trouser legs, hangs them on the bare body in `drape.py` and carries the folds back with their shading. `bake.ts` turns every hem inside, samples ambient occlusion, adds facial and equipment motion, prunes static channels and compresses both detail levels with Meshoptimizer.
 
 The second texture coordinate records surface classes and coat dye coverage. Its second component is 0 for fixed materials, 1 for dyed fabric and 0.5 for removable gear. Keep these values consistent with the material and seated geometry code in `src/models/people.ts`.
 

@@ -74,7 +74,7 @@ export function groom(body: T.SkinnedMesh) {
       v.y = -0.0195 + (v.y + 0.0195) * (1.2 - 0.25 * u) - 0.0028 * Math.sin(u * 2.7) + 0.0068 * u ** 4
       v.z += 0.0024 * (1 - u) - 0.62 * wider
     } else if (v.z > 0.06 && v.y > 0.04 && v.y < 0.067 && x < 0.063) {
-      v.y = 0.0535 + (v.y - 0.0535) * 1.32
+      v.y = 0.0535 + (v.y - 0.0535) * 1.04
       v.z += 0.0008
     } else continue
     v.applyMatrix4(back)

@@ -53,41 +53,54 @@ export function at(x: number, y: number, face = 1, raise = 0.004): P {
   ]
 }
 
+const cols = 36,
+  rows = 46
+/** The front closes above this row, so its edges stay unbound. */
+const lap = 18
+/** The pattern between its drafted rows, so the cloth can fold there. */
+function row(j: number) {
+  const t = (j / rows) * (pattern.length - 1)
+  const k = Math.min(pattern.length - 2, Math.floor(t))
+  return pattern[k].map((v, n) => lerp(v, pattern[k + 1][n], t - k))
+}
+
+/** Returns the vertex ranges of the two loose halves. */
 export function coatPanels(f: Forms) {
+  const loose: [number, number][] = []
   // Separate halves can follow opposite knees. Rounded, turned edges
   // continue round the back into a pair of flaps below the half-belt.
   for (const s of [-1, 1]) {
     const edge = (i: number, j: number): P => {
-      const a = (i / 28) * Math.PI,
+      const a = (i / cols) * Math.PI,
         b = Math.cos(a)
-      const [y, w, d, z] = pattern[j]
+      const [y, w, d, z] = row(j)
       const open = 1 - smooth(y, hem, 0.087)
       const gap = open * (b > 0 ? 0.041 : 0.003)
       const x = gap + (w - gap) * Math.sin(a) ** power
       const length = y + open * (0.009 * s + 0.014 * b * b + 0.009 * Math.sin(a * 4))
       return [s * x, length, z + Math.sign(b) * d * Math.abs(b) ** power]
     }
-    f.patch(graphite, 28, pattern.length - 1, edge, tweed, (i, j) => {
-      const x = (i / 28 - 0.5) * Math.PI
-      const shade = 0.91 + 0.094 * Math.abs(Math.sin(x))
-      const gather = Math.sin((i + 1.6) * 1.631) * 0.095 * (1 - smooth(pattern[j][0], -0.15, 0.35))
-      return pattern[j][4] * (shade + gather)
+    const start = f.length
+    f.patch(graphite, cols, rows, edge, tweed, (i, j) => {
+      const x = (i / cols - 0.5) * Math.PI
+      return row(j)[4] * (0.91 + 0.094 * Math.abs(Math.sin(x)))
     })
-    for (const i of [0, 28]) {
+    loose.push([start, f.length])
+    for (const i of [0, cols]) {
       const dy = (j: number, d: number): P => {
         const [x, y, z] = edge(i, j)
         return [x + s * d * 0.006, y, z + (i === 0 ? -1 : 1) * d * 0.009]
       }
-      f.patch(crease, 1, 10, (d, j) => dy(j, d), tweed)
+      f.patch(crease, 1, lap, (d, j) => dy(j, d), tweed)
       f.path(
         binding,
-        pattern.slice(0, 11).map((_, j) => edge(i, j)),
+        Array.from({ length: lap / 2 + 1 }, (_, j) => edge(i, j * 2)),
         0.0025
       )
     }
     f.patch(
       binding,
-      28,
+      cols,
       1,
       (i, j) => {
         const [x, y, z] = edge(i, 0)
@@ -97,15 +110,16 @@ export function coatPanels(f: Forms) {
     )
     f.patch(
       lapel,
-      28,
+      cols,
       1,
       (i, j) => {
-        const [x, y, z] = edge(i, 1)
-        return [x * 1.005, y + 0.002 * j, z * 1.006]
+        const [x, y, z] = edge(i, 1.5)
+        return [x * 1.004, y + 0.0014 * j, z * 1.005]
       },
       tweed
     )
   }
+  return loose
 }
 
 function button(f: Forms, base: P, face: number, r = 0.014) {

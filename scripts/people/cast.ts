@@ -25,6 +25,36 @@ const costume = (name: string, years: number, female: boolean, props: Partial<Hu
   caucasian: 0.895,
   ...props,
 })
+/** How the clothes hang. `box`, `sleeve`, `cuff`, `leg` and `hem` are the
+ * least width of the pattern against the chest, the upper arm and the thigh.
+ * `ease` and `slack` are extra cloth in the top and the trousers, `stiff`
+ * the resistance to a fold, from a worn shirt at 0.3 to a wool coat at 6. */
+export type Cut = {
+  box: number
+  sleeve: number
+  cuff: number
+  leg: number
+  hem: number
+  ease: number
+  slack: number
+  stiff: number
+}
+const shirt: Cut = { box: 0.9, sleeve: 0.88, cuff: 0.72, leg: 0.9, hem: 0.78, ease: 0.055, slack: 0.05, stiff: 0.4 }
+const wool: Cut = { box: 0.93, sleeve: 0.92, cuff: 0.84, leg: 0.9, hem: 0.8, ease: 0.035, slack: 0.045, stiff: 3 }
+export const cuts: Record<string, Cut> = {
+  Ilie: { ...shirt, stiff: 1.2 },
+  Mara: { ...wool, box: 0.8, leg: 0.84, hem: 0.7 },
+  Alex: shirt,
+  Nicu: shirt,
+  Inspector: { ...shirt, box: 0.86, stiff: 0.9 },
+  Worker: { ...shirt, stiff: 0.8 },
+  Ana: { ...wool, box: 0.86 },
+  Commuter: { ...shirt, stiff: 1 },
+  Ema: { ...wool, box: 0.9, stiff: 2 },
+  Anton: { ...wool, box: 1, stiff: 5 },
+  Vera: { ...shirt, box: 0.86, leg: 0.86 },
+  Doru: { ...shirt, box: 0.94, stiff: 0.7 },
+}
 export const cast = [
   costume('Ilie', 46, false, {
     height: 0.53,

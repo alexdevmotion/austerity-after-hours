@@ -55,28 +55,39 @@ export const portraitFunctions = `
   }
 `
 export const portraitColour = `
-  float glint=0.;
+  float glint=0., oily=0., thin=0., lidded=1.;
+  vec2 cornea=vec2(0.);
   float hair=step(.075,vFabric.x)*(1.-step(.149,vFabric.x));
   if (eyes>.5&&uEye.z>.01) {
     vec2 iris=vec2(abs(vHead.x)-uEye.x,vHead.y-uEye.y+.00137);
     iris*=.957-.05*uIlie;
     float d=length(iris);
     float edge=clamp(fwidth(d),.00024,.0014);
-    vec3 sclera=vec3(.582,.539,.494)*(1.-.47*smoothstep(.003,.008,abs(iris.y)));
-    float fibre=.75+.52*texture2D(uWeave,iris*5.31).r;
-    vec3 dye=uDye*fibre*(1.-.37*smoothstep(-.003,.003,iris.y));
-    dye*=1.-.77*smoothstep(.0044,.0059,d);
-    if(uTailored>.5&&closeUp>0.) {
-      float lid=smoothstep(.0008,.0048,iris.y);
-      sclera*=1.-closeUp*(.32*lid+.14*smoothstep(.006,.011,d));
-      dye*=1.+closeUp*(.34-.57*lid);
-    }
+    // The upper lid and its lashes shade the ball more than the light does.
+    float lid=smoothstep(-.0005,.0052,iris.y);
+    lidded=1.-.8*lid;
+    float blood=texture2D(uWeave,iris*vec2(3.,11.)).r;
+    vec3 sclera=mix(vec3(.62,.575,.53),vec3(.6,.4,.35),.5*smoothstep(.0055,.0125,d)+.12*blood);
+    sclera*=(1.-.62*lid)*(1.-.35*smoothstep(-.003,-.0065,iris.y));
+    // Fibres run out from the pupil, with a paler ring half way.
+    float ray=texture2D(uWeave,vec2(atan(iris.y,iris.x)*.19,d*4.)).r;
+    vec3 dye=uDye*(.55+.75*ray)*(1.+.75*smoothstep(.0022,.0034,d)*(1.-smoothstep(.0036,.005,d)));
+    dye*=1.+.7*smoothstep(.001,-.004,iris.y);
+    dye*=1.-.62*lid;
+    dye*=1.-.82*smoothstep(.0045,.0059,d);
+    cornea=-.42*iris/.0059*(1.-smoothstep(.0052,.0068,d))*vec2(sign(vHead.x),1.);
     dye=mix(vec3(.006,.004,.004),dye,smoothstep(.00282-edge,.00282+edge,d));
     vec3 eye=mix(dye,sclera,smoothstep(.00586-edge,.00586+edge,d));
     diffuseColor.rgb=mix(diffuseColor.rgb,eye,.94);
     vec2 lamp=vec2(.00152*sign(vHead.x),.00156);
     glint=1.-smoothstep(.00042,.00119+edge,length(iris-lamp));
     glint+=.28*(1.-smoothstep(.00018,.00082+edge,length(iris+.93*lamp)));
+  }
+  if(skin>.5) {
+    // Ears, nostrils and fingers let the sun through.
+    float side=abs(vHead.x);
+    thin=side>.3 ? .3*smoothstep(.56,.64,-vHead.y) : smoothstep(.069,.082,side)*(1.-smoothstep(.02,.06,vHead.z))*step(-.09,vHead.y);
+    if(side<.3) thin=max(thin,.5*flushAt(vec2(side,vHead.y),vec2(.012,-.009),vec2(.006,.005))*step(.08,vHead.z));
   }
   if(skin>.5&&uTailored>.5&&closeUp>0.) {
     float x=abs(vHead.x);
@@ -101,13 +112,13 @@ export const portraitColour = `
     float lip=flushAt(p,vec2(.004,-.03),vec2(.017,.0065));
     float sides=flushAt(p,vec2(.017,-.008),vec2(.007,.009));
     vec2 skinUV=vHead.xy+vHead.z*vec2(.51,-.39);
-    vec2 pores=texture2D(uWeave,skinUV*1.49).rg;
-    float tone=mix(pores.g,pores.r,uTailored*closeUp);
+    float tone=thread.r;
     float warmth=texture2D(uWeave,skinUV*.241).r;
     float tilt=1.-smoothstep(.043,.082,p.x);
     float nose=flushAt(p,vec2(.004,-.006),vec2(.014,.009));
     float lift=flushAt(p,vec2(.026,.046),vec2(.028,.0046));
-    float blush=(.68+.46*warmth)*cheek+.37*nose;
+    float blush=(.4+.6*uFace.y)*((.68+.46*warmth)*cheek+.62*nose);
+    oily=max(nose,max(.8*lip,flushAt(p,vec2(0.,.062),vec2(.03,.016))));
     diffuseColor.rgb *= 1.-.14*orbit-.117*sides+.063*lift;
     diffuseColor.rgb *= 1.+vec3(.205,-.088,-.054)*blush+vec3(.115,-.242,-.183)*lip;
     diffuseColor.rgb *= 1.+.164*(tone-.5)+.058*(warmth-.5);
@@ -128,6 +139,13 @@ export const portraitColour = `
         vec3 cold=vec3(.122,-.077,-.046)*(cheek+.65*nose+.51*lip);
         diffuseColor.rgb*=1.+closeUp*(relief+cold+vec3(-.083,-.048,.019)*orbit);
       }
+    }
+    if(uFace.z>0.) {
+      // A day or two since the last blade. It grows below the cheekbone
+      // and around the mouth, in dots at arm's length.
+      float grown=(1.-smoothstep(-.03,.016,p.y-.91*p.x+.043))*(1.-lip)*smoothstep(.0,.04,vHead.z);
+      float dots=mix(.75,1.4*(1.-thread.r),1.-smoothstep(1.,3.5,vViewPosition.z));
+      diffuseColor.rgb*=1.-uFace.z*grown*dots*vec3(.5,.45,.38);
     }
     if(uAge>.0) {
       float under=p.x-.031;
@@ -169,29 +187,32 @@ export const portraitColour = `
   }
   if(hair>.5&&uEye.z>.01) {
     float arch=smoothstep(.036,.054,vHead.z)*(1.-smoothstep(.053,.063,abs(vHead.x)))
-      *smoothstep(.023,.036,vHead.y)*(1.-smoothstep(.053,.067,vHead.y));
+      *smoothstep(-.006,.006,vHead.y-uEye.y)*(1.-smoothstep(.03,.044,vHead.y-uEye.y));
     float shade=dot(diffuseColor.rgb,vec3(.22,.71,.07));
-    vec2 cut=vec2(vHead.x+.38*vHead.z+vHead.y*.41,vHead.y+.146*vHead.z);
-    float strand=texture2D(uWeave,cut*vec2(2.94,.37)).r;
+    float strand=thread.r;
     vec3 fibre=diffuseColor.rgb;
     if(uIlie>.5) {
       float whisker=(1.-smoothstep(.001,.006,vHead.y))*smoothstep(.081,.099,vHead.z);
       // Dark curls with grey brushed in at the temples, as on the poster.
       float temple=smoothstep(.05,.07,abs(vHead.x))*smoothstep(-.03,.02,vHead.z)*(1.-smoothstep(.07,.11,vHead.y));
-      vec3 curl=vec3(.026,.0165,.0115)*(.42+1.75*sqrt(shade))*(.5+1.05*strand);
+      vec3 curl=vec3(.03,.019,.0135)*(.5+1.75*sqrt(shade))*(.4+1.2*strand);
       fibre=mix(curl,vec3(.13,.115,.1)*(.35+1.3*strand),.62*temple*smoothstep(.35,.8,strand));
-      vec3 bristle=mix(vec3(.031,.019,.013),vec3(.12,.1,.083),smoothstep(.86,.97,strand)*.5)*(.5+1.1*strand);
-      fibre=mix(fibre,bristle,.9*whisker);
+      vec3 bristle=mix(vec3(.15,.092,.058),vec3(.31,.25,.19),smoothstep(.56,.72,strand)*.7)*(.45+1.2*strand);
+      fibre=mix(fibre,bristle,.92*whisker);
     }else if(uTailored>.5){
       vec3 dye=uHair*clamp(.394+1.065*sqrt(shade),.37,1.26);
       float beard=1.-smoothstep(.009,.032,vHead.y);
       fibre=mix(fibre,dye,.46+.17*beard);
       if(uAge>.5)fibre=mix(fibre,dye+.013,.796);
     }
+    fibre=mix(fibre,uLocks.rgb*(.3+1.55*sqrt(shade))*(.35+1.3*strand),uLocks.a);
+    // A moustache is always a little fairer than the head.
+    float beard=(1.-smoothstep(.001,.012,vHead.y))*smoothstep(.06,.08,vHead.z);
+    fibre*=1.+.75*beard*(1.-uIlie);
     float grey=.012*uAge;
-    fibre=mix(fibre,vec3(.036,.021,.014)+grey,arch*.674);
+    fibre=mix(fibre,(mix(vec3(.11,.071,.047),uLocks.rgb*1.4,.6*uLocks.a)+grey)*(.45+1.2*strand),arch*.85);
     if(uTailored>.5&&closeUp>0.) {
-      float nap=texture2D(uWeave,cut*vec2(6.78,.77)).r;
+      float nap=thread.r;
       float light=smoothstep(.003,.128,vHead.y);
       fibre*=1.+closeUp*(.449*(nap-.5)+.126*light-.196*(1.-light));
     }

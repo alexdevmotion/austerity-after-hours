@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { surface, weave } from '../surface/index.ts'
 
 const { smoothstep: smooth, clamp } = T.MathUtils
 const nodes = 12,
@@ -76,6 +77,7 @@ export function scarf(body: T.SkinnedMesh) {
   geo.boundingSphere = new T.Sphere(new T.Vector3(0, 1.1, 0), 1.7)
   const mat = new T.MeshStandardMaterial({ color: 0xcf2219, roughness: 0.93, side: T.DoubleSide })
   mat.onBeforeCompile = (shader) => {
+    surface(shader)
     shader.vertexShader =
       'attribute vec3 knit; varying vec3 vKnit;\n' +
       shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vKnit = knit;')
@@ -86,13 +88,15 @@ export function scarf(body: T.SkinnedMesh) {
           '#include <color_fragment>',
           `#include <color_fragment>
           ${ribbing('vKnit.xy')}
-          diffuseColor.rgb *= mix(knitted, .82, vKnit.z);`
+          Chart chart = Chart(vKnit.xy, dFdx(vKnit.xy), dFdy(vKnit.xy));
+          vec3 relief = swatch(chart, ${weave('knit')});
+          diffuseColor.rgb *= mix(knitted * mix(1., relief.z, .5), .82, vKnit.z);`
         )
         .replace(
-          '#include <opaque_fragment>',
-          `float fuzz = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.5);
-          outgoingLight += diffuseColor.rgb * (.13 + .42 * fuzz);
-          #include <opaque_fragment>`
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          normal = emboss(normal, relief.xy * .6 * (1. - vKnit.z), chart);
+          gNap = 1.;`
         )
   }
   const mesh = new T.Mesh(geo, mat)

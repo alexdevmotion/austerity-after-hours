@@ -217,6 +217,38 @@ function undercoat(body: T.BufferGeometry) {
   return g
 }
 
+const pressed = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
+/** Hair flattens under a flat cap. Leave out what the crown covers. */
+function underCap(mesh: T.SkinnedMesh) {
+  const body = mesh.geometry
+  const found = pressed.get(body)
+  if (found) return found
+  const { position, uv1 } = body.attributes
+  const { bones, boneInverses } = mesh.skeleton
+  const skull = boneInverses[bones.findIndex((b) => b.name === 'Head')]
+  const v = new T.Vector3()
+  const hidden = Uint8Array.from({ length: position.count }, (_, i) => {
+    const hair = uv1.getX(i) > 0.075 && uv1.getX(i) < 0.149
+    return Number(hair && v.fromBufferAttribute(position, i).applyMatrix4(skull).y > 0.098)
+  })
+  const g = new T.BufferGeometry()
+  for (const [name, attr] of Object.entries(body.attributes)) g.setAttribute(name, attr)
+  g.morphAttributes = body.morphAttributes
+  g.morphTargetsRelative = body.morphTargetsRelative
+  const index = body.index!.array
+  g.setIndex(
+    new T.BufferAttribute(
+      index.filter((_, i) => {
+        const t = i - (i % 3)
+        return !(hidden[index[t]] || hidden[index[t + 1]] || hidden[index[t + 2]])
+      }),
+      1
+    )
+  )
+  pressed.set(body, g)
+  return g
+}
+
 /** Print the stripes in the bind pose. The sleeve follows two different
  * axes either side of the elbow, so the tape bends with the real fabric. */
 function dye(source: T.MeshStandardMaterial, id: Coat) {
@@ -325,6 +357,7 @@ export function fittingRoom(
         body.geometry = recut(original)
         if (id === 'palton' || id === 'munte') body.geometry = undercoat(body.geometry)
         if (id === 'munte') body.geometry = highBoots(body.geometry)
+        if (id === 'palton' && !uncovered) body.geometry = underCap(body)
         body.material = dye(base, id)
       }
       let geo: T.BufferGeometry

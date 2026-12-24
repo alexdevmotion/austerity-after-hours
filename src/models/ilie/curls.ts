@@ -65,7 +65,7 @@ export function curls(body: T.SkinnedMesh, weave: T.Texture) {
     const wave = (0.004 + 0.004 * rand()) * (rand() < 0.5 ? -1 : 1)
     const phase = rand() * 1.6
     const flick = (0.005 + 0.013 * rand()) * (0.8 + 0.5 * nape)
-    const half = (0.0038 + 0.0036 * rand()) * (1 + 0.22 * top)
+    const half = (0.0056 + 0.0048 * rand()) * (1 + 0.22 * top)
     const temple = smooth(Math.abs(d.x), 0.66, 0.86) * smooth(d.z, -0.12, 0.25) * (1 - smooth(d.y, 0.3, 0.55))
     tint.copy(dark).lerp(grey, rand() < 0.75 * temple ? 0.14 + 0.22 * rand() : 0.05 * rand())
     const shade = 0.78 + 0.44 * rand()

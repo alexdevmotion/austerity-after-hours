@@ -22,9 +22,11 @@ import { resident, type Outfit, type Task, type Resident } from './residents.ts'
 import { eyeAnchor, portraitColour, portraitFunctions } from './portrait.ts'
 import { setPortraitQuality } from './portrait-quality.ts'
 import { tailoring } from './tailoring.ts'
+import { beardless, visageOf, withFace, type Visage } from './visage.ts'
 import { blinkAt, relaxFace, speechAt } from './expressions.ts'
 import { fabric, fitResident, wear } from './wardrobe.ts'
 import { herringbone } from './winter/wool.ts'
+import { loadFolds } from './winter/palton.ts'
 import { groom, likeness, ribbing } from './ilie/index.ts'
 import { liftParcel, luggage, type Cargo } from './munte/delivery.ts'
 import { tiedHair } from './mara.ts'
@@ -45,6 +47,7 @@ import { Transfer } from '../motor.ts'
 import { vanStyle, vehicleFor, doorSpace } from '../fleet.ts'
 import type { Takeover } from '../takeover.ts'
 import type { Choreography, Kit } from './legends/kit.ts'
+import { layer, loadSwatches, repeat, setSurfaceQuality, surface, weave, type Layer } from './surface/index.ts'
 
 type Role = 'ilie' | 'alex' | 'nicu' | 'builder' | 'citizen' | 'inspector'
 export type { Outfit, Task, Wardrobe }
@@ -149,6 +152,7 @@ let loading: Promise<void> | undefined
 /** Call after preloadPeople and when the graphics preset changes. Only
  * Performance uses smaller maps. Originals stay available offline. */
 export function setCastQuality(quality: number) {
+  setSurfaceQuality(quality)
   for (const { material } of cast.values()) {
     setPortraitQuality(material.map, quality)
     setPortraitQuality(material.normalMap, quality)
@@ -175,8 +179,10 @@ function trimTemples(body: T.SkinnedMesh) {
 export function preloadPeople(): Promise<void> {
   if (loading) return loading
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  loading = Promise.all(
-    Object.entries(files).map(async ([path, url]) => {
+  loading = Promise.all([
+    loadSwatches(),
+    loadFolds(),
+    ...Object.entries(files).map(async ([path, url]) => {
       const key = path.split('/').pop()!.replace('.glb', '')
       const asset = await counted(loader.loadAsync(url))
       const near = asset.scene.children.find(
@@ -208,8 +214,8 @@ export function preloadPeople(): Promise<void> {
         height,
         material: near.material as T.MeshStandardMaterial,
       })
-    })
-  )
+    }),
+  ])
     .then(() => {})
     .catch((error) => {
       loading = undefined
@@ -245,21 +251,39 @@ const dirt = grimeTexture()
 /** A shopper's place marker, with its bottom at zero and the broad side
  * facing local -Z. It can be placed before the actors have loaded. */
 export const makeQueueBag = (seed = 0) => queueBag(dirt, seed)
+/** What each body's coat and trousers are cut from. */
+const woven: Record<string, [Layer, Layer]> = {
+  ilie: ['cotton', 'denim'],
+  mara: ['cotton', 'cotton'],
+  alex: ['cotton', 'denim'],
+  nicu: ['cotton', 'cotton'],
+  inspector: ['cotton', 'cotton'],
+  worker: ['cotton', 'cotton'],
+  ana: ['tweed', 'cotton'],
+  commuter: ['cotton', 'cotton'],
+  ema: ['cotton', 'denim'],
+  anton: ['tweed', 'denim'],
+  vera: ['cotton', 'cotton'],
+  doru: ['cotton', 'cotton'],
+}
 const coats = [0xffedcc, 0xa9d2ec, 0xffb49e, 0x93afab, 0xecc88b, 0x898c9d, 0xc0ad9a, 0xfffaff]
-const wardrobe = new WeakMap<T.Material, Map<number, T.MeshStandardMaterial>>()
-function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = false) {
+const wardrobe = new WeakMap<T.Material, Map<string, T.MeshStandardMaterial>>()
+function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = false, visage?: Visage) {
   const source = mesh.material as T.MeshStandardMaterial
   const tailored = !!profile
   let variants = wardrobe.get(source)
   if (!variants) wardrobe.set(source, (variants = new Map()))
-  const swatch = tailored ? tone + 0x1000000 : boxer ? tone + 0x2000000 : tone
+  const swatch = [tone, tailored, boxer, visage && Object.values(visage).map((v) => (typeof v === 'number' ? v : 0))].join()
   const existing = variants.get(swatch)
   if (existing) return existing
   const mat = source.clone()
   const { bones, boneInverses } = mesh.skeleton
   const headFrame = boneInverses[bones.findIndex((b) => b.name === 'Head')]
   const courier = mesh.name === 'Ilie'
-  const eye = tailored || courier || boxer ? eyeAnchor(mesh) : new T.Vector3()
+  const eye = eyeAnchor(mesh)
+  // Shoes start a hand's breadth above the joint of the foot.
+  const foot = boneInverses[bones.findIndex((b) => b.name === 'LeftFoot')].clone().invert()
+  const ankle = new T.Vector3().setFromMatrixPosition(foot).applyMatrix4(headFrame).y + 0.02
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uWeave = { value: dirt }
     shader.uniforms.uCoat = { value: new T.Color(tone) }
@@ -310,8 +334,17 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
                 ? 0.318
                 : profile?.key === 'anton'
                   ? 0.418
-                  : 0,
+                  : (visage?.years ?? 0),
     }
+    const dyed = new T.Color(visage?.hair ?? 0)
+    shader.uniforms.uLocks = { value: new T.Vector4(dyed.r, dyed.g, dyed.b, visage?.dyed ?? 0) }
+    shader.uniforms.uFace = {
+      value: new T.Vector3(visage?.tone ?? 1, visage?.flush ?? 0.5, visage?.stubble ?? 0),
+    }
+    const [upper, lower] = woven[mesh.name.toLowerCase()] ?? ['cotton', 'cotton']
+    shader.uniforms.uWeft = { value: new T.Vector4(layer[upper], repeat[upper], layer[lower], repeat[lower]) }
+    shader.uniforms.uAnkle = { value: ankle }
+    surface(shader)
     const shared = 'varying vec2 vFabric; varying vec3 vBind; varying vec3 vHead;\n'
     shader.vertexShader =
       shared +
@@ -322,7 +355,7 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
       )
     shader.fragmentShader =
       shared +
-      'uniform vec3 uCoat; uniform sampler2D uWeave; uniform float uTailored; uniform float uStreetCut; uniform float uIlie; uniform float uWaxed; uniform float uAge; uniform vec3 uEye; uniform vec3 uDye; uniform vec3 uHair;\n' +
+      'uniform vec3 uCoat; uniform vec4 uWeft; uniform float uAnkle; uniform sampler2D uWeave; uniform float uTailored; uniform float uStreetCut; uniform float uIlie; uniform float uWaxed; uniform float uAge; uniform vec3 uEye; uniform vec3 uDye; uniform vec3 uHair; uniform vec4 uLocks; uniform vec3 uFace;\n' +
       portraitFunctions +
       shader.fragmentShader
         .replace(
@@ -332,15 +365,30 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
         float cloth = step(0.9, vFabric.x);
         float eyes = 1.0 - step(0.06, vFabric.x);
         float skin = step(0.27,vFabric.x) * (1.0 - step(0.36,vFabric.x));
+        bool bare = abs(vFabric.x-.59)<.008;
+        bool hide = cloth>.5 && (vFabric.x<.96 || vFabric.y>2.5 || (vFabric.y<.5&&vHead.y<uAnkle));
+        // One material a fragment, at the size of its own threads.
+        vec2 weft = vFabric.y>.5&&vFabric.y<1.5 ? uWeft.xy : uWeft.zw;
+        float press = weft.x==${layer.leather}. ? .5 : .8;
+        if(hide) { weft=vec2(${weave('leather')}); press=.6; }
+        if(skin>.5||bare) { weft=vec2(${weave('pores')}); press=.5; }
+        if(vFabric.x>.075&&vFabric.x<.149) { weft=vec2(${weave('strands')}); press=.7; }
+        Chart chart = unroll(vHead);
+        vec3 relief = swatch(chart,weft.x,weft.y);
+        vec2 slope = relief.xy*press*(1.-eyes);
+        vec3 thread = vec3(clamp(relief.z*.5,0.,1.));
         vec2 st = vBind.xy + vBind.z * vec2(.63,-.43);
-        vec3 thread = texture2D(uWeave, st * 1.36).rgb;
         float stain = texture2D(uWeave, st * .092).r;
         float mud = smoothstep(.49,.98,stain) * cloth;
+        if(uFine&&cloth>.5&&!hide&&vViewPosition.z<9.) {
+          vec3 crumple = swatch(chart,${weave('creases')});
+          slope += crumple.xy*(weft.x<2. ? .16 : .34);
+          diffuseColor.rgb *= mix(1.,crumple.z,.2);
+        }
         float shade = dot(diffuseColor.rgb,vec3(.23,.66,.11));
         vec3 dyed = uCoat * clamp(.14 + 2.42*sqrt(shade), .1, 1.33);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb*uCoat,dyed,uTailored*.92), vFabric.y);
-        diffuseColor.rgb *= 1. + cloth * ((thread.g-.5)*.48 + (thread.r-.5)*.26 - mud*.41);
-        diffuseColor.rgb += vec3(.054,.035,.021) * cloth * (mud*.25 + thread.b * stain);
+        diffuseColor.rgb *= 1. + cloth * ((thread.g-.5)*1.7 - mud*.12);
         if(uWaxed>.5) {
           if(abs(vFabric.x-.95)<.01 && abs(vFabric.y-.5)>.2 && vBind.y>.5) {
             // The scarf's ribs run around the neck.
@@ -355,31 +403,47 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
         }
         ${tailoring}
         ${portraitColour}
-        if(abs(vFabric.x-.59)<.008){
-          diffuseColor.rgb=vec3(.477,.18,.091)*(.72+.98*sqrt(shade)+.07*thread.r);
+        if(bare){
+          diffuseColor.rgb=vec3(.477,.225,.133)*(.72+.98*sqrt(shade)+.1*(thread.r-.5));
           skin=1.;
         }
+        if(skin>.5) diffuseColor.rgb=winterSkin(diffuseColor.rgb)*uFace.x*mix(vec3(.98,1.01,1.03),vec3(1.04,.985,.97),uFace.y);
       `
+        )
+        .replace(
+          '#include <alphatest_fragment>',
+          `
+        // Baked hair cards end in single hairs instead of a cut edge.
+        if(hair>.5) diffuseColor.a -= .55*(1.-relief.z)*(1.-smoothstep(2.,9.,vViewPosition.z));
+        #include <alphatest_fragment>`
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `
         #include <roughnessmap_fragment>
-        roughnessFactor = mix(.77, .535, skin);
-        roughnessFactor = mix(roughnessFactor, .23, eyes);
-        roughnessFactor += cloth * (.03 + .21 * (thread.g - .5) - .16 * mud);
+        roughnessFactor = hide ? .5 + .5*(thread.g-.5) : .9;
+        if(skin>.5) roughnessFactor = .53 - .1*oily + .3*(.5-thread.g);
+        if(eyes>.5) roughnessFactor = .07;
       `
         )
         .replace(
-          '#include <opaque_fragment>',
+          '#include <normal_fragment_maps>',
           `
-        float edge = pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
-        float catchlight = pow(max(dot(normal,normalize(vec3(.18,.34,1.))),0.),108.);
-        outgoingLight += vec3(.62,.64,.66) * (.79*catchlight * eyes + glint);
-        outgoingLight += diffuseColor.rgb * (.105 + .11 * skin);
-        outgoingLight += vec3(.042,.013,.008) * skin * edge;
-        outgoingLight += vec3(.049,.061,.077) * edge * softEdge * (.6 + .4 * cloth - .43*hair);
-        #include <opaque_fragment>
+        #include <normal_fragment_maps>
+        if(eyes>.5) slope=cornea;
+        normal = emboss(normal,slope,chart);
+        gFlesh = skin;
+        gThin = skin*thin;
+        gNap = cloth*(hide?0.:.8);
+        gOpen = eyes>.5 ? lidded : 1.;
+        if(hair>.5) {
+          vec3 across, down;
+          axes(normal,chart.dx,chart.dy,across,down);
+          gHair = 1.;
+          gStrand = normalize(down+relief.x*across*.8+vec3(0.,1e-5,0.));
+          // The nape lies in the shade of the head. Brows and beards do not.
+          gOpen = max(.35+.65*smoothstep(-.02,.09,vHead.y),smoothstep(.03,.07,vHead.z));
+        }
       `
         )
   }
@@ -1644,6 +1708,13 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
   const root = new T.Group()
   const actor = clone(asset.scene)
   const near = actor.children.find((o) => o instanceof T.SkinnedMesh && o.name !== 'Distant') as T.SkinnedMesh
+  const visage = extra && !guest && !profile?.elder && !tudor ? visageOf(key, seed) : undefined
+  if (visage) {
+    if (beardless(key)) visage.stubble = 0
+    // These outfits close the hand round a bag, a book or a hose.
+    const holding = /shopper|office|peco/.test(profile?.outfit ?? '')
+    near.geometry = withFace(near, visage, !holding)
+  }
   const standing = near.geometry
   const streetSoles = !beach && (hero || extra) ? fitSoles(standing, near.skeleton) : undefined
   let fightingSoles: typeof streetSoles
@@ -1651,7 +1722,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
   const far = actor.getObjectByName('Distant') as T.SkinnedMesh | undefined
   const tone = profile?.coat ?? (extra ? coats[Math.floor(seed * 0.77) % coats.length] : 0xffffff)
   const boxer = hero || (!profile && !guest && extra && seed >= 4 && seed <= 6)
-  const suit = costume(near, tone, profile, boxer)
+  const suit = costume(near, tone, profile, boxer, visage)
   near.material = suit
   const dress = hero ? fittingRoom(actor, near, standing, suit, dirt) : undefined
   near.castShadow = near.receiveShadow = true

@@ -24,8 +24,13 @@ function noise(x: number, y: number) {
   )
 }
 
+/** The part of MakeHuman's skin sheet between the ears, the brow and the
+ * collar. It gets a slot of its own at the full size of the scan. */
+export const face = { u: 0.735, v: 0.29, w: 0.265, h: 0.42 }
+type Crop = typeof face
+
 /** Trace only skin UVs used by this clothed character. Discard all texels hidden by the costumes. */
-function skinMask(c: Character, n: number, detail: boolean) {
+function skinMask(c: Character, n: number, detail: boolean, file: string, crop: Crop) {
   const bits = Buffer.alloc(n * n)
   const m = c.mesh
   const portrait = detail ? new Float32Array(n * n) : undefined
@@ -34,8 +39,8 @@ function skinMask(c: Character, n: number, detail: boolean) {
   const eyeY = Array.from(iris.indices).reduce((s, i) => s + p[3 * i + 1], 0) / iris.indices.length
   const hero = c.params.name === 'Ilie'
   for (const g of m.groups) {
-    if (!['Skin', 'Mouth'].includes(m.materials[g.material].name)) continue
-    const uv = m.uvs
+    if (m.materials[g.material].map !== file) continue
+    const uv = m.uvs.map((x, i) => (i % 2 ? (x - crop.v) / crop.h : (x - crop.u) / crop.w))
     for (let i = 0; i < g.indices.length; i += 3) {
       const u = g.indices[i] * 2,
         v = g.indices[i + 1] * 2,
@@ -76,7 +81,7 @@ function skinMask(c: Character, n: number, detail: boolean) {
           const spots = hash(px, py) > 0.95 && Math.abs(x) < 0.04 && y < -0.008 && y > -0.028 ? 0.4 : 0
           const beard = Math.exp(-((x / 0.032) ** 2 + ((y + 0.115) / 0.019) ** 2)) * (0.26 + 0.54 * grain)
           const mouthSide = Math.exp(-(((Math.abs(x) - 0.03) / 0.012) ** 2 + ((y + 0.078) / 0.02) ** 2)) * 0.29
-          portrait[py * n + px] = hero ? 0.63 * scar - 0.76 * soot - beard - mouthSide : -(spots + soot * 0.7)
+          portrait[py * n + px] = hero ? 0.63 * scar - 0.2 * soot - 0.5 * beard - 0.5 * mouthSide : -0.6 * spots
         }
     }
   }
@@ -87,7 +92,7 @@ type Slot = { x: number; y: number; u: number; v: number; w: number; h: number; 
 export async function makeAtlas(c: Character, lib: AssetLibrary) {
   const hero = c.params.name === 'Ilie',
     detail = hero || c.params.name === 'Mara'
-  const width = detail ? 3072 : 1024
+  const width = detail ? 3072 : 2048
   const a = width / 8
   const paint = Buffer.alloc(width * width * 4, 255),
     normal = Buffer.alloc(width * width * 3, 128)
@@ -117,7 +122,6 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
   const groups = [...new Set(m.materials.filter((t) => t.name !== 'Skin details' && t.map).map((t) => t.map!))]
   const otherSlots = [
     [4, 4, 2],
-    [6, 4, 2],
     [4, 6, 2],
     [6, 6, 1],
     [7, 6, 1],
@@ -125,12 +129,18 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
     [7, 7, 1],
     [2, 7, 1],
     [3, 7, 1],
+    [7, 0, 1],
+    [7, 1, 1],
+    [7, 2, 1],
+    [4, 3, 1],
+    [5, 3, 1],
+    [6, 3, 1],
+    [7, 3, 1],
   ]
   const rest = groups.filter(
     (file) => file !== big && !/^(skin|hair|eyes|eyebrows|eyelashes|outfit_shoes)/.test(file)
   )
   if (rest.length > otherSlots.length) throw Error('Missing atlas slots ' + rest)
-  const colorWidth = detail ? 1 : 0.75
   for (const file of groups) {
     const mat = m.materials.find((t) => t.map === file)!
     let row = [0, 0, 4],
@@ -139,7 +149,11 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
       w = 1,
       h = 1
     const skin = file.startsWith('skin_')
-    if (skin) row = [4, 0, 4]
+    const portrait = file.endsWith('#face')
+    if (portrait) {
+      row = [4, 0, 3]
+      ;({ u, v, w, h } = face)
+    } else if (skin) row = [6, 4, 2]
     else if (file.startsWith('hair_')) row = [0, 4, 2]
     else if (file.startsWith('outfit_shoes')) row = [2, 4, 2]
     else if (file.startsWith('eyes_')) row = [0, 6, 1]
@@ -164,7 +178,9 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
     const { x, y, n } = slot
     const tw = Math.ceil(n / w),
       th = Math.ceil(n / h)
-    let texture = sharp(await lib.texture(file))
+    const left = portrait ? Math.round(u * tw) : 0,
+      top = portrait ? Math.round((1 - v - h) * th) : 0
+    let texture = sharp(await lib.texture(file.split('#')[0]))
       .resize(tw, th, { fit: 'fill' })
       .ensureAlpha()
     const overlay = m.materials.find((t) => t.name === 'Skin details')?.map
@@ -181,7 +197,7 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
       texture = texture.composite([{ input: layer, blend: 'over' }])
     }
     const data = await texture.raw().toBuffer()
-    const mask = skin ? skinMask(c, n, detail) : null
+    const mask = skin ? skinMask(c, n, detail, file, portrait ? face : { u: 0, v: 0, w: 1, h: 1 }) : null
     const bump =
       detail && mat.normalMap
         ? await sharp(await lib.texture(mat.normalMap))
@@ -193,7 +209,7 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
     const fabric = !(skin || /^hair|^eyes|^eyebrows|^eyelashes|^gen_hair/.test(file))
     for (let py = 0; py < n; py++)
       for (let px = 0; px < n; px++) {
-        const i = (py % th) * tw + (px % tw),
+        const i = ((py + top) % th) * tw + ((px + left) % tw),
           dst = (y + py) * width + x + px
         if (mask && !mask.bits[py * n + px]) {
           paint[dst * 4] = 142
@@ -205,15 +221,12 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
           g = data[i * 4 + 1],
           b = data[i * 4 + 2]
         if (fabric) {
-          // Dirt in the nap, grit, and rubbed-through highlights. Preserve the photographed seams.
-          const stain = Math.max(0, 0.55 - noise(px * 0.038, py * 0.038)) * (0.4 + noise(px * 0.13, py * 0.13))
-          const thread = (hash(px, py) - 0.5) * 0.24 * colorWidth
-          const wash = 1 + thread - 0.55 * stain
-          const dust = hash(px * 3, py * 7) > 0.962 && noise(px * 0.11, py * 0.11) > 0.59 ? 41 : 0
+          // The weave comes from the shader. Keep the photographed seams and
+          // take a little of the shop-new colour out.
           const luma = r * 0.28 + g * 0.53 + b * 0.19
-          r = (r * 0.87 + luma * 0.13) * wash + dust + 8 * stain
-          g = (g * 0.87 + luma * 0.13) * wash + 0.82 * dust
-          b = (b * 0.87 + luma * 0.13) * wash + 0.55 * dust - 6 * stain
+          r = r * 0.87 + luma * 0.13
+          g = g * 0.87 + luma * 0.13
+          b = b * 0.87 + luma * 0.13
         }
         if (hero && mat.name === 'Hair') {
           const root = 0.63 * noise(px * 0.04, py * 0.07) + 0.37 * noise(px * 0.14, py * 0.18)
@@ -228,10 +241,6 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
           b = 29 + 0.38 * b
         }
         if (skin) {
-          const powder = Math.max(
-            0,
-            noise(px * 0.057, py * 0.057) * 0.65 + noise(px * 0.18, py * 0.18) * 0.35 - 0.6
-          )
           const marks = mask?.portrait?.[py * n + px] || 0
           if (marks) {
             if (marks > 0) {
@@ -244,10 +253,6 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
               b *= 1 + 0.48 * marks
             }
           }
-          const grain = (hash(px, py) - 0.5) * 13
-          r = r * (1 - 0.42 * powder) + grain
-          g = g * (1 - 0.47 * powder) + grain
-          b = b * (1 - 0.51 * powder) + grain
         }
         paint[dst * 4] = max255(r)
         paint[dst * 4 + 1] = max255(g)
@@ -286,7 +291,7 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
   }
   const pack = (map: Buffer, channels: 3 | 4) => sharp(map, { raw: { width, height: width, channels } })
   const result = await pack(paint, 4)
-    .webp({ quality: detail ? 86 : 79, alphaQuality: 80 })
+    .webp({ quality: detail ? 86 : 82, alphaQuality: 80 })
     .toBuffer()
   const seam = detail
     ? await pack(normal, 3)

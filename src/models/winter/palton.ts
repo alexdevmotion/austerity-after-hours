@@ -12,35 +12,39 @@ const smooth = T.MathUtils.smoothstep
 /** Cut along the length of the arm. Turn the lower part of the same sleeve
  * into the forearm frame at bind time to leave no open seam at the elbow. */
 function sleeve(f: Forms) {
-  f.loft(
-    graphite,
-    0,
-    [
-      [-0.092, 0.022, 0.035, 0, 0.8],
-      [-0.078, 0.043, 0.056, 0, 0.92],
-      [-0.048, 0.069, 0.083, -0.003],
-      [-0.009, 0.086, 0.103, -0.006],
-      [0.04, 0.088, 0.106, -0.009],
-      [0.077, 0.079, 0.096, -0.007, 0.99],
-      [0.138, 0.073, 0.085, -0.004, 0.94],
-      [0.177, 0.073, 0.079, -0.002, 0.96],
-      [0.202, 0.067, 0.074, -0.002, 0.91],
-      [0.216, 0.07, 0.075, 0.002],
-      [0.237, 0.061, 0.065, 0.002, 0.83],
-      [0.257, 0.068, 0.071, 0, 0.93],
-      [0.277, 0.07, 0.071, 0.003, 1.05],
-      [0.297, 0.065, 0.062, 0.004, 0.89],
-      [0.322, 0.071, 0.068, 0.003, 1.02],
-      [0.36, 0.067, 0.068],
-      [0.384, 0.06, 0.062, 0.001, 0.86],
-      [0.406, 0.068, 0.067, 0.002],
-      [0.437, 0.062, 0.061, 0, 0.91],
-      [0.462, 0.052, 0.054, 0, 0.71],
-    ],
-    20,
-    0.947,
-    tweed
-  )
+  const start = f.length
+  const bands = Array.from({ length: 33 }, (_, j) => {
+    const t = (j / 32) * (cut.length - 1)
+    const k = Math.min(cut.length - 2, Math.floor(t))
+    return cut[k].map((v, n) => T.MathUtils.lerp(v, cut[k + 1][n], t - k)) as (typeof cut)[number]
+  })
+  f.loft(graphite, 0, bands, 22, 0.947, tweed)
+  return [start, f.length] as [number, number]
+}
+/** Distance down the arm, half width, half depth, offset and shade. */
+const cut: [number, number, number, number, number][] = [
+  [-0.092, 0.022, 0.035, 0, 0.8],
+  [-0.078, 0.043, 0.056, 0, 0.92],
+  [-0.048, 0.065, 0.079, -0.003, 1],
+  [-0.009, 0.077, 0.094, -0.006, 1],
+  [0.04, 0.078, 0.095, -0.009, 1],
+  [0.1, 0.073, 0.087, -0.006, 1],
+  [0.17, 0.069, 0.079, -0.002, 1],
+  [0.24, 0.066, 0.072, 0.002, 1],
+  [0.31, 0.064, 0.068, 0.003, 1],
+  [0.38, 0.062, 0.064, 0.001, 1],
+  [0.437, 0.059, 0.06, 0, 0.95],
+  [0.462, 0.051, 0.053, 0, 0.71],
+]
+
+/** Folds from a cloth simulation of this exact pattern, as offsets in
+ * hundredths of a millimetre with the light that reaches each fold. See
+ * scripts/people/coat.mjs. A changed pattern falls back to the plain cut
+ * until the simulation has run again. */
+let folds: Int16Array | undefined
+export async function loadFolds() {
+  const url = new URL('../people/surface/palton.bin', import.meta.url).href
+  folds = new Int16Array(await (await fetch(url)).arrayBuffer())
 }
 
 /** The scarf has a short free end, distinct from the loose panels of the
@@ -61,7 +65,7 @@ export function palton(skeleton: T.Skeleton) {
     thigh: joint(s + 'UpLeg'),
   }))
   f.joint = chest
-  coatPanels(f)
+  const loose = coatPanels(f)
   details(f)
   f.joint = spine
   scarf(f)
@@ -70,7 +74,7 @@ export function palton(skeleton: T.Skeleton) {
   for (const s of [-1, 1]) {
     const { arm, cuff } = arms[s > 0 ? 0 : 1]
     f.joint = arm
-    sleeve(f)
+    loose.push(sleeve(f))
     f.joint = cuff
     winterCuff(f, skeleton.bones[cuff].children[0].position.y + 0.023, s)
   }
@@ -118,11 +122,6 @@ export function palton(skeleton: T.Skeleton) {
         }
       } else {
         const lower = 1 - smooth(y, hem, 0.307)
-        const ripple =
-          0.0026 * Math.cos(37 * y + 12 * x) +
-          0.0018 * Math.sin(74 * y - 23 * x) +
-          lower * (0.009 * Math.sin(42 * x + 3 * y) + 0.005 * Math.sin(68 * x - 4 * y))
-        v.z += Math.sign(z + 0.04) * ripple
         if (y > 0.43) {
           const raise = 0.54 * smooth(y, 0.439, 0.652) * smooth(a, 0.14, 0.258)
           skinIndex.setXYZW(i, chest, arm, 0, 0)
@@ -156,6 +155,16 @@ export function palton(skeleton: T.Skeleton) {
       }
     }
     position.setXYZ(i, v.x, v.y, v.z)
+  }
+  shell.userData.loose = loose
+  if (folds?.length === position.count * 4) {
+    const { color } = shell.attributes
+    for (let i = 0; i < position.count; i++) {
+      const at = (k: number) => folds![i * 4 + k] / 1e5
+      position.setXYZ(i, position.getX(i) + at(0), position.getY(i) + at(1), position.getZ(i) + at(2))
+      const light = folds[i * 4 + 3] / 1e4
+      color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light)
+    }
   }
   shell.morphAttributes.position = [settle, flutter, sway].map((a) => new T.BufferAttribute(a, 3))
   shell.morphTargetsRelative = true

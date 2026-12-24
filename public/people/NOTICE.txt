@@ -10,6 +10,13 @@ MakeHuman system assets, dedicated to the public domain under CC0 1.0 by
 Data Collection AB, Joel Palmius and Jonas Hauquier.
 https://creativecommons.org/publicdomain/zero/1.0/
 
+Cloth and leather scans
+https://ambientcg.com
+Relief and brightness of Fabric034, Fabric036, Fabric044, Fabric068, Fabric069,
+Fabric070, Fabric084, Leather021 and Leather033A by ambientCG, dedicated to the
+public domain under CC0 1.0. Pores, creases and hair strands are original.
+https://docs.ambientcg.com/license/
+
 Movement
 The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217.

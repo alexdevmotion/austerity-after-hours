@@ -8,6 +8,7 @@ import { ageHead } from './portrait.ts'
 import { fatherFace, pressTrousers, sundayBest } from './tudor.ts'
 import { winterShopper } from './winter/queue.ts'
 import { fitSleeves } from './winter/sleeve.ts'
+import { surface as lookOf, weave as cut } from './surface/index.ts'
 
 const sewn = new Map<string, T.BufferGeometry>()
 let surface: T.MeshStandardMaterial | undefined
@@ -21,6 +22,7 @@ export function fabric(weave: T.Texture) {
   if (surface) return surface
   surface = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide })
   surface.onBeforeCompile = (shader) => {
+    lookOf(shader)
     shader.uniforms.uWeave = { value: weave }
     const shared = 'varying vec4 vTrim;\n'
     shader.vertexShader =
@@ -54,14 +56,25 @@ export function fabric(weave: T.Texture) {
           `
         #include <color_fragment>
         vec2 warp = vTrim.xy + vTrim.z * vec2(.7, -.29);
-        vec4 weave = texture2D(uWeave, warp * 1.12);
-        vec3 thread = weave.rgb;
+        float finish = vTrim.w;
+        vec2 weft = vec2(${cut('cotton')});
+        float press = .7, warm = .5;
+        if(finish < -6.5) { weft = vec2(${cut('tweed')}); press = .9; warm = 1.; }
+        else if(finish < -5.5) { weft = vec2(${cut('pores')}); press = .5; warm = 0.; }
+        else if(finish < -3.5 && finish > -4.5) weft = vec2(${cut('tweed')});
+        else if(finish < -2.5 && finish > -3.5) { weft = vec2(${cut('fleece')}); press = 1.; warm = 1.; }
+        else if(finish < -.5 && finish > -1.5) { weft = vec2(${cut('knit')}); press = .9; warm = 1.; }
+        else if(finish > .12) { weft = vec2(${cut('leather')}); press = .5*(1.-smoothstep(.3,.6,finish)); warm = 0.; }
+        Chart chart = unroll(vTrim.xyz);
+        vec3 relief = swatch(chart, weft.x, weft.y);
+        vec2 slope = relief.xy * press;
+        vec3 thread = vec3(clamp(relief.z * .5, 0., 1.));
         float patina = texture2D(uWeave, warp * .19).r;
         float gloss = max(0., vTrim.w);
         vec3 cloth = diffuseColor.rgb;
         bool skin = vTrim.w < -5.5 && vTrim.w >= -6.5;
         if (vTrim.w < -6.5) {
-          cloth *= .99 + .55 * (weave.a-.5) + .27*(thread.r-.5);
+          cloth *= .99 + .5*(thread.r-.5);
         } else if (skin) {
           cloth *= 1.08 + .052 * (thread.r-.5) + .048 * (patina-.5);
         } else if(vTrim.w < -4.5) {
@@ -79,8 +92,7 @@ export function fabric(weave: T.Texture) {
           float fade = 1.-smoothstep(.12,.43,length(fwidth(uv)));
           cloth = mix(mix(cloth,vec3(.845,.746,.564),.38),plaid*(1.-line*.56),fade);
         } else if(vTrim.w < -2.5) {
-          float pile = texture2D(uWeave, warp * 2.45).r;
-          cloth *= .34 + .55 * thread.r + .56 * pile + .49 * patina;
+          cloth *= .5 + 1.1 * thread.r + .3 * (patina-.5);
         } else if(vTrim.w < -1.5) {
           vec2 uv = vec2(warp.x*27.,warp.y*26.);
           float fade = 1.-smoothstep(.06,.32,length(fwidth(uv)));
@@ -92,16 +104,22 @@ export function fabric(weave: T.Texture) {
           cloth = mix(cloth,vec3(.11,.29,.145),fade*leaf);
           cloth = mix(cloth,vec3(.91,.53,.27),fade*(1.-smoothstep(petals-.015,petals+.04,d)));
         } else if(vTrim.w < -.5) {
-          cloth *= .61 + .71 * thread.g;
+          cloth *= .3 + 1.36 * thread.g;
         }
-        diffuseColor.rgb = cloth * (1. + (.35*(thread.r-.5) + .27*(thread.g-.5) + .3*(patina-.5)) * (skin ? .095 : 1.-gloss));
+        if (skin) cloth = winterSkin(cloth);
+        if (uFine && !skin && gloss < .12 && vViewPosition.z < 9.) {
+          vec3 crumple = swatch(chart, ${cut('creases')});
+          slope += crumple.xy * (warm > .9 ? .16 : .32);
+          cloth *= mix(1., crumple.z, .18);
+        }
+        diffuseColor.rgb = cloth * (1. + (1.5*(thread.r-.5) + .14*(patina-.5)) * (skin ? .3 : 1.-gloss));
       `
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `
         #include <roughnessmap_fragment>
-        roughnessFactor = skin ? .56 : clamp(.89 - .88*gloss + .08 * (thread.g - .5),.18,1.);
+        roughnessFactor = skin ? .52 + .3*(.5-thread.g) : clamp(.91 - .88*gloss + .08 * (thread.g - .5),.18,1.);
       `
         )
         .replace(
@@ -112,11 +130,12 @@ export function fabric(weave: T.Texture) {
       `
         )
         .replace(
-          '#include <opaque_fragment>',
+          '#include <normal_fragment_maps>',
           `
-        float edge = pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
-        outgoingLight += diffuseColor.rgb * (.09 + .24*edge) + vec3(.039,.042,.054)*edge;
-        #include <opaque_fragment>
+        #include <normal_fragment_maps>
+        normal = emboss(normal, slope, chart);
+        gFlesh = skin ? 1. : 0.;
+        gNap = warm;
       `
         )
   }

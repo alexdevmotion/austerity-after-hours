@@ -6,48 +6,45 @@ const claret = 0x9b273a
 const merlot = 0x711f33
 const thread = 0xbe6d54
 
-/** A loop at the nape, the tucked end under the lapels and the loose end
- * crossing the left shoulder. Ribs narrow as the wool stretches round it. */
+/** The turns round the neck, the tucked end under the lapels and the loose
+ * end crossing the left shoulder. */
 export function scarf(f: Forms) {
-  const n = 96
-  for (const fold of [0, 1]) {
-    const rows = fold
-      ? [
-          [0.661, 0.093, 0.122],
-          [0.682, 0.113, 0.139],
-          [0.699, 0.118, 0.141],
-          [0.714, 0.111, 0.135],
-          [0.724, 0.093, 0.119],
-          [0.72, 0.061, 0.071],
-        ]
-      : [
-          [0.61, 0.095, 0.135],
-          [0.633, 0.123, 0.15],
-          [0.653, 0.13, 0.159],
-          [0.67, 0.134, 0.161],
-          [0.688, 0.123, 0.145],
-          [0.699, 0.09, 0.121],
-        ]
+  const n = 56
+  // Four turns of a flat strip of knitting. Each lies a finger's width over
+  // the last, sinks where the neck pulls it in and bunches at the throat.
+  const turns = [
+    { y: 0.628, r: 0.121, deep: 0.148, tall: 0.05, tilt: -0.026, tint: merlot, at: 0.4 },
+    { y: 0.655, r: 0.112, deep: 0.138, tall: 0.048, tilt: 0.02, tint: claret, at: 1.9 },
+    { y: 0.683, r: 0.101, deep: 0.126, tall: 0.046, tilt: -0.012, tint: merlot, at: 3.6 },
+    { y: 0.706, r: 0.088, deep: 0.112, tall: 0.04, tilt: 0.014, tint: claret, at: 5 },
+  ]
+  const across = 7
+  for (const turn of turns) {
     const place = (i: number, j: number): P => {
       const a = (2 * Math.PI * i) / n
       const x = Math.sin(a),
         z = Math.cos(a)
-      const [y, rx, rz] = rows[j]
-      const rib = i % 2 ? 0.0017 : 0
-      const slope = (fold ? 0.014 : -0.021) * x + 0.029 * (1 - z)
+      const t = j / across,
+        roll = Math.sin(t * Math.PI)
+      // Two soft creases wander along the strip.
+      const crease =
+        Math.exp(-(((t - 0.42 - 0.13 * Math.sin(2 * a + turn.at)) / 0.09) ** 2)) +
+        0.7 * Math.exp(-(((t - 0.72 - 0.1 * Math.sin(3 * a - turn.at)) / 0.07) ** 2))
+      const bunch = 0.003 * Math.sin(7 * a + 5 * t + turn.at) * Math.max(0, z)
+      const out = 0.017 * roll ** 0.6 - 0.0065 * crease + bunch
       return [
-        x * (rx + rib) + 0.003 * fold,
-        y + slope + 0.004 * Math.sin(3 * a + fold),
-        -0.019 + z * (rz + rib) + 0.007 * Math.sin(a + 0.4 * j),
+        x * (turn.r + out),
+        turn.y + turn.tall * (t - 0.5) + turn.tilt * x + 0.03 * (1 - z) + 0.004 * Math.sin(3 * a + turn.at),
+        -0.019 + z * (turn.deep + out),
       ]
     }
     f.patch(
-      fold ? claret : merlot,
+      turn.tint,
       n,
-      rows.length - 1,
+      across,
       place,
       -1,
-      (i, j) => [0.62, 0.87, 1.04, 1.11, 1, 0.75][j] * (i % 2 ? 0.99 : 0.83)
+      (_, j) => 0.51 + 0.46 * Math.sin((Math.PI * (j + 0.6)) / (across + 1.2)) ** 0.5
     )
   }
 
