@@ -28,6 +28,10 @@ export function localLights() {
     bulb({ x: -1038, z: -274.8 }, 4.18, 0xffddb4, 38),
     bulb({ x: -1034.1, z: -273.9 }, 4.51, 0xffad73, 32),
     bulb({ x: -1041.9, z: -273.9 }, 4.51, 0x93d4ff, 41),
+    // Sala de gimnastică: the pendants over the beam, and the window wall behind it.
+    bulb({ x: 1096.6, z: -299.4 }, 4.7, 0xffd9a6, 30),
+    bulb({ x: 1099.4, z: -309.6 }, 4.4, 0xdce8ff, 34),
+    bulb({ x: 1085.4, z: -301.5 }, 4.7, 0xffd9a6, 26),
   ]
   const add = (id: Lot, x: number, z: number, y: number, color: number, power: number, shimmer = 0) =>
     fixtures.push(bulb(place(id, x, z), y, color, power, shimmer))

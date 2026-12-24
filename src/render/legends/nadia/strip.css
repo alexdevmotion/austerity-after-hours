@@ -1,0 +1,497 @@
+#hud[data-scene='nadia'] > :not(#beamGame) {
+  display: none !important;
+}
+#beamGame {
+  --bib: #f5ecd8;
+  --ink: #1c2f4d;
+  --gold: #f3b838;
+  --red: #c93a2b;
+  position: absolute;
+  inset: 3.88% 3.35% 4.26%;
+  pointer-events: none;
+  font: 700 clamp(13px, min(2.05vh, 3.1vw), 30px)/1.14 var(--big);
+  color: var(--bib);
+  text-shadow: none;
+}
+#beamGame [hidden] {
+  display: none !important;
+}
+#beamGame button {
+  pointer-events: auto;
+  touch-action: none;
+  font: inherit;
+  color: inherit;
+}
+#beamGame button:before {
+  display: none;
+}
+#beamGame kbd {
+  font:
+    800 0.95em/1.2 Barlow,
+    sans-serif;
+  color: inherit;
+}
+#beamGame .beamLeave {
+  position: absolute;
+  right: 0;
+  top: 0;
+  padding: 0.42em 0.68em;
+  text-transform: uppercase;
+  background: #13223ae0;
+}
+.beamLeave kbd {
+  padding: 0.1em 0.4em;
+  margin-right: 0.3em;
+  border: 1px solid currentColor;
+}
+#beamGame .beamLeave:hover {
+  background: var(--bib);
+  color: var(--ink);
+}
+#beamGame header {
+  width: max-content;
+  padding: 0.55em 0.8em 0.65em;
+  background: #13223ae0;
+  border-top: 0.2em solid;
+  border-image: linear-gradient(90deg, #2c5aa0 33.3%, var(--gold) 33.4% 66.6%, var(--red) 66.7%) 1;
+}
+#beamGame header small {
+  display: block;
+  font:
+    800 0.8em/1.1 Barlow,
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#beamGame ol {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.28em;
+  height: 1.1em;
+  margin: 0.55em 0 0;
+  padding: 0;
+  list-style: none;
+}
+#beamGame li {
+  width: 0.92em;
+  height: 0.46em;
+  background: #f5ecd833;
+  transition: height 0.2s;
+}
+#beamGame li[data-mark='acum'] {
+  height: 1.05em;
+  background: none;
+  outline: 0.12em solid var(--bib);
+  outline-offset: -0.12em;
+}
+#beamGame li[data-mark='curat'] {
+  height: 1.05em;
+  background: var(--gold);
+}
+#beamGame li[data-mark='bun'] {
+  height: 0.84em;
+  background: var(--bib);
+}
+#beamGame li[data-mark='tarziu'] {
+  height: 0.6em;
+  background: #e58843;
+}
+#beamGame li:is([data-mark='ratat'], [data-mark='cazut']) {
+  height: 0.3em;
+  background: var(--red);
+}
+
+.beamCall {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  grid-template-rows: auto auto;
+  width: min(26em, 100%);
+  padding: 0.62em 0.9em 0.7em 0;
+  transform: translateX(-50%);
+  background: var(--bib);
+  color: var(--ink);
+  box-shadow: 0 0.18em 0.9em #0a142666;
+}
+.beamCall:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0.2em;
+  background: linear-gradient(90deg, #2c5aa0 33.3%, var(--gold) 33.4% 66.6%, var(--red) 66.7%);
+}
+#beamGame .beamKey {
+  position: relative;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin-right: 1.1em;
+  overflow: visible;
+  background: none;
+}
+.beamKey svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11.4em;
+  height: 11.4em;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  pointer-events: none;
+}
+.beamKey circle {
+  fill: none;
+}
+.beamKey .disc {
+  fill: var(--ink);
+  transition: fill 0.08s;
+}
+.beamKey .aim {
+  stroke: #fffaf0;
+  stroke-width: 3;
+}
+.beamKey .held {
+  stroke: var(--gold);
+  stroke-width: 7;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transform: rotate(-90deg);
+}
+.beamKey .ring {
+  stroke: var(--gold);
+  stroke-width: 5;
+  filter: drop-shadow(0 0 3px #1c2f4dd0);
+}
+.beamCall.now .disc {
+  fill: var(--red);
+}
+.beamCall.now .ring {
+  stroke: #fff;
+}
+#beamGame .beamKey kbd {
+  position: relative;
+  border: 0;
+  background: none;
+  font: 900 1.45em/1 var(--big);
+  color: #fffaf0;
+}
+#beamGame .beamKey.idle :is(svg, kbd) {
+  opacity: 0.35;
+}
+.beamName {
+  min-height: 2.75em;
+}
+.beamName strong {
+  display: block;
+  font: 900 1.72em/1 var(--big);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+.beamName small {
+  display: block;
+  min-height: 1.2em;
+  margin-top: 0.22em;
+  font:
+    600 0.84em/1.2 Barlow,
+    sans-serif;
+}
+#beamGame output {
+  position: absolute;
+  right: 0.55em;
+  top: -0.95em;
+  padding: 0.12em 0.5em 0.1em;
+  font: 900 1.5em/1.1 var(--big);
+  background: var(--ink);
+  color: var(--bib);
+  rotate: -3deg;
+}
+#beamGame output.fresh {
+  animation: beamStamp 0.16s ease-out;
+}
+#beamGame output[data-quality='curat'] {
+  background: var(--gold);
+  color: var(--ink);
+}
+#beamGame output[data-quality='tarziu'] {
+  background: #e58843;
+  color: #2a1406;
+}
+#beamGame output[data-quality='ratat'] {
+  background: var(--red);
+  color: #fffaf0;
+}
+@keyframes beamStamp {
+  from {
+    scale: 1.7;
+    opacity: 0;
+  }
+}
+/* A spirit level, as the fitter lays it on the beam before a meet. */
+.beamLevel {
+  display: grid;
+  grid-template-columns: 1.9em 1fr 1.9em;
+  gap: 0.4em;
+  align-items: center;
+  margin-top: 0.35em;
+}
+#beamGame .beamLevel button {
+  height: 1.62em;
+  padding: 0;
+  background: var(--ink);
+  color: var(--bib);
+}
+#beamGame .beamLevel button:active {
+  background: var(--red);
+}
+.vial {
+  position: relative;
+  height: 1.12em;
+  overflow: hidden;
+  border-radius: 0.6em;
+  background:
+    linear-gradient(
+      90deg,
+      #1c2f4d00 calc(50% - 1.35em - 1px),
+      #1c2f4d calc(50% - 1.35em - 1px) calc(50% - 1.35em + 1px),
+      #1c2f4d00 calc(50% - 1.35em + 1px) calc(50% + 1.35em - 1px),
+      #1c2f4d calc(50% + 1.35em - 1px) calc(50% + 1.35em + 1px),
+      #1c2f4d00 calc(50% + 1.35em + 1px)
+    ),
+    linear-gradient(#e9f59a, #a9c63c 55%, #87a52a);
+  box-shadow: inset 0 0 0 0.1em var(--ink);
+  transition: filter 0.15s;
+}
+.vial i {
+  position: absolute;
+  inset: 0;
+}
+.vial i:before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 1.05em);
+  top: 0.2em;
+  width: 2.1em;
+  height: 0.7em;
+  border-radius: 0.4em;
+  background: linear-gradient(#ffffffd8, #f7ffd070 60%, #ffffffb0);
+  box-shadow:
+    0 0 0 0.09em #3f530e,
+    0 0.08em 0.2em #3f530e;
+}
+.vial i {
+  width: 50%;
+  left: 25%;
+  overflow: visible;
+}
+.beamLevel[data-risk='mic'] .vial {
+  filter: hue-rotate(-28deg) saturate(1.3);
+}
+.beamLevel[data-risk='mare'] .vial {
+  filter: hue-rotate(-66deg) saturate(2.1);
+}
+#beamGame .beamVoice {
+  position: absolute;
+  left: 50%;
+  bottom: 8.4em;
+  width: max-content;
+  max-width: min(36em, 96%);
+  margin: 0;
+  padding: 0.35em 0.8em 0.42em;
+  transform: translateX(-50%);
+  text-align: center;
+  background: #101a2bbd;
+  font:
+    600 1.02em/1.24 Barlow,
+    sans-serif;
+}
+.beamVoice b {
+  display: block;
+  font:
+    800 0.68em/1.5 Barlow,
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+#beamGame .beamCall[hidden] ~ .beamVoice {
+  bottom: 1em;
+}
+/* His feet are about to come down where she usually speaks. */
+@media (min-aspect-ratio: 1/1) {
+  #beamGame.flying .beamVoice {
+    top: 0;
+    bottom: auto;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .beamCall {
+    bottom: 4%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #beamGame output.fresh {
+    animation: none;
+  }
+}
+
+/* The judges' form. */
+#lifeForm[data-page='nadiaResult'] .docket {
+  width: min(33em, 94vw);
+}
+#lifeForm[data-page='nadiaResult'] #formHeading h2 {
+  font-size: 3.6em;
+  font-variant-numeric: tabular-nums;
+}
+#lifeForm[data-page='nadiaResult'] .ticket-stamp {
+  position: absolute;
+  right: 1.4em;
+  top: 2.9em;
+  margin: 0;
+  padding: 0.1em 0.5em;
+  border: 0.14em solid;
+  font: 900 1.7em/1.15 var(--big);
+  transform: rotate(-7deg);
+}
+#lifeForm[data-page='nadiaResult'] #formHeading p {
+  margin-bottom: 0.6em;
+}
+#lifeForm[data-page='nadiaResult'] #goodsList button {
+  padding: 0.28em 0.5em;
+  font-size: 1.2em;
+}
+#lifeForm[data-page='nadiaResult'] #goodsList span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.7em;
+  align-items: baseline;
+}
+#lifeForm[data-page='nadiaResult'] #goodsList small {
+  margin: 0;
+}
+#lifeForm[data-page='nadiaResult'] #goodsList {
+  min-height: 6.7em;
+}
+#lifeForm[data-page='nadiaResult'] #formMessage {
+  padding: 0.2em 0;
+}
+#formDetails:has(.beamSheet) {
+  overflow: auto;
+  scrollbar-width: thin;
+  max-height: 44vh;
+}
+.beamSheet {
+  width: 100%;
+  border-collapse: collapse;
+  font:
+    600 0.76em/1.1 Barlow,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.beamSheet :is(th, td) {
+  padding: 0.22em 0.45em;
+  border: 1px solid #17313550;
+  text-align: right;
+  vertical-align: top;
+}
+.beamSheet :is(th, td):first-child {
+  text-align: left;
+}
+.beamSheet th {
+  font-weight: 800;
+  font-size: 0.9em;
+  vertical-align: bottom;
+}
+.beamSheet small {
+  color: #a02f22;
+  font-size: 0.94em;
+}
+.beamSheet .clean {
+  opacity: 0.45;
+}
+.beamSheet tfoot td {
+  font-weight: 800;
+  border-top: 2px solid;
+}
+.beamSum {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  margin: 0.55em 0 0.6em;
+  font:
+    700 0.78em/1.15 Barlow,
+    sans-serif;
+}
+.beamSum b {
+  display: block;
+  font: 900 1.7em/1.1 var(--big);
+  font-variant-numeric: tabular-nums;
+}
+.beamSum .fault b {
+  color: #a02f22;
+}
+.beamNote {
+  margin: 0 0 0.6em;
+  font:
+    600 0.76em/1.2 Barlow,
+    sans-serif;
+  color: #a02f22;
+}
+.beamTen {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin: 0 0 0.7em;
+}
+.beamTen b {
+  padding: 0.05em 0.32em;
+  font: 900 2.5em/1.1 var(--big);
+  letter-spacing: 0.06em;
+  color: #ffbd45;
+  background: #14191a;
+  text-shadow: 0 0 0.35em #ff8a1e;
+}
+.beamTen p {
+  margin: 0;
+  color: #2c4667;
+  font:
+    italic 1.02em/1.3 Georgia,
+    serif;
+}
+/* On a wide screen the sheet lies beside the words, as it does on the desk. */
+@media (min-aspect-ratio: 5/4) {
+  #lifeForm[data-page='nadiaResult'] .docket {
+    display: grid;
+    grid-template: auto auto 1fr auto auto / minmax(0, 17em) minmax(0, 1fr);
+    column-gap: 1.5em;
+    width: min(50em, 94vw);
+  }
+  #lifeForm[data-page='nadiaResult'] .docket > :is(header, footer) {
+    grid-column: 1 / 3;
+  }
+  #lifeForm[data-page='nadiaResult'] #formDetails {
+    grid-area: 2 / 2 / 5 / 3;
+    max-height: 70vh;
+    margin-top: 0.9em;
+  }
+  #lifeForm[data-page='nadiaResult'] #goodsList {
+    align-self: end;
+  }
+  #lifeForm[data-page='nadiaResult'] #goodsList small {
+    flex-basis: 100%;
+    margin-top: 0.15em;
+  }
+  #lifeForm[data-page='nadiaResult'] .ticket-stamp {
+    left: 9.3em;
+    right: auto;
+    top: 3.7em;
+    font-size: 1.3em;
+  }
+}
+@media (max-height: 520px) {
+  #formDetails:has(.beamSheet) {
+    max-height: none;
+  }
+}

@@ -3,6 +3,7 @@ import { Batch, surface, type Vec } from '../../city/batch.ts'
 import { type Craft, type Update, enamel, turn, charcoal, cream, lathe, tube, ellipsoid } from './craft.ts'
 import { gloria } from './gloria.ts'
 import { programmeSet } from './programme.ts'
+import { keepsake } from '../legends/nadia/keepsake.ts'
 
 const shelf = 0x804622,
   veneer = 0x9b622f,
@@ -295,7 +296,9 @@ export function vitrina(g: Craft): Update {
   receiver(g)
   const screen = programmeSet(g)
   const radio = gloria(g)
+  const diploma = keepsake(g.local)
   return (sim) => {
+    diploma(sim)
     screen(sim)
     radio(sim)
   }

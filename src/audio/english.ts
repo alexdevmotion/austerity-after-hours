@@ -7,6 +7,7 @@ import metro from './metro-lines.json' with { type: 'json' }
 import peco from './peco-lines.json' with { type: 'json' }
 import nina from './nina-lines.json' with { type: 'json' }
 import { calls } from './mountain/lines.ts'
+import { nadiaEnglish } from '../legends/nadia/lines.ts'
 import { paceLines } from '../carpati/notes.ts'
 import { queueEnglish } from './queue-lines.ts'
 import { summerEnglish } from './summer-lines.ts'
@@ -622,4 +623,5 @@ for (const [milk, first] of [
     lines.set(`${milk} ${fruit} Mazăre avem destulă.`, `${first} ${second} We’ve plenty of peas.`)
 
 /** Look up a line with or without its speaker. */
-export const inEnglish = (line: string) => lines.get(words(line)) ?? queueEnglish(line) ?? summerEnglish(line)
+export const inEnglish = (line: string) =>
+  lines.get(words(line)) ?? queueEnglish(line) ?? summerEnglish(line) ?? nadiaEnglish(words(line))
