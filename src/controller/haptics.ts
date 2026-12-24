@@ -67,8 +67,9 @@ export class Haptics {
       else if (feedback && feedback !== this.hit) {
         const hard = ['Heavy', 'Counter', 'Finish', 'Sweep', 'Guard break'].includes(feedback.result)
         if (feedback.result !== 'Dodge') punch(hard ? 0.71 : 0.24, a.wrench ? 0.73 : 0.45, hard ? 98 : 57)
-      } else if (a.nextShot > this.shot && a.flash > 0) {
+      } else if (a.nextShot > this.shot && (a.flash > 0 || a.sidearm)) {
         if (a.signal) punch(0.82, 0.65, 129)
+        else if (a.sidearm) punch(0.34, 0.41, a.sidearm === 'bow' ? 62 : 118)
         else if (a.weapon === 'scatter') punch(0.58, 0.68, 92)
         else if (a.weapon === 'arc') punch(0.2, 0.83, 108)
         else punch(0.14, 0.46, 48)

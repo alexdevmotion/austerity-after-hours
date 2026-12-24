@@ -1,3 +1,4 @@
+import { Bears } from './carpati/bears.ts'
 import { viewpoint } from './photo/viewpoints.ts'
 import {
   afi,
@@ -218,6 +219,7 @@ export class Simulation {
   readonly life = new Life(this)
   action = new Action(this)
   readonly plan: Plan
+  readonly bears: Bears
   events: CueEvent[] = []
   constructor(
     readonly blocks: Box[],
@@ -244,6 +246,7 @@ export class Simulation {
     this.cast = contacts.map((p, i) => this.space.actor('friend', p, i < 3 ? 0 : 1))
     this.cargo = populate ? scatterCargo(this.space) : []
     this.traffic = populate ? new Traffic(this.space, () => this.transfer) : null
+    this.bears = new Bears(this.space)
   }
   get speed() {
     return this.state.driving ? this.car.longitudinal : this.hero.active ? this.hero.speed : 0
@@ -377,6 +380,11 @@ export class Simulation {
   }
   get pursuers() {
     return this.traffic?.pursuers ?? []
+  }
+  /** Anyone or anything after the player, wanted or not. */
+  get threats() {
+    const bears = this.bears.hunting
+    return bears.length ? [...this.pursuers, ...bears] : this.pursuers
   }
   get searching() {
     return this.state.stars > 0 && !!this.traffic?.dispatch.searching && !this.onGrid
@@ -541,6 +549,7 @@ export class Simulation {
     this.receipt = undefined
     this.trackFile = false
     this.traffic?.reset(true)
+    this.bears.reset()
     this.preferCarUntil = 0
     this.guideCarUntil = 0
     this.syncStory()
@@ -1378,11 +1387,12 @@ export class Simulation {
     if (this.transfer || s.upstairs) return
     this.sounding = false
     const event = this.night.active
+    const mauled = busted && this.bears.rescue(this)
     if (busted) this.night.lose('Caught by the Miliția')
     else this.night.cancel()
     this.life.sunday.stop()
     if (busted) {
-      this.plan.cancel(this.plan.quick && 'Detained')
+      this.plan.cancel(this.plan.quick && (mauled ? 'Mauled' : 'Detained'))
       this.life.cancel()
     }
     if (busted && this.traffic) {
@@ -1409,14 +1419,22 @@ export class Simulation {
       this.state.health = this.hero.hp = 100
       this.hero.fallen = this.hero.down = this.hero.stunned = 0
       this.hero.fall = undefined
-      this.cue('arrest')
+      if (!mauled) this.cue('arrest')
       // A lost event or street job has already sounded, and says more.
       if (!event && !this.plan.retry) {
         this.cue('fail')
-        if (!this.canRetry) this.notice('Detained   /   The neighbours paid your fine', 4)
+        if (!this.canRetry)
+          this.notice(
+            mauled
+              ? 'Salvamont drove the bears off   /   7  Bow   ·   8  Bear spray'
+              : 'Detained   /   The neighbours paid your fine',
+            mauled ? 6 : 4
+          )
       }
-      if (!this.testDrive) this.hand(fineSlip(++s.arrests))
-      if (!this.life.quick) this.line('Mara|Am strâns bani de amendă. Hai, Ilie, încă o dată!')
+      if (!this.testDrive && !mauled) this.hand(fineSlip(++s.arrests))
+      if (mauled)
+        this.line('Mara|Ți-am zis să nu dai mâncare la urși! Salvamontul te-a cules de pe jos. Hai, sus!')
+      else if (!this.life.quick) this.line('Mara|Am strâns bani de amendă. Hai, Ilie, încă o dată!')
     } else {
       this.cue('horn')
       this.notice(
@@ -1510,7 +1528,10 @@ export class Simulation {
       } else {
         other.stunned = 0.47
         other.panic = 4.3
-        if (involved && this.state.driving && this.pedestrianCooldown <= 0) {
+        if (other.kind === 'bear') {
+          this.sound('bearHurt', other)
+          this.bears.provoke(other, this.time)
+        } else if (involved && this.state.driving && this.pedestrianCooldown <= 0) {
           this.heat(Math.max(other.kind === 'inspector' ? 3 : 2, this.state.stars + 1))
           this.pedestrianCooldown = 0.75
         }
@@ -1531,7 +1552,9 @@ export class Simulation {
         : hit.prop
           ? 0.065
           : hit.person
-            ? 0.095
+            ? hit.kind === 'bear'
+              ? 0.34
+              : 0.095
             : hit.motor
               ? clamp((hit.body.getMass() / (self.body.getMass() + hit.body.getMass())) * 1.37, 0.12, 1)
               : hit.lamp !== undefined && !hit.active
@@ -1545,6 +1568,7 @@ export class Simulation {
         this.shake = Math.max(this.shake, Math.min(0.23, speed * 0.009))
         if (
           severity > 0.46 &&
+          other.kind !== 'bear' &&
           this.state.driving &&
           this.state.stage !== 'evade' &&
           this.state.stage !== 'lift' &&
@@ -1683,6 +1707,7 @@ export class Simulation {
         !!this.life.mountain.rally
       ) ?? 0
     this.traffic?.sidearms.update(this, dt)
+    this.bears.update(this, dt)
     if (this.traffic?.dispatch.reacquired && !this.onGrid) this.cue('spotted')
     if (this.traffic?.dispatch.slipped && s.driving && s.stars >= 3 && s.stage !== 'hold' && s.stage !== 'gate') {
       this.heat(s.stars - 1)

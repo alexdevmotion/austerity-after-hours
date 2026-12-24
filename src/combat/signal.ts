@@ -1,7 +1,9 @@
 import { clamp, forward } from '../world.ts'
 import type { Simulation } from '../simulation.ts'
 import { flareCapacity } from '../life/pocket.ts'
-import type { Position } from './arsenal.ts'
+import { hostile } from '../physics.ts'
+import { center, type Position } from './arsenal.ts'
+import type { Actor } from '../physics.ts'
 
 export const signalInfo = { name: 'Signal', color: 0xff6853, cells: flareCapacity, recharge: 1.65 }
 const speed = 27
@@ -29,11 +31,34 @@ export function trajectory(f: Flare, time: number, out: Position) {
   return out
 }
 
-function launch(g: Simulation, camera: Position | null): Flare {
+/** Leave the shoulder and arrive under the reticle. Both the flare and an
+ * arrow solve their first velocity here. A given target is led instead. */
+export function lob(
+  g: Simulation,
+  camera: Position | null,
+  pace: number,
+  pull: number,
+  longest: number,
+  target?: Actor
+) {
   const h = g.hero
   const source = { x: h.x, y: h.lift + 1.47, z: h.z }
+  if (target) {
+    const p = center(target)
+    const time = clamp(Math.hypot(p.x - h.x, p.z - h.z) / pace, 1 / 60, longest)
+    p.x += target.velocity.x * time
+    p.z += target.velocity.y * time
+    return {
+      source,
+      velocity: {
+        x: (p.x - source.x) / time,
+        y: (p.y - source.y) / time + 0.5 * pull * time,
+        z: (p.z - source.z) / time,
+      },
+    }
+  }
   const eye = camera ?? source
-  const range = speed * fuse
+  const range = pace * longest
   const d = forward(g.viewYaw, range * Math.cos(g.pitch))
   const end = { x: eye.x + d.x, y: eye.y - range * Math.sin(g.pitch), z: eye.z + d.z }
   const ray = g.space.trace(eye, end, h.floor, (a) => a === h, 0.025, 'shot')
@@ -41,18 +66,16 @@ function launch(g: Simulation, camera: Position | null): Flare {
   const dx = eye.x + (ray.x - eye.x) * ground - source.x
   const dy = eye.y + (ray.y - eye.y) * ground - source.y
   const dz = eye.z + (ray.z - eye.z) * ground - source.z
-  const time = clamp(Math.hypot(dx, dy, dz) / speed, 1 / 60, fuse)
+  const time = clamp(Math.hypot(dx, dy, dz) / pace, 1 / 60, longest)
   // Sighted shots compensate for the drop all the way to the reticle.
   // Firing from the hip into empty space leaves the height up to the player.
-  const up = ray.actor || ground < 1 || g.action.holdAim ? 0.5 * gravity * time : 0
-  return {
-    source,
-    velocity: { x: dx / time, y: dy / time + up, z: dz / time },
-    at: { ...source },
-    floor: h.floor,
-    time: 0,
-    count: 0,
-  }
+  const up = ray.actor || ground < 1 || g.action.holdAim ? 0.5 * pull * time : 0
+  return { source, velocity: { x: dx / time, y: dy / time + up, z: dz / time } }
+}
+
+function launch(g: Simulation, camera: Position | null): Flare {
+  const { source, velocity } = lob(g, camera, speed, gravity, fuse)
+  return { source, velocity, at: { ...source }, floor: g.hero.floor, time: 0, count: 0 }
 }
 
 function burst(g: Simulation, f: Flare) {
@@ -62,7 +85,7 @@ function burst(g: Simulation, f: Flare) {
   if (!f.floor) g.panic(point, 14)
   for (const a of g.space.actors) {
     if (!a.active || a.floor !== f.floor || !a.hp || a.down || a.fallen || a === g.car || a.reserved) continue
-    const unit = a.kind === 'inspector' || (a.motor && g.traffic?.patrols.includes(a))
+    const unit = hostile(a) || (a.motor && g.traffic?.patrols.includes(a))
     if (!unit) continue
     const eye = { x: a.x, y: a.lift + (a.motor ? 1.12 : 1.55), z: a.z }
     const gap = Math.hypot(eye.x - point.x, eye.y - point.y, eye.z - point.z)
@@ -71,6 +94,7 @@ function burst(g: Simulation, f: Flare) {
     a.stunned = Math.max(a.stunned, 1.3 + 2.9 * (1 - gap / radius))
     a.punch = 0
     a.reaction = 1
+    if (a.kind === 'bear') g.bears.scare(a, g.time)
     f.count++
   }
   if (f.count) {

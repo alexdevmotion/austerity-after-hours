@@ -1,12 +1,14 @@
 import { StreetFocus } from './combat/focus.ts'
 import { direction } from './controller/input.ts'
-import { type Actor } from './physics.ts'
+import { hostile, type Actor } from './physics.ts'
 import type { Broken } from './scenery.ts'
 import { angle, clamp, distance, forward, type Point, type PropKind } from './world.ts'
 import type { Simulation } from './simulation.ts'
 import { devices, discharge, weapons, type Beam, type Weapon, type Position } from './combat/arsenal.ts'
 import { bearing, nearestTarget, reachable } from './combat/footwork.ts'
 import { SignalPistol, signalInfo } from './combat/signal.ts'
+import { Bow, BearSpray, bowInfo, sprayInfo } from './combat/hunting.ts'
+import { inPass } from './carpati.ts'
 
 export type CueKind =
   | 'wings'
@@ -35,6 +37,13 @@ export type CueKind =
   | 'flareFire'
   | 'flareBloom'
   | 'flareLoad'
+  | 'bearRoar'
+  | 'bearSwipe'
+  | 'bearHurt'
+  | 'bowDraw'
+  | 'bowShot'
+  | 'arrowHit'
+  | 'spray'
   | 'punch'
   | Weapon
   | 'parry'
@@ -68,24 +77,50 @@ export type CueEvent =
   | Beam
 export const cellSize = devices.pulse.cells
 export const rechargeTime = devices.pulse.recharge
+/** Belt slots after the spanner, in order. */
+export const holsters = ['signal', 'bow', 'spray'] as const
+export type Sidearm = (typeof holsters)[number]
+const sidearms = { signal: signalInfo, bow: bowInfo, spray: sprayInfo }
 const slot = (ammo: number) => ({ ammo, reload: 0 })
 type Result = 'Block' | 'Parry' | 'Dodge' | 'Counter' | 'Heavy' | 'Finish' | 'Guard break' | 'Hit' | 'Sweep'
 
 export class Action {
   weapon: Weapon = 'pulse'
   readonly launcher = new SignalPistol()
-  private drawn = false
-  get signal() {
-    return (
-      this.drawn &&
-      this.sim.pocket.book.signal &&
+  readonly bow = new Bow()
+  readonly spray = new BearSpray()
+  private holster: Sidearm | undefined
+  private get drawn() {
+    return !!this.holster
+  }
+  /** Mountain rescue lends the bow and the spray. Both stay on the pass. */
+  get huntingKit() {
+    return inPass(this.sim.player)
+  }
+  /** What is in hand from the last three slots, when free to use it. */
+  get sidearm(): Sidearm | undefined {
+    const held = this.holster
+    const owned = held === 'signal' ? this.sim.pocket.book.signal : this.huntingKit
+    return owned &&
       this.ready &&
       !this.sim.night.bout &&
       !this.sim.night.gallery &&
       !this.punch &&
       !this.dodge &&
       !this.guarding
-    )
+      ? held
+      : undefined
+  }
+  /** The bow or the can stays in hand through a stagger, ready or not. */
+  get carrying() {
+    const held = this.holster
+    if (held !== 'bow' && held !== 'spray') return undefined
+    return this.huntingKit && !this.sim.state.driving && !this.punch && !this.dodge && !this.guarding
+      ? held
+      : undefined
+  }
+  get signal() {
+    return this.sidearm === 'signal'
   }
   get signalReload() {
     const remaining = this.launcher.wait
@@ -129,13 +164,20 @@ export class Action {
   feedback: { result: Result; until: number; at: Position } | null = null
   showBeltUntil = 0
   get info() {
-    return this.signal ? signalInfo : devices[this.weapon]
+    const { sidearm } = this
+    return sidearm ? sidearms[sidearm] : devices[this.weapon]
   }
   get ammo() {
-    return this.signal ? this.sim.pocket.book.flares : this.packs[this.weapon].ammo
+    const { sidearm } = this
+    if (sidearm === 'bow') return this.bow.wait ? 0 : 1
+    if (sidearm === 'spray') return this.spray.charge
+    return sidearm ? this.sim.pocket.book.flares : this.packs[this.weapon].ammo
   }
   get reload() {
-    return this.signal ? Math.min(signalInfo.recharge, this.launcher.wait) : this.packs[this.weapon].reload
+    const { sidearm } = this
+    if (sidearm === 'bow') return this.bow.wait
+    if (sidearm === 'spray') return this.spray.refill
+    return sidearm ? Math.min(signalInfo.recharge, this.launcher.wait) : this.packs[this.weapon].reload
   }
   get fighting() {
     return (
@@ -154,7 +196,7 @@ export class Action {
     return this.opponent
   }
   get slot() {
-    if (this.drawn) return 5
+    if (this.holster) return 5 + holsters.indexOf(this.holster)
     return this.wrench ? weapons.length + 1 : this.tool || this.holdAim ? weapons.indexOf(this.weapon) + 1 : 0
   }
   combo: 1 | 2 | 3 = 1
@@ -227,7 +269,8 @@ export class Action {
   }
   ground() {
     this.heightSpeed = this.flight = this.punch = this.aim = this.recoil = this.kick = 0
-    this.spanner = this.drawn = this.swingingIron = this.tool = this.airborne = this.connected = false
+    this.holster = undefined
+    this.spanner = this.swingingIron = this.tool = this.airborne = this.connected = false
     this.guard = this.dodge = this.stanceUntil = this.counterUntil = this.sequenceUntil = 0
     this.opponent = this.feedback = null
     this.focusYaw = null
@@ -281,14 +324,15 @@ export class Action {
     this.equip(this.tool || this.spanner || this.drawn ? 0 : weapons.indexOf(this.weapon) + 1)
   }
   equip(index: number) {
-    if (!this.ready || index < 0 || index > 5 || !Number.isInteger(index)) return
+    if (!this.ready || index < 0 || index > 7 || !Number.isInteger(index)) return
     if (index && this.sim.night.bout) {
       this.sim.notice('Fists only   /   X to leave the ring', 1.5)
       return
     }
     const iron = index === weapons.length + 1
-    const signal = index === 5
-    if ((iron || signal) && this.sim.night.gallery) {
+    const sidearm = holsters[index - 5]
+    const signal = sidearm === 'signal'
+    if ((iron || sidearm) && this.sim.night.gallery) {
       this.sim.notice('Sound check   /   2 · 3 · 4   Use the emitters', 1.8)
       return
     }
@@ -300,18 +344,22 @@ export class Action {
       this.sim.notice('Signal pistol   /   Take a patrol car or visit Tehnometal', 3.3)
       return
     }
-    const tool = !!index && !iron && !signal
+    if (sidearm && !signal && !this.huntingKit) {
+      this.sim.notice('Bow and bear spray   /   Only on the Transfăgărășan', 3.3)
+      return
+    }
+    const tool = !!index && !iron && !sidearm
     const next = tool ? weapons[index - 1] : this.weapon
     // The emitters use residual zoom to blend the wrist back to idle.
     // The signal pistol has a separate holster, so it leaves no wrist pose.
-    if (this.drawn && !signal && !tool) this.aim = 0
-    if (this.drawn !== signal) this.sim.sound('flareDraw')
+    if (this.drawn && !sidearm && !tool) this.aim = 0
+    if (this.holster !== sidearm) this.sim.sound(sidearm === 'bow' ? 'bowDraw' : 'flareDraw')
     else if (this.spanner !== iron) this.sim.sound('ironDraw')
     else if (this.weapon !== next || this.tool !== tool) this.sim.sound('switch')
     this.weapon = next
     this.tool = tool
     this.spanner = iron
-    this.drawn = signal
+    this.holster = sidearm
     this.showBeltUntil = this.sim.time + 2.65
     this.recoil = 0
     this.releaseInputs()
@@ -320,17 +368,19 @@ export class Action {
     if (!direction) return
     let slot = this.slot
     do {
-      slot = (slot + Math.sign(direction) + 6) % 6
+      slot = (slot + Math.sign(direction) + 8) % 8
     } while (
       (slot === 4 && !this.sim.pocket.hasSpanner) ||
       (slot === 5 && !this.sim.pocket.book.signal) ||
+      (slot > 5 && !this.huntingKit) ||
       (slot >= 4 && this.sim.night.gallery)
     )
     this.equip(slot)
   }
   charge() {
     if (this.drawn) {
-      if (this.ready && !this.reload)
+      if (this.holster === 'spray') this.spray.shake(this.sim)
+      else if (this.ready && !this.reload && this.holster === 'signal')
         this.sim.notice(
           this.ammo ? 'Single shot   /   Loads automatically' : 'Find flares at Tehnometal or in a patrol car',
           2.8
@@ -391,13 +441,14 @@ export class Action {
       // The emergency pistol fires once per squeeze, including a hip shot.
       if (this.drawn) {
         this.firing = false
-        if (!this.signal) return
+        if (!this.sidearm) return
       }
       if (g.time < this.nextShot || this.reload || this.punch) return
-      if (this.signal) {
-        if (!this.launcher.fire(g, this.camera)) return
+      if (this.sidearm) {
+        const device = this.holster === 'bow' ? this.bow : this.holster === 'spray' ? this.spray : this.launcher
+        if (!device.fire(g, this.camera)) return
         this.nextShot = g.time + 0.23
-        this.flash = 0.15
+        this.flash = this.signal ? 0.15 : 0
         this.recoil = 1
         g.hero.yaw = g.viewYaw
         return
@@ -507,7 +558,10 @@ export class Action {
       target.panic = 4.5
       target.punch = 0
       if (!target.hp) target.fallen = 0.3
-      if (!target.floor && !sparring) g.heat(Math.max(target.kind === 'inspector' ? 3 : 2, g.state.stars))
+      if (target.kind === 'bear') {
+        g.sound('bearHurt', target)
+        g.bears.provoke(target, g.time)
+      } else if (!target.floor && !sparring) g.heat(Math.max(target.kind === 'inspector' ? 3 : 2, g.state.stars))
       target.shove(dx, dz, force)
       if (target.kind === 'inspector') g.pressure = Math.max(0, g.pressure - (target.hp ? 0.12 : 0.36))
     } else if (target.motor) {
@@ -596,15 +650,11 @@ export class Action {
     g.sound(iron ? 'ironHit' : powerful ? 'heavy' : 'punch', best)
     this.shock(best, best.x - h.x, best.z - h.z, damage, force, best)
     if (iron && this.heavy && !this.counter) {
-      // Only the primary blow can hit a bystander. Each inspector in the
+      // Only the primary blow can hit a bystander. Each enemy in the
       // arc needs their own clear line through the crowd and street props.
       const yaw = bearing(h, best)
       const targets = g.space.actors.filter(
-        (a) =>
-          a !== best &&
-          a.kind === 'inspector' &&
-          Math.abs(angle(bearing(h, a) - yaw)) <= 1.06 &&
-          reachable(g, a, reach)
+        (a) => a !== best && hostile(a) && Math.abs(angle(bearing(h, a) - yaw)) <= 1.06 && reachable(g, a, reach)
       )
       targets.sort((a, b) => distance(h, a) - distance(h, b))
       for (const a of targets.slice(0, 2)) this.shock(a, a.x - h.x, a.z - h.z, 53, force * 0.67, a)
@@ -630,7 +680,9 @@ export class Action {
     g.sound('hurt')
     if (!h.hp) {
       h.fallen = 1.9
-      if (!g.night.bout) g.notice('Down  /  Neighbours on the way', 2)
+      const bear = 'kind' in src && src.kind === 'bear'
+      if (bear) g.bears.struck(h)
+      if (!g.night.bout) g.notice(bear ? 'Down  /  Salvamont on the way' : 'Down  /  Neighbours on the way', 2)
     }
   }
   update(dt: number) {
@@ -642,7 +694,13 @@ export class Action {
     this.recovery = Math.max(0, this.recovery - dt)
     this.flash = Math.max(0, this.flash - dt)
     this.launcher.update(g, dt)
-    const zoom = this.aiming ? (this.signal && !this.holdAim ? 0.18 : 1) : 0
+    this.bow.update(g, dt)
+    this.spray.update(g, dt)
+    if (this.holster && this.holster !== 'signal' && !this.huntingKit) {
+      this.holster = undefined
+      this.aim = 0
+    }
+    const zoom = this.aiming ? (this.sidearm && !this.holdAim ? 0.18 : 1) : 0
     this.aim += (zoom - this.aim) * (1 - Math.exp(-dt * 17))
     for (const id of weapons) {
       const pack = this.packs[id]

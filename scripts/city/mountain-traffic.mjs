@@ -177,8 +177,13 @@ function drive({ style, dir = 1, ceiling, start, length, stars = 0, race, easy =
       } else if (d > 20) passed.delete(b)
       if (!stars && d < 125) {
         const q = nearestPass(b.x, b.z)
+        // Traffic brakes for a bear in the road, like anyone would.
+        const bear = g.bears.awake.some((o) => distance(o.actor, b) < 20)
         if (q.distance < 5.4)
-          assert.ok(b.speed > 2 && Math.abs(q.distance - 2.4) < 0.5, 'Civilian stalled or missed lane at ' + q.s)
+          assert.ok(
+            (b.speed > 2 || bear) && Math.abs(q.distance - 2.4) < 0.5,
+            'Civilian stalled or missed lane at ' + q.s
+          )
         if (run && b.speed > 2) assert.ok(q.right < 0, 'Rally lane should remain open')
       }
     }
@@ -216,7 +221,7 @@ function drive({ style, dir = 1, ceiling, start, length, stars = 0, race, easy =
 for (let i = 0; i < courses.length; i++) drive({ style: DaciaRally, ceiling: 31.5, race: i })
 drive({ style: 0, start: 5160, length: 740, ceiling: 17, stars: 2 })
 drive({ style: 0, start: 5980, length: 740, ceiling: 22, stars: 4 })
-drive({ style: 0, start: 4260, length: 500, ceiling: 24, stars: 1 })
+drive({ style: 0, start: 4260, length: 740, ceiling: 24, stars: 1 })
 if (args.includes('--extended')) {
   drive({ style: 16, ceiling: 38, race: 3 })
   drive({ style: 11, ceiling: 21.5, race: 3, easy: true })

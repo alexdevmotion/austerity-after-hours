@@ -8,6 +8,7 @@ import { servicePistol, type DutyPose } from './militia/sidearm.ts'
 import { induction } from './induction.ts'
 import { StreetSpanner } from './spanner-motion.ts'
 import { SignalGrip } from './signal-motion.ts'
+import { HuntingGrip, brace, pull, type HuntingTool } from './hunting.ts'
 import { Footwork } from './footwork.ts'
 import { fitSoles, soleDepth } from './soles.ts'
 import { soleShadow } from './sole-shadow.ts'
@@ -94,6 +95,10 @@ export type PersonAction = {
   signalAim?: boolean
   /** Remaining fraction of the animated signal change. */
   signalReload?: number
+  /** The bow or the bear spray. Raised by `signalAim`, like the pistol. */
+  hunting?: HuntingTool
+  /** 1 as an arrow leaves the string, 0 once the next one is nocked. */
+  nock?: number
   riposte?: boolean
   guard?: number
   dodge?: number
@@ -493,6 +498,8 @@ function limbRig(actor: T.Object3D) {
   const frame = new T.Quaternion(),
     world = new T.Quaternion(),
     rotation = new T.Quaternion()
+  const matrix = new T.Matrix4(),
+    origin3 = new T.Vector3()
   const foot = new T.Quaternion(),
     ankle = new T.Euler()
   const source = new Map<T.Object3D, T.Quaternion>()
@@ -1319,6 +1326,60 @@ function limbRig(actor: T.Object3D) {
     solve(limbs[0].arm, raised, true)
     pistol.pinch!(raised * (0.6 + (0.39 - pistol.relax) * support))
   }
+  const reachL = new T.Vector3(),
+    reachR = new T.Vector3()
+  /** Turn side-on to the target, string to the cheek. At a walk the bow
+   * hangs from the left hand and the can rides beside the right hip. */
+  function hunt(kit: HuntingGrip, gait: Footwork, time: number, look: number) {
+    capture()
+    const { focus, drawn, kick, tool, bow, can } = kit
+    const pitch = clamp(look, -0.95, 0.95)
+    const c = Math.cos(pitch),
+      s = -Math.sin(pitch)
+    const step = gait.move * Math.sin(gait.cycle * Math.PI * 2 - 0.59)
+    const breathe = 0.005 * Math.sin(time * 2.7)
+    const palm = (i: number, out: T.Vector3) =>
+      actor.worldToLocal(limbs[i].arm[2].localToWorld(out.set(0, 0.082, 0)))
+    if (tool === 'bow') {
+      chest.rotateY(-0.62 * focus)
+      neck.rotateY(0.3 * focus)
+      head.rotateY(0.3 * focus)
+      head.rotateX(pitch * 0.6 * focus)
+      reachL.set(0.035, 1.43 + 0.62 * s + breathe, 0.02 + 0.6 * c + 0.03 * kick)
+      point.set(0.33, 0.9 + 0.03 * step, 0.13 + 0.11 * step).lerp(reachL, focus)
+      pole.set(0.8, -0.75, -0.25)
+      solve(limbs[0].arm, 1, false)
+      kit.close!(1)
+      palm(0, reachL)
+      const back = brace + pull * drawn
+      if (focus > 0.002) {
+        reachR.set(-0.025, 1.45 + (0.62 - back) * s, reachL.z - back * c)
+        point.copy(reachR)
+        pole.set(-1, 0.2, -0.6)
+        solve(limbs[1].arm, focus, false)
+        kit.hook!(focus)
+      }
+      bow.root.position.copy(reachL)
+      // Aim the arrow with the hands themselves, whatever the reach allows.
+      delta.set(0, s, c)
+      if (focus > 0.5) delta.lerp(reachL.clone().sub(palm(1, reachR)).normalize(), 0.5).normalize()
+      dir.set(-0.12, -0.66, 0.74).normalize().lerp(delta, focus).normalize()
+      bow.root.up.set(-0.25 * (1 - focus) - 0.1, 1, 0.6 * (1 - focus))
+      world.setFromRotationMatrix(matrix.lookAt(origin3, dir, bow.root.up))
+      bow.root.quaternion.copy(world)
+      return
+    }
+    head.rotateX(pitch * 0.5 * focus)
+    reachR.set(-0.1, 1.38 + 0.56 * s + breathe, 0.03 + 0.53 * c - 0.02 * kick)
+    point.set(-0.31, 0.93 - 0.02 * step, 0.12 - 0.12 * step).lerp(reachR, focus)
+    pole.set(-0.8, -0.8, -0.3)
+    solve(limbs[1].arm, 1, false)
+    kit.hook!(1)
+    palm(1, reachR)
+    can.position.copy(reachR)
+    can.position.y += 0.012
+    can.quaternion.setFromEuler(ankle.set(-pitch * focus - 0.5 * (1 - focus), Math.PI, 0, 'YXZ'))
+  }
   // Keep the ponytail beside Vera's cheek as she rolls onto the mat.
   function rollHead(down: number) {
     capture()
@@ -1543,6 +1604,7 @@ function limbRig(actor: T.Object3D) {
     wield,
     armed,
     signal,
+    hunt,
     perform,
     attend,
     rollHead,
@@ -1635,6 +1697,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const cuff = hero ? induction(hand) : undefined
   let spanner: StreetSpanner | undefined
   let launcher: SignalGrip | undefined
+  let hunting: HuntingGrip | undefined
   let sidearm: ReturnType<typeof servicePistol> | undefined
   const stance = hero ? pulseStance(actor) : undefined
   let rig: ReturnType<typeof limbRig> | undefined
@@ -1712,7 +1775,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     const equipped =
       hero &&
       !water &&
-      (action.wrench || action.signal) &&
+      (action.wrench || action.signal || action.hunting) &&
       !action.volley &&
       !action.ring &&
       !fall &&
@@ -1729,7 +1792,12 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     if (pistol) pistol.update(time, !!action.signalAim, fire, action.signalReload ?? 0)
     else if (launcher) launcher.gun.root.visible = false
     if (launcher) cuff!.redirect(pistol?.gun.muzzle)
-    const wrench = equipped && !pistol
+    const bowman = equipped && !pistol ? action.hunting : undefined
+    if (bowman) {
+      hunting ??= new HuntingGrip(actor, false, left, hand)
+      hunting.update(time, bowman, !!action.signalAim, fire, action.nock ?? 0)
+    } else hunting?.hide()
+    const wrench = equipped && !pistol && !bowman
     if (wrench) {
       spanner ??= new StreetSpanner(hand)
       spanner.update(time, action)
@@ -1765,7 +1833,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     const strike = Math.min(smooth(punch, 0, 0.21), 1 - smooth(punch, 0.71, 1))
     const point = pistol
       ? T.MathUtils.lerp(pistol.focus, 0.51, pistol.handling)
-      : hero && !water && !volley && !wrench && !action.signal && (aim > 0.001 || fire > 0)
+      : hero && !water && !volley && !wrench && !action.signal && !action.hunting && (aim > 0.001 || fire > 0)
         ? clamp(Math.max(aim, fire * 0.95), 0, 1)
         : 0
     const lateral = action.strafe ?? 0
@@ -1995,6 +2063,10 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     if (pistol) {
       rig ??= limbRig(actor)
       rig.signal(pistol, gait, t, action.pitch ?? 0)
+    }
+    if (bowman && hunting) {
+      rig ??= limbRig(actor)
+      rig.hunt(hunting, gait, t, action.pitch ?? 0)
     }
     if (hero && !audience && seat > 0.78 && !action.passenger && !fall && (phase ?? 1) > 0.78) {
       rig ??= limbRig(actor)

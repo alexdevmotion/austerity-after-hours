@@ -57,17 +57,19 @@ test('A loaded uphill shift briefly unloads the driven wheels. A car already at 
   assert.equal(hill.gear, 1)
   for (let i = 0; i < 6; i++) hill.engage(a, false, at + 0.1, dt)
   assert.equal(hill.gear, 2)
-  assert.ok(hill.force(10, false) < 5)
-  assert.ok(hill.force(-10, true) < -10)
+  assert.ok(hill.force(a, 10, false, 8) < 5)
+  const shifting = hill.force(a, 10, false, 8)
+  assert.ok(hill.force(a, -10, true, 8) < -10)
   hill.engage(a, false, at + 0.1, 0.5)
-  assert.ok(hill.force(10, false) > 9)
+  assert.ok(hill.force(a, 10, false, 8) > shifting + 1)
   hill.engage(a, false, -2, dt)
   assert.equal(hill.gear, -1)
   hill.engage(a, true, 0, dt)
   assert.equal(hill.gear, 0)
   hill.engage(a, false, 34, dt)
   assert.equal(hill.gear, engineFor(Dacia1310).shifts.length + 1)
-  assert.ok(hill.force(10, false) > 9)
+  // The steepest ramp takes speed off a car that arrives flat out.
+  assert.ok(hill.force(a, 10, false, 34) < 0)
 })
 
 test('Turnouts keep the footpath clear, the gate bus has a reachable pickup and the shoulder always offers both directions', () => {

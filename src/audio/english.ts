@@ -557,6 +557,8 @@ const written: Record<string, string> = {
     'I asked for a dedication for my mother-in-law. They told me to bring the original.',
   'Barca e a statului. Dacă o întorci cu fundul în sus, paguba e a ta.':
     'The boat belongs to the state. If you turn it over, the damage belongs to you.',
+  'Ți-am zis să nu dai mâncare la urși! Salvamontul te-a cules de pe jos. Hai, sus!':
+    'I told you not to feed the bears! Mountain rescue scraped you off the ground. Come on, up!',
   // The village and the coast
   'Lasă-l să mai crească. Azi mâncăm fasole.': 'Let him grow a bit more. We’re having beans today.',
   'Tovarășul Ilie are biletul complet. Ne vedem la anul!': 'Comrade Ilie has filled his pass. See you next year!',

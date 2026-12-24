@@ -6,6 +6,8 @@ import type { Simulation } from '../simulation.ts'
 import { clockText } from '../night/venues.ts'
 import { devices, weapons } from './arsenal.ts'
 import { signalInfo } from './signal.ts'
+import { bowInfo, sprayInfo } from './hunting.ts'
+import { hostile } from '../physics.ts'
 import './hud.css'
 
 const emblems = [
@@ -15,14 +17,18 @@ const emblems = [
   '<path d="m13 2-9 12h7l-1 8 10-13h-7zM3 5l3 2m12 10 3 2"/>',
   '<path d="M15 3a5 5 0 0 0-5.8 6.4L2.8 16a3.3 3.3 0 0 0 4.7 4.7l6.6-6.6A5.5 5.5 0 0 0 21 7.3l-3.6 3.5-4-4L17 3.2zM5.2 18.4h.1M9.6 8.3l5.5 5.5"/>',
   '<path d="M3 8h13v6H9l-2 7H3l2-8H3ZM7 8v6m4 0v3H8M18 7l2-2m-2 6h4m-4 4 2 2"/>',
+  '<path d="M5 3c9 1 15 7 16 16M5 3l16 16M3 21 16 8m-4-.5 4.5 0V12M3 21v-4m0 4h4"/>',
+  '<path d="M5 10h8v11H5zM6 10V7h6v3M8 7V4h3l3 1M5 14h8m4-8 4-2m-4 4h5m-5 2 4 2"/>',
 ]
 const inks = [
   '#faeacc',
   ...weapons.map((id) => '#' + devices[id].color.toString(16)),
   '#ff9067',
   '#' + signalInfo.color.toString(16),
+  '#' + bowInfo.color.toString(16),
+  '#' + sprayInfo.color.toString(16),
 ]
-const labels = ['Fists', ...weapons.map((id) => devices[id].name), 'Spanner', 'Signal']
+const labels = ['Fists', ...weapons.map((id) => devices[id].name), 'Spanner', 'Signal', 'Bow', 'Spray']
 export const kitView = `
   <div id="belt" hidden>${emblems
     .map(
@@ -77,6 +83,7 @@ export function combatReadout() {
     const signal = belt.children[5] as HTMLElement
     signal.hidden = !g.pocket.book.signal || !!g.night.gallery
     spanner.hidden = !g.pocket.hasSpanner || !!g.night.gallery
+    for (const i of [6, 7]) (belt.children[i] as HTMLElement).hidden = !a.huntingKit || !!g.night.gallery
     if (a.slot !== selected) {
       selected = a.slot
       get('hud').style.setProperty('--beam', inks[selected])
@@ -96,7 +103,10 @@ export function combatReadout() {
     }
     const street = available && !b && !g.life.active && !g.night.gallery && !g.night.result
     const incoming =
-      street && g.pursuers.find((p) => p.person && p.punch && p.punch < 0.46 && reachable(g, p, 2.33))
+      street &&
+      g.threats.find(
+        (p) => p.person && p.punch && p.punch < 0.46 && reachable(g, p, p.kind === 'bear' ? 2.6 : 2.33)
+      )
     const gun = !incoming && (street || (g.state.driving && !g.transfer)) && g.traffic?.sidearms.aim
     let hint = b?.hint || ''
     if (incoming) hint = 'Guard now'
@@ -124,23 +134,14 @@ export function combatReadout() {
       (street &&
         (incoming ||
           marked ||
-          (a.locked?.kind === 'inspector' && a.locked) ||
-          g.pursuers.find((p) => p.kind === 'inspector' && reachable(g, p, 6.45))))
+          (a.locked && hostile(a.locked) && a.locked) ||
+          g.threats.find((p) => hostile(p) && reachable(g, p, p.kind === 'bear' ? 14 : 6.45))))
     threat.hidden = true
     flank.hidden = true
-    if (
-      !b &&
-      (available || gun) &&
-      foe &&
-      foe.active &&
-      foe.hp > 0 &&
-      foe.kind === 'inspector' &&
-      !foe.down &&
-      !foe.fallen
-    ) {
+    if (!b && (available || gun) && foe && foe.active && foe.hp > 0 && hostile(foe) && !foe.down && !foe.fallen) {
       frame.set(foe.x, 1.19 + groundY(foe) + foe.lift, foe.z).project(camera)
       if (Math.abs(frame.x) < 1.02 && frame.z < 1 && frame.z >= -1) {
-        frame.set(foe.x, 2.04 + groundY(foe) + foe.lift, foe.z).project(camera)
+        frame.set(foe.x, (foe.kind === 'bear' ? 1.72 : 2.04) + groundY(foe) + foe.lift, foe.z).project(camera)
         threat.hidden = false
         threat.style.left = clamp(50 + 50 * frame.x, 7, 93) + '%'
         threat.style.top = clamp(50 - 50 * frame.y, 6, 76) + '%'

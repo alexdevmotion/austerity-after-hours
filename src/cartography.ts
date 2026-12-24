@@ -15,6 +15,7 @@ import { labelPositions, type PinLabel } from './outer-labels.ts'
 import { windows } from './paperwork.ts'
 import { booth, jobs, offices, routes, type Job } from './plan/districts.ts'
 import type { Plan } from './plan/activity.ts'
+import type { Bear } from './carpati/bears.ts'
 import type { Intercept } from './streets/intercept.ts'
 
 type MapData = {
@@ -27,6 +28,7 @@ type MapData = {
   route: Point[]
   goal: Point | null
   pursuers: Point[]
+  bears: readonly Bear[]
   solids: Box[]
   broken: ReadonlyMap<string, unknown>
   hacked: number[]
@@ -44,7 +46,8 @@ const ink = '#081113',
   gold = '#ffca68',
   cyan = '#80e3cc',
   red = '#ff5836',
-  peach = '#fda17b'
+  peach = '#fda17b',
+  bruin = '#c98a55'
 const districts: [number, number, string][] = [
   [-180, -343, 'GARA DE NORD'],
   [178, -343, 'DOROBANȚI'],
@@ -814,6 +817,15 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
     c.setLineDash([9 * unit, 7 * unit])
     stroke(c, 3 * unit, peach)
     c.restore()
+  }
+  // A paw print for each bear about. The ones on the hunt are ringed in red.
+  for (const { actor, mood } of data.bears) {
+    if (!actor.hp) continue
+    const { x, y } = project(actor)
+    const hunting = mood === 'warn' || mood === 'charge'
+    disk(c, x, y, unit * (hunting ? 15 : 11), hunting ? red : ink)
+    disk(c, x, y + 2 * unit, unit * 6, bruin)
+    for (const toe of [-1, 0, 1]) disk(c, x + toe * 5.5 * unit, y - (toe ? 5 : 7.5) * unit, unit * 2.7, bruin)
   }
   for (const pursuer of data.pursuers) {
     const { x, y } = project(pursuer)

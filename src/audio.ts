@@ -9,6 +9,7 @@ import { Wings } from './audio/wings.ts'
 import { VolleyAudio } from './audio/volley.ts'
 import { Summer } from './audio/beach.ts'
 import { WaterAudio } from './audio/water.ts'
+import { WildSounds } from './audio/wild.ts'
 import { inPass } from './carpati.ts'
 import { MountainAudio } from './audio/mountain/index.ts'
 import { aboard } from './audio/mountain/landscape.ts'
@@ -180,6 +181,7 @@ export class Sound {
   private metro?: Underground
   private summer?: Summer
   private water?: WaterAudio
+  private wild?: WildSounds
   private mountain?: MountainAudio
   private stationStrip = new StationStrip((text, seconds) => this.onNotice?.(text, seconds, 'Telecabină'))
   private quietPA?: MetroPA
@@ -847,6 +849,16 @@ export class Sound {
       case 'ironHit':
       case 'ironGuard':
         this.sound.spanner.play(kind, at, level, pan, distance)
+        break
+      case 'bearRoar':
+      case 'bearSwipe':
+      case 'bearHurt':
+      case 'bowDraw':
+      case 'bowShot':
+      case 'arrowHit':
+      case 'spray':
+        this.wild ??= new WildSounds(f)
+        this.wild.play(kind, at, level, pan, distance)
         break
       case 'bell':
         f.shot(f.radioReady ? 'ringBell' : 'bell', at, 0.66 * level, pan, 1, room)

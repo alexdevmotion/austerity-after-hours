@@ -9,14 +9,14 @@ const dam = arch.end + 88
 const climb = terraces.summit.s - 88
 const descent = terraces.summit.s + 95
 export const courses = [
-  { name: 'Pe baraj', description: 'Pines & the dam', start: gate, end: dam, gold: 56, silver: 74, prize: 38 },
+  { name: 'Pe baraj', description: 'Pines & the dam', start: gate, end: dam, gold: 64, silver: 84, prize: 38 },
   {
     name: 'Tunelul Capra',
     description: 'The climb to Bâlea',
     start: dam,
     end: climb,
-    gold: 125,
-    silver: 171,
+    gold: 143,
+    silver: 195,
     prize: 65,
   },
   {
@@ -33,8 +33,8 @@ export const courses = [
     description: 'Full rally to Cârțișoara',
     start: gate,
     end: terraces.village.s - 110,
-    gold: 382,
-    silver: 514,
+    gold: 408,
+    silver: 548,
     prize: 162,
   },
 ] as const

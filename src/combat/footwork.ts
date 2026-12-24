@@ -1,4 +1,4 @@
-import type { Actor } from '../physics.ts'
+import { hostile as enemy, type Actor } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
 import { angle, distance } from '../world.ts'
 
@@ -34,7 +34,7 @@ export function nearestTarget(g: Simulation, radius: number, defensive = false) 
     score = Infinity
   for (const a of g.space.actors) {
     if (a === h || !a.active || a.motor || !a.hp) continue
-    const hostile = a.kind === 'inspector'
+    const hostile = enemy(a)
     if (defensive && !hostile) continue
     const gap = distance(h, a)
     if (gap > radius) continue

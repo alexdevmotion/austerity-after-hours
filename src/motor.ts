@@ -1,4 +1,5 @@
 import { direction } from './controller/input.ts'
+import { mountainCamber } from './carpati/motoring.ts'
 import { HillDrive } from './carpati/motoring/drive.ts'
 import { doorSpace, vehicleFor } from './fleet.ts'
 import { looseGround } from './fringe.ts'
@@ -73,7 +74,7 @@ export class Powertrain {
           ? 0.79 + (tune?.drag ?? 0.0062) * speed ** 2
           : 2.6 + speed * 0.038
     const loose = looseGround(car.x, car.z)
-    const force = this.hill.road ? this.hill.force(drive, braking) : drive
+    const force = this.hill.road ? this.hill.force(car, drive, braking, forwardSpeed, loose) : drive
     let along = damp(forwardSpeed + force * dt, dt * (drag + loose * (0.48 + 0.092 * speed)))
     // Keep an impact's momentum even when it pushes the vehicle past its engine limit.
     if (along > top) along = Math.max(top, along - 9 * dt)
@@ -86,9 +87,12 @@ export class Powertrain {
       : cornerRate(lock, speed, tyres, braking, loose)
     const rate = (this.steer + pull) * available * Math.sign(along)
     const grip = parked ? 19 : handbrake ? (vehicle.heavy ? 2.45 : 1.55) : tyres * (1 + 0.12 * fast)
-    const cross = lateral * Math.exp(-dt * grip * (1 - 0.37 * loose))
+    // Traversing a loose face, the whole car creeps down the fall line.
+    const sideways = loose && !parked ? mountainCamber(car) : 0
+    const slide = (9.81 * loose * sideways) / Math.hypot(1, sideways)
+    const cross = (lateral + slide * dt) * Math.exp(-dt * grip * (1 - 0.37 * loose))
     this.slip = Math.atan2(-cross * Math.sign(along), Math.max(speed, 2))
-    this.skid = !parked && ((handbrake && speed > 5.8) || Math.abs(cross) > 4.8)
+    this.skid = !parked && ((handbrake && speed > 5.8) || Math.abs(cross) > 4.8 || this.hill.spinning)
     car.body.setLinearVelocity({ x: along * n.x - cross * n.z, y: along * n.z + cross * n.x })
     car.body.setAngularVelocity(
       blend(car.body.getAngularVelocity(), rate, parked ? 14 : (tune?.response ?? 8) + 5 * fast, dt)

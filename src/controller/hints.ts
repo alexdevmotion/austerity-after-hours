@@ -62,6 +62,8 @@ const rows = {
   fight: buttons('RT:Combo|RB:Heavy|LB:Guard|B:Dodge'),
   iron: buttons('RT:Swing|RB:Sweep|LB:Guard|← →:Switch'),
   signal: buttons('RT:Flare|LT:Aim|← →:Switch'),
+  bow: buttons('RT:Loose|LT:Full draw|← →:Switch'),
+  spray: buttons('RT:Spray|View + RB:Shake|← →:Switch'),
   gun: buttons('RT:Fire|LT:Aim|View + RB:Recharge|← →:Switch'),
   queue: buttons('A:Leave bottles|B:Give up place'),
   fruit: buttons('A:Leave a bag|B:Give up place'),
@@ -101,7 +103,7 @@ function streetHelp(game: Game, original: string) {
   if (g.life.plate >= 0) return rows.serve
   if (g.night.result) return g.night.canRetry ? rows.event : rows.none
   if (g.plan.retry) return rows.retry
-  if (g.action.signal) return rows.signal
+  if (g.action.sidearm) return rows[g.action.sidearm]
   if (g.action.wrench) return rows.iron
   if (g.night.bout || g.action.fighting || original.includes('Combo')) return rows.fight
   if (g.night.heist && !g.state.driving) return rows.van

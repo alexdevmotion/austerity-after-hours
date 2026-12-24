@@ -36,6 +36,8 @@ function model(
     grip,
     tune,
     heavy: mass > 3500,
+    /** Driven front axle and low range. Climbs loose ground others slide off. */
+    offroad: name.startsWith('ARO'),
   }
 }
 

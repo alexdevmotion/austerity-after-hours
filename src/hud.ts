@@ -274,6 +274,7 @@ export class Hud {
       plan: g.plan,
       block: g.roadblock,
       pursuers,
+      bears: g.bears.awake,
       solids: g.blocks,
       broken: g.space.scenery.broken,
       hacked: s.hacked,
@@ -441,9 +442,13 @@ export class Hud {
         'tool',
         action.info.name +
           (action.reload
-            ? action.signal
-              ? '   /   Loading'
-              : '   /   Recharging'
+            ? action.sidearm === 'bow'
+              ? '   /   Next arrow'
+              : action.sidearm === 'spray'
+                ? '   /   Shaking the can'
+                : action.signal
+                  ? '   /   Loading'
+                  : '   /   Recharging'
             : action.signal && !action.ammo
               ? '   /   Empty'
               : '')
@@ -626,6 +631,15 @@ export class Hud {
       help = g.action.ammo
         ? '<kbd>' + (locked ? 'LMB' : 'J') + '</kbd> Flare &nbsp; <kbd>RMB</kbd> Aim &nbsp; <kbd>Q</kbd> Stow'
         : 'Flares at Tehnometal &nbsp; <kbd>Q</kbd> Stow'
+    else if (g.action.sidearm)
+      help =
+        '<kbd>' +
+        (locked ? 'LMB' : 'J') +
+        '</kbd> ' +
+        (g.action.sidearm === 'bow'
+          ? 'Loose &nbsp; <kbd>RMB</kbd> Full draw'
+          : 'Spray &nbsp; <kbd>R</kbd> Shake') +
+        ' &nbsp; <kbd>Q</kbd> Stow'
     else if (g.action.wrench)
       help = '<kbd>J</kbd> Swing &nbsp; <kbd>V</kbd> Sweep &nbsp; <kbd>G</kbd> Guard &nbsp; <kbd>1</kbd> Stow'
     else if (g.night.bout || g.action.fighting || (g.night.near === 'fight' && !s.driving && !g.action.aiming)) {

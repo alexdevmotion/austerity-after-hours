@@ -110,6 +110,7 @@ Use a keyboard and mouse or a [standard gamepad](docs/gamepad.md). Press **Esc**
 | E | Use the displayed interaction, talk, pay, board a train or start an event |
 | F | Take or leave a car. Tap again during the approach to cancel. Hold left or right with **F** to favour that exit side. |
 | 1 · 2 · 3 · 4 · 5 · 6 | Fists · Pulse · Scatter · Arc · Spanner · Signal pistol. The wheel cycles through unlocked weapons. |
+| 7 · 8 in the mountains | Bow · Bear spray |
 | Left mouse or J | Strike or fire. Hold for a chain of attacks. The signal pistol fires once per press. |
 | V · G · Z | Heavy attack · Hold guard or time the press to parry · Dodge in your movement direction |
 | Right mouse · Q · R | Hold to aim · Draw or stow · Recharge |
@@ -132,7 +133,9 @@ In a fight, press **G** as the strike comes in. A timed guard opens a short coun
 
 Take an occupied patrol car to find the **signal pistol** and four flares. Once on foot, press **6**. Each flare briefly dazzles nearby patrols with a clear view of the burst. A shot draws attention even on a quiet street. The pistol loads automatically between shots. Tehnometal sells refills.
 
-On the road to Bâlea Lac, tap the arrows for a small correction or hold through a bend. Release to straighten and brake before the hairpins. A partial tilt of the left stick gives a partial turn. Gravel and damage reduce grip.
+On the road to Bâlea Lac, tap the arrows for a small correction or hold through a bend. Release to straighten and brake before the hairpins. A partial tilt of the left stick gives a partial turn. Gravel and damage reduce grip. Small engines labour on the climb, so carry speed into it.
+
+The pass is full of bears, and they attack on sight. Press **7** for the bow and hold the right mouse button for a full draw. One such arrow stops a bear. **8** is the spray, which stuns every bear in front of you for a second and a half. [More about the bears](docs/holiday.md#urșii).
 
 ![Rain and the rearview mirror in the Scara B Dacia](docs/progress/blackout/47-driving.png)
 

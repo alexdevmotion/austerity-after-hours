@@ -47,6 +47,9 @@ import { angle, clamp, distance, forward, inLobby, sites } from './world.ts'
 import { behindWheel } from './motor.ts'
 import { vehicleFor, type DriveMode } from './fleet.ts'
 import type { Actor } from './physics.ts'
+import { bowInfo } from './combat/hunting.ts'
+import { arrows } from './render/arrows.ts'
+import { wildBears } from './render/carpati/bears.ts'
 import { impacts } from './render/impacts.ts'
 import { fallingScenery } from './render/scenery.ts'
 import { paceCar } from './render/rally.ts'
@@ -106,6 +109,8 @@ export class Game {
   private readonly districts
   private readonly breath = coldAir(this.view.scene, this.view.grain)
   private readonly pigeons = cityPigeons(this.view.scene)
+  private readonly bears = wildBears(this.view.scene)
+  private readonly arrows = arrows(this.view.scene)
   private roadTrials = specials(this.view.scene)
   private checkpoints = gates(this.view.scene)
   private rumours = rumours(this.view.scene)
@@ -629,7 +634,7 @@ export class Game {
       g.time + (fitting ? g.life.panelTime : 0),
       !fitting && g.hero.active ? g.hero.speed : 0,
       g.flowing && s.upstairs && g.speed < 0.08 && !a.aiming && !a.wrench,
-      s.stage === 'load' && !seat && (!t || t.approaching) && !a.wrench && !a.signal,
+      s.stage === 'load' && !seat && (!t || t.approaching) && !a.wrench && !a.sidearm,
       g.hero.reaction,
       {
         jump: a.hop,
@@ -646,10 +651,10 @@ export class Game {
             }
           : undefined,
         task: g.life.task ?? (g.life.queue && g.hero.speed < 0.25 ? 'queue' : undefined),
-        plate: !a.wrench && !a.signal && (g.life.plate >= 0 || (g.life.home.flat && g.pocket.book.packed)),
+        plate: !a.wrench && !a.sidearm && (g.life.plate >= 0 || (g.life.home.flat && g.pocket.book.packed)),
         bag:
           !a.wrench &&
-          !a.signal &&
+          !a.sidearm &&
           (!!g.life.queue ||
             (g.life.currentLot === 'line' &&
               !g.life.home.flat &&
@@ -670,6 +675,8 @@ export class Game {
         signal: a.signal,
         signalAim: a.holdAim,
         signalReload: a.signalReload,
+        hunting: a.carrying,
+        nock: a.bow.wait / bowInfo.recharge,
         riposte: a.riposte,
         dodge: a.dodge,
         dodgeSide: -Math.sin(a.dodgeYaw - p.yaw),
@@ -931,6 +938,8 @@ export class Game {
     this.resort(g, this.view.camera, this.hero)
     this.breath.update(g, this.view.camera, this.photo ? 0 : dt)
     this.pigeons(g, this.view.camera)
+    this.bears(g, this.view.camera)
+    this.arrows(g)
     this.rumours(g)
     this.cinema(g)
     this.debris(g.space.scenery, g.time, this.view.camera)

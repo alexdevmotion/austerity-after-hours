@@ -1,4 +1,5 @@
-import type { Actor } from '../physics.ts'
+import { elevation } from '../carpati/terrain.ts'
+import { hostile, type Actor } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
 import { distance, forward, local, type Point } from '../world.ts'
 
@@ -19,24 +20,31 @@ export const devices = {
   arc: { name: 'Arc', color: 0xc892ff, cells: 7, recharge: 1.8, delay: 0.51, range: 32, strength: 48 },
 } as const
 
-const center = (a: Actor): Position => ({ x: a.x, z: a.z, y: a.lift + (a.person ? 1.14 : a.height * 0.54) })
+export const center = (a: Actor): Position => ({
+  x: a.x,
+  z: a.z,
+  y: a.lift + (a.kind === 'bear' ? 0.82 : a.person ? 1.14 : a.height * 0.54),
+})
 const valid = (a: Actor, hero: Actor) =>
   a !== hero && a.active && a.floor === hero.floor && !!a.hp && !a.fallen && !a.down && !a.fall
 
-/** Prefer a real reticle intersection. A near miss can bend toward an
- * inspector only if the camera and hero both have a clear view of them. */
-function assist(g: Simulation, eye: Position, start: Position, ray: Position, reach: number) {
+/** Prefer a real reticle intersection. A near miss can bend toward a
+ * threat only if the camera and hero both have a clear view of them.
+ * Shots travel in metres above the ground, but the reticle sees the real
+ * slope, so an animal uphill has to be judged at its own altitude. */
+export function assist(g: Simulation, eye: Position, start: Position, ray: Position, reach: number) {
   const dx = ray.x - eye.x,
     dy = ray.y - eye.y,
     dz = ray.z - eye.z
   const length = Math.hypot(dx, dy, dz) || 1
   let nearest = Infinity
-  let selected: Position | undefined
-  for (const a of g.pursuers) {
+  let selected: Actor | undefined
+  const base = elevation(g.hero.x, g.hero.z)
+  for (const a of g.threats) {
     if (a.motor || !valid(a, g.hero)) continue
     const p = center(a)
     const x = p.x - eye.x,
-      y = p.y - eye.y,
+      y = p.y + (a.floor ? 0 : elevation(a.x, a.z) - base) - eye.y,
       z = p.z - eye.z
     const along = (dx * x + dy * y + dz * z) / length
     if (along < 0 || along > length + 0.32 || distance(g.hero, a) > reach) continue
@@ -50,7 +58,7 @@ function assist(g: Simulation, eye: Position, start: Position, ray: Position, re
     )
       continue
     nearest = score
-    selected = p
+    selected = a
   }
   return selected
 }
@@ -68,7 +76,8 @@ export function discharge(g: Simulation, weapon: Weapon, camera: Position | null
   const end = { x: eye.x + forwardRay.x, y: eye.y - Math.sin(g.pitch) * info.range, z: eye.z + forwardRay.z }
   const ignore = (a: Actor) => a === h
   const ray = g.space.trace(eye, end, h.floor, ignore, 0.018, 'shot')
-  const focus = ray.actor?.person ? ray : (assist(g, eye, start, ray, info.range) ?? ray)
+  const near = ray.actor?.person ? undefined : assist(g, eye, start, ray, info.range)
+  const focus = near ? center(near) : ray
   const touched = new Set<Actor>()
   function connect(from: Position, to: Position, damage: number, force: number, link = false) {
     // Start the clearance test inside Ilie's capsule. The shoulder
@@ -115,7 +124,7 @@ export function discharge(g: Simulation, weapon: Weapon, camera: Position | null
         nearest = 8.5
       for (const a of g.space.actors) {
         if (touched.has(a) || !valid(a, h) || a === g.car) continue
-        if (a.kind !== 'inspector' && !a.motor && !a.prop) continue
+        if (!hostile(a) && !a.motor && !a.prop) continue
         const d = distance(source, a)
         if (d >= nearest) continue
         const blocked = g.space.trace(

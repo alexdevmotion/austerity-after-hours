@@ -1,4 +1,5 @@
-import type { Actor } from '../physics.ts'
+import { elevation } from '../carpati/terrain.ts'
+import { hostile, type Actor } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
 import { angle, clamp, distance } from '../world.ts'
 import { bearing, reachable } from './footwork.ts'
@@ -31,7 +32,7 @@ export class StreetFocus {
     if (!g.action.ready || g.night.bout || g.night.gallery || g.action.airborne) return false
     let best = Infinity
     for (const a of g.space.actors) {
-      if (a.kind !== 'inspector' || !a.active || a === g.hero) continue
+      if (!hostile(a) || !a.active || a === g.hero) continue
       const gap = distance(g.hero, a)
       const off = Math.abs(angle(bearing(g.hero, a) - g.viewYaw))
       const weight = gap + off * Math.min(3, gap * 0.49) - (a.punch ? 4 : 0)
@@ -64,7 +65,7 @@ export class StreetFocus {
     const target = this.marked ?? (follow ? a.locked : null)
     if (
       !target ||
-      target.kind !== 'inspector' ||
+      !hostile(target) ||
       !target.active ||
       !target.hp ||
       target.down ||
@@ -79,8 +80,14 @@ export class StreetFocus {
     const offset = this.marked ? (this.offset ?? 0.43 + 0.2 * a.aim) : 0.21
     const shoulder = g.firstPerson ? 0 : Math.asin(clamp(offset / gap, -0.76, 0.76))
     const yaw = bearing(g.hero, target) + shoulder
+    const drop =
+      g.hero.lift -
+      target.lift +
+      elevation(g.hero.x, g.hero.z) -
+      elevation(target.x, target.z) +
+      (target.kind === 'bear' ? 0.32 : 0)
     const pitch = aiming
-      ? Math.atan2((g.firstPerson ? 0.433 : 0.3) + g.hero.lift - target.lift, gap * Math.cos(shoulder))
+      ? Math.atan2((g.firstPerson ? 0.433 : 0.3) + drop, gap * Math.cos(shoulder))
       : g.firstPerson
         ? 0.069
         : 0.118

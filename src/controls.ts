@@ -714,7 +714,7 @@ export function bindControls(game: Game) {
     if (k === 'KeyJ') g.action.press()
     if (k === 'KeyG') g.action.block(true)
     if (k === 'KeyZ') g.action.evade(game.keys)
-    if (/^(Digit|Numpad)[1-6]$/.test(k)) g.action.equip(Number(k.at(-1)) - 1)
+    if (/^(Digit|Numpad)[1-8]$/.test(k)) g.action.equip(Number(k.at(-1)) - 1)
     if (k === 'Space' && !g.state.driving) g.action.jump()
     game.keys.add(k)
   })

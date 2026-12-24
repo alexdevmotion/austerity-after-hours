@@ -2,7 +2,7 @@
 
 ## Grand Theft Austerity · S-a dat apă!
 
-The build of 24 December 2026 passed TypeScript, 859 unit tests, the audio and vehicle checks, 12 character rig checks, the production build and the single-file build. Vite flagged large JavaScript chunks. The [playthroughs](playthrough.md) use the city exported from the running game, with 12,753 city solids, 906 further fixtures and 1,818 camera obstacles.
+The build of 24 December 2026 passed TypeScript, 894 unit tests, the audio and vehicle checks, 12 character rig checks, the production build and the single-file build. Vite flagged large JavaScript chunks. The [playthroughs](playthrough.md) use the city exported from the running game, with 12,753 city solids, 906 further fixtures and 1,818 camera obstacles.
 
 All 24 scripted playthroughs passed, including the passbook and bottle returns, the extended night drives and the mountain return trip. The results below use simulated time and ordinary game inputs.
 
@@ -12,8 +12,9 @@ All 24 scripted playthroughs passed, including the passbook and bottle returns, 
 | Walking directions | Reached Scara B from the service yard and bus stop, TVR from the flat and the AFI stop, then the Ministry from the fenced yard. Checked both banks at four fountains and all six relay sites. |
 | [Costinești](holiday.md#costinești) | Found an unobstructed interaction position for all 95 beachgoers, 403 pieces of gear and 13 loose balls. Also exercised impacts, guest reactions, dedications, drinks, volleyball and dancing. |
 | [Miliția](militia.md#on-patrol) | Checked an exposed target, a wall, a bystander, a dodge, vehicle damage and interrupted aim. Keyboard and virtual gamepad inputs both triggered a dodge. |
-| Bâlea Lac | Keyboard and analog steering each cleared the 3.07 km ascent and seven gates at an average 110 km/h, with 100% condition. When steering inputs were updated only every 200 ms, the rally Dacia averaged 104 km/h on keys and 109 km/h on analog, still with no damage. |
-| Full rally | A separate high-speed run braked before sharp bends. Both control schemes cleared 21 gates over 9.39 km at an average 131 km/h with 100% condition. Holding 140 km/h through every hairpin ran wide on keys. |
+| Bâlea Lac | Keyboard and analog steering each cleared the 3.07 km ascent and seven gates flat out at an average 89 km/h, with 100% condition. With steering inputs updated only every 200 ms, the rally Dacia averaged 88 km/h on keys and 89 km/h on analog, still with no damage. The climb now holds the car back. Before the hill change the average was 110 km/h. |
+| Full rally | On arrow keys and in traffic, the rally Dacia won gold on all four stages with 100% condition. The full crossing took 6:02.67 with 36 oncoming vehicles. |
+| [Bears](holiday.md#urșii) | Standing still at the roadside, Ilie took the first swipe after 6 to 8 s and was down after 13 to 15 s. Salvamont picked him up with no stars. The [clip](progress/ursi/ursi.mp4) shows the climb, an attack, the bow and the spray, rendered frame by frame from the running game. |
 | Free driving | The extended mountain replay drove the Dacia 1300 both ways in normal traffic with 184 oncoming cars and no damage. |
 | Chase camera | No close-camera failures in 54,436 frames across 62 runs. |
 | Five-star chases | The Tico, ARO, DAC and Porsche each cleared the roadblock once and escaped. Stopping with the handbrake led to detention in all four. The Tico also got caught after missing its turn. |

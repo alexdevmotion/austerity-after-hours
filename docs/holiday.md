@@ -38,6 +38,19 @@ You can also leave the window on foot. **I → Carnet de drum** shows your stamp
 
 The road draws on [a construction engineer’s account](https://agerpres.ro/social/2024/09/21/reportaj-povestea-transfagarasanului---drumul-prin-munte-pe-care-genistii-l-au-construit-in-patru-an--1358385), [the Vidraru engineers’ history](https://www.revistaconstructiilor.eu/index.php/2015/02/06/hidroconstructia-sa-contributia-la-edificarea-sistemului-hidroenergetic-national-iv-amenajarea-raului-arges/) and [a period view of Cabana Bâlea Lac](https://cartipostale.cimec.ro/Detaliu.php?criteriu=Cabana+B%C3%A2lea+Lac&id=9551). The household messages are original, inspired by [Romanian postcards sent home from holidays](https://alba24.ro/am-trecut-prin-alba-carti-postale-vechi-trimise-din-judet-de-localnici-sau-vizitatori-catre-familie-sau-cei-dragi-in-anii-70-1054788.html). Accepting a stamped road book for bread is a fictional game rule. [The Museum of the Revolution](https://www.muzeulrevolutiei.ro/pagina/alimentatia-rationalizata-in-anii-80) describes local differences in rationing.
 
+### Urșii
+
+![A bear charges on the road above Vidraru](progress/ursi/bow.jpg)
+
+Bears live all along the pass and hunt in groups of up to seven. Paw prints on the radar mark the ones nearby. A red dot is hunting you. They smell you from 56 m on foot. In a car they come within 32 m, but let you go once you pass about 43 km/h. If they knock you out, Salvamont picks you up on the spot, with no fine and no stars.
+
+- **7** draws the bow. Hold the right mouse button until the string is fully back, then press **J** or the left mouse button. One full draw stops a bear. From the hip it takes two arrows.
+- **8** takes out the bear spray. It reaches about seven metres and stuns every bear in the cone for 1.5 seconds. The can holds five bursts and recovers in 4.2 seconds once empty.
+- Emitters and flares also work. A flare scares bears off.
+- Bears stay out of the gate and village courtyards, the tunnel and buildings. They leave you alone during a timed stage.
+
+The bow and spray stay in the mountains.
+
 ## Fotoclub
 
 **P** opens the camera and **I** opens the contact sheet. Use **Tab** to change rolls, arrow keys to select a print and **G** to route to that viewpoint. On a controller, use **Y** to change rolls and **X** to set the route. Once there, press **P**, **R** to frame the subject and **Space** to expose the film. **Enter** downloads a full-size PNG.

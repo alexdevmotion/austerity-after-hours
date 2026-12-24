@@ -15,7 +15,7 @@ export const chassis = {
   tram: [2.56, 13.64, 3.2, 17000],
 } as const
 export type Motor = keyof typeof chassis
-export type Role = 'hero' | 'walker' | 'friend' | 'inspector'
+export type Role = 'hero' | 'walker' | 'friend' | 'inspector' | 'bear'
 export type Cargo = 'drum' | 'cone' | 'crate' | 'fence'
 export const cargo = {
   drum: [0.61, 0.61, 0.91, 48],
@@ -23,6 +23,11 @@ export const cargo = {
   crate: [0.85, 0.72, 0.76, 32],
   fence: [2.05, 0.42, 1.03, 64],
 } as const
+/** A grown brown bear on all fours. */
+const bruin = [1.24, 1.24, 1.32, 265] as const
+/** Everyone who comes at the player on foot. They share the lock-on, the
+ * guard cue and the threat bar. */
+export const hostile = (a: { kind: string }) => a.kind === 'inspector' || a.kind === 'bear'
 const shapeOf = (w: number, d: number, round: boolean) => (round ? new Circle(w / 2) : new Rect(w / 2, d / 2))
 const plane = (p: Point) => new Vec2(p.x, p.z)
 const vec = (x: number, z: number) => new Vec2(x, z)
@@ -154,6 +159,8 @@ export class Actor implements Pose {
   }
   injure(damage: number) {
     // Story contacts and shopkeepers can stagger, but must remain available.
+    // Thick fur, fat and muscle take the edge off everything short of a bonnet.
+    if (this.kind === 'bear') damage *= 0.55
     this.hp = Math.max(this.kind === 'friend' ? 1 : 0, this.hp - damage)
   }
   /** Shared by the chassis, its occupants and people wading on foot. */
@@ -471,7 +478,9 @@ export class Physics {
         ? chassis[kind as Motor]
         : kind in cargo
           ? cargo[kind as Cargo]
-          : [0.72, 0.72, 1.81, kind === 'hero' ? 91 : kind === 'inspector' ? 89 : 75]
+          : kind === 'bear'
+            ? bruin
+            : [0.72, 0.72, 1.81, kind === 'hero' ? 91 : kind === 'inspector' ? 89 : 75]
     const a = new Actor(this.world, kind, w, d, h, kg, p, floor, style)
     this.actors.push(a)
     return a

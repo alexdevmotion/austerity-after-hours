@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { afterglow, trajectory, type Flare } from '../combat/signal.ts'
 import type { Simulation } from '../simulation.ts'
-import { clamp } from '../world.ts'
+import { clamp, forward } from '../world.ts'
+import type { Cloud } from '../combat/hunting.ts'
+import { groundY } from './carpati/grade.ts'
 
 /** One instanced draw for vapour, streaks and the halo. Exhaust has
  * premultiplied opacity. The hotter particles add light without covering
@@ -153,20 +155,52 @@ export function signalEffects(scene: T.Scene, grain: T.Texture) {
       )
     }
   }
+  /** Capsaicin mist: a tight jet that rolls outward, thins and drifts off. */
+  function mist(c: Cloud) {
+    const dir = forward(c.yaw, Math.cos(c.pitch)),
+      rise = -Math.sin(c.pitch)
+    const base = groundY(c.source)
+    for (let i = 0; i < 58; i++) {
+      const age = c.time - (i / 58) * 0.46
+      if (age <= 0 || age > 1.45) continue
+      const k = ((i * 37) % 59) / 59,
+        a = i * 2.39996
+      const reach = (4.4 + 3.4 * k) * (1 - Math.exp(-3.4 * age))
+      const wide = reach * 0.3 * Math.sqrt(((i * 23) % 53) / 53)
+      const x = c.source.x + dir.x * reach + Math.cos(c.yaw) * Math.sin(a) * wide + age * 0.3
+      const z = c.source.z + dir.z * reach - Math.sin(c.yaw) * Math.sin(a) * wide
+      // Follow the slope the jet is fired along, clear of the grass.
+      const y = Math.max(
+        groundY({ x, z }) + 0.12,
+        T.MathUtils.lerp(base, groundY({ x, z }), 0.8) +
+          c.source.y +
+          rise * reach +
+          Math.cos(a) * wide * 0.8 -
+          0.16 * age * age
+      )
+      const fade = (1 - age / 1.45) ** 1.4
+      dab(x, y, z, 0.09 + reach * 0.075 + age * 0.3, 0.98, 0.4, 0.1, 0.5 * fade, 2.1 + i * 0.61 + age * 0.002)
+    }
+  }
   return (g: Simulation, emitter: T.Object3D) => {
-    const shots = g.action.launcher.shots
-    mesh.visible = shots.length > 0
+    const shots = g.action.launcher.shots,
+      { clouds } = g.action.spray
+    mesh.visible = shots.length + clouds.length > 0
     if (!mesh.visible) return
     count = 0
+    for (const c of clouds) mist(c)
     for (const f of shots) {
-      const y0 = f.floor * 5.1
+      // Heights are kept above the local surface, on the pass as in the street.
+      const level = (p: { x: number; z: number }) => (f.floor ? 5.1 : groundY(p))
+      const y0 = level(f.at),
+        y1 = level(f.source)
       if (!starts.has(f)) {
         emitter.getWorldPosition(muzzle)
         if (
           f.time > 0.2 ||
-          Math.hypot(muzzle.x - f.source.x, muzzle.y - y0 - f.source.y, muzzle.z - f.source.z) > 1.65
+          Math.hypot(muzzle.x - f.source.x, muzzle.y - y1 - f.source.y, muzzle.z - f.source.z) > 1.65
         )
-          muzzle.set(f.source.x, f.source.y + y0, f.source.z)
+          muzzle.set(f.source.x, f.source.y + y1, f.source.z)
         starts.set(f, muzzle.clone())
       }
       const start = starts.get(f)!
@@ -177,7 +211,7 @@ export function signalEffects(scene: T.Scene, grain: T.Texture) {
         if (age > 1.3 || time < i * 0.031) break
         const t = time - i * 0.031
         trajectory(f, t, at)
-        at.y += y0
+        at.y += level(at)
         at.lerp(start, Math.max(0, 1 - t / 0.11))
         const size = 0.087 + 0.53 * age
         dab(

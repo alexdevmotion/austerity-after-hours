@@ -7,8 +7,8 @@ For a timed ascent, enter at the control desk. The club’s [Dacia 1310 A.C.R.](
 ## Road and drivetrain
 
 - All controllers use distance along the same road. Cars follow right-hand lanes 2.4 m from the centre. Distances are horizontal metres. A pair of legs on a hairpin can be close in the world and far apart along the road.
-- A five-metre chord through the actual heading measures rise over run. Uphill gravity reduces acceleration and downhill gravity adds speed. The gearbox follows the same speed thresholds and hysteresis as the engine sound. An upshift under load on a slope briefly eases off the power. The handbrake, damaged tyres and loose shoulders still matter.
-- Approaching drivers use the radius ahead to set a braking speed. They slow for courtyards, the tunnel and dam. To pass a stopped vehicle they need a clear forward view, a clear opposing lane and room to merge. An opening door, a pedestrian or approaching traffic can keep them waiting.
+- A five-metre chord through the actual heading measures rise over run. Uphill gravity reduces acceleration and downhill gravity adds speed. Each engine has a limited pull at speed, so a steep ramp also sets a top speed. On the 8.4% ramp the Dacia 1300 settles at 50 km/h, the rally Dacia at 68, the DAC truck at 20, the ARO at 38, the Lăstun at 32 and the Porsche at 127. AROs keep climbing away from the road. The gearbox follows the same speed thresholds and hysteresis as the engine sound. An upshift under load on a slope briefly eases off the power. The handbrake, damaged tyres and loose shoulders still matter.
+- Approaching drivers use the radius ahead to set a braking speed. They slow for courtyards, the tunnel and dam. To pass a stopped vehicle they need a clear forward view, a clear opposing lane and room to merge. An opening door, a pedestrian, a bear or approaching traffic can keep them waiting.
 - Sirens send drivers to an open strip at the edge. They check the rear of the whole column before returning. Patrols search along the road after losing sight at a ridge or switchback. Inspectors can continue on foot into places a car cannot reach.
 
 ## Replaying the route
