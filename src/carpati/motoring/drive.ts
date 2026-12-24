@@ -1,9 +1,8 @@
 import { engineFor, nextGear } from '../../audio/engines.ts'
-import { inPass } from '../../carpati.ts'
 import { clamp } from '../../world.ts'
 import { vehicleFor } from '../../fleet.ts'
 import type { Actor } from '../../physics.ts'
-import { mountainGrade } from '../motoring.ts'
+import { inMountains, mountainGrade } from '../motoring.ts'
 
 const gravity = 9.81
 // The pass is drawn at a fraction of its real length, so its steepest
@@ -38,7 +37,7 @@ export class HillDrive {
   road = false
 
   engage(car: Actor, parked: boolean, speed: number, dt: number) {
-    this.road = inPass(car)
+    this.road = inMountains(car)
     if (!this.road || parked || car.hp <= 0) {
       this.gear = this.interruption = this.grade = 0
       return

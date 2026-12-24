@@ -1,7 +1,9 @@
 import { terraceAt } from './carpati/district.ts'
 import { seasideStreets } from './litoral.ts'
 import { inPass, passLimit } from './carpati.ts'
-import { nearestPass, passAt, passLength, passRoad, terraces } from './carpati/terrain.ts'
+import { nearestPass, passAt, passLength, passRoad, terraces, type Knot } from './carpati/terrain.ts'
+import { inBorgo } from './borgo.ts'
+import { borgoLength, borgoRoad, castleLength, castleRoad, crest, nearestRoad } from './borgo/terrain.ts'
 import { perimeterLimit, shoreDepth, trackDistance } from './fringe.ts'
 import {
   beltway,
@@ -28,6 +30,8 @@ type Link = Point & { offset: number; edges: { node: Link; length: number }[] }
 type Directions = Map<Link, { cost: number; via?: Link }>
 const links: Link[] = []
 const asphalt: Link[] = []
+const borgoLinks: Link[] = [],
+  castleLinks: Link[] = []
 const alignment = passRoad.map((p) => pos(p.x, p.z))
 
 function sample(s: number) {
@@ -54,6 +58,14 @@ function rangePoint(p: Point) {
     return sample(t.s + clamp(gap, -t.w * 0.36, t.w * 0.36))
   }
   if (near.distance <= 186) return sample(near.s)
+}
+
+/** The nearest station of either Borgo road, as a node of the graph. */
+function borgoNode(p: Point) {
+  if (!inBorgo(p)) return
+  const { s, drive } = nearestRoad(p.x, p.z)
+  const [nodes, length] = drive ? [castleLinks, castleLength] : [borgoLinks, borgoLength]
+  return nodes[Math.round((s / length) * (nodes.length - 1))]
 }
 
 export function stageRoute(p: Point, s: number, end: number, full: boolean) {
@@ -152,15 +164,18 @@ function build() {
   }
   // Pass stations are already sampled on the asphalt. Only the two
   // terminal junctions meet the city grid, never connect nearby hairpins.
-  let end = grid.get(key(passRoad[0].x, passRoad[0].z))!
-  asphalt.push(end)
-  for (let i = 1; i < passRoad.length; i++) {
-    const p = passRoad[i]
-    const next = i === passRoad.length - 1 ? grid.get(key(p.x, p.z))! : add({ x: p.x, z: p.z })
-    join(end, next)
-    asphalt.push(next)
-    end = next
+  function highway(road: readonly Knot[], nodes: Link[], first?: Link) {
+    road.forEach((p, i) => {
+      const known = i === 0 ? first : undefined
+      const node = known ?? grid.get(key(p.x, p.z)) ?? add({ x: p.x, z: p.z })
+      if (i) join(nodes[i - 1], node)
+      nodes.push(node)
+    })
   }
+  highway(passRoad, asphalt)
+  highway(borgoRoad, borgoLinks)
+  const turn = Math.round((crest.s / borgoLength) * (borgoRoad.length - 1))
+  highway(castleRoad, castleLinks, borgoLinks[turn])
   roads = directions(queue)
   for (let i = links.length - 1; i >= 0; i--) if (!roads.has(links[i])) links.splice(i, 1)
 }
@@ -189,6 +204,8 @@ function nearest(p: Point) {
   preloadRoads()
   const mountain = rangePoint(p)
   if (mountain !== undefined) return asphalt[mountain]
+  const forest = borgoNode(p)
+  if (forest) return forest
   let best: Link | undefined,
     score = Infinity
   for (const n of links) {

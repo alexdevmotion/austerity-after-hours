@@ -1,10 +1,8 @@
-import { terraceParking } from '../carpati/motoring.ts'
-import { passLane, passSpeed, onApproach } from '../carpati/motoring/course.ts'
-import { arch, nearestPass, passAt, passLength, terraces, tunnel, type PassPlace } from '../carpati/terrain.ts'
+import type { Course } from '../carpati/motoring/course.ts'
 import { Dacia1310, vehicleFor } from '../fleet.ts'
 import type { Actor, Physics } from '../physics.ts'
 import { angle, distance, forward, type Pose } from '../world.ts'
-import { avenuePace } from './capital.ts'
+import { avenuePace, type AvenueSpan } from './capital.ts'
 import type { OrbitalTraffic } from './orbital.ts'
 import { civilianSpeed, type PassDrive } from './pass-drive.ts'
 import type { StreetCar, Traffic } from './traffic.ts'
@@ -13,28 +11,6 @@ import { offCamera } from './visibility.ts'
 type Walker = Traffic['walkers'][number]
 type Stroll = { dir: number; lane: number; from: number; to: number; pace: number; group: number }
 type Drive = PassDrive & { bay?: Pose }
-
-const turnouts = (Object.keys(terraces) as PassPlace[]).map((id) => {
-  const b = terraceParking(id)
-  return { s: terraces[id].s, bays: [b[4], b[9]] }
-})
-
-// Keep pairs on separate tracks, never in the tunnel or on the dam crest.
-// Use stable destinations, so walkers seen while climbing can be met again.
-const walks = turnouts.flatMap(({ s }, i) => [
-  { s: s - 11, side: i % 2 ? 1 : -1, pair: true },
-  // The north end of the gate turnout is a motor coach lay-by.
-  { s: s + (i ? 24 : -37), side: i % 2 ? -1 : 1, pair: i % 2 === 0 },
-])
-for (let i = 1; i < 23; i++) {
-  const s = i * 462 + 175
-  if (
-    turnouts.some((t) => Math.abs(t.s - s) < 189) ||
-    [arch, tunnel].some((t) => s > t.start - 74 && s < t.end + 74)
-  )
-    continue
-  walks.push({ s, side: i % 2 ? 1 : -1, pair: i % 3 === 0 })
-}
 
 /** Share the actual registrations and people with the city. Nothing
  * spawns in the road ahead during a visible approach to the pass. */
@@ -47,8 +23,11 @@ export class PassTraffic {
   private cursor = 0
   private timer = 0
   constructor(
+    private readonly road: Course,
     private readonly space: Physics,
-    private readonly orbital: OrbitalTraffic
+    private readonly orbital: OrbitalTraffic,
+    /** Hand a car over to the avenue at either end of the road. */
+    private readonly exits: readonly [AvenueSpan, AvenueSpan]
   ) {}
 
   reset() {
@@ -68,15 +47,16 @@ export class PassTraffic {
     walkers: Walker[],
     eligible?: (style: number) => boolean
   ) {
-    this.on = onApproach(player)
+    this.on = this.road.approach(player)
     this.initial = distance(player, this.last) > 160
     this.last.x = player.x
     this.last.z = player.z
     if (!this.on) return
+    const { chain, turnouts } = this.road
     this.timer -= dt
     if (!this.initial && this.timer > 0) return
     this.timer = 0.24
-    const here = nearestPass(player.x, player.z)
+    const here = chain.nearest(player.x, player.z)
     const camera = { x: player.x, z: player.z, yaw: viewYaw }
     if (this.initial) this.cursor = Math.floor(here.s / 106)
     const car = () => {
@@ -99,7 +79,7 @@ export class PassTraffic {
       a.reset(b)
       this.vehicles.set(a, { dir, until: -Infinity, yielding: 0, bay: parked ? b : undefined })
       if (!parked) {
-        const v = forward(b.yaw, passSpeed(nearestPass(b.x, b.z).s, dir, c.cruise) * 0.96)
+        const v = forward(b.yaw, this.road.speed(chain.nearest(b.x, b.z).s, dir, c.cruise) * 0.96)
         a.body.setLinearVelocity({ x: v.x, y: v.z })
       }
       return true
@@ -121,7 +101,7 @@ export class PassTraffic {
       const live: number[] = []
       for (const [a, v] of this.vehicles)
         if (v.dir === dir && a.active && !a.reserved && distance(a, player) < 184)
-          live.push(nearestPass(a.x, a.z).s)
+          live.push(chain.nearest(a.x, a.z).s)
       // The A.C.R. stages all head towards Cârțișoara. Keep that lane
       // empty even if a driver spins round or looks over their shoulder.
       const quota = rally ? (dir > 0 ? 0 : 1) : 2
@@ -130,8 +110,8 @@ export class PassTraffic {
         this.initial && !rally ? [dir > 0 ? 48 : 31, -(dir > 0 ? 82 : 104), 145] : [169, 181, 202, 223, 246, 128]
       for (const offset of offsets) {
         const s = here.s - dir * offset
-        if (s < 46 || s > passLength - 46 || live.some((t) => Math.abs(t - s) < 91)) continue
-        const b = passLane(s, dir),
+        if (s < 46 || s > chain.length - 46 || live.some((t) => Math.abs(t - s) < 91)) continue
+        const b = this.road.lane(s, dir),
           gap = distance(player, b)
         if (gap > 183 || gap < (this.initial && !rally ? 20 : rally ? 157 : 116)) continue
         if (!this.initial && !offCamera(camera, b, true)) continue
@@ -145,14 +125,15 @@ export class PassTraffic {
   }
 
   private populate(camera: Pose, walkers: Walker[], station: number) {
+    const { walks, lanes, chain } = this.road
     for (let i = 0; i < walks.length; i++) {
       const group = walks[i]
       if (Math.abs(station - group.s) > 165) continue
       if (Array.from(this.hikers).some(([a, h]) => h.group === i && a.active)) continue
       const dir = i % 3 === 1 ? 1 : -1
       for (let j = 0; j < (group.pair ? 2 : 1); j++) {
-        const lane = group.side * (j ? 7.27 : 6.35)
-        const b = passAt(group.s - j * 0.36, lane)
+        const lane = group.side * (lanes.walking + (j ? 0.92 : 0))
+        const b = chain.at(group.s - j * 0.36, lane)
         if (distance(camera, b) > 122 || (!this.initial && !offCamera(camera, b, false))) continue
         if (dir < 0) b.yaw = angle(b.yaw + Math.PI)
         const p = walkers[(i * 3 + j) % walkers.length]
@@ -173,7 +154,8 @@ export class PassTraffic {
 
   drive(c: StreetCar, player: Actor, dt: number, door?: Actor, siren?: Actor, units?: readonly Actor[]) {
     const a = c.actor,
-      v = this.vehicles.get(a)
+      v = this.vehicles.get(a),
+      { chain } = this.road
     if (!v && !this.on) return false
     if (!a.active || distance(a, player) > (v ? 184 : 158)) {
       this.vehicles.delete(a)
@@ -187,11 +169,11 @@ export class PassTraffic {
       a.body.setAngularVelocity(a.body.getAngularVelocity() * Math.exp(-14 * dt))
       return true
     }
-    const p = nearestPass(a.x, a.z)
-    if ((v.dir < 0 ? p.s : passLength - p.s) < 34) {
+    const p = chain.nearest(a.x, a.z)
+    if ((v.dir < 0 ? p.s : chain.length - p.s) < 34) {
       this.vehicles.delete(a)
       c.cruise = avenuePace(a)
-      this.orbital.leavePass(a, v.dir < 0)
+      this.orbital.enter(a, this.exits[v.dir < 0 ? 0 : 1])
       return false
     }
     if (!siren && units) {
@@ -204,19 +186,20 @@ export class PassTraffic {
         siren = b
       }
     }
-    civilianSpeed(this.space, c, v, p, player, passSpeed(p.s, v.dir, c.cruise), dt, door, siren)
+    civilianSpeed(this.space, c, v, p, player, this.road.speed(p.s, v.dir, c.cruise), dt, door, siren, this.road)
     return true
   }
 
   dismount(a: Actor) {
-    if (!onApproach(a)) return false
-    const p = nearestPass(a.x, a.z),
+    const { chain, lanes } = this.road
+    if (!this.road.approach(a)) return false
+    const p = chain.nearest(a.x, a.z),
       side = p.right < 0 ? -1 : 1
     this.hikers.set(a, {
       dir: side,
-      lane: side * 6.54,
+      lane: side * (lanes.walking + 0.18),
       from: Math.max(14, p.s - 48),
-      to: Math.min(passLength - 14, p.s + 48),
+      to: Math.min(chain.length - 14, p.s + 48),
       pace: 1.48,
       group: -1,
     })
@@ -235,10 +218,11 @@ export class PassTraffic {
     if (!path) return false
     p.period = true
     p.dancing = p.crossing = false
-    const here = nearestPass(a.x, a.z)
+    const { chain } = this.road
+    const here = chain.nearest(a.x, a.z)
     if (here.s < path.from) path.dir = 1
     else if (here.s > path.to) path.dir = -1
-    const b = passAt(here.s + 1.15 * path.dir, path.lane)
+    const b = chain.at(here.s + 1.15 * path.dir, path.lane)
     const heading = Math.atan2(a.x - b.x, a.z - b.z)
     if (!this.space.fitsPerson(b, 0, a)) {
       path.dir *= -1

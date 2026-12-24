@@ -3,6 +3,7 @@ import * as T from 'three'
 import { makePerson, makeQueueBag } from '../../models/people.ts'
 import { distance } from '../../world.ts'
 import { collective, type Resident } from '../../life/residents.ts'
+import { crafts, type Handwork } from '../borgo/crafts.ts'
 import type { ColdAir } from './breath.ts'
 import type { Simulation } from '../../simulation.ts'
 
@@ -11,6 +12,7 @@ type Citizen = ReturnType<typeof makePerson>
 function neighbours(scene: T.Scene, index: number, citizen: Resident, camera: T.PerspectiveCamera, air: ColdAir) {
   const { pos: p, seed, ref, outfit, task, seller, recipient } = citizen
   let actor: Citizen | undefined
+  let handwork: Handwork | undefined
   return (g: Simulation, tick: number) => {
     const body = g.life.residents.actors[index]
     const range = distance(g.player, p)
@@ -26,6 +28,8 @@ function neighbours(scene: T.Scene, index: number, citizen: Resident, camera: T.
       actor.root.rotation.y = p.yaw
       scene.add(actor.root)
       air.add(actor.root, index + 23)
+      handwork = crafts[ref]?.()
+      if (handwork) actor.root.children[0].add(handwork.prop)
     }
     actor.root.visible = true
     if (!entering && !g.life.form && range > 12 && (tick + index) % (range > 30 ? 6 : 3)) return
@@ -53,8 +57,15 @@ function neighbours(scene: T.Scene, index: number, citizen: Resident, camera: T.
               : task === 'greet' && !close
                 ? 'chat'
                 : task
+    const steady = !!handwork && body.speed < 0.18 && !body.down && !body.fall && !body.reaction
+    if (handwork) {
+      handwork.prop.visible = steady
+      handwork.clock = g.time
+      handwork.rest = close
+    }
     actor.animate(t, body.speed, false, false, body.reaction, {
       bag: handover,
+      choreography: steady ? handwork?.show : undefined,
       speaking,
       gaze: speaking ? camera.position : undefined,
       task: body.speed > 0.18 || body.down || body.fall ? undefined : gesture,

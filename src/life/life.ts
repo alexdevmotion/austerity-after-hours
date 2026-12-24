@@ -1,6 +1,7 @@
 import { basins, fountainStops, halfChannel, riverZ } from '../city/riverPath.ts'
 import { viewpoint, views } from '../photo/viewpoints.ts'
 import { inPass } from '../carpati.ts'
+import { inBorgo } from '../borgo.ts'
 import { mountainInterior } from '../carpati/places.ts'
 import { Mountain } from '../carpati/mountain.ts'
 import { Aquatics } from '../litoral/aquatics.ts'
@@ -307,6 +308,7 @@ export class Life {
     }
     if (!target || (!this.errand && !this.g.night.tracked)) return
     if (inPass(target)) return stopByKey('pass')
+    if (inBorgo(target)) return stopByKey('dracula')
     if (atSea(target)) return stopByKey('sea')
     let best: (typeof stops)[number] | typeof homeStop = homeStop
     for (const s of stops) if (distance(s.landing, target) < distance(best.landing, target)) best = s

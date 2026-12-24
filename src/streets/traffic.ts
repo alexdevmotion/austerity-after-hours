@@ -1,5 +1,5 @@
 import { Dacia1310, DaciaRally, fleetCount, registration, vanStyle, vehicleFor } from '../fleet.ts'
-import { periodRegistration } from './capital.ts'
+import { borgoExits, passExits, periodRegistration } from './capital.ts'
 import { doorPoint, type Transfer } from '../motor.ts'
 import { Takeover } from '../takeover.ts'
 import { PatrolFire } from '../combat/patrol-fire.ts'
@@ -10,7 +10,9 @@ import { rightOfWay } from './priority.ts'
 import { deployOuter, OrbitalTraffic, outerPursuit, outside } from './orbital.ts'
 import { Dispatch } from './dispatch.ts'
 import { PassTraffic } from './pass-traffic.ts'
-import { onApproach } from '../carpati/motoring/course.ts'
+import { passCourse } from '../carpati/motoring/course.ts'
+import { borgoCourse } from '../borgo/course.ts'
+import { courseAt } from './courses.ts'
 import { deployPass, followPatrol, passPursuit } from './pass-patrol.ts'
 import { type Physics, type Actor } from '../physics.ts'
 import { angle, clamp, distance, forward, local, pos, sites, type Pose } from '../world.ts'
@@ -116,7 +118,7 @@ export class Traffic {
   pursuers: Actor[] = []
   takeover: Takeover | null = null
   private readonly orbital: OrbitalTraffic
-  private readonly pass: PassTraffic
+  private readonly highways: readonly PassTraffic[]
   private nextStrike = 0
   private seed = 0x794c9121
   private random = () => (this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -125,7 +127,10 @@ export class Traffic {
     private readonly boarding?: () => Transfer | null
   ) {
     this.orbital = new OrbitalTraffic(space)
-    this.pass = new PassTraffic(space, this.orbital)
+    this.highways = [
+      new PassTraffic(passCourse, space, this.orbital, passExits),
+      new PassTraffic(borgoCourse, space, this.orbital, borgoExits),
+    ]
     this.cars = Array.from({ length: CARS }, (_, i) => ({
       actor: space.actor('car', undefined, 0, registration(i)),
       path: lanePose(),
@@ -157,7 +162,7 @@ export class Traffic {
     this.dispatch.reset()
     this.sidearms.reset()
     this.orbital.reset()
-    this.pass.reset()
+    for (const road of this.highways) road.reset()
     this.nextStrike = 0
     this.regroup = 0
     this.seed = 0x794c9121
@@ -245,7 +250,7 @@ export class Traffic {
     const v = forward(p.yaw, 1)
     person.shove(v.x, v.z, 2.45)
     person.panic = police ? 0 : 4.8
-    if (!police && !this.pass.dismount(person)) this.orbital.dismount(person)
+    if (!police && !this.highways.some((road) => road.dismount(person))) this.orbital.dismount(person)
     this.takeover = null
   }
 
@@ -608,8 +613,13 @@ export class Traffic {
       }
     })
   }
+  private hike(p: Traffic['walkers'][number], player: Actor, dt: number) {
+    for (const road of this.highways) if (road.walk(p, player, dt)) return true
+    return false
+  }
   deploy(a: Actor, index: number, p: Pose, camera: Pose = p) {
-    if (onApproach(p)) return deployPass(this.space, a, index, p, camera)
+    const road = courseAt(p)
+    if (road) return deployPass(road, this.space, a, index, p, camera)
     if (outside(p)) {
       // When someone is climbing in, approach from the tail of the car
       // instead of trapping the driver before the door has even closed.
@@ -857,7 +867,8 @@ export class Traffic {
       a.seek(speed * t.dir, clamp((100 + 2 * t.dir - a.z) * 2, -1.6, 1.6), 4.6, dt)
     }
     this.orbital.begin(player, viewYaw)
-    this.pass.begin(player, viewYaw, dt, rally, this.cars, this.walkers, outing ? outingCar : undefined)
+    for (const road of this.highways)
+      road.begin(player, viewYaw, dt, rally, this.cars, this.walkers, outing ? outingCar : undefined)
     const door = this.takeover?.car ?? this.boarding?.()?.target
     this.cars.forEach((c, i) => {
       if (this.held(c.actor, selected, player, dt)) return
@@ -867,7 +878,8 @@ export class Traffic {
         c.actor.active = false
         return
       }
-      if (this.pass.drive(c, player, dt, door, siren, stars ? this.dispatch.units : undefined)) return
+      const units = stars ? this.dispatch.units : undefined
+      for (const road of this.highways) if (road.drive(c, player, dt, door, siren, units)) return
       if (this.orbital.drive(c, player, i, dt, door, siren)) return
       // Classics fill the freed city slots in ’89. Keep the loaded TX at
       // the coast and preserve the ordinary campaign's opening pattern.
@@ -885,7 +897,7 @@ export class Traffic {
         return
       }
       if (p.actor.active && this.giveWay(p.actor, dt)) return
-      if (this.pass.walk(p, player, dt)) return
+      if (this.hike(p, player, dt)) return
       if (this.orbital.walk(p, player, i, dt, time)) return
       if (!p.actor.active || dist2(p.actor, player) > 116 ** 2) this.spawnWalker(p, camera, i, !p.actor.active)
       if (p.actor.active) this.walk(p, player, dt, time, free)
@@ -897,7 +909,7 @@ export class Traffic {
         !p.actor.dead &&
         p.actor.kind !== 'inspector' &&
         !this.giveWay(p.actor, dt) &&
-        !this.pass.walk(p, player, dt) &&
+        !this.hike(p, player, dt) &&
         !this.orbital.walk(p, player, 0, dt, time)
       )
         this.walk(p, player, dt, time, free)

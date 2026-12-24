@@ -1,11 +1,16 @@
 import { inPass } from '../carpati.ts'
 import { passDepth } from '../carpati/terrain.ts'
+import { inBorgo } from '../borgo.ts'
+import { waterDepth } from '../water.ts'
 import type { Actor, Physics } from '../physics.ts'
 import { atSea, coast, resortDepth } from '../litoral.ts'
 import { distance, type Point } from '../world.ts'
 
 const clearance = 0.464
-const reach = (a: Point, b: Point) => (atSea(a) && atSea(b) ? 560 : inPass(a) && inPass(b) ? 184 : 72)
+/** The shoreline of the mountain corner both ends share, if there is one. */
+const valley = (a: Point, b: Point) =>
+  inPass(a) && inPass(b) ? passDepth : inBorgo(a) && inBorgo(b) ? waterDepth : undefined
+const reach = (a: Point, b: Point) => (atSea(a) && atSea(b) ? 560 : valley(a, b) ? 184 : 72)
 // A parked car can sit between the driver's door and a shop. Route round
 // it as soon as the driver is out. Keep the centre reachable for an F pin.
 function ignore(a: Actor, goal: Point) {
@@ -28,11 +33,12 @@ function inland(x: number, z: number) {
 }
 function direct(space: Physics, a: Point, b: Point, pad = 0.414) {
   if (space.trace(ankle(a), ankle(b), 0, (a) => ignore(a, b), pad).actor) return false
-  if ((atSea(a) && atSea(b)) || (inPass(a) && inPass(b))) {
+  const shore = valley(a, b)
+  if (shore || (atSea(a) && atSea(b))) {
     const n = Math.ceil(distance(a, b) / 0.63)
     const dx = (b.x - a.x) / n,
       dz = (b.z - a.z) / n
-    const edge = inPass(a) ? (x: number, z: number) => passDepth(x, z) < -0.73 : inland
+    const edge = shore ? (x: number, z: number) => shore(x, z) < -0.73 : inland
     for (let i = 1; i < n; i++) if (!edge(a.x + dx * i, a.z + dz * i)) return false
   }
   return true
@@ -44,9 +50,9 @@ function direct(space: Physics, a: Point, b: Point, pad = 0.414) {
  * test to turn the cell centres into a handful of visible waypoints. */
 export function footpath(space: Physics, from: Point, to: Point): Point[] | undefined {
   const resort = atSea(from) && atSea(to),
-    pass = inPass(from) && inPass(to)
+    pass = valley(from, to)
   const d = distance(from, to)
-  if (d > reach(from, to) || (resort && resortDepth(to.x, to.z) > 0) || (pass && passDepth(to.x, to.z) > 0)) return
+  if (d > reach(from, to) || (resort && resortDepth(to.x, to.z) > 0) || (pass && pass(to.x, to.z) > 0)) return
   if (d < 0.2 || direct(space, from, to)) return [from, to]
   const cell = (!resort && !pass) || d < 32 ? 0.33 : d <= 300 ? 0.6 : 0.85
   const border = d <= 72 ? 13 : 20
@@ -110,7 +116,7 @@ export function footpath(space: Physics, from: Point, to: Point): Point[] | unde
     if ((resort || pass) && prev[i] === -1) {
       const x = x0 + (i % w) * cell,
         z = z0 + Math.floor(i / w) * cell
-      prev[i] = (pass ? passDepth(x, z) < -0.73 : inland(x, z)) ? -3 : -2
+      prev[i] = (pass ? pass(x, z) < -0.73 : inland(x, z)) ? -3 : -2
     }
     return prev[i] === -2
   }
@@ -183,7 +189,7 @@ export class Directions {
       const keep =
         !changed &&
         current &&
-        ((atSea(from) && atSea(to)) || (inPass(from) && inPass(to))) &&
+        ((atSea(from) && atSea(to)) || valley(from, to)) &&
         moved < 6 &&
         distance(this.origin!, current[1]) + 0.35 >= distance(from, current[1]) &&
         direct(space, from, current[1], 0.397)

@@ -1,5 +1,6 @@
 import { passAt, tunnel } from '../carpati/terrain.ts'
 import type { Simulation } from '../simulation.ts'
+import { valley } from '../borgo.ts'
 import { clamp } from '../world.ts'
 
 export const wiperThreshold = 0.065
@@ -32,11 +33,12 @@ export function rainfall(g: Simulation): number {
   const sunny = g.life.quick && hour >= 7 && hour <= 16 ? clamp(Math.min(hour - 7, 16 - hour) * 0.53, 0, 1) : 0
   const mass = 0.54 + 0.33 * Math.sin(g.time * 0.043 + 0.31) + 0.184 * Math.cos(g.time * 0.081 + 0.11)
   const cold = clamp(1.09 - 1.6 * g.life.winter, 0, 1)
+  const shower = clamp((mass - 0.126) * 1.32, 0, 1)
+  // October in the Bârgău hills: a drizzle that thins out, and never quite
+  // leaves. The canopy drips on after the rest of the shower has crossed.
+  const autumn = valley(g.player)
   return (
-    cold *
-    (1 - tunnelCover(g.player)) *
-    (1 - seaAir(g.player.x, g.player.z)) *
-    (1 - sunny) *
-    clamp((mass - 0.126) * 1.32, 0, 1)
+    autumn * (0.1 + 0.42 * shower) +
+    (1 - autumn) * cold * (1 - tunnelCover(g.player)) * (1 - seaAir(g.player.x, g.player.z)) * (1 - sunny) * shower
   )
 }

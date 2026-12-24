@@ -32,7 +32,7 @@ export type AvenuePath = {
   crossing?: boolean
   greeting?: number
   detour?: Point
-  span?: Span
+  span?: AvenueSpan
 }
 type Nearby = { loop: CapitalLoop; at: number; gap: number }
 type Crossing = { car: Actor; straight: boolean }
@@ -53,15 +53,19 @@ const depth = (p: Point) => Math.max(Math.abs(p.x), Math.abs(p.z))
 // The remaining three sides of these two construction loops are never used.
 const east = { loop: capitalBlock(2, -resortX[1], -200, 832, 984), end: resortX[0], sign: 1 }
 const south = { loop: capitalBlock(3, 200, resortZ[1], 832, 984), end: resortZ[0], sign: -1 }
-type Span = { loop: CapitalLoop; end: number; sign: number; northWest?: boolean }
+export type AvenueSpan = { loop: CapitalLoop; end: number; sign: number }
 // Continue each approach across the quayside junction. Only the first
 // straight is used before the car joins a normal block on the city side.
-const passExits: Span[] = [
-  { loop: capitalBlock(1, 200, 645, 832, 984), end: 640, sign: -1, northWest: true },
-  { loop: capitalBlock(0, -645, -200, 832, 984), end: 640, sign: 1, northWest: true },
+// Each pair lists the end at station zero first.
+export const passExits: readonly [AvenueSpan, AvenueSpan] = [
+  { loop: capitalBlock(1, 200, 645, 832, 984), end: 640, sign: -1 },
+  { loop: capitalBlock(0, -645, -200, 832, 984), end: 640, sign: 1 },
 ]
-export function passExit(west: boolean): AvenuePath {
-  const span = passExits[west ? 0 : 1]
+export const borgoExits: readonly [AvenueSpan, AvenueSpan] = [
+  { loop: capitalBlock(3, -645, -200, 832, 984), end: 640, sign: 1 },
+  { loop: capitalBlock(0, 200, 645, 832, 984), end: 640, sign: -1 },
+]
+export function enterAvenue(span: AvenueSpan): AvenuePath {
   return { loop: span.loop, direction: -span.sign, lane: -span.sign * 2.5, offset: 0, span }
 }
 export function causeway(p: Point) {
@@ -73,7 +77,7 @@ export function causeway(p: Point) {
 export function joinBlock(a: Actor, path: AvenuePath) {
   const span = path.span
   if (!span) return
-  const u = span.northWest ? -Math.max(a.x, a.z) : Math.min(a.x, a.z)
+  const u = Math.min(Math.abs(a.x), Math.abs(a.z))
   if (path.direction === span.sign ? u < span.end + 18 : u > 400 - 18) return
   path.span = undefined
   path.loop = capitalLoop(a)
@@ -154,7 +158,7 @@ export class AvenueTraffic {
   private readonly cordon = new Map<Actor, { car: Driver; path: AvenuePath }>()
   private readonly camera = { x: 0, z: 0, yaw: 0 }
   private plaza?: ReturnType<typeof nearbySquare>
-  private bridge?: Span
+  private bridge?: AvenueSpan
   open = false
   constructor(readonly space: Physics) {}
 

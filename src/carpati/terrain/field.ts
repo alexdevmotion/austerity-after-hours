@@ -1,5 +1,6 @@
 import { arch, passRoad, terraces, trailStop } from './line.ts'
 import { nearestPass, passAt, type Nearest } from './chain.ts'
+import { noise } from './noise.ts'
 import {
   highLake,
   reservoir,
@@ -13,6 +14,8 @@ import {
   waters,
 } from './shore.ts'
 
+export { hash, noise } from './noise.ts'
+
 const lots = Object.values(terraces).map((p) => ({ ...p, sin: Math.sin(p.yaw), cos: Math.cos(p.yaw) }))
 export const footings = [0.16, 0.38, 0.655, 0.926].map((t, i) => ({
   y: [116, 156, 184, 199][i],
@@ -25,20 +28,6 @@ export const viaducts = [
   { start: 3264, end: 3400, drop: 31 },
   { start: 9555, end: 9644, drop: 29 },
 ]
-export function hash(x: number, z: number) {
-  let k = Math.imul(x, 11959) ^ Math.imul(z, 57859)
-  k = Math.imul(k ^ (k >>> 15), 0x2c1b3c6d)
-  k = Math.imul(k ^ (k >>> 12), 0x297a2d39)
-  return ((k ^ (k >>> 15)) >>> 0) / 2147483648 - 1
-}
-export function noise(x: number, z: number) {
-  const i = Math.floor(x),
-    j = Math.floor(z),
-    a = x - i,
-    b = z - j,
-    t = a * a * (3 - 2 * a)
-  return mix(mix(hash(i, j), hash(i + 1, j), t), mix(hash(i, j + 1), hash(i + 1, j + 1), t), b * b * (3 - 2 * b))
-}
 export function padDistance(x: number, z: number, p: (typeof lots)[number]) {
   const dx = x - p.x,
     dz = z - p.z,

@@ -3,7 +3,16 @@ import { atSea } from '../litoral.ts'
 import { rightOfWay } from './priority.ts'
 import { beltway, orbitalLength, orbitalProgress, orbitalRadius, orbitalRoad, serviceRoad } from '../outer.ts'
 import { capitalProgress, inCapital } from '../outer-capital.ts'
-import { AvenueTraffic, causeway, footway, joinBlock, kerb, passExit, type AvenuePath } from './capital.ts'
+import {
+  AvenueTraffic,
+  causeway,
+  footway,
+  joinBlock,
+  kerb,
+  enterAvenue,
+  type AvenuePath,
+  type AvenueSpan,
+} from './capital.ts'
 import { deployAvenue, searchAvenue } from './capital-patrol.ts'
 import { firstVisitor, stroll } from './squares.ts'
 import { offCamera } from './visibility.ts'
@@ -168,8 +177,8 @@ export class OrbitalTraffic {
     if (inCapital(a)) this.routes.set(a, kerb(a))
     else this.routes.delete(a)
   }
-  leavePass(a: Actor, west: boolean) {
-    this.routes.set(a, passExit(west))
+  enter(a: Actor, span: AvenueSpan) {
+    this.routes.set(a, enterAvenue(span))
   }
   guard(a: Actor, report: Point, slot: number, dt: number) {
     return this.avenues.guard(a, report, slot, dt)

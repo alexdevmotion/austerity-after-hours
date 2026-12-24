@@ -1,3 +1,4 @@
+import { inBorgo } from '../borgo.ts'
 import { groundY } from '../render/carpati/grade.ts'
 import { approachLength, busArrival, type TransitStop } from '../transit-stops.ts'
 import { Batch, surface } from './batch.ts'
@@ -64,6 +65,11 @@ export function shelter(g: Batch, p: TransitStop) {
   lettering(g, String(p.line), -3.76, 2.31, 0.188, 0.191, ivory, true)
   g.pool(-3.76, 0.11, 1.6, 1.26)
   g.endProp()
+  // The stop in Pasul Bârgăului is a corner of the inn's gravel yard.
+  if (inBorgo(p)) {
+    g.altitude = 0
+    return
+  }
   // The concrete pocket runs alongside the footpath. Its tapers and
   // tyre wear distinguish a lay-by from an extension of the square.
   const length = 11.38 + approachLength(p)

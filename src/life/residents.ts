@@ -1,3 +1,5 @@
+import { Carter } from '../borgo/carter.ts'
+import { folk, Gossip } from '../borgo/folk.ts'
 import { crew } from '../carpati/desks.ts'
 import { inside, mountainClerks, entrances, villageWindows } from '../carpati/places.ts'
 import { trailStop } from '../carpati/terrain.ts'
@@ -122,17 +124,22 @@ export const collective: Resident[] = [
     outfit: 'neighbour',
     task: 'chat',
   },
+  ...folk,
 ]
 
 /** Shopkeepers and neighbours occupy the street just like other pedestrians.
  * Their home positions are used to rejoin the group after a nudge or a fall. */
 export class Residents {
   actors: (Actor | undefined)[] = []
+  readonly carter = new Carter()
+  private gossip = new Gossip()
   byName(name: string) {
     return this.actors[collective.findIndex((row) => row.ref === name)]
   }
   clear() {
     for (const a of this.actors) if (a?.active) a.active = false
+    this.carter.clear()
+    this.gossip.reset()
   }
   update(g: Simulation, dt: number) {
     const p = g.player
@@ -140,6 +147,7 @@ export class Residents {
       this.clear()
       return
     }
+    this.carter.update(g, dt, this.gossip)
     for (let i = 0; i < collective.length; i++) {
       const row = collective[i],
         home = row.pos
@@ -168,6 +176,7 @@ export class Residents {
       const yaw = Math.atan2(body.x - home.x, body.z - home.z)
       const focus = angle(Math.atan2(body.x - p.x, body.z - p.z) - home.yaw)
       const talking = range < 4.8 && Math.abs(focus) < 1.9
+      if (talking) this.gossip.hear(g, row.ref)
       const facing = home.yaw + (talking ? clamp(focus, -0.88, 0.88) : Math.sin(g.time * 0.51 + i) * 0.12)
       body.walk(yaw, d < 0.046 ? 0 : Math.min(d * 5.7, 1.53), dt, d > 0.61 ? yaw : facing)
     }

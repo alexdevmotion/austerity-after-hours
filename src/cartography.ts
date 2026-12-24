@@ -5,6 +5,7 @@ import { atlasInk } from './render/ink.ts'
 import { halfChannel, riverZ } from './city/riverPath.ts'
 import { perimeterLimit, terrainFields, terrainSize } from './fringe.ts'
 import { drawRelief, drawPass, rangeNames } from './carpati/map.ts'
+import { borgoNames, drawBorgo } from './borgo/map.ts'
 import { passLimit } from './carpati.ts'
 import { mapCenter, mapSpan, mapUnit, mapWaypoint } from './trails.ts'
 import { bonusSights, capitalStreets } from './outer-capital.ts'
@@ -156,7 +157,7 @@ export function sheetClick(canvas: HTMLCanvasElement, u: number, v: number) {
 export function nextSheet(canvas: HTMLCanvasElement) {
   const view = frame(canvas)
   const i = sheets.findIndex((s) => Math.abs(s.zoom - view.zoom) < 0.01)
-  focusSheet(canvas, (i + 1) % 4)
+  focusSheet(canvas, (i + 1) % (sheets.length + 1))
 }
 type Hit = Target<string> & { w: number; h: number }
 const stops = new WeakMap<HTMLCanvasElement, Hit[]>()
@@ -265,6 +266,7 @@ function basemap(solids: Box[]) {
   c.fillRect(-411, -411, 822, 822)
   banks(c)
   drawRelief(c)
+  drawBorgo(c)
   c.beginPath()
   for (let i = -mapSpan - passLimit; i < perimeterLimit; i += 9) {
     c.moveTo(i, -passLimit)
@@ -563,6 +565,10 @@ export function drawMap(canvas: HTMLCanvasElement, data: MapData, full: boolean)
       if (tourist && i !== 2 && i !== 6 && i !== 7) return
       if (i < 4 || zoom > 1.55)
         caption(c, x, z, text, (i < 4 ? 25 : 18) * font, i === 2 || i === 7 ? '#8ec1cb' : '#dfdcc5')
+    })
+    borgoNames.forEach(([x, z, text], i) => {
+      if (tourist && (!i || i > 1)) return
+      if (!i || zoom > 2.4) caption(c, x, z, text, (i ? 32 : 26) * font, i === 1 ? '#8ec1cb' : '#dfdcc5')
     })
     if (zoom > 1.45) for (const [x, z, text] of districts) caption(c, x, z, text, 24 * font, '#eeeadd')
     if (zoom > 2.65) {

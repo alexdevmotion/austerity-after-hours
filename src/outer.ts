@@ -1,6 +1,9 @@
 import { atSea, resortParking, resortTrack, resortRoadHalf, resortPaved } from './litoral.ts'
 import { inPass } from './carpati.ts'
 import { mountainParking } from './carpati/motoring.ts'
+import { inBorgo } from './borgo.ts'
+import { borgoParking } from './borgo/parking.ts'
+import { nearestRoad } from './borgo/terrain.ts'
 import { lawn } from './outer-gardens.ts'
 import type { Point, Pose } from './world.ts'
 import {
@@ -94,10 +97,14 @@ export function orbitalRadius(x: number, z: number) {
   return corner + Math.sqrt(dx * dx + dz * dz)
 }
 
+/** Past the last avenue on both sides, only the Borgo highway goes on. */
+const onBorgo = (x: number, z: number) => x > 404 && z < -404 && Math.max(x, -z) > 796
+
 /** Lateral distance to the nearest centreline in the new districts.
  * Service roads cross at 0, 200 and 400. Only the 200 m roads lead
  * through the reed beds onto the island. */
 export function outerTrack(x: number, z: number) {
+  if (onBorgo(x, z)) return Math.min(capitalTrack(x, z), nearestRoad(x, z).distance)
   const a = Math.abs(x),
     b = Math.abs(z)
   const r = Math.max(a, b),
@@ -117,6 +124,7 @@ export function outerTrack(x: number, z: number) {
 /** Signed metres to the edge of the road bed. Also used for vegetation
  * setbacks, grit under the wheels, and collision clearances. */
 export function roadEdge(x: number, z: number) {
+  if (onBorgo(x, z)) return Math.min(capitalTrack(x, z) - capitalWidth, nearestRoad(x, z).edge)
   const a = Math.abs(x),
     b = Math.abs(z)
   const r = Math.max(a, b),
@@ -149,6 +157,7 @@ export function apron(x: number, z: number) {
 
 export function outerParking(origin: Point): Pose[] {
   if (inPass(origin)) return mountainParking(origin)
+  if (inBorgo(origin)) return borgoParking(origin)
   if (atSea(origin) || (origin.x > 408 && origin.z > 408 && resortTrack(origin.x, origin.z) < 18))
     return resortParking(origin)
   if (inCapital(origin)) return capitalParking(origin)

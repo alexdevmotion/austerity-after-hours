@@ -1,6 +1,6 @@
 import { climbingPower, uphillPull } from '../carpati/motoring/drive.ts'
-import { passLane, passVisible, travelLane } from '../carpati/motoring/course.ts'
-import { arch, nearestPass, tunnel, type Nearest } from '../carpati/terrain.ts'
+import { passCourse, type Course } from '../carpati/motoring/course.ts'
+import type { Nearest } from '../carpati/terrain.ts'
 import { vehicleFor } from '../fleet.ts'
 import type { Actor, Physics } from '../physics.ts'
 import { angle, clamp, forward } from '../world.ts'
@@ -17,12 +17,13 @@ export function followPass(
   lane: number,
   speed: number,
   dt: number,
-  patrol = false
+  patrol = false,
+  road = passCourse
 ) {
   const vehicle = vehicleFor(a),
     heavy = vehicle.heavy
   const span = clamp(3.2 + a.speed * 0.49, 4.2, 13.8)
-  const target = passLane(p.s + dir * span, dir, lane)
+  const target = road.lane(p.s + dir * span, dir, lane)
   const delta = angle(Math.atan2(a.x - target.x, a.z - target.z) - a.yaw)
   const err = Math.abs(delta)
   if (err > 0.62) speed = Math.min(speed, 5.1)
@@ -47,7 +48,15 @@ export function followPass(
 
 /** Sweep short chords of the intended lane, so a curve does not hide a
  * stopped car behind the first bend or turn a guardrail into a traffic jam. */
-export function passObstacle(space: Physics, a: Actor, p: Nearest, dir: number, lane: number, ignore?: Actor) {
+export function passObstacle(
+  space: Physics,
+  a: Actor,
+  p: Nearest,
+  dir: number,
+  lane: number,
+  ignore?: Actor,
+  road = passCourse
+) {
   const d = a.d / 2 + Math.max(13, 5 + a.speed * 0.34 + a.speed ** 2 / 13)
   let x = a.x,
     z = a.z,
@@ -56,7 +65,7 @@ export function passObstacle(space: Physics, a: Actor, p: Nearest, dir: number, 
   const filter = (o: Actor) => o === a || o === ignore || o.prop
   while (from < d) {
     const at = Math.min(d, from + 6)
-    const b = passLane(p.s + dir * at, dir, here + (lane - here) * Math.min(1, at / 10))
+    const b = road.lane(p.s + dir * at, dir, here + (lane - here) * Math.min(1, at / 10))
     const hit = space.trace({ x, z, y: 0.59 }, { x: b.x, z: b.z, y: 0.59 }, 0, filter, a.w / 2 + 0.16)
     if (hit.actor) {
       const other = hit.actor
@@ -76,10 +85,18 @@ export function passObstacle(space: Physics, a: Actor, p: Nearest, dir: number, 
 
 /** Pull onto the paved verge only with a clear escape path. In particular
  * don't make walkers give up the shoulder for a police siren. */
-function roomToMerge(space: Physics, a: Actor, p: Nearest, dir: number, lane: number, length: number) {
+function roomToMerge(
+  road: Course,
+  space: Physics,
+  a: Actor,
+  p: Nearest,
+  dir: number,
+  lane: number,
+  length: number
+) {
   const start = p.right * dir
   for (let d = 0; d <= length; d += 3) {
-    const b = passLane(p.s + d * dir, dir, start + (lane - start) * Math.min(1, d / 10))
+    const b = road.lane(p.s + d * dir, dir, start + (lane - start) * Math.min(1, d / 10))
     if (!space.fits(b, a.w + 0.6, a.d + 3, b.yaw, false, 0, a)) return false
   }
   return true
@@ -87,12 +104,12 @@ function roomToMerge(space: Physics, a: Actor, p: Nearest, dir: number, lane: nu
 
 /** A second siren can be in the first one's slipstream. Wait for the
  * complete column to clear, including the rear of a passing vehicle. */
-function clearToReturn(space: Physics, a: Actor, p: Nearest, dir: number) {
+function clearToReturn(road: Course, space: Physics, a: Actor, p: Nearest, dir: number) {
   let clear = true
   space.each(a.x - 48, a.z - 48, a.x + 48, a.z + 48, (b) => {
     if (b === a || !b.motor) return true
-    const other = nearestPass(b.x, b.z)
-    if (Math.abs(other.right * dir - travelLane) > (a.w + b.w) * 0.5 + 0.35) return true
+    const other = road.chain.nearest(b.x, b.z)
+    if (Math.abs(other.right * dir - road.lanes.travel) > (a.w + b.w) * 0.5 + 0.35) return true
     const gap = (other.s - p.s) * dir
     const headway = (a.d + b.d) * 0.5 + 3.1
     const closing = Math.max(0, b.longitudinal * Math.cos(b.yaw - a.yaw) - a.speed)
@@ -103,18 +120,18 @@ function clearToReturn(space: Physics, a: Actor, p: Nearest, dir: number) {
   return clear
 }
 
-function canPass(space: Physics, a: Actor, p: Nearest, dir: number) {
-  const end = passLane(p.s + dir * 56, dir)
-  if ([tunnel, arch].some((section) => Math.min(p.s, end.s) < section.end && Math.max(p.s, end.s) > section.start))
+function canPass(road: Course, space: Physics, a: Actor, p: Nearest, dir: number) {
+  const end = road.lane(p.s + dir * 56, dir)
+  if (road.narrow.some((section) => Math.min(p.s, end.s) < section.end && Math.max(p.s, end.s) > section.start))
     return false
-  if (Math.abs(angle(end.yaw - a.yaw)) > 0.48 || !passVisible(a, end)) return false
-  if (!roomToMerge(space, a, p, dir, -1.32, 58)) return false
+  if (Math.abs(angle(end.yaw - a.yaw)) > 0.48 || !road.visible(a, end)) return false
+  if (!roomToMerge(road, space, a, p, dir, road.lanes.passing, 58)) return false
   // An empty patch of road at the obstruction is insufficient. A car
   // approaching from further up the pass will reach the same gap first.
   let clear = true
   space.each(a.x - 132, a.z - 132, a.x + 132, a.z + 132, (o) => {
     if (o === a || !o.motor || Math.cos(a.yaw - o.yaw) > -0.2) return true
-    const q = nearestPass(o.x, o.z)
+    const q = road.chain.nearest(o.x, o.z)
     const gap = (q.s - p.s) * dir
     if (gap <= 0 || gap > 132 || q.distance > 5.8) return true
     clear = false
@@ -132,21 +149,23 @@ export function civilianSpeed(
   speed: number,
   dt: number,
   door?: Actor,
-  siren?: Actor
+  siren?: Actor,
+  road = passCourse
 ) {
   const a = c.actor,
     dir = path.dir
+  const { travel, passing: overtaking, giving } = road.lanes
   const priority = rightOfWay(a, siren, space, 2.35)
   const passing = path.until > p.s * dir
   if (path.yielding) {
     path.yielding = Math.max(0, path.yielding - dt)
-    if (!path.yielding && !clearToReturn(space, a, p, dir)) path.yielding = 0.31
+    if (!path.yielding && !clearToReturn(road, space, a, p, dir)) path.yielding = 0.31
   }
-  if (priority.pullOver && !passing && roomToMerge(space, a, p, dir, 4.79, 18)) path.yielding = 1.8
-  let lane = passing ? -1.32 : path.yielding ? 4.79 : travelLane
+  if (priority.pullOver && !passing && roomToMerge(road, space, a, p, dir, giving, 18)) path.yielding = 1.8
+  let lane = passing ? overtaking : path.yielding ? giving : travel
   speed = Math.min(speed, priority.speed, crossingSpeed(a, player))
   if (path.yielding) speed = Math.min(speed, 6.8)
-  let hit = passObstacle(space, a, p, dir, lane)
+  let hit = passObstacle(space, a, p, dir, lane, undefined, road)
   // Pass only a stationary obstacle, never a pedestrian, an occupied sill
   // or a moving queue. Keep well clear of opposing traffic during the pass.
   if (
@@ -161,16 +180,16 @@ export function civilianSpeed(
     !c.delay
   ) {
     c.delay = 0.7
-    const b = nearestPass(hit.actor.x, hit.actor.z)
-    if (b.right * dir > 1.3 && canPass(space, a, p, dir)) {
+    const b = road.chain.nearest(hit.actor.x, hit.actor.z)
+    if (b.right * dir > 1.3 && canPass(road, space, a, p, dir)) {
       path.until = dir * b.s + (a.d + hit.actor.d) * 0.5 + 5
-      lane = -1.32
-      hit = passObstacle(space, a, p, dir, lane)
+      lane = overtaking
+      hit = passObstacle(space, a, p, dir, lane, undefined, road)
     }
   }
   c.delay = Math.max(0, c.delay - dt)
   if (hit) speed = Math.min(speed, hit.speed)
   if (!a.hp || a.stunned) speed = 0
   c.braking = speed < a.speed - 0.48 || speed < 0.5
-  c.steer = followPass(a, p, dir, lane, speed, dt)
+  c.steer = followPass(a, p, dir, lane, speed, dt, false, road)
 }

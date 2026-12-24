@@ -1,4 +1,5 @@
 import { inPass } from '../carpati.ts'
+import { onBorgoHills } from '../borgo.ts'
 import type { Point, Pose } from '../world.ts'
 import { elevation, nearestPass, passAt, passLength, terraces } from './terrain.ts'
 
@@ -43,11 +44,14 @@ export function mountainParking(origin: Point): Pose[] {
   return choices.sort(byDistance)
 }
 
+/** Every hill the engine has to work on, with the climb off each bridge. */
+export const inMountains = (p: Point) => inPass(p) || onBorgoHills(p)
+
 const chord = 5
 /** Signed rise/run along the car's actual forward axis. A short chord
  * smooths the sampled centreline and naturally reverses on the way back. */
 export function mountainGrade(car: Pose) {
-  if (!inPass(car)) return 0
+  if (!inMountains(car)) return 0
   const dx = (Math.sin(car.yaw) * chord) / 2,
     dz = (Math.cos(car.yaw) * chord) / 2
   const rise = elevation(car.x - dx, car.z - dz) - elevation(car.x + dx, car.z + dz)
@@ -57,7 +61,7 @@ export function mountainGrade(car: Pose) {
 /** The same slope measured across the car, positive when the left side is
  * higher and gravity pulls towards its right-hand wheels. */
 export function mountainCamber(car: Pose) {
-  if (!inPass(car)) return 0
+  if (!inMountains(car)) return 0
   const dx = (Math.cos(car.yaw) * chord) / 2,
     dz = (-Math.sin(car.yaw) * chord) / 2
   const rise = elevation(car.x - dx, car.z - dz) - elevation(car.x + dx, car.z + dz)

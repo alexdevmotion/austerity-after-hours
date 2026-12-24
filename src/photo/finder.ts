@@ -1,6 +1,7 @@
 import { elevation } from '../carpati/terrain.ts'
 import { atSea } from '../litoral.ts'
 import { inPass } from '../carpati.ts'
+import { inBorgo } from '../borgo.ts'
 import type { Group, PerspectiveCamera } from 'three'
 import type { Simulation } from '../simulation.ts'
 import { clamp, distance } from '../world.ts'
@@ -79,7 +80,7 @@ export class PhotoMode {
     this.eye = false
     this.stops = this.elevation = this.focus = this.stock = this.recent = 0
     this.scene = g.life.metro ? undefined : nearby(g)
-    this.travel = this.scene ? this.scene.i >= rollSize : atSea(g.player) || inPass(g.player)
+    this.travel = this.scene ? this.scene.i >= rollSize : atSea(g.player) || inPass(g.player) || inBorgo(g.player)
     this.recent = this.scene?.i ?? onRoll(0, this.travel)
     this.frame = -1
     this.clock = this.until = 0

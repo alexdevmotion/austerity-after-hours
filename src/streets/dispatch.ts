@@ -7,7 +7,7 @@ import { angle, clamp, distance, forward, local, pos, type Point, type Pose } fr
 import { outside, searchOuter } from './orbital.ts'
 import { grid } from './roads.ts'
 import { FlyingSquad } from './intercept.ts'
-import { onApproach, passVisible } from '../carpati/motoring/course.ts'
+import { concealed, courseAt } from './courses.ts'
 import { leavePassScene, searchPass } from './pass-patrol.ts'
 
 type Manoeuvre = {
@@ -93,7 +93,7 @@ export class Dispatch {
       const facing = -Math.sin(unit.yaw) * (p.x - unit.x) - Math.cos(unit.yaw) * (p.z - unit.z)
       const lookout = this.intercept && this.reserves.cars.includes(unit)
       if (!lookout && d > 11 && facing < d * (unit.motor ? 0.08 : -0.3)) continue
-      if ((onApproach(unit) || onApproach(p)) && !passVisible(unit, p)) continue
+      if (concealed(unit, p)) continue
       const from = { x: unit.x, z: unit.z, y: unit.motor ? unit.height * 0.78 : 1.55 }
       const to = { x: p.x, z: p.z, y: p.lift + (p.motor ? 0.77 * p.height : 1.46) }
       this.spotted = !this.space.trace(from, to, 0, (a) => a === unit || a === p || a.person).actor
@@ -113,7 +113,8 @@ export class Dispatch {
 
   target(unit: Actor, player: Actor, slot: number): Pose {
     if (this.spotted) return player
-    if (onApproach(this.last)) return searchPass(this.last, this.vx, this.vz, this.since, unit, slot)
+    const road = courseAt(this.last)
+    if (road) return searchPass(road, this.last, this.vx, this.vz, this.since, unit, slot)
     const t = Math.min(0.57, this.since)
     const limit = inCapital(this.last) ? perimeterLimit : outside(this.last) ? 724 : 402
     const goal = {
@@ -148,7 +149,8 @@ export class Dispatch {
       a.seek(0, 0, 9, dt)
       return
     }
-    if (onApproach(a)) return leavePassScene(this.space, a, dt)
+    const road = courseAt(a)
+    if (road) return leavePassScene(road, this.space, a, dt)
     const x = grid(a.x),
       z = grid(a.z)
     const alongX = Math.abs(a.x - x),

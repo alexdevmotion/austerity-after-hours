@@ -7,7 +7,8 @@ import { leg } from '../../../models/farm/stride.ts'
 const hooves = 0x392c22,
   ash = 0x43332a
 
-function animal(seed: number, black: boolean, ram: boolean, near: boolean) {
+/** One skinned sheep. `near` adds the wool, the eyes and the hooves. */
+export function animal(seed: number, black: boolean, ram: boolean, near: boolean) {
   const f = new FarmRig(),
     rng = random(seed * 72531 + 891)
   const fleece = seed % 2 ? 0xd5c4a4 : 0xe6d6b5,

@@ -3,7 +3,9 @@ import { resortDepth } from './litoral.ts'
 import { deckEdge, inPass } from './carpati.ts'
 import { nearestPass, terraces } from './carpati/terrain.ts'
 import { halfChannel, riverZ } from './city/riverPath.ts'
-import { borgoDepth } from './borgo/terrain.ts'
+import { borgoDeck, borgoDepth, nearestRoad, yardDistance, yards } from './borgo/terrain.ts'
+import { surfaceAt } from './borgo/surface.ts'
+import { inBorgo } from './borgo.ts'
 import { apron, bridgeOffset, orbitalRadius, outerTrack, roadEdge } from './outer.ts'
 
 /** The last beach stops before 1254 m. Leave room for a fast car to
@@ -121,6 +123,7 @@ export function looseGround(x: number, z: number) {
     }
     return Math.min(1, edge / 2.4)
   }
+  if (x > 395 && z < -395 && (borgoDeck(x, z) <= 0 || inBorgo({ x, z }))) return looseBorgo(x, z)
   const radius = Math.max(Math.abs(x), Math.abs(z))
   if (radius <= 410 || (z < 0 && Math.abs(x) < 93 && radius < 425)) return 0
   const depth = shoreDepth(x, z)
@@ -130,6 +133,17 @@ export function looseGround(x: number, z: number) {
   return bank * (0.34 + 0.66 * Math.min(1, Math.max(0, (trail - 1.6) / 2.3)))
 }
 const turnouts = Object.values(terraces)
+
+/** Rolled gravel throws a little dirt. Only the forest floor is soft. */
+function looseBorgo(x: number, z: number) {
+  if (borgoDeck(x, z) <= 0) return 0
+  const p = nearestRoad(x, z)
+  const gravel = p.drive ? 0.3 : 0.26 * (1 - surfaceAt(p.s))
+  const yard = Math.min(yardDistance(x, z, yards.inn), yardDistance(x, z, yards.gate))
+  if (yard < 0) return 0.24
+  const edge = p.distance - (p.drive ? 3.6 : 5.6)
+  return gravel + (1 - gravel) * Math.min(1, Math.max(0, edge / 2.4))
+}
 
 // One metre per texel, linearly interpolated. The atlas is only sampled on
 // the outskirts. RG stores signed depth (-32 to 32 m) and distance from

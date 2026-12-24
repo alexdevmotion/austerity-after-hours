@@ -370,6 +370,30 @@ const written: Record<string, string> = {
   'Bine că ne-ai găsit! Anunță-l pe Aurel la cabană, noi venim încet.':
     'Thank goodness you found us! Tell Aurel at the chalet. We’ll come down slowly.',
   'Să-i spui lui Aurel să-mi trimită și burdufurile goale.': 'Tell Aurel to send me back the empty cheese skins.',
+  // The road over the Bârgău
+  'Lemnul bun pleacă la export. Nouă ne rămâne rumegușul, și ăla pe cartelă.':
+    'The good timber goes for export. We get the sawdust, and even that is rationed.',
+  'De la hotel mi-au cerut scânduri de doi metri, cu capac. N-am întrebat.':
+    'The hotel ordered two-metre planks, with a lid. I didn’t ask.',
+  'Drujba e la reparat din ’84. Toporul nu cere piese.':
+    'The chainsaw has been in for repair since ’84. An axe needs no spare parts.',
+  'Am declarat treizeci de oi. Una-i lup, da’ la recensământ a zis și el „bee”.':
+    'I declared thirty sheep. One is a wolf, but he said “baa” for the census like the rest.',
+  'De câine să nu te temi. Te vrea doar la numărătoare.':
+    'Don’t be afraid of the dog. He only wants you for the head count.',
+  'Când coboară ceața, oile se strâng singure. Domnul de sus zice că numai se uită.':
+    'When the mist comes down the sheep huddle up by themselves. The gentleman up there says he only looks.',
+  'Hribii îi predau la cooperativă. Pe ăia roșii îi țin pentru control.':
+    'The ceps go to the co-operative. The red ones I keep for the inspectors.',
+  'Usturoi am, da’ nu-i de vânzare. Pe aici ține loc de valută.':
+    'I do have garlic, but it’s not for sale. Round here it passes for hard currency.',
+  'Dacă vezi un domn cu pelerină, să nu-i spui că m-ai văzut cu usturoi.':
+    'If you see a gentleman in a cape, don’t tell him you saw me with garlic.',
+  'Nu claxona, că el n-a dat examen la semne.': 'Don’t honk. He never sat the road sign exam.',
+  'Un cal-putere, și nici ăla pe benzină. La mine nu se aplică duminica fără soț.':
+    'One horsepower, and not even on petrol. The odd-numbered Sunday ban doesn’t apply to me.',
+  'Lada aia lungă? Pentru hotel. Mi-au zis să nu mă uit înapoi.':
+    'That long crate? For the hotel. They told me not to look back.',
   'Tovarășe, plaja e a tuturor. Prosopul e al meu!': 'Comrade, the beach belongs to everyone. The towel is mine!',
   'Să trăiești! Ține sticla, măcar atâta să se întoarcă la popor.':
     'Cheers! Keep the bottle. At least that much should go back to the people.',

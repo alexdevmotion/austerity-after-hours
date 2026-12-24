@@ -6,6 +6,22 @@ export function inBorgo({ x, z }: Point) {
   return x > 520 && z < -520 && x - z > 1338
 }
 
+/** The corner and the bridge that climbs into it. */
+export const onBorgoHills = (p: Point) => inBorgo(p) || (p.x > 960 && p.x < 1008 && p.z < -400 && p.z >= -520)
+
+const ramp = (t: number) => {
+  const u = Math.max(0, Math.min(1, t))
+  return u * u * (3 - 2 * u)
+}
+/** 0 in the city, rising to 1 once the forest closes behind the player.
+ * Weather, draw distance and the evening mist all ease in with it. */
+export const valley = ({ x, z }: Point) => ramp(Math.min(x - 520, -z - 520, (x - z - 1338) * 0.7) / 90)
+
+/** Mist over the lake and the lower bends. It gathers after five in the
+ * afternoon and thins out again through the morning. */
+export const valleyMist = (p: Point, hour: number) =>
+  valley(p) * (0.3 + 0.7 * Math.max(ramp((hour - 16.2) / 2.2), 1 - ramp((hour - 6.5) / 3.5)))
+
 /** Fixed points shared by the terrain, the road, the castle and the story.
  * `y` is the altitude of the level ground, in metres above the city. */
 export const borgo = {

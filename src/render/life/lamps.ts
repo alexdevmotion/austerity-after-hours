@@ -1,4 +1,5 @@
 import { groundY } from '../carpati/grade.ts'
+import { lamps as borgoLamps } from '../../borgo/sites.ts'
 import { mountainClerks } from '../../carpati/places.ts'
 import type * as T from 'three'
 import { place, type Lot } from '../../life/places.ts'
@@ -13,6 +14,7 @@ function bulb(at: Point, y: number, color: number, strength: number, shimmer = 0
 export function localLights() {
   const fixtures: Lamp[] = [
     ...Object.values(mountainClerks).map((p) => bulb(p, groundY(p) + 2.69, 0xffd69f, 8.05)),
+    ...borgoLamps.map((p) => bulb(p, groundY(p) + p.up, 0xffb964, p.power)),
     bulb({ x: 1016.5, z: 932.76 }, 2.68, 0xffddb5, 9.5),
     bulb({ x: 1014.25, z: 931.7 }, 2.47, 0x98bdff, 4.54),
     bulb({ x: 1033, z: 843.14 }, 2.92, 0xffd074, 13),

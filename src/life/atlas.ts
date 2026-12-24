@@ -28,8 +28,15 @@ export const sheets = [
     zoom: 6.32,
     path: 'M34 10V36L27 43 20 8 34 16 48 8 41 43 34 36 M34 36V49 M9 51 Q14 46 21 51 T34 51 T47 51 T60 51 M9 59 Q14 54 21 59 T34 59 T47 59 T60 59 M52 34H68 M60 26V42 M54 28 66 40 M66 28 54 40',
   },
+  {
+    title: 'Bârgău',
+    x: 868,
+    z: -868,
+    zoom: 4.6,
+    path: 'M4 56 20 30 30 42 M26 56V22L31 14 36 22V56 M36 34H50 M50 56V26L55 17 60 26V56 M29 28H33 M53 32H57 M41 56V46Q43 41 45 46V56 M4 58H67',
+  },
 ]
-export const sheetAreas: Rect[] = sheets.map((_, i) => ({ x: 245, y: 951 + 128 * i, w: 191, h: 61 }))
+export const sheetAreas: Rect[] = sheets.map((_, i) => ({ x: 245, y: 930 + 99 * i, w: 191, h: 48 }))
 const inset = { x: 1096, y: 218, w: 226, h: 139 }
 export const inserts = [...sheetAreas, inset]
 export function sheetAt(u: number, v: number) {
@@ -73,7 +80,8 @@ export function drawInserts(c: CanvasRenderingContext2D, p: Point) {
     c.fillStyle = '#a5c1b288'
     c.fillRect(x - w, y - h + 1, w * 2, 2)
     c.save()
-    c.translate(x - w + 11, y - 34)
+    c.translate(x - w + 13, y - 29)
+    c.scale(0.86, 0.86)
     c.strokeStyle = cyan
     c.lineWidth = 3.55
     c.stroke(new Path2D(sheet.path))
@@ -82,7 +90,7 @@ export function drawInserts(c: CanvasRenderingContext2D, p: Point) {
     title('＋', x + w - 34, y, 34, cyan, 36, 'center')
   })
   c.fillStyle = '#a5c1b288'
-  c.fillRect(54, 1266, 382, 2)
+  c.fillRect(54, 1276, 382, 2)
   const l = inset.x - inset.w + 4,
     top = inset.y - inset.h
   const width = 2 * inset.w - 8,

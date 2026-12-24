@@ -2,6 +2,7 @@ import { halfChannel, riverZ, channelWidth } from './city/riverPath.ts'
 import { perimeterLimit, shoreDepth } from './fringe.ts'
 import { deckEdge, inPass, insidePass } from './carpati.ts'
 import { passDepth } from './carpati/terrain.ts'
+import { borgoDeck } from './borgo/terrain.ts'
 import { clamp, distance, type Point, type Pose } from './world.ts'
 import type { Actor, Physics } from './physics.ts'
 
@@ -15,6 +16,7 @@ export function waterDepth(x: number, z: number) {
     const bank = inPass({ x, z }) ? passDepth(x, z) : shoreDepth(x, z)
     return Math.min(bank, deckEdge(x, z))
   }
+  if (x > 395 && z < -395) return Math.min(shoreDepth(x, z), borgoDeck(x, z))
   const edge = Math.max(Math.abs(x), Math.abs(z))
   const shore = edge > 398 ? shoreDepth(x, z) : -64
   if (!walled(x, z)) return shore

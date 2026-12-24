@@ -1,5 +1,6 @@
 import { alpineMirror } from './render/carpati/mirror.ts'
 import { groundY } from './render/carpati/grade.ts'
+import { valley } from './borgo.ts'
 import { inPass } from './carpati.ts'
 import { roadBlur } from './render/comfort.ts'
 import * as T from 'three'
@@ -217,12 +218,15 @@ export function createView(canvas: HTMLCanvasElement) {
     const upland = inPass(camera.position)
       ? Math.min(1, (-480 - Math.max(camera.position.x, camera.position.z)) / 185)
       : 0
-    const limit = 550 + 1950 * upland
+    // The far rim of Pasul Bârgăului closes the view 700 m across the valley.
+    const deep = valley(camera.position)
+    const limit = 550 + 1950 * upland + 400 * deep
     if (camera.far !== limit) {
       camera.far = limit
       camera.updateProjectionMatrix()
     }
-    fog.far = u.fogLimit.value + upland * ([1180, 1510, 1720][mode] - rainfall(g) * 530)
+    fog.far =
+      u.fogLimit.value + upland * ([1180, 1510, 1720][mode] - rainfall(g) * 530) + deep * [150, 230, 270][mode]
 
     updateLamps(camera, g)
     road.sea(camera)
@@ -279,7 +283,7 @@ export function createView(canvas: HTMLCanvasElement) {
     const ambient = (0.18 + 0.82 * daylight.midday.value) * (1 - dusk.value)
     const roadBeam = Math.max(tunnelLight, (1 - ambient) ** 2 + 0.066 * ambient)
     u.lamps.value = driving ? (1 - g.state.damage.front * 0.81) * roadBeam : 0
-    u.wet.value = mode && !shelter && upland < 0.77 ? 1 : 0
+    u.wet.value = mode && !shelter && upland < 0.77 && deep < 0.98 ? 1 : 0
     const t = g.time
     fires.length = 0
     if (!inside) for (const f of sources) if (distance(f, g.player) < 39) fires.push(f)
@@ -415,7 +419,7 @@ export function createView(canvas: HTMLCanvasElement) {
     climate.time = time.value
     air.outdoors(camera.position, climate)
     air.bind(renderer)
-    if (mode && !shelter && upland < 0.77 && (mode === 2 || frame % 2 === 0)) {
+    if (mode && !shelter && upland < 0.77 && deep < 0.98 && (mode === 2 || frame % 2 === 0)) {
       road.mesh.visible = false
       // Use the distant character mesh in the small puddle texture. The real
       // projection is copied below, zoom only influences the LOD selector.
@@ -451,7 +455,7 @@ export function createView(canvas: HTMLCanvasElement) {
     if (rear && shadowed()) {
       u.wet.value = 0
       rear.render(g, renderer, scene, mode)
-      u.wet.value = mode && !shelter && upland < 0.77 ? 1 : 0
+      u.wet.value = mode && !shelter && upland < 0.77 && deep < 0.98 ? 1 : 0
     }
     renderer.setRenderTarget(pipeline.screen)
     renderer.render(scene, camera)

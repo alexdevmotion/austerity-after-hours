@@ -1,4 +1,4 @@
-import { onApproach, passVisible } from '../carpati/motoring/course.ts'
+import { concealed } from '../streets/courses.ts'
 import type { Actor, Trace } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
 import { angle, distance } from '../world.ts'
@@ -85,8 +85,7 @@ export class PatrolFire {
     // Stalling or slowing for a roadblock leaves it exposed.
     const range = 17 + stars * 2.4 - (driving ? Math.min(10, target.speed * 0.9) : 0)
     const visible = (a: Actor, mark: Position) =>
-      (!(onApproach(a) || onApproach(mark)) || passVisible(a, mark)) &&
-      g.space.trace(shoulder(a), mark, 0, (o) => o === a, 0.025, 'shot').actor === target
+      !concealed(a, mark) && g.space.trace(shoulder(a), mark, 0, (o) => o === a, 0.025, 'shot').actor === target
 
     if (!this.aim) {
       // Prefer a second-line officer. Leave the nearest free to intercept
@@ -153,7 +152,7 @@ export class PatrolFire {
     const dodge = target.person && g.action.evading
     const hit = g.space.trace(start, end, 0, (a) => a === officer || (dodge && a === target), 0.025, 'shot')
     if (hit.actor?.person && hit.actor !== target) return
-    if ((onApproach(start) || onApproach(hit)) && !passVisible(start, hit)) return
+    if (concealed(start, hit)) return
     this.shot = { officer, start, end: hit, spark: !!hit.actor && !hit.actor.person, time: g.time }
     g.sound('patrolFire', officer)
     g.panic(officer, 18)

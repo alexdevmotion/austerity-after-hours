@@ -11,10 +11,12 @@ import { Summer } from './audio/beach.ts'
 import { WaterAudio } from './audio/water.ts'
 import { WildSounds } from './audio/wild.ts'
 import { inPass } from './carpati.ts'
+import { inBorgo } from './borgo.ts'
 import { MountainAudio } from './audio/mountain/index.ts'
 import { LegendSounds } from './audio/legends/index.ts'
 import type { Simulation } from './simulation.ts'
 import { aboard } from './audio/mountain/landscape.ts'
+import { BorgoAudio } from './audio/borgo.ts'
 import { StationStrip } from './audio/mountain/calls.ts'
 import { atSea, lakeDepth, seaDepth } from './litoral.ts'
 import { Field, clamp, loudness, variation, type Clip } from './audio/field.ts'
@@ -187,6 +189,7 @@ export class Sound {
   private water?: WaterAudio
   private wild?: WildSounds
   private mountain?: MountainAudio
+  private borgo?: BorgoAudio
   private guests?: LegendSounds
   private stationStrip = new StationStrip((text, seconds) => this.onNotice?.(text, seconds, 'Telecabină'))
   private quietPA?: MetroPA
@@ -311,6 +314,7 @@ export class Sound {
       this.summer?.pause()
       this.water?.pause()
       this.mountain?.pause()
+      this.borgo?.pause()
       this.guests?.pause()
       this.sound?.family.pause()
       this.sound?.neighbourhood.pause()
@@ -380,6 +384,11 @@ export class Sound {
       scene && !scene.metro && !scene.concert && !scene.family && inPass(scene.player) ? scene : undefined
     const guided = !!(alpine?.mountain?.ride || alpine?.mountain?.rally || alpine?.mountain?.game)
     if (!alpine || silent) this.mountain?.pause(!alpine)
+    const forest =
+      scene && !scene.indoors && !scene.metro && !scene.concert && !scene.family && inBorgo(scene.player)
+        ? scene
+        : undefined
+    if (!forest || silent) this.borgo?.pause()
     if (silent || !scene?.legends || scene.metro || scene.concert || scene.family) this.guests?.pause()
     if (guided && this.sound) {
       this.endTape()
@@ -483,6 +492,17 @@ export class Sound {
       )
       this.mountain.update(alpine, speed, mix === 'city' && !opening && !this.tape && heat < 3)
     }
+    if (forest) {
+      const life = forest.legends?.life
+      this.borgo ??= new BorgoAudio(f)
+      this.borgo.update(
+        forest.player,
+        forest.yaw,
+        life?.hour ?? 12,
+        time,
+        life?.residents.carter.near(forest.player)
+      )
+    }
     let seaside = 0
     if (resort && this.summer) {
       const local =
@@ -534,7 +554,7 @@ export class Sound {
       celebration ||
       inLine ||
       scene?.wireless ||
-      (alpine && mix === 'city' && heat < 3)
+      ((alpine || forest) && mix === 'city' && heat < 3)
         ? 'silent'
         : mix === 'plan'
           ? fallback
@@ -665,6 +685,7 @@ export class Sound {
         !f.ready ||
         atSea(scene.player) ||
         inPass(scene.player) ||
+        inBorgo(scene.player) ||
         (!driving && this.sound?.neighbourhood.quietZone)
       )
         return
