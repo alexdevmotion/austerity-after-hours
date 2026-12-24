@@ -334,7 +334,7 @@ function balcony(
   for (const s of [-1, 1]) g.box(u + s * width * 0.5, 4.21 + h * n * 0.5, z + 0.75, 0.26, h * n, 1.54, ivory, true)
 }
 
-function apartment(g: Batch, b: House, near: boolean) {
+export function apartment(g: Batch, b: House, near: boolean) {
   const { p, floors: n, units: cols, form, seed, trade, front } = b
   const w = cols * tileWidth,
     d = form === 'turn' ? 21.96 : form === 'link' ? 12.61 : 16.42

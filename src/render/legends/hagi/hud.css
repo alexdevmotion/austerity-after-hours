@@ -1,0 +1,489 @@
+#hud[data-scene='hagi'] > :not(#hagiGame) {
+  display: none !important;
+}
+#hagiGame {
+  --plate: #0b1d18ee;
+  --yellow: #f9c921;
+  --mint: #7df0a5;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  font: 700 clamp(12px, 2vh, 34px)/1.15 var(--big);
+  color: var(--cream);
+}
+#hagiGame [hidden] {
+  display: none !important;
+}
+#hagiGame button {
+  pointer-events: auto;
+  touch-action: none;
+}
+#hagiGame kbd {
+  padding: 0.06em 0.4em 0.1em;
+  border: 1px solid #f7f1e299;
+  border-radius: 0.2em;
+  background: #08161399;
+  color: inherit;
+  font:
+    800 0.86em/1.25 Barlow,
+    sans-serif;
+  text-shadow: none;
+}
+html[data-pad] #hagiGame :is(.keys, em),
+#hagiGame .finger {
+  display: none;
+}
+
+/* Score, as the station would have captioned it. */
+.hgBoard {
+  position: absolute;
+  left: var(--edge);
+  top: var(--edge);
+  background: var(--plate);
+  border-top: 0.22em solid;
+  border-image: linear-gradient(90deg, #2753c4 33.3%, var(--yellow) 33.3% 66.6%, #cf2634 66.6%) 1;
+  text-shadow: none;
+}
+#hagiGame .hgBoard p {
+  margin: 0;
+  padding: 0.55em 0.95em 0.42em;
+  font-size: 0.72em;
+  letter-spacing: 0.1em;
+  color: #cfe0d2;
+  white-space: pre;
+}
+.hgBoard div {
+  display: flex;
+  align-items: center;
+  padding: 0.16em 0 0.16em 0.7em;
+  border-top: 1px solid #ffffff17;
+}
+.hgBoard b {
+  width: 2.7em;
+  font: 800 1.28em/1.2 var(--big);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.hgBoard [data-turn] b {
+  color: var(--yellow);
+}
+.hgBoard span {
+  display: flex;
+  gap: 0.28em;
+}
+.hgBoard i {
+  display: grid;
+  place-items: center;
+  width: 1.72em;
+  height: 1.55em;
+  border: 1px solid #ffffff2b;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.hgBoard .in {
+  background: #f7f1e2;
+  color: #10231c;
+}
+.hgBoard .more {
+  background: var(--yellow);
+  color: #2a1e00;
+}
+.hgBoard .out {
+  color: #ffffff80;
+}
+.hgBoard strong {
+  min-width: 2.15em;
+  margin-left: 0.36em;
+  font: 900 1.7em/1.1 var(--big);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.hgLeave {
+  position: absolute;
+  right: var(--edge);
+  top: var(--edge);
+  padding: 0.44em 0.8em 0.5em;
+  background: var(--plate);
+  color: inherit;
+  font: inherit;
+  text-transform: uppercase;
+}
+.hgLeave:before {
+  display: none !important;
+}
+.hgReel {
+  position: absolute;
+  right: var(--edge);
+  top: calc(var(--edge) + 3.4em);
+  padding: 0.05em 0.6em 0.12em 1.6em;
+  font: 800 1.7em/1.3 var(--big);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0;
+}
+.hgReel:before {
+  content: '';
+  position: absolute;
+  left: 0.55em;
+  top: 0.47em;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: #ff4b3e;
+  animation: hgBlink 1s steps(2, jump-none) infinite;
+}
+[data-phase='replay'] .hgReel {
+  opacity: 1;
+}
+@keyframes hgBlink {
+  to {
+    opacity: 0.15;
+  }
+}
+
+/* Power, drawn around the ball itself. */
+.hgMeter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transition: opacity 0.22s;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px #000b);
+}
+.hgMeter[data-on] {
+  opacity: 1;
+  transition-duration: 0.12s;
+}
+.hgMeter[data-on][data-state='wait'] {
+  opacity: 0.62;
+}
+.hgMeter path {
+  stroke-width: 6.5;
+}
+.hgMeter .slot {
+  stroke: #06120fb0;
+  stroke-width: 10;
+}
+.hgMeter .band {
+  stroke: #2fa863;
+  stroke-width: 8.5;
+}
+.hgMeter .fill {
+  stroke: var(--cream);
+  stroke-width: 4;
+}
+.hgMeter .mark {
+  stroke: #fff;
+  stroke-width: 4.5;
+}
+.hgMeter[data-state='wait'] :is(.fill, .mark) {
+  opacity: 0;
+}
+.hgMeter[data-state='good'] :is(.band, .fill, .mark) {
+  stroke: var(--mint);
+}
+.hgMeter[data-state='hard'] :is(.fill, .mark),
+.hgMeter[data-state='miss'] :is(.fill, .mark) {
+  stroke: #ff7a52;
+}
+
+/* Where the boot meets the leather. */
+.hgBoot,
+.hgHint {
+  position: absolute;
+  bottom: var(--edge);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+[data-phase='aim'] :is(.hgBoot, .hgHint) {
+  opacity: 1;
+}
+.hgBoot {
+  right: var(--edge);
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.7em;
+  text-align: right;
+}
+.hgBoot svg {
+  width: 6.4em;
+  height: 6.4em;
+  overflow: visible;
+  filter: drop-shadow(0 2px 5px #000a);
+}
+.hgBoot .shade {
+  fill: none;
+  stroke: #0a1713;
+  stroke-width: 2;
+}
+.hgBoot .way {
+  stroke: var(--yellow);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 9 8;
+}
+.hgBoot .tip {
+  fill: var(--yellow);
+}
+.hgBoot .spot {
+  fill: #e1332d;
+  stroke: #fff;
+  stroke-width: 2.6;
+}
+#hagiGame .hgBoot p {
+  margin: 0;
+}
+.hgBoot b {
+  display: block;
+  font: 800 1.4em/1.1 var(--big);
+  text-transform: uppercase;
+}
+.hgBoot small {
+  font:
+    600 0.92em/1.3 Barlow,
+    sans-serif;
+}
+.hgHint {
+  left: var(--edge);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font:
+    600 0.96em/1.2 Barlow,
+    sans-serif;
+}
+.hgHint li {
+  margin-top: 0.5em;
+}
+.hgHint em {
+  margin: 0 0.24em;
+  font-style: normal;
+  opacity: 0.6;
+}
+.hgHint .keys {
+  margin-left: 0.2em;
+}
+[data-phase='aim'][data-learned]:not([data-charging]) .hgHint {
+  opacity: 0.62;
+}
+[data-charging] .hgHint li:not(:last-child) {
+  opacity: 0.35;
+}
+
+.hgCall {
+  position: absolute;
+  left: 50%;
+  top: 13%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: 94vw;
+  text-align: center;
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    opacity 0.16s,
+    transform 0.16s;
+}
+.hgCall[data-on] {
+  opacity: 1;
+  transform: none;
+}
+.hgCall strong {
+  display: block;
+  font: 900 5.4em/0.88 var(--big);
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 0.03em 0 #0a1713,
+    0 0.06em 0.22em #000a;
+}
+.hgCall[data-tone='goal'] strong {
+  color: var(--yellow);
+}
+.hgCall span {
+  display: inline-block;
+  margin-top: 0.42em;
+  padding: 0.14em 0.75em 0.22em;
+  background: var(--plate);
+  font-size: 1.24em;
+  white-space: pre-wrap;
+  text-shadow: none;
+}
+.hgCall span:empty {
+  display: none;
+}
+[data-phase='done'] .hgCall strong {
+  font-size: min(5em, 12.5vw);
+}
+
+/* Lower third for the guest, then his lines. */
+.hgCard {
+  position: absolute;
+  left: 8%;
+  bottom: 21%;
+  padding: 0.42em 1.4em 0.55em 0.85em;
+  background: linear-gradient(90deg, var(--plate) 82%, transparent);
+  border-left: 0.36em solid var(--yellow);
+  text-shadow: none;
+  opacity: 0;
+  translate: -1.2em 0;
+  transition:
+    opacity 0.35s,
+    translate 0.35s;
+}
+[data-phase='meet'] .hgCard {
+  opacity: 1;
+  translate: 0 0;
+}
+.hgCard b {
+  display: block;
+  font: 900 2.3em/1 var(--big);
+  text-transform: uppercase;
+  letter-spacing: -0.005em;
+}
+.hgCard span {
+  color: var(--yellow);
+  font-size: 1.12em;
+}
+.hgSay {
+  position: absolute;
+  left: 50%;
+  bottom: var(--edge);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(47vw, 34em);
+  padding: 0.5em 1.05em 0.62em;
+  background: #071114d9;
+  font:
+    600 1.06em/1.32 Barlow,
+    sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  transition: opacity 0.18s;
+}
+.hgSay[data-on] {
+  opacity: 1;
+}
+.hgSay .caps {
+  color: var(--yellow);
+}
+#hagiGame .hgSay p {
+  margin: 0.1em 0 0;
+}
+/* The ball and its meter need the foot of the picture. */
+:is([data-phase='aim'], [data-phase='run']) .hgSay {
+  bottom: auto;
+  top: var(--edge);
+}
+.hgSkip {
+  position: absolute;
+  right: var(--edge);
+  bottom: var(--edge);
+  font:
+    600 1em/1.2 Barlow,
+    sans-serif;
+  opacity: 0;
+}
+[data-skip] .hgSkip {
+  opacity: 0.85;
+}
+
+.hgTouch {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  html:not([data-pad]) #hagiGame .hgTouch {
+    display: block;
+  }
+  html:not([data-pad]) #hagiGame :is(.hgHint :is(kbd:not(.finger), em, li:nth-child(2)), .hgSkip, .hgLeave kbd) {
+    display: none;
+  }
+  html:not([data-pad]) #hagiGame .hgHint .finger {
+    display: inline;
+    margin-left: 0;
+  }
+  html:not([data-pad]) #hagiGame .hgHint {
+    bottom: calc(var(--edge) + 7.4em);
+  }
+  .hgTouch div {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .hgTouch button {
+    position: absolute;
+    right: calc(var(--edge) + 0.4em);
+    bottom: calc(var(--edge) + 0.4em);
+    width: 6.4em;
+    height: 6.4em;
+    border: 0.2em solid var(--cream);
+    border-radius: 50%;
+    padding: 0;
+    background: #0b1d18b8;
+    color: inherit;
+    font: 900 1.25em/1 var(--big);
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .hgTouch button:before {
+    display: none;
+  }
+  .hgTouch button:active {
+    background: var(--yellow);
+    color: #1b1400;
+  }
+  #hagiGame:not([data-phase='aim']) .hgTouch button {
+    display: none;
+  }
+  html:not([data-pad]) #hagiGame .hgBoot {
+    right: auto;
+    left: var(--edge);
+    flex-direction: row;
+    text-align: left;
+  }
+  .hgLeave {
+    z-index: 2;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #hagiGame {
+    font-size: clamp(12px, 1.75vh, 20px);
+  }
+  .hgSay {
+    bottom: calc(var(--edge) + 2.4em);
+    max-width: 90vw;
+  }
+  :is([data-phase='aim'], [data-phase='run']) .hgSay {
+    top: calc(var(--edge) + 9.4em);
+  }
+  .hgCall {
+    top: 22%;
+  }
+  .hgCall strong {
+    font-size: min(5.4em, 19vw);
+  }
+  .hgCard {
+    left: 0;
+    bottom: 24%;
+  }
+}
+@media (max-height: 480px) {
+  .hgCall strong {
+    font-size: 4.2em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hgReel:before {
+    animation: none;
+  }
+  .hgCall,
+  .hgCard {
+    transition: none;
+  }
+}

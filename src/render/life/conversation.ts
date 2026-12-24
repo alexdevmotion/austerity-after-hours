@@ -2,6 +2,7 @@ import { groundY } from '../carpati/grade.ts'
 import { inside, mountainClerks, villageWindows } from '../../carpati/places.ts'
 import { trailStop } from '../../carpati/terrain.ts'
 import type * as T from 'three'
+import { hagiStations } from '../../legends/hagi/places.ts'
 import type { Simulation } from '../../simulation.ts'
 import type { Page } from '../../life/counters.ts'
 import { place, type Lot } from '../../life/places.ts'
@@ -65,6 +66,8 @@ const desks = {
   villagePost: villageWindows.post.clerk,
   postmark: villageWindows.post.clerk,
   hiker: inside(trailStop, -0.26, -1.23, 0.1),
+  hagi: hagiStations.hagi,
+  hagiResult: hagiStations.hagi,
 }
 export function conversation(g: Simulation, cam: T.PerspectiveCamera, hero: T.Group) {
   const { panel, shift, result, atKiosk } = g.life

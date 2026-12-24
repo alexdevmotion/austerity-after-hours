@@ -5,6 +5,7 @@ import type * as T from 'three'
 import { place, type Lot } from '../../life/places.ts'
 import { distance, type Point } from '../../world.ts'
 import type { Life } from '../../life/life.ts'
+import { floodlit, lampsLit } from '../../legends/hagi/places.ts'
 import { unireaFloor } from '../../outer-capital.ts'
 
 type Lamp = Point & { y: number; color: number; strength: number; distance: number; shimmer: number }
@@ -98,6 +99,16 @@ export function localLights() {
   }
   return (p: Point, lights: T.PointLight[], t: number, life: Life) => {
     nearby.length = 0
+    // The three masts on the ground that do not carry the shadow light.
+    const flood = lampsLit(life.hour) > 0 && floodlit(p)
+    lights.forEach((lamp, i) => {
+      lamp.distance = flood ? 190 : 13
+      if (!flood) return
+      lamp.position.set(flood[i].x, 25, flood[i].z)
+      lamp.color.setHex(0xfff1de)
+      lamp.intensity = flood[i].power * lampsLit(life.hour)
+    })
+    if (flood) return 3
     const inside = life.home.flat
     const club =
       life.holiday?.disc ||

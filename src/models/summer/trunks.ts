@@ -4,8 +4,9 @@ import { legTrim } from '../boxing/limbs.ts'
 import type { P } from '../forms.ts'
 
 /** One continuous piece from half of the waistband to a leg opening.
- * Front and back turn into the same curved inseam on both legs. */
-export function trunks(p: Pattern, side: string, striped: boolean) {
+ * Front and back turn into the same curved inseam on both legs. A `slim`
+ * below 1 narrows the leg from the front, for running shorts. */
+export function trunks(p: Pattern, side: string, striped: boolean, slim = 1) {
   const { f, colour: c } = p
   const hips = p.at('Spine2', 'Hips')
   const up = side + 'UpLeg',
@@ -18,7 +19,7 @@ export function trunks(p: Pattern, side: string, striped: boolean) {
   const female = p.name === 'Vera'
   const waist = c.width * (female ? 0.154 : 0.168) + 0.013
   const depth = c.body * (female ? 0.118 : 0.134) + 0.012
-  const w = 0.109 * c.leg,
+  const w = 0.109 * c.leg * slim,
     d = 0.119 * c.leg
   const frame = p.frame('Hips', 'Spine2')
   const follow = (pos: Vector3) => {

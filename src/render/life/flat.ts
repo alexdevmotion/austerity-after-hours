@@ -6,6 +6,7 @@ import { kitchen } from './kitchen.ts'
 import { sittingRoom } from './sitting-room.ts'
 import { telephone } from './telephone.ts'
 import { vitrina } from './vitrina.ts'
+import { keepsakes } from '../legends/hagi/keepsakes.ts'
 
 function chandelier(g: Craft, lights: Batch, x: number, z: number) {
   const brass = 0xb57e37
@@ -180,6 +181,7 @@ export function residence(scene: T.Scene, city: Block, papers: ReturnType<typeof
   const simmer = kitchen(furniture)
   const time = clock(furniture)
   const current = bulbs(furniture)
+  const won = keepsakes(furniture)
   const inside = furniture.build(papers, 54)
   return (sim) => {
     inside(sim)
@@ -189,5 +191,6 @@ export function residence(scene: T.Scene, city: Block, papers: ReturnType<typeof
     current(sim.life.home.blackout)
     set(sim)
     time(sim)
+    won(sim)
   }
 }

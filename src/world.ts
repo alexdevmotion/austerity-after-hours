@@ -2,6 +2,7 @@ import { inPass } from './carpati.ts'
 import { inBorgo } from './borgo.ts'
 import { borgoDistrict } from './borgo/district.ts'
 import { passDistrict } from './carpati/district.ts'
+import { floodlit } from './legends/hagi/places.ts'
 import { atSea } from './litoral.ts'
 import { capitalName, inCapital, landmarks } from './outer-capital.ts'
 import { orbitalRadius, outerStops, sector } from './outer.ts'
@@ -83,6 +84,7 @@ export const race = [
 export function district({ x, z }: Point) {
   if (inPass({ x, z })) return passDistrict(x, z)
   if (inBorgo({ x, z })) return borgoDistrict(x, z)
+  if (floodlit({ x, z })) return 'Terenul din cartier'
   if (atSea({ x, z }))
     return x > 1045
       ? 'Plaja Costinești'
