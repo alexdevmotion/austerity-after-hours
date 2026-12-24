@@ -1,6 +1,7 @@
 import type { BufferGeometry } from 'three'
 import {
   Aro10,
+  bodyOf,
   Dacia1100,
   Dacia1310,
   DaciaRally,
@@ -332,7 +333,8 @@ const bodies = [
 const tx = { ...bodies[0]!, color: 0x8dbfdd, low: [0.624, 0.607], stop: [0.548, 0.551] }
 const racetrack = { ...tx, color: 0xf1eddd }
 
-export function profile(style: number) {
+export function profile(registration: number) {
+  const style = bodyOf(registration)
   const size = vehicles[style],
     t = style === Dacia1310 ? tx : style === DaciaRally ? racetrack : (bodies[style] ?? bodies[0]!)
   const { color, radius, axle, header, back, eave } = t

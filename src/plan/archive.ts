@@ -1,6 +1,6 @@
 import { jobs, tapes, type Job } from './districts.ts'
 import { angle, clamp, type Pose } from '../world.ts'
-import { vanStyle } from '../fleet.ts'
+import { vanStyle, vehicles } from '../fleet.ts'
 import { perimeterLimit } from '../fringe.ts'
 
 export const archiveKey = 'after-hours:plan:v1'
@@ -31,7 +31,7 @@ export class Archive {
         if (this.done.has(id) && finite(n, 1e6)) this.best[id] = n
       }
       const run: Run | undefined = obj.ghost
-      if (!run || !this.best.rally || !Number.isInteger(run.style) || run.style < 0 || run.style > vanStyle) return
+      if (!run || !this.best.rally || !Number.isInteger(run.style) || !vehicles[run.style]) return
       const { samples, splits } = run
       if (
         !Array.isArray(samples) ||

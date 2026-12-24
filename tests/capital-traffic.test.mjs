@@ -50,7 +50,7 @@ test('A replacement pedestrian enters outside the current view on the beltway an
   }
 })
 
-test('Each landmark receives a period street fleet, a crowd and all seven new registrations', () => {
+test('Each landmark receives a period street fleet, a crowd and a car in each of the seven classic places', () => {
   const space = new Physics()
   const traffic = new Traffic(space)
   const hero = space.actor('hero')
@@ -70,10 +70,7 @@ test('Each landmark receives a period street fleet, a crowd and all seven new re
       p.name
     )
     for (let id = Dacia1100; id <= Skoda; id++)
-      assert.ok(
-        cars.some((a) => a.style === id),
-        p.name + ' / ' + id
-      )
+      assert.ok(cars.includes(traffic.roster.street[id - 1].actor), p.name + ' / ' + id)
     assert.ok(
       cars.some((a) => distance(a, hero) < 35),
       p.name + ' / reachable'
@@ -281,7 +278,7 @@ test('Beltway passing traffic clears the slower kerb lane and stops when somebod
 
   // A fast driver used to swerve out of reach, then accelerate alongside
   // the pedestrian before F could be pressed.
-  const a = traffic.cars[Tourist - 1].actor
+  const a = traffic.roster.street[Tourist - 1].actor
   const side = lane(a)
   hero.place(local(a, 0, -12.1))
   let stopped = false

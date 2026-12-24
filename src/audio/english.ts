@@ -585,6 +585,29 @@ const written: Record<string, string> = {
     'The boat belongs to the state. If you turn it over, the damage belongs to you.',
   'Ți-am zis să nu dai mâncare la urși! Salvamontul te-a cules de pe jos. Hai, sus!':
     'I told you not to feed the bears! Mountain rescue scraped you off the ground. Come on, up!',
+  // Under a folding top
+  'Dau din mână. Poporul dă din cap.': 'I wave my hand. The people shake their heads.',
+  'Se leagănă ca vaporașul de pe Herăstrău. Numai că ăla are colaci.':
+    'It rocks like the little boat on Herăstrău lake. Except that one has lifebelts.',
+  'Două locuri. Spațiul locativ ne mai repartizează o familie.':
+    'Two seats. The housing office will move another family in with us.',
+  'Zâmbește. Toată lumea crede că suntem de la ambasadă.': 'Smile. Everyone thinks we’re from the embassy.',
+  'Arcurile sunt de tractor. Tractorul le-a refuzat.':
+    'The springs are off a tractor. The tractor turned them down.',
+  'Ușile se scot. Ale mele sunt în balcon.': 'The doors come off. Mine are on the balcony.',
+  'Ia-o ușor la viraje. Plafonul era și el acolo cu un rost.':
+    'Take the bends gently. The roof was there for a reason too.',
+  'Bumbac, prelată și doi timpi. Ca la cort, dar cu volan.':
+    'Cotton, canvas and a two-stroke. Like a tent, but with a steering wheel.',
+  'Fără plafon, iarna. E ca în apartament, doar că se mișcă.':
+    'No roof, in winter. It’s just like the flat, only it moves.',
+  'Fără plafon. În sfârșit, ceva transparent.': 'No roof. Transparency, at last.',
+  'Plouă înăuntru. Trage prelata, că ne trece la contor!':
+    'It’s raining inside. Pull the canvas over before they put it on our meter!',
+  'Prima apă cu presiune pe ziua de azi.': 'The first water pressure we’ve had all day.',
+  'S-a oprit. Dă plafonul jos, să ne vadă vecinii.':
+    'It’s stopped. Put the roof down so the neighbours can see us.',
+  'S-a oprit ploaia. Probabil la nivel de cartier.': 'The rain’s been cut off. Probably the whole district.',
   // The village and the coast
   'Lasă-l să mai crească. Azi mâncăm fasole.': 'Let him grow a bit more. We’re having beans today.',
   'Tovarășul Ilie are biletul complet. Ne vedem la anul!': 'Comrade Ilie has filled his pass. See you next year!',

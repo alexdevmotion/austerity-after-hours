@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Estafette } from '../../fleet.ts'
+import { bodyOf, Estafette } from '../../fleet.ts'
 import { black, iron, tube, type Coach, type Surface } from './fabrication.ts'
 import type { P } from '../forms.ts'
 import type { Profile } from './profiles.ts'
@@ -11,7 +11,7 @@ export type BladeFrame = {
   bow: T.Vector3
 }
 const shapes = new Map<number, BladeFrame>()
-export const windscreen = (style: number) => shapes.get(style)
+export const windscreen = (style: number) => shapes.get(bodyOf(style))
 
 // On the forward-control D6 the windscreen stops below the roof cap.
 export const postalGlass = { shoulder: 1.135, top: 1.816 }

@@ -19,10 +19,13 @@ import {
   Dacia1310,
   DaciaRally,
   Estafette,
-  fleetCount as fleetSize,
   ministryVan,
   vanStyle,
+  bodyFit,
+  bodyOf,
+  isCivilian,
   registration as roadRegistration,
+  roadSlot,
 } from '../fleet.ts'
 import { ministry, tramBody, vanMirrors } from './vehicles/service.ts'
 import { vanCabin } from './vehicles/van-cab.ts'
@@ -109,10 +112,19 @@ function getGear(style: number) {
 export function makeCar(kind: Kind, seed = 0) {
   const drivable = kind === 'dacia'
   const index = Math.abs(Math.floor(seed))
-  const registration = kind === 'traffic' ? roadRegistration(index) : drivable && index <= fleetSize ? index : 0
-  if (registration === 9 || registration === 10) return makeTruck(registration, drivable)
-  if (registration === 15) return makeAro(drivable)
-  return roadVehicle(kind, registration)
+  const style = kind === 'traffic' ? roadRegistration(index) : drivable && isCivilian(index) ? index : 0
+  const registration = bodyOf(style)
+  const car =
+    registration === 9 || registration === 10
+      ? makeTruck(registration, drivable)
+      : registration === 15
+        ? makeAro(drivable)
+        : roadVehicle(kind, registration)
+  if (registration !== style) {
+    const { x, z } = bodyFit(style)
+    car.root.scale.set(x, 1, z)
+  }
+  return car
 }
 
 /** The family's CEC car shares the civilian 1300 chassis and registration slot.
@@ -124,7 +136,7 @@ export function makePrizeCar() {
 /** Bind the visible street fleet to the physics registrations, including
  * the second copy of a model in the traffic pool. */
 export function makeStreetCars(slots: readonly { actor: { style: number } }[]) {
-  return slots.map(({ actor }) => makeCar('traffic', actor.style - 1))
+  return slots.map(({ actor }) => makeCar('traffic', roadSlot(actor.style)))
 }
 
 /** The patrol car is built from the traffic 1300, with its own immutable

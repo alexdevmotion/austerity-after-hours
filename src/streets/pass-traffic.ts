@@ -1,5 +1,5 @@
 import type { Course } from '../carpati/motoring/course.ts'
-import { Dacia1310, vehicleFor } from '../fleet.ts'
+import { Aro10, Dacia1310, vehicleFor } from '../fleet.ts'
 import type { Actor, Physics } from '../physics.ts'
 import { angle, distance, forward, type Pose } from '../world.ts'
 import { avenuePace, type AvenueSpan } from './capital.ts'
@@ -11,6 +11,8 @@ import { offCamera } from './visibility.ts'
 type Walker = Traffic['walkers'][number]
 type Stroll = { dir: number; lane: number; from: number; to: number; pace: number; group: number }
 type Drive = PassDrive & { bay?: Pose }
+// The small and the large ARO, or the 4x4 that stands in for them.
+const locals = [Aro10, 15]
 
 /** Share the actual registrations and people with the city. Nothing
  * spawns in the road ahead during a visible approach to the pass. */
@@ -21,6 +23,8 @@ export class PassTraffic {
   private last = { x: 0, z: 0 }
   private initial = false
   private cursor = 0
+  private visits = 0
+  private picks = 0
   private timer = 0
   constructor(
     private readonly road: Course,
@@ -34,7 +38,7 @@ export class PassTraffic {
     this.on = false
     this.vehicles.clear()
     this.hikers.clear()
-    this.timer = this.cursor = 0
+    this.timer = this.cursor = this.visits = this.picks = 0
     this.last.x = this.last.z = 0
   }
 
@@ -43,9 +47,9 @@ export class PassTraffic {
     viewYaw: number,
     dt: number,
     rally: boolean,
-    cars: StreetCar[],
+    cars: readonly StreetCar[],
     walkers: Walker[],
-    eligible?: (style: number) => boolean
+    eligible?: (berth: number) => boolean
   ) {
     this.on = this.road.approach(player)
     this.initial = distance(player, this.last) > 160
@@ -58,22 +62,32 @@ export class PassTraffic {
     this.timer = 0.24
     const here = chain.nearest(player.x, player.z)
     const camera = { x: player.x, z: player.z, yaw: viewYaw }
-    if (this.initial) this.cursor = Math.floor(here.s / 106)
-    const car = () => {
+    if (this.initial) this.cursor = Math.floor(here.s / 106) + 3 * this.visits++
+    const free = (berth: number, lorries: boolean) => {
+      const c = cars[berth],
+        a = c.actor
       // The A.C.R. entrant is a bookable car, never a second competitor.
+      if (a.reserved || a.style === Dacia1310 || (eligible && !eligible(berth))) return
+      if (!lorries && vehicleFor(a).heavy) return
+      if (!a.active || distance(a, player) > 184) return c
+    }
+    const car = (lorries: boolean) => {
+      // Every third driver works up here, in a forestry or farm 4x4.
+      if (++this.picks % 3 === 0)
+        for (const style of locals) {
+          const c = free(style - 1, lorries)
+          if (c) return c
+        }
       for (let j = 0; j < Dacia1310; j++) {
         this.cursor = (this.cursor + 7) % Dacia1310
-        const c = cars[this.cursor],
-          a = c.actor
-        if (a.reserved || a.style === Dacia1310 || (eligible && !eligible(a.style)) || vehicleFor(a).heavy)
-          continue
-        if (!a.active || distance(a, player) > 184) return c
+        const c = free(this.cursor, lorries)
+        if (c) return c
       }
     }
     const place = (c: StreetCar, b: Pose, dir: number, parked = false) => {
       const a = c.actor
       if (!this.space.fits(b, a.w + 0.4, a.d + (parked ? 1 : 11), b.yaw, false, 0, a)) return false
-      c.cruise = 13.7 + ((a.style * 11) % 8) * 0.72
+      c.cruise = (13.7 + ((a.style * 11) % 8) * 0.72) * (vehicleFor(a).heavy ? 0.74 : 1)
       c.delay = c.steer = c.blocked = 0
       c.braking = false
       a.reset(b)
@@ -90,7 +104,7 @@ export class PassTraffic {
         for (const b of t.bays) {
           if (!b || distance(player, b) > 179 || (!this.initial && !offCamera(camera, b, true))) continue
           if (Array.from(this.vehicles).some(([a, v]) => v.bay === b && a.active)) continue
-          const c = car()
+          const c = car(false)
           if (c) place(c, b, 0, true)
         }
       }
@@ -115,7 +129,7 @@ export class PassTraffic {
           gap = distance(player, b)
         if (gap > 183 || gap < (this.initial && !rally ? 20 : rally ? 157 : 116)) continue
         if (!this.initial && !offCamera(camera, b, true)) continue
-        const c = car()
+        const c = car(this.road.lorries && !rally)
         if (!c) break
         if (place(c, b, dir)) live.push(s)
         if (live.length >= quota) break

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Matrix4, ShaderLib, Texture, Vector3 } from 'three'
-import { fleetCount, vanStyle } from '../../src/fleet.ts'
+import { bodyOf, civilians, vanStyle } from '../../src/fleet.ts'
 import { Physics } from '../../src/physics.ts'
 import { makeCar, makeCruiser, makePatrolVan } from '../../src/models/vehicles.ts'
 import { StreetProfile, updateVehicleLight, vehicleLight } from '../../src/models/vehicles/surroundings.ts'
@@ -137,12 +137,12 @@ test('The exterior and cockpit sweep the same arc across every registration and 
   try {
     assert.equal(sweep(0.52, wiperThreshold - 0.001), 0)
     near(sweep(0.52, wiperThreshold), 1)
-    for (const style of [...Array.from({ length: fleetCount + 1 }, (_, i) => i), vanStyle]) {
+    for (const style of [...civilians, vanStyle]) {
       const car = modelFor(style)
       const frame = windscreen(style)
       assert.ok(frame && frame.axis.z > 0.42 && frame.axis.z < frame.bow.z - 0.034, 'reach of style ' + style)
       const finish = steel(car).geometry.attributes.finish.array
-      const single = style === 2 || style === 11
+      const single = [2, 11].includes(bodyOf(style))
       assert.ok(finish.includes(-1))
       assert.equal(finish.includes(-1.25), !single)
       const u = uniforms(steel(car).material)

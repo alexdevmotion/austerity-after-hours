@@ -1,4 +1,4 @@
-import { Estafette, vehicles } from '../../fleet.ts'
+import { bodyOf, Estafette, vehicles } from '../../fleet.ts'
 import { profile } from './profiles.ts'
 
 /** Piecewise linear upper surface in chassis coordinates, -Z forward.
@@ -35,7 +35,8 @@ function shell(
 
 const cache = new Map<number, ReturnType<typeof shell>>()
 
-export function shotProfile(style: number) {
+export function shotProfile(registration: number) {
+  const style = bodyOf(registration)
   const size = vehicles[style]
   if (!size || size.heavy || style === Estafette) return
   let hull = cache.get(style)

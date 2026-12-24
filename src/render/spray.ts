@@ -6,6 +6,7 @@ import { clamp, local } from '../world.ts'
 import { fitment } from './fitment.ts'
 import { surfaceWater, wheelGround } from './pavement.ts'
 import { Trabant } from '../models/vehicles/profiles.ts'
+import { Tramp } from '../fleet.ts'
 import { rainfall, snowCover } from '../life/weather.ts'
 import { airShader } from './air.ts'
 import { groundY } from './carpati/grade.ts'
@@ -156,7 +157,8 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
     const speed = car.speed
     if (!car.active) return
     const cold = snowCover(car.x, car.z) > 0.55
-    const exhaust = (car.style === Trabant || cold) && car.hp > 0 && (player || !car.reserved)
+    const smoky = car.style === Trabant || car.style === Tramp
+    const exhaust = (smoky || cold) && car.hp > 0 && (player || !car.reserved)
     if (speed < 3.2 && !exhaust) return
     const v = car.velocity
     const cosine = Math.cos(car.yaw),
@@ -175,7 +177,7 @@ export function roadSpray(scene: T.Scene, grain: T.Texture) {
         v.x * 0.46 + sine * jet,
         0.48 + random() * 0.72,
         v.y * 0.46 + cosine * jet,
-        (car.style === Trabant ? 2 : 3) + random()
+        (smoky ? 2 : 3) + random()
       )
       index = (index + 1) % capacity
       geo.instanceCount = Math.min(capacity, geo.instanceCount + 1)

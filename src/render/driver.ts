@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { angle, clamp } from '../world.ts'
+import { bodyOf } from '../fleet.ts'
 import type { Simulation } from '../simulation.ts'
 import type { makeCar } from '../models/vehicles.ts'
 import { cabinEye } from '../models/vehicles/cockpit.ts'
@@ -19,7 +20,7 @@ export class Driver {
     this.rear?.hide()
   }
   aim(cam: T.PerspectiveCamera, g: Simulation, model: Automobile) {
-    const type = g.state.style,
+    const type = bodyOf(g.state.style),
       v = type === 9 || type === 10 ? truckEye(type) : cabinEye(type)
     const { body, helm } = model
     const yaw = clamp(angle(g.viewYaw - g.car.yaw), -1.49, 1.49)

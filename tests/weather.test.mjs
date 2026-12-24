@@ -22,7 +22,7 @@ test('Contacts match the reflective stretch on the AFI run and pan toward the we
   car.z = 184
   assert.ok(roadSound(car, 7, true).pan > 0.2)
   assert.equal(roadSound(car, 7, false).water, puddle(car.x, car.z))
-  assert.equal(fitment.length, vehicles.length + 1)
+  assert.equal(fitment.length, vehicles.length)
   assert.equal(fitment[vanStyle].tread, 0.982)
   for (const [style, tire] of fitment.entries()) {
     assert.ok(tire.rear > 0 && tire.front < 0 && tire.tread > 0)

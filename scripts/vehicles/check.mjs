@@ -9,7 +9,7 @@ import { displace } from '../../src/models/vehicles/damage.ts'
 import { cabinEye, rearGlass } from '../../src/models/vehicles/cockpit.ts'
 import { sweep } from '../../src/models/vehicles/rain.ts'
 import { engineReading } from '../../src/audio/engines.ts'
-import { doorSpace, vehicles } from '../../src/fleet.ts'
+import { doorSpace, roadSlot, vehicles } from '../../src/fleet.ts'
 
 const zero = { front: 0, left: 0, rear: 0, right: 0 }
 const hit = (car, damage, door = 0) => car.animate(1, 0, 0, false, { ...zero, ...damage }, false, door)
@@ -21,8 +21,10 @@ test('Every ambient mesh matches its physics body before and after the traffic p
   assert.equal(cars.length, slots.length)
   for (const [i, { actor }] of slots.entries()) {
     const model = cars[i],
-      expected = makeCar('traffic', actor.style - 1)
-    assert.equal(sheet(model).geometry, sheet(expected).geometry, 'Slot ' + i + ' ' + vehicles[actor.style].name)
+      expected = makeCar('traffic', roadSlot(actor.style))
+    const same = sheet(model).geometry === sheet(expected).geometry
+    assert.ok(same, 'Slot ' + i + ' ' + vehicles[actor.style].name)
+    model.root.updateMatrixWorld(true)
     const b = new Box3().setFromObject(sheet(model), true)
     const offset = Math.max(Math.abs(actor.d / 2 + b.min.z), Math.abs(actor.d / 2 - b.max.z))
     assert.ok(offset < 0.04, vehicles[actor.style].name + ' bumper offset ' + offset)

@@ -141,7 +141,7 @@ The pass is full of bears, and they attack on sight. A snarl tells you which sid
 
 ### The garage
 
-Pick one of [31 vehicles](docs/fleet.md). Press **F** for the six fast cars, **C** for the nine classics or **End** for the A.C.R. rally Dacia. The Ministry van can be taken on the street. Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
+Pick one of [48 vehicles](docs/fleet.md). Press **F** for the six fast cars, **C** for the eighteen classics or **O** for the eight open cars. The Ministry van can be taken on the street. Drag the car or use left and right to rotate. Scroll to zoom, **D** to open the door, **X** for a damage preview. Choose **Sunset**, **Night** or **Pursuit**. The five-star clock starts when you accelerate, reverse or get out. Press **Enter** within 12 seconds of the result to retry. The Garage keeps the best escape time for each starting car in this browser. Press **Esc** to change cars or **End test drive** to return to your saved story.
 
 | Dacia Liberta in the rain | ROMAN 8.135 F on a five-star run |
 | --- | --- |

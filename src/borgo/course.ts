@@ -16,6 +16,7 @@ export const borgoCourse = course({
   chain: borgoLine,
   approach: onBorgoApproach,
   lanes: { travel: 2.05, passing: -1.4, giving: 3.6, walking: lane.shoulder - 0.6 },
+  lorries: false,
   narrow: [
     { start: bridge.s - bridge.half - 10, end: bridge.s + bridge.half + 10 },
     { start: strait.start - 400, end: strait.end - 400 },

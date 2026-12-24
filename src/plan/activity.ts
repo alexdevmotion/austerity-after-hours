@@ -1,3 +1,4 @@
+import { ParadeVolga } from '../fleet.ts'
 import type { Simulation } from '../simulation.ts'
 import { distance, type Point, type Pose } from '../world.ts'
 import { windows } from '../paperwork.ts'
@@ -343,7 +344,7 @@ export class Plan {
       this.horns.length === 2 &&
       Math.abs(g.car.x) < 25 &&
       g.car.z < -382 &&
-      [14, 19].includes(g.state.style) &&
+      [14, 19, ParadeVolga].includes(g.state.style) &&
       g.time - this.banners > 20
     ) {
       this.horns = []

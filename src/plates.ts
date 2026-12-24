@@ -18,6 +18,26 @@ export const periodPlates = ['TM 50 AER', 'B 60 DDR', 'B 06 DOS', '1-B-1']
 export const forestryPlate = 'IF 44 LEM'
 export const sportPlates = ['AG 89 UAP', 'B 05 CAE', 'B 05 RPR', 'B 500 PCR', 'B 30 SRL', 'B 930 CAP']
 export const classicPlates = ['1-AG-1968', '31-B-0642', '1-AG-104', '2-B-126', '1-BV-353', '2-IF-412', '2-B-0120']
+// Lada 1200 to Trabant Tramp. They keep one number in every year.
+export const eastWestPlates = [
+  '3-B-1742',
+  '6-B-2107',
+  '1-HR-3402',
+  '2-CJ-1255',
+  '1-B-2160',
+  '1-B-0023',
+  '4-B-0438',
+  '2-CT-0602',
+  '12-B-1966',
+  '12-B-0281',
+  '1-TM-1979',
+  '3-SB-0743',
+  '2-SB-4690',
+  '21-BV-1928',
+  '1-AG-2400',
+  '1-AG-1410',
+  '2-CT-0601',
+]
 export const holidayPlate = '1-B-8588'
 export const rallyPlate = '1-AG-2323'
 export const prizePlate = '1-B-2436'
@@ -35,6 +55,8 @@ const plates = [
   ...classicPlates,
   holidayPlate,
   rallyPlate,
+  vanPlate,
+  ...eastWestPlates,
 ]
 const editions = { prize: prizePlate, cruiser: cruiserPlate, van: vanPlate }
 
@@ -66,5 +88,5 @@ export function registration(
     if (number) return number
   }
   if (special) return editions[special]
-  return style === vanStyle ? vanPlate : (plates[style] ?? '')
+  return plates[style] ?? ''
 }

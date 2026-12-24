@@ -1,5 +1,6 @@
-import { Aro10, Estafette, Maluch, Tourist, vanStyle, vehicles } from '../fleet.ts'
+import { Deux, Estafette, Maluch, Tourist, Tramp, vanStyle, vehicles } from '../fleet.ts'
 import { Footfalls } from './footfalls.ts'
+import { Beat } from './beat.ts'
 import { Cabin } from './cabin.ts'
 import { Dispatch } from './dispatch.ts'
 import { EngineMix } from './engine-mix.ts'
@@ -35,6 +36,8 @@ export type Surroundings = {
   load?: number
   surface?: { water: number; pan: number; loose?: number }
   cabin?: boolean
+  /** The top is folded, so nothing stands between the street and the seats. */
+  open?: boolean
   integrity?: number
   indoors?: boolean
   snow?: boolean
@@ -126,6 +129,7 @@ export class Foley {
   private railJoint = 0
   private motor: EngineMix
   private turbo: Turbo
+  private beat: Beat
   private tires: Loop
   private wetRoad = false
   private skid: Loop
@@ -156,7 +160,8 @@ export class Foley {
 
   constructor(private f: Field) {
     this.cabin = new Cabin(f)
-    this.motor = new EngineMix((clip) => f.loop(clip, this.cabin.engine))
+    this.beat = new Beat(f, this.cabin.engine)
+    this.motor = new EngineMix((clip) => f.loop(clip, this.beat.input))
     this.turbo = new Turbo(f, this.cabin.engine)
     this.dispatch = new Dispatch(f)
     this.wind = f.loop('wind', f.outside)
@@ -209,7 +214,7 @@ export class Foley {
     const running = driving && integrity > 0
     const profile = engineFor(style)
     const truck = vehicles[style]?.heavy
-    const small = style === 7 || style === 11 || style === 12 || style === Maluch
+    const small = [7, 11, 12, Maluch, Deux, Tramp].includes(style)
     if (this.profile !== profile) {
       this.profile = profile
       this.gear = this.load = 0
@@ -226,7 +231,13 @@ export class Foley {
     }
     // The two-stroke sputters as the driver lifts off. A hard brake should
     // give one short pair of pops, not a continuous sequence of backfires.
-    if ((style === 12 || style === Tourist) && accel < -1.5 && this.load > 0.3 && v > 8 && now > this.sputterAt) {
+    if (
+      (style === 12 || style === Tourist || style === Tramp) &&
+      accel < -1.5 &&
+      this.load > 0.3 &&
+      v > 8 &&
+      now > this.sputterAt
+    ) {
       f.shot('bang', now + 0.025, 0.094, -0.17, 1.54, this.cabin.engine, 0.092)
       f.shot('bang', now + 0.143, 0.067, -0.14, 1.8, this.cabin.engine, 0.072)
       this.sputterAt = now + 1.4
@@ -237,7 +248,7 @@ export class Foley {
     const selected = scene?.mountain?.gear
     const reading = engineReading(style, speed, this.load, selected && selected > 0 ? selected - 1 : last, running)
     this.gear = reading.gear
-    const boost = vehicles[style]?.tune?.boost ?? 0
+    const boost = vehicles[style]?.tune?.boost || (profile.whistle ?? 0)
     this.turbo.update(dt, running ? boost : 0, speed, reading.rpm, accel < -6 ? 0 : this.load, this.gear > last)
     if (this.gear > last) {
       this.shiftedAt = now
@@ -245,7 +256,7 @@ export class Foley {
         f.shot('fxShift', now, style === 19 ? 0.072 : 0.18, -0.27, 0.15 / profile.clutch, this.cabin.engine, 0.14)
         if (style === 17) f.shot('bang', now + 0.051, 0.16, 0.18, 1.64, this.cabin.engine, 0.084)
       } else f.shot('fxShift', now, 0.24, -0.1, truck ? 0.59 : small ? 1.08 : 0.77)
-      if (truck || style === 6 || style === 15 || style === Aro10 || style === Estafette || style === vanStyle)
+      if (truck || vehicles[style]?.offroad || style === 6 || style === Estafette || style === vanStyle)
         f.shot('bang', now + 0.12, truck ? 0.19 : 0.09, 0.14, 0.65, f.street, 0.27)
     }
     if (running && hill && this.gear < last && v > 4.5) {
@@ -285,6 +296,7 @@ export class Foley {
         clutch
       : 0
     this.motor.update(profile, rpm, throttle)
+    this.beat.update(rpm, running ? (profile.burble ?? 0) : 0)
     if (running && damage > 0 && this.knockAt < now) {
       f.shot('bang', now, 0.16 * damage, -0.23, variation(0.18) * 0.39)
       this.knockAt = now + variation(0.48) * (0.44 - v * 0.004)
@@ -360,7 +372,8 @@ export class Foley {
   ) {
     const f = this.f,
       now = f.ctx.currentTime
-    const damp = scene?.indoors ? 0.24 : driving ? 0.72 : 1
+    const open = driving && !!scene?.open
+    const damp = scene?.indoors ? 0.24 : open ? 0.94 : driving ? 0.72 : 1
     const cabin = driving && !!scene?.cabin
     const mouth = underRock(scene?.player)
     if (mouth || this.mouth) {
@@ -371,7 +384,11 @@ export class Foley {
     this.drive(dt, speed, driving, sliding, scene)
     this.walk(dt, driving ? 0 : Math.abs(speed), scene)
     const outdoors = damp * (1 - 0.91 * mouth)
-    f.outside.frequency.setTargetAtTime(scene?.indoors ? 960 : cabin ? 1240 : driving ? 4950 : 15500, now, 0.18)
+    f.outside.frequency.setTargetAtTime(
+      scene?.indoors ? 960 : cabin && !open ? 1240 : driving && !open ? 4950 : 15500,
+      now,
+      0.18
+    )
     const elapsed = now - this.gustAt
     const storm = clamp(elapsed / 1.25) * Math.exp(-elapsed / 5)
     const frozen = scene && winter(scene)
@@ -383,11 +400,19 @@ export class Foley {
       !!vehicles[scene?.vehicle ?? 0]?.heavy,
       scene?.integrity ?? 100,
       storm,
-      rain
+      rain,
+      vehicles[scene?.vehicle ?? 0]?.open ? (open ? 'open' : 'canvas') : 'steel'
     )
     const wind = 0.5 + 0.27 * Math.sin(time * 0.31) + 0.23 * Math.cos(time * 0.095)
     const directionOfWind = Math.cos((scene?.yaw ?? 0) + 0.4 * Math.sin(time * 0.16))
-    this.wind((0.032 + 0.039 * wind + 0.068 * storm) * outdoors, 0.76 + 0.08 * wind, -0.48 * directionOfWind, 0.45)
+    // Without a roof the car makes its own wind, over the top of the screen.
+    const rush = open ? clamp(Math.abs(speed) / 34) : 0
+    this.wind(
+      (0.032 + 0.039 * wind + 0.068 * storm + 0.15 * rush) * outdoors,
+      0.76 + 0.08 * wind + 0.3 * rush,
+      -0.48 * directionOfWind,
+      0.45
+    )
     this.gust((0.016 + 0.025 * wind + 0.09 * storm) * outdoors, 1.04 + 0.13 * storm, 0.73 * directionOfWind, 0.3)
     this.rain(
       (frozen ? 0.012 : (0.1 + 0.066 * wind + 0.102 * storm) * rain) * damp,

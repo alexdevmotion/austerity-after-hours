@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { vehicles } from '../src/fleet.ts'
+import { civilians, vehicles } from '../src/fleet.ts'
 import { Simulation } from '../src/simulation.ts'
 import { distance, garage, local } from '../src/world.ts'
 import { doorClear, doorPoint } from '../src/motor.ts'
@@ -23,13 +23,13 @@ function scenario(style = 4, side = 1, yaw = 0) {
   g.hero.place({ ...doorPoint(pose, side), yaw })
   g.syncStory()
   frames(1)
-  const car = traffic.cars[style - 1].actor
+  const car = traffic.car(style)
   car.reset(pose)
   return { g, car, traffic, frames }
 }
 
 test('Every occupied vehicle uses a single left door from either approach, including rotated truck cabs', () => {
-  for (let style = 1; style < vehicles.length; style++)
+  for (const style of civilians.slice(1))
     for (const side of [-1, 1]) {
       const { g, car, traffic, frames } = scenario(style, side, side < 0 ? 0.69 : 0)
       const v = vehicles[style]

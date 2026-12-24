@@ -206,14 +206,16 @@ export class AvenueTraffic {
 
   spawn(a: Actor, player: Actor, index: number, initial: boolean) {
     const motor = a.motor
-    if (motor && !periodRegistration(a.style)) return
+    // A visiting car keeps the habits of the model whose place it took.
+    const owner = index + 1
+    if (motor && !periodRegistration(owner)) return
     const walk = this.promenade(a, index, initial)
     if (walk) return walk
     const district = sector(player.x, player.z)
-    if (motor && a.style === 9 + (district % 2)) return
+    if (motor && owner === 9 + (district % 2)) return
     const limit = motor ? 158 : 116
     const bridge = this.bridge
-    const classic = motor && a.style >= Dacia1100
+    const classic = motor && owner >= Dacia1100
     const span = bridge && (motor ? classic : index < 12) ? bridge : undefined
     let count = 0
     while (count < this.routes.length && this.routes[count].gap < limit + 7) count++
@@ -227,9 +229,7 @@ export class AvenueTraffic {
     const pattern = district * 7 + block * 3
     const startingDirection = (index + pattern) % 2 ? 1 : -1
     const resort = atSea(player) || !!bridge
-    const featuredRank = resort
-      ? (a.style - Dacia1100 + 1) % 8
-      : (a.style - Dacia1100 + 7 - featured[district]) % 7
+    const featuredRank = resort ? (owner - Dacia1100 + 1) % 8 : (owner - Dacia1100 + 7 - featured[district]) % 7
     const eye = forward(this.camera.yaw, 1)
     for (let i = 0; i < 16; i++) {
       const rank = through || (i < 3 && (classic || index < 5)) ? 0 : (index + i + district) % count

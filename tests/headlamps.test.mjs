@@ -24,7 +24,7 @@ function garage(blocks = []) {
 
 test('Pairs of beams sit on the vehicle sockets, lose power with front damage and fade out by day', () => {
   const { g, view, lights, headCount, headAxis, headPosition } = garage()
-  assert.equal(fitment.length, vehicles.length + 1)
+  assert.equal(fitment.length, vehicles.length)
   for (const mount of fitment) {
     assert.ok(mount.bulb > 0.25 && mount.bulb < 1.6)
     assert.ok(mount.nose > 1.3 && mount.nose < 6)

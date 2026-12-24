@@ -1,6 +1,10 @@
 import { wiperThreshold } from '../life/weather.ts'
 import { Field, clamp, variation, type Loop } from './field.ts'
 
+/** What the car has overhead. Rain drums on canvas, and nothing at all
+ * lets the engine and the street in. */
+export type Top = 'steel' | 'canvas' | 'open'
+
 /** The glass, dashboard and roof affect different sources. The radio stays
  * on its own bus so changing the camera never interrupts or filters a track. */
 export class Cabin {
@@ -11,6 +15,7 @@ export class Cabin {
   private rubber: BiquadFilterNode
   private roof: Loop
   private active = false
+  private top: Top = 'steel'
   private lastTime = -1
   private dripAt = 0
   private rattleAt = 0
@@ -42,17 +47,20 @@ export class Cabin {
     truck: boolean,
     integrity: number,
     storm: number,
-    rain = 1
+    rain = 1,
+    top: Top = 'steel'
   ) {
     const f = this.f,
       now = f.ctx.currentTime
-    if (active !== this.active) {
+    if (active !== this.active || top !== this.top) {
+      if (active !== this.active) this.lastTime = time
       this.active = active
-      this.lastTime = time
+      this.top = top
+      const shell = top === 'steel' ? 1 : top === 'canvas' ? 0.86 : 0.3
       this.inside.gain.setTargetAtTime(active ? 1 : 0, now, 0.058)
-      f.exposure.gain.setTargetAtTime(active ? 0.56 : 1, now, 0.092)
-      this.engine.gain.setTargetAtTime(active ? -6.5 : 0, now, 0.085)
-      this.body.gain.setTargetAtTime(active ? 2 : 0, now, 0.085)
+      f.exposure.gain.setTargetAtTime(active ? 1 - 0.44 * shell : 1, now, 0.092)
+      this.engine.gain.setTargetAtTime(active ? -6.5 * shell : 0, now, 0.085)
+      this.body.gain.setTargetAtTime(active ? 2 * shell : 0, now, 0.085)
       if (!active) {
         this.roof(0)
         this.blade(0)
@@ -61,8 +69,9 @@ export class Cabin {
     if (!active) return
 
     const moving = clamp(Math.abs(speed) / 22)
-    this.roof((0.29 + storm * 0.083 + moving * 0.126) * rain, 0.79 + 0.1 * moving, 0.13)
-    if (rain > 0.01 && now >= this.dripAt) {
+    const drum = top === 'steel' ? 1 : top === 'canvas' ? 1.27 : 0
+    this.roof((0.29 + storm * 0.083 + moving * 0.126) * rain * drum, (drum > 1 ? 0.66 : 0.79) + 0.1 * moving, 0.13)
+    if (drum && rain > 0.01 && now >= this.dripAt) {
       f.burst(
         now,
         2100 * variation(0.55),

@@ -1,4 +1,4 @@
-import { vanStyle, vehicles } from '../fleet.ts'
+import { vehicles } from '../fleet.ts'
 
 // Pulse rates measured in the sound bank. Overlapping recordings track the same
 // target frequency through a shift, even if their source engines differ.
@@ -47,6 +47,10 @@ type Engine = {
   stop?: number
   rpmPerHz?: number
   clutch?: number
+  /** Beat of an uneven firing order at half the pulse rate, 0 to 1. */
+  burble?: number
+  /** Spool of a road-going turbo, 0 to 1. The sports cars use their boost. */
+  whistle?: number
 }
 export const dacia: Engine = {
   idle: 27.9,
@@ -353,21 +357,231 @@ export const fleet: Engine[] & { length: typeof vehicles.length } = [
     stop: 1.037,
     starter: { clip: 'start', rate: 1.081, delay: 0.062 },
   }, // A.C.R. 1310, short ratios for the climb
+  {
+    ...dacia,
+    idle: 28.63,
+    shifts: [5.35, 11.47, 18.6, 24.8],
+    gears: [9.6, 5.44, 3.78, 2.85, 2.27],
+    layers: ['dieselIdle', 'dieselPull', 'aroPull'],
+    passing: 'dieselPull',
+    gain: 1.097,
+    horn: 0.764,
+    stop: 0.786,
+    starter: { clip: 'dieselStart', rate: 1.12, delay: 0.539 },
+    rpmPerHz: 20,
+  }, // Ministry van
+  {
+    ...dacia,
+    idle: 28.9,
+    shifts: [6.9, 13.7, 22.3],
+    gears: [11.42, 6.51, 4.35, 3.18],
+    layers: ['idle', 'low', 'mid', 'sportPull'],
+    gain: 0.948,
+    horn: 1.013,
+    stop: 1.021,
+    starter: { clip: 'start', rate: 1.043, delay: 0.071 },
+  }, // Lada 1200, the small chain-driven overhead cam
+  {
+    ...dacia,
+    idle: 27.6,
+    shifts: [7.4, 14.8, 23.6, 31.2],
+    gears: [11.13, 6.24, 4.22, 3.17, 2.63],
+    layers: ['idle', 'loganIntake', 'sportPull'],
+    passing: 'loganIntake',
+    gain: 0.927,
+    horn: 0.871,
+    stop: 0.982,
+    starter: { clip: 'start', rate: 0.993, delay: 0.052 },
+  }, // Lada 2107, five speeds
+  {
+    ...dacia,
+    idle: 26.9,
+    shifts: [5.7, 11.9, 19.7],
+    gears: [12.34, 7.12, 4.73, 3.46],
+    layers: ['idle', 'low', 'aroPull', 'sportPull'],
+    passing: 'aroPull',
+    gain: 1.024,
+    horn: 0.902,
+    stop: 0.913,
+    starter: { clip: 'start', rate: 0.961, delay: 0.093 },
+  }, // Niva, the same block pulling a transfer box
+  {
+    ...dacia,
+    idle: 26.1,
+    shifts: [7.6, 15.4, 24.9],
+    gears: [10.92, 6.06, 4.07, 3.07],
+    layers: ['idle', 'volgaLow', 'loganIntake', 'sportPull'],
+    passing: 'loganIntake',
+    gain: 0.976,
+    horn: 1.052,
+    stop: 0.968,
+    starter: { clip: 'start', rate: 0.917, delay: 0.112 },
+  }, // 125p, pushrod fifteen hundred
+  {
+    ...dacia,
+    idle: 19.2,
+    shifts: [7.1, 15.8],
+    gears: [7.42, 4.56, 2.97],
+    layers: ['idle', 'volgaLow', 'mid'],
+    passing: 'low',
+    gain: 1.066,
+    horn: 0.701,
+    stop: 0.752,
+    clutch: 0.302,
+    starter: { clip: 'start', rate: 0.701, delay: 0.291 },
+  }, // GAZ-21, long stroke and three speeds on the column
+  {
+    ...dacia,
+    idle: 22.1,
+    shifts: [7.5, 15.2, 25.1],
+    gears: [8.71, 4.62, 3.32, 2.47],
+    layers: ['idle', 'volgaLow', 'mid', 'high'],
+    passing: 'volgaLow',
+    gain: 1.012,
+    horn: 0.742,
+    stop: 0.837,
+    clutch: 0.261,
+    starter: { clip: 'start', rate: 0.812, delay: 0.207 },
+  }, // Parade GAZ-24, kept in better tune than the taxi
+  {
+    ...dacia,
+    idle: 25.7,
+    shifts: [5.6, 11.6, 18.9],
+    gears: [12.91, 7.23, 4.87, 3.53],
+    layers: ['idle', 'triplePull', 'mid', 'high'],
+    gain: 0.884,
+    horn: 1.224,
+    stop: 1.124,
+    starter: { clip: 'start', rate: 1.118, delay: 0.061 },
+  }, // Renault 4
+  {
+    idle: 13.1,
+    shifts: [4.9, 10.6, 17.6],
+    gears: [8.62, 4.71, 3.21, 2.37],
+    layers: ['lastunIdle', 'lastunPull', 'lastunRun'],
+    passing: 'lastunRun',
+    gain: 0.852,
+    horn: 1.312,
+    stop: 1.284,
+    starter: { clip: 'tripleStart', rate: 1.21, delay: 0.334 },
+    rpmPerHz: 60,
+    clutch: 0.186,
+    burble: 0.34,
+  }, // 2CV, an air-cooled flat twin with a wasted spark
+  {
+    ...dacia,
+    idle: 31.9,
+    shifts: [10.6, 19.2, 28.6, 39.4],
+    gears: [14.42, 8.31, 5.66, 4.21, 3.36],
+    layers: ['idle', 'loganIntake', 'sportPull', 'm3Run'],
+    passing: 'sportPull',
+    gain: 0.923,
+    horn: 1.121,
+    stop: 1.084,
+    clutch: 0.121,
+    starter: { clip: 'start', rate: 1.147, delay: 0.021 },
+  }, // Alfa twin cam, five speeds
+  {
+    idle: 37.4,
+    shifts: [13.1, 24.2, 38.8],
+    gears: [15.86, 9.12, 5.83, 3.94],
+    layers: ['idle', 'loganIntake', 'v8Pull', 'm3Run'],
+    passing: 'v8Pull',
+    gain: 0.846,
+    horn: 0.812,
+    stop: 0.764,
+    starter: { clip: 'start', rate: 0.861, delay: 0.093 },
+    rpmPerHz: 20,
+    clutch: 0.212,
+  }, // 280 SL, injected straight six
+  {
+    ...dacia,
+    idle: 30.1,
+    shifts: [7.9, 15.7, 25.6],
+    gears: [11.52, 6.33, 4.26, 3.21],
+    layers: ['idle', 'loganIntake', 'high'],
+    passing: 'loganIntake',
+    gain: 0.867,
+    horn: 1.082,
+    stop: 1.053,
+    starter: { clip: 'start', rate: 1.094, delay: 0 },
+  }, // Kadett
+  {
+    ...dacia,
+    idle: 27.2,
+    shifts: [9.2, 18.3, 28.9],
+    gears: [10.84, 6.02, 4.13, 3.06],
+    layers: ['idle', 'low', 'loganIntake', 'sportPull'],
+    passing: 'sportPull',
+    gain: 0.981,
+    horn: 0.892,
+    stop: 0.931,
+    clutch: 0.163,
+    starter: { clip: 'start', rate: 0.942, delay: 0.042 },
+  }, // Capri two-litre
+  {
+    ...dacia,
+    idle: 23.4,
+    shifts: [4.6, 9.8, 16.6],
+    gears: [12.17, 6.62, 4.43, 3.29],
+    layers: ['idle', 'volgaLow', 'aroPull'],
+    passing: 'aroPull',
+    gain: 1.108,
+    horn: 0.782,
+    stop: 0.771,
+    starter: { clip: 'start', rate: 0.774, delay: 0.241 },
+  }, // UAZ-469, the Volga four in army gearing
+  {
+    idle: 28.2,
+    shifts: [3.6, 7.2, 11.6, 17.4, 23.1],
+    gears: [12.63, 7.32, 4.93, 3.46, 2.61, 2.13],
+    layers: diesel,
+    passing: 'dieselPull',
+    gain: 1.286,
+    starter: { clip: 'dieselStart', rate: 0.985, delay: 0.59 },
+    horn: 0.812,
+    stop: 0.693,
+    whistle: 0.27,
+  }, // MAN 19.280, turbocharged straight six
+  {
+    ...dacia,
+    idle: 24.7,
+    shifts: [5.2, 11.4, 18.8],
+    gears: [9.23, 5.32, 3.56, 2.52],
+    layers: ['idle', 'low', 'aroPull'],
+    passing: 'aroPull',
+    gain: 1.121,
+    horn: 0.821,
+    stop: 0.792,
+    starter: { clip: 'start', rate: 0.836, delay: 0.187 },
+  }, // ARO 240, the petrol engine
+  {
+    ...dacia,
+    idle: 28.4,
+    shifts: [7.7, 14.6, 23.1, 30.8],
+    gears: [10.91, 6.13, 4.28, 3.29, 2.74],
+    layers: ['idle', 'low', 'loganIntake', 'sportPull'],
+    passing: 'mid',
+    gain: 0.957,
+    horn: 1.004,
+    stop: 0.997,
+    clutch: 0.159,
+    starter: { clip: 'start', rate: 1.012, delay: 0.081 },
+  }, // Dacia 1410 Cabrio, five speeds
+  {
+    idle: 28.3,
+    shifts: [4.9, 10.7, 17.7],
+    gears: [13.32, 6.93, 4.72, 3.36],
+    layers: ['trabantIdle', 'trabantPull', 'trabantRun'],
+    passing: 'trabantPull',
+    gain: 0.986,
+    starter: { clip: 'tripleStart', rate: 0.982, delay: 0.331 },
+    horn: 1.153,
+    stop: 1.141,
+  }, // Tramp, the two-stroke with nothing between it and you
 ]
 
-const service: Engine = {
-  idle: 28.63,
-  shifts: [5.35, 11.47, 18.6, 24.8],
-  gears: [9.6, 5.44, 3.78, 2.85, 2.27],
-  layers: ['dieselIdle', 'dieselPull', 'aroPull'],
-  passing: 'dieselPull',
-  gain: 1.097,
-  horn: 0.764,
-  stop: 0.786,
-  starter: { clip: 'dieselStart', rate: 1.12, delay: 0.539 },
-  rpmPerHz: 20,
-}
-export const engineFor = (style: number) => (style === vanStyle ? service : (fleet[style] ?? dacia))
+export const engineFor = (style: number) => fleet[style] ?? dacia
 
 export function nextGear(engine: Engine, gear: number, speed: number) {
   // Hysteresis prevents double shifts when balancing just on a gear boundary.

@@ -852,6 +852,7 @@ export class Game {
         load: g.motor.load,
         surface: g.wading > 0 ? { water: 1, pan: 0 } : roadSound(g.player, s.style, s.driving),
         cabin: this.inCabin,
+        open: g.life.convertible.open,
         fires: this.city.fires,
         traffic: g.traffic?.engines,
         patrols: g.traffic?.dispatch.units,

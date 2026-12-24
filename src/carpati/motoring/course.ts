@@ -22,6 +22,8 @@ type Survey = {
   approach(p: Point): boolean
   /** Metres right of the centreline for a driver heading up the stations. */
   lanes: { travel: number; passing: number; giving: number; walking: number }
+  /** Wide enough for two lorries to meet in a hairpin. */
+  lorries: boolean
   /** Nobody overtakes here. */
   narrow: readonly Stretch[]
   turnouts: readonly { s: number; bays: readonly (Pose | undefined)[] }[]
@@ -137,6 +139,7 @@ export const passCourse = course({
   chain: { length: passLength, at: passAt, nearest: nearestPass },
   approach: onApproach,
   lanes: { travel: travelLane, passing: -1.32, giving: 4.79, walking: 6.36 },
+  lorries: true,
   narrow: [tunnel, arch],
   turnouts,
   walks,

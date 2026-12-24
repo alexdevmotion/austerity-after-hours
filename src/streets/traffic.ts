@@ -1,5 +1,6 @@
-import { Dacia1310, DaciaRally, fleetCount, registration, vanStyle, vehicleFor } from '../fleet.ts'
-import { borgoExits, passExits, periodRegistration } from './capital.ts'
+import { Dacia1310, DaciaRally, registration, roadSlot, roadSlots, vanStyle, vehicleFor } from '../fleet.ts'
+import { borgoExits, passExits } from './capital.ts'
+import { CITY, outingBerth, Roster } from './roster.ts'
 import { doorPoint, type Transfer } from '../motor.ts'
 import { Takeover } from '../takeover.ts'
 import { PatrolFire } from '../combat/patrol-fire.ts'
@@ -33,17 +34,14 @@ import {
   type Driver,
 } from './roads.ts'
 
-// Save files index this pool by stable registration, including the last car.
-export const CARS = fleetCount,
+// One chassis per civilian registration. See car() for the way to find one.
+export const CARS = roadSlots,
   WALKERS = 32,
   OFFICERS = 4,
   VANS = 3,
   CRUISERS = 4,
   PATROLS = OFFICERS + VANS + CRUISERS
 const CONVOY = PATROLS - 2 // The final two cruisers remain in reserve.
-// The capital also admits the 1991 Liberta. Leave it in ordinary play
-// and review future additions beyond the TX before using them in 1989.
-const outingCar = (style: number) => style !== 5 && style <= Dacia1310 && periodRegistration(style)
 const lanePose = (): Driver => ({
   x: 0,
   z: 0,
@@ -105,6 +103,7 @@ function toWindow(a: Actor, car: Actor, slot: number) {
 export class Traffic {
   cars
   walkers
+  readonly roster: Roster
   readonly drivers = new Map<Actor, ReturnType<typeof pedestrian>>()
   trams
   patrols
@@ -140,6 +139,7 @@ export class Traffic {
       delay: 0,
       blocked: 0,
     }))
+    this.roster = new Roster(this.cars)
     this.walkers = Array.from({ length: WALKERS }, (_, i) => pedestrian(space, i))
     this.trams = [-1, 1].map((dir) => ({ actor: space.actor('tram'), dir, stop: dir * 99, wait: 0 }))
     this.patrols = Array.from({ length: PATROLS }, (_, i) =>
@@ -154,6 +154,10 @@ export class Traffic {
     this.engines = [...this.roadVehicles, ...this.trams.map((t) => t.actor)]
     this.reset()
   }
+  /** The one chassis that carries this registration, parked or on the road. */
+  car(style: number): Actor {
+    return this.cars[roadSlot(style)].actor
+  }
   reset(clearParking = false) {
     this.cancelTakeover()
     this.stationed = false
@@ -163,6 +167,7 @@ export class Traffic {
     this.sidearms.reset()
     this.orbital.reset()
     for (const road of this.highways) road.reset()
+    this.roster.reset()
     this.nextStrike = 0
     this.regroup = 0
     this.seed = 0x794c9121
@@ -867,14 +872,20 @@ export class Traffic {
       a.seek(speed * t.dir, clamp((100 + 2 * t.dir - a.z) * 2, -1.6, 1.6), 4.6, dt)
     }
     this.orbital.begin(player, viewYaw)
+    this.roster.update(player, outing)
+    const { street } = this.roster
     for (const road of this.highways)
-      road.begin(player, viewYaw, dt, rally, this.cars, this.walkers, outing ? outingCar : undefined)
+      road.begin(player, viewYaw, dt, rally, street, this.walkers, outing ? outingBerth : undefined)
     const door = this.takeover?.car ?? this.boarding?.()?.target
-    this.cars.forEach((c, i) => {
+    // A claimed car keeps its brakes on after its place went to another one.
+    for (const c of this.cars)
+      if (c.actor.active && !street.includes(c) && !this.held(c.actor, selected, player, dt))
+        c.actor.active = false
+    street.forEach((c, i) => {
       if (this.held(c.actor, selected, player, dt)) return
       // An outing keeps its year on both sides of the ring. Filter only
       // unclaimed traffic: a pre-existing save can own a later model.
-      if (c.actor.style === DaciaRally || (outing && !outingCar(c.actor.style))) {
+      if (c.actor.style === DaciaRally || (outing && !outingBerth(i))) {
         c.actor.active = false
         return
       }
@@ -883,7 +894,7 @@ export class Traffic {
       if (this.orbital.drive(c, player, i, dt, door, siren)) return
       // Classics fill the freed city slots in ’89. Keep the loaded TX at
       // the coast and preserve the ordinary campaign's opening pattern.
-      if (outing ? c.actor.style === Dacia1310 : i >= 21) {
+      if (outing ? c.actor.style === Dacia1310 : i >= CITY) {
         c.actor.active = false
         return
       }

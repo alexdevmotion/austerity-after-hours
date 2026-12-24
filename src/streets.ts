@@ -8,6 +8,7 @@ import { behindWheel } from './motor.ts'
 import { makeCruiser, makeStreetCars } from './models/vehicles.ts'
 import { cargo as cargoSpecs, type Actor, type Cargo } from './physics.ts'
 import { OFFICERS, VANS, CRUISERS, WALKERS, type Traffic } from './streets/traffic.ts'
+import { BERTHS } from './streets/roster.ts'
 import { distance, type Point } from './world.ts'
 import { Batch, surface, type Vec } from './city/batch.ts'
 import { makeWeatheredMaterial } from './city/surfaces.ts'
@@ -188,7 +189,13 @@ export function createStreets(world: T.Scene, initial: Traffic) {
   const scene = new T.Group()
   scene.name = 'Street traffic'
   world.add(scene)
-  const cars = makeStreetCars(initial.cars)
+  // Visiting models are built when they first come on duty, far down the road.
+  const cars: ReturnType<typeof makeCar>[] = makeStreetCars(initial.cars.slice(0, BERTHS))
+  function visitor(slot: number) {
+    const model = makeCar('traffic', slot)
+    scene.add(model.root)
+    return (cars[slot] = model)
+  }
   const walkers = Array.from({ length: WALKERS }, (_, i) => makePerson('citizen', i + 10))
   // Keep the original cast downtown. Dress a subset of the pool on
   // first sight in a capital district, then reuse it across all four.
@@ -319,9 +326,11 @@ export function createStreets(world: T.Scene, initial: Traffic) {
     })
     for (const person of drivers.values()) person.root.visible = false
     traffic.cars.forEach(({ actor: car, steer, braking }, i) => {
-      if (car.reserved || car === close) cars[i].root.visible = false
-      else if (place(cars[i], car, player, 153))
-        cars[i].animate(time, car.longitudinal, steer, braking, car.damage, true)
+      if (!cars[i] && (!car.active || car.reserved)) return
+      const model = cars[i] ?? visitor(i)
+      if (car.reserved || car === close) model.root.visible = false
+      else if (place(model, car, player, 153))
+        model.animate(time, car.longitudinal, steer, braking, car.damage, true)
     })
     traffic.roadVehicles.forEach((car, i) => {
       const onFoot = traffic.drivers.get(car)

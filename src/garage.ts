@@ -1,7 +1,15 @@
 import './garage.css'
 import { controlCode } from './controls.ts'
 import { Depot } from './render/depot.ts'
-import { Dacia1100, drives, garageName, garageOrder as order, vehicles, type DriveMode } from './fleet.ts'
+import {
+  Dacia1100,
+  DaciaCabrio,
+  drives,
+  garageName,
+  garageOrder as order,
+  vehicles,
+  type DriveMode,
+} from './fleet.ts'
 import { clamp } from './world.ts'
 import { bestEscape } from './storage.ts'
 import { papers, type Job } from './plan/districts.ts'
@@ -38,6 +46,24 @@ const body = [
   'Mladá Boleslav • Motor spate',
   'Colibași • Spre Costinești',
   'A.C.R. • Echipajul nr. 23',
+  'Ministerul de Interne',
+  'Toliatti • Uzina VAZ',
+  'Toliatti • Cu grilă cromată',
+  'Toliatti • 4×4',
+  'Varșovia • Licență Fiat',
+  'Gorki • Cu cerb pe capotă',
+  'Protocol • Mașina de paradă',
+  'Billancourt • Schimbător în bord',
+  'Levallois • Doi cilindri',
+  'Milano • Decapotabilă',
+  'Stuttgart • Corp diplomatic',
+  'Bochum • Venit în concediu',
+  'Köln • Coupé',
+  'Ulianovsk • 4×4 cu prelată',
+  'München • Transport internațional',
+  'Muscel • 4×4 cu prelată',
+  'Brașov • Serie mică',
+  'Zwickau • Lăsat la vatră',
 ]
 const notes = [
   'Cheia e la Mara. A doua e o șurubelniță.',
@@ -71,9 +97,32 @@ const notes = [
   'Bagajele în față. Borcanele bine învelite.',
   'Mai e mult până la mare, tată?',
   'După pod, stânga. După ce pod?',
+  'Nu se dă la civili.',
+  'Trusa de scule e jumătate din preț.',
+  'Grila e de Mercedes. Restul e de tractor.',
+  'Urcă oriunde. Acolo și rămâne.',
+  'Numele e italian. Accentul e polonez.',
+  'Cerbul e pe capotă. Vânătorii, în spate.',
+  'Șefii stau în picioare. Ca noi, la coadă.',
+  'Rudă cu Dacia. Ea a primit pașaport.',
+  'Doi cai pe talon. Unul e în concediu.',
+  'A venit la mare o săptămână. Așteaptă piesa din ’86.',
+  'Are imunitate. Gropile n-au aflat.',
+  'E a unchiului din Germania. Ca și săpunul.',
+  'Capota ajunge acasă cu o zi înainte.',
+  'Încălzirea e opțională. Iarna nu.',
+  'ROMAN are aceeași licență. Și alt salariu.',
+  'Ușile se dau jos. Muntele nu.',
+  'Plafonul a fost predat la fier vechi. Cu bon.',
+  'Caroseria e din bumbac. Acoperișul, din prelată.',
 ]
-const fastStart = order.findIndex((style) => vehicles[style].tune)
-const classicsStart = order.indexOf(Dacia1100)
+// Each shortcut runs up to the first car of the next one.
+const groups = [
+  { id: 'fastFleet', key: 'F', label: 'Fast cars', first: order.findIndex((style) => vehicles[style].tune) },
+  { id: 'classicFleet', key: 'C', label: 'Classics', first: order.indexOf(Dacia1100) },
+  { id: 'openFleet', key: 'O', label: 'Open cars', first: order.indexOf(DaciaCabrio) },
+].map((group, i, all) => ({ ...group, end: all[i + 1]?.first ?? order.length }))
+type Group = (typeof groups)[number]
 const digits = (n: number) => String(n).padStart(2, '0')
 const $ = (id: string) => document.getElementById(id)!
 export class Garage {
@@ -95,8 +144,7 @@ export class Garage {
       <section id="inventory">
         <div class="depot-line"><i></i>Cotroceni &nbsp; / &nbsp; Atelier 06</div>
         <h2>Garage</h2>
-        <button id="fastFleet" class="fleet-jump" aria-controls="lineup" aria-keyshortcuts="F"><kbd>F</kbd><strong></strong><span></span></button>
-        <button id="classicFleet" class="fleet-jump" aria-controls="lineup" aria-keyshortcuts="C"><kbd>C</kbd><strong></strong><span></span></button>
+        ${groups.map(({ id, key }) => '<button id="' + id + '" class="fleet-jump" aria-controls="lineup" aria-keyshortcuts="' + key + '"><kbd>' + key + '</kbd><strong></strong><span></span></button>').join('')}
         <div id="lineup" role="group" aria-label="Choose a vehicle">
         ${order.map((style, i) => '<button><span>' + digits(i + 1) + '</span>' + garageName(style) + '</button>').join('')}
         </div>
@@ -134,8 +182,7 @@ export class Garage {
         })
     )
     this.choices.forEach((b, i) => (b.onclick = () => this.select(i)))
-    $('fastFleet').onclick = () => this.jump(fastStart)
-    $('classicFleet').onclick = () => this.jump(classicsStart)
+    for (const group of groups) $(group.id).onclick = () => this.jump(group)
     $('leaveDepot').onclick = () => this.close()
     $('driveNow').onclick = () => this.drive()
     $('openDoors').onclick = () => this.openDoor()
@@ -208,9 +255,8 @@ export class Garage {
     $('inspectDamage').setAttribute('aria-pressed', String(this.stage.dent))
     this.stage.request()
   }
-  private jump(start: number) {
-    const end = start === fastStart ? classicsStart : order.length
-    this.select(this.index >= start && this.index < end ? 0 : start)
+  private jump({ first, end }: Group) {
+    this.select(this.index >= first && this.index < end ? 0 : first)
     $('lineup').scrollTop = this.choices[this.index].offsetTop - this.choices[0].offsetTop
   }
   private select(index: number) {
@@ -231,21 +277,20 @@ export class Garage {
     $('logbook').textContent = notes[style]
     $('badge').textContent = model.name
     $('badge').classList.toggle('long-name', model.name.length > 17)
-    const jump = (id: string, label: string, first: number, end: number) => {
+    for (const { id, label, first, end } of groups) {
       const active = this.index >= first && this.index < end
       $(id).querySelector('strong')!.textContent = active ? 'Back to top' : label
       $(id).querySelector('span')!.textContent = active
         ? '01 ↑'
         : digits(first + 1) + '–' + digits(end) + (first > this.index ? ' ↓' : ' ↑')
     }
-    jump('fastFleet', 'Fast cars', fastStart, classicsStart)
-    jump('classicFleet', 'Classics', classicsStart, order.length)
     $('maximum').textContent = Math.round(model.top * 3.6) + ' km/h'
     $('weight').textContent = model.mass.toLocaleString('en-GB') + ' kg'
     $('length').textContent = model.d.toFixed(2) + ' m'
   }
   private keyboard(e: KeyboardEvent) {
     if (this.root.hidden || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return
+    const group = groups.find(({ key }) => controlCode(e) === 'Key' + key)
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') this.select(this.index + (e.key === 'ArrowDown' ? 1 : -1))
     else if (e.key === 'Home' || e.key === 'End') this.select(e.key === 'Home' ? 0 : order.length - 1)
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -253,8 +298,7 @@ export class Garage {
       this.stage.request()
     } else if (e.repeat) return
     else if (e.key === 'Escape') this.close()
-    else if (controlCode(e) === 'KeyF') this.jump(fastStart)
-    else if (controlCode(e) === 'KeyC') this.jump(classicsStart)
+    else if (group) this.jump(group)
     else if (controlCode(e) === 'KeyD') this.openDoor()
     else if (controlCode(e) === 'KeyX') this.damage()
     else if (

@@ -51,6 +51,7 @@ import { Sunday } from './sunday.ts'
 import { Homecoming, homecoming } from './homecoming.ts'
 import { Home } from './home.ts'
 import { Concert, concertTitle } from './concert.ts'
+import { Convertible } from './convertible.ts'
 import { Directions } from './footpath.ts'
 import { snowCover } from './weather.ts'
 import { Metro } from '../metro/journey.ts'
@@ -131,6 +132,7 @@ export class Life {
   readonly home = new Home(this)
   readonly family = new Homecoming(this)
   readonly sunday = new Sunday(this)
+  readonly convertible: Convertible
   metro?: Metro
   quick?: Outing
   panel?: Page
@@ -162,6 +164,7 @@ export class Life {
   readonly lines: Queue[]
   constructor(readonly g: Simulation) {
     this.lines = [new Queue(g, 'ration'), new Queue(g, 'fruit')]
+    this.convertible = new Convertible(g)
   }
 
   advancePanel(dt: number) {
@@ -1507,6 +1510,7 @@ export class Life {
     this.holiday.farewell()
     this.home.listening?.tick(dt)
     this.sunday.tick(dt)
+    this.convertible.tick(dt)
     this.residents.update(this.g, dt)
     this.beach.tick(dt)
     for (const l of this.legends.all) l.roam(dt)

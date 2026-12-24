@@ -37,7 +37,7 @@ import { Powertrain, Transfer, doorPoint, doorClear, hailSpeed, pressed } from '
 import { moveOnFoot } from './locomotion.ts'
 import { Action, type CueEvent, type CueKind } from './action.ts'
 import { contacts, scatterCargo } from './obstacles.ts'
-import { fleetCount, Dacia1310, DaciaRally, vanStyle, vehicleFor, type DriveMode } from './fleet.ts'
+import { Dacia1310, DaciaRally, isCivilian, vanStyle, vehicleFor, type DriveMode } from './fleet.ts'
 import { AirPatrol } from './aircraft.ts'
 import { Traffic, type PatrolType } from './streets/traffic.ts'
 import { outerParking } from './outer.ts'
@@ -432,8 +432,7 @@ export class Simulation {
     else this.persist(checkpoint)
   }
   driveFromGarage(style: number, mode: DriveMode = 'Sunset', job?: Job | Challenge | Outing) {
-    if (!this.traffic || !Number.isInteger(style) || style < 0 || style > fleetCount)
-      throw Error('Unknown vehicle')
+    if (!this.traffic || !isCivilian(style)) throw Error('Unknown vehicle')
     this.testDrive = true
     const at =
       job && mode !== 'Pursuit'
@@ -507,8 +506,9 @@ export class Simulation {
         state.damage = readDamage(s.damage, s.integrity)
         // Patrol 1300s use the same proportions and engine as the civilian
         // 1300. A separate service tag keeps those identities distinct.
-        // Both fleet expansions appended civilian cars before the
-        // service van. Only translate styles explicitly tagged as a van.
+        // The first two expansions put civilian cars ahead of the service
+        // van. Only translate styles explicitly tagged as a van. It has
+        // kept 31 since, and later cars are numbered after it.
         if (s.patrol === 'van' && (s.style === 22 || s.style === 29 || s.style === 30)) s.style = vanStyle
         state.patrol =
           (s.patrol === 'cruiser' && s.style === 8) || (s.patrol === 'van' && s.style === vanStyle)
@@ -517,9 +517,8 @@ export class Simulation {
         const home = s.original
         if (
           this.traffic &&
-          Number.isInteger(s.style) &&
-          s.style > 0 &&
-          (s.style <= fleetCount || state.patrol === 'van') &&
+          s.style !== 0 &&
+          (isCivilian(s.style) || state.patrol === 'van') &&
           home &&
           validPose(home.pose) &&
           Number.isFinite(home.integrity) &&
@@ -560,7 +559,7 @@ export class Simulation {
     this.car = state.patrol
       ? this.traffic!.restorePatrol(state.patrol)
       : state.style
-        ? this.traffic!.cars[state.style - 1].actor
+        ? this.traffic!.car(state.style)
         : this.dacia
     if (state.original) {
       const original = state.original
@@ -1226,7 +1225,7 @@ export class Simulation {
       again ? !this.life.mountain.rally || !this.state.driving : !this.canReceiveCar || !this.life.mountain.ready
     )
       return false
-    const car = club ? traffic.cars[DaciaRally - 1].actor : this.car
+    const car = club ? traffic.car(DaciaRally) : this.car
     if (!club && (car.hp < 20 || this.state.patrol)) return false
     const s = this.state
     traffic.reset()
@@ -1284,7 +1283,7 @@ export class Simulation {
     if (family ? style !== 8 || this.pocket.book.passbook !== 4 : ![0, 6, 22].includes(style)) return false
     const lane = this.life.sunday
     const fee = style === 6 || style === 22 ? lane.fee(style) : undefined
-    const car = style ? this.traffic!.cars[style - 1].actor : this.dacia
+    const car = style ? this.traffic!.car(style) : this.dacia
     if (lane.clearLane(car)) {
       if (car === this.car && this.state.hired && distance(car, peco.start) < 0.9) return true
       return this.deliverCar(style, family, fee, peco.start)
@@ -1304,8 +1303,8 @@ export class Simulation {
     return !!spare && this.deliverCar(style, family, fee, peco.start, spare)
   }
   private deliverCar(style: number, family = false, fee?: number, bay?: Pose, repark?: Pose) {
-    if (!Number.isInteger(style) || style < 0 || style > fleetCount) return false
-    const car = style ? this.traffic!.cars[style - 1].actor : this.dacia
+    if (!isCivilian(style)) return false
+    const car = style ? this.traffic!.car(style) : this.dacia
     const spot = bay ?? this.parkingSpot(this.player, car)
     if (!spot) return false
     // The award is recorded only after a valid parking spot has been

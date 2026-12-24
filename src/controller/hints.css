@@ -73,7 +73,7 @@ html[data-pad]
   padding: 0;
 }
 html[data-pad] kbd[data-pad-key=''],
-html[data-pad] :is(#help, #fastFleet kbd, #classicFleet kbd, #tabs kbd, #pages .cinema-pin kbd, #metroStops kbd),
+html[data-pad] :is(#help, #fastFleet kbd, #classicFleet kbd, #openFleet kbd, #tabs kbd, #pages .cinema-pin kbd, #metroStops kbd),
 html[data-pad] #meritToast kbd {
   display: none !important;
 }

@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { garageName, garageOrder, vehicles, registration } from '../src/fleet.ts'
+import {
+  civilians,
+  garageName,
+  garageOrder,
+  isCivilian,
+  registration,
+  roadSlot,
+  roadSlots,
+  vanStyle,
+  vehicles,
+} from '../src/fleet.ts'
 import { doorPoint, Transfer, Powertrain } from '../src/motor.ts'
 import { Physics } from '../src/physics.ts'
 import { Simulation } from '../src/simulation.ts'
@@ -35,9 +45,32 @@ const classics = [
   'Dacia 1310 TX',
   'Dacia 1310 A.C.R.',
 ]
+const newcomers = [
+  'Lada 1200',
+  'Lada 2107',
+  'Polski Fiat 125p',
+  'GAZ-21 Volga',
+  'Lada Niva',
+  'Renault 4',
+  'Opel Kadett',
+  'Ford Capri',
+  'MAN 19.280',
+  'Dacia 1410 Cabrio',
+  'GAZ-24 Cabriolet',
+  'Alfa Romeo Spider',
+  'Mercedes-Benz 280 SL',
+  'Citroën 2CV',
+  'Trabant Tramp',
+  'ARO 240',
+  'UAZ-469',
+]
 test('Garage and Protocol keep the numbered lineup independent of the save registration', () => {
   assert.deepEqual(garageOrder.slice(0, 16), [0, 8, 1, 5, 3, 6, 2, 7, 4, 9, 10, 11, 12, 13, 14, 15])
-  assert.equal(new Set(garageOrder.map(garageName)).size, vehicles.length)
+  assert.deepEqual(
+    [...garageOrder].sort((a, b) => a - b),
+    civilians
+  )
+  assert.equal(new Set(garageOrder.map(garageName)).size, civilians.length)
   assert.deepEqual(garageOrder.slice(16).map(garageName), [
     'Dacia 1410 Sport',
     'Lada 2105 VFTS',
@@ -46,6 +79,7 @@ test('Garage and Protocol keep the numbered lineup independent of the save regis
     'BMW M3 E30',
     'Porsche 911 Turbo (930)',
     ...classics,
+    ...newcomers,
   ])
 })
 function drive(style) {
@@ -62,17 +96,26 @@ function drive(style) {
   return { actor, pilot, step }
 }
 
-test('All thirty fleet registrations are independently physical and the Scara B car remains unique', () => {
-  assert.equal(vehicles.length, 31)
+test('Every registration is independently physical, the van keeps 31 and the Scara B car remains unique', () => {
+  assert.equal(vehicles.length, 49)
+  assert.equal(vanStyle, 31)
   assert.deepEqual(
-    Array.from({ length: 30 }, (_, i) => registration(i)),
-    Array.from({ length: 30 }, (_, i) => i + 1)
+    civilians,
+    vehicles.map((_, i) => i).filter((i) => i !== 31)
   )
-  assert.equal(registration(30), 1)
+  for (const style of [-1, 31, 49, 2.5, NaN, '4', undefined]) assert.ok(!isCivilian(style), String(style))
+  // The first thirty slots have been in saves and stories since the start.
   assert.deepEqual(
-    vehicles
+    Array.from({ length: roadSlots }, (_, i) => registration(i)),
+    civilians.slice(1)
+  )
+  assert.equal(registration(roadSlots), 1)
+  for (const style of civilians.slice(1)) assert.equal(registration(roadSlot(style)), style)
+  assert.equal(roadSlot(vanStyle), -1)
+  assert.deepEqual(
+    civilians
       .slice(1)
-      .map((v) => v.name)
+      .map((i) => vehicles[i].name)
       .sort(),
     [
       'Dacia 1300',
@@ -97,6 +140,7 @@ test('All thirty fleet registrations are independently physical and the Scara B 
       'BMW M3 E30',
       'Porsche 911 Turbo (930)',
       ...classics,
+      ...newcomers,
     ].sort()
   )
   for (const [style, spec] of vehicles.entries()) {
@@ -256,7 +300,8 @@ test('Physical boarding and dismounts meet both sills and the driver seat in eve
 })
 
 test('Garage runs stay out of story saves across exits, repairs, recovery and circuit saves', () => {
-  for (const [i, v] of vehicles.entries()) {
+  for (const i of civilians) {
+    const v = vehicles[i]
     const writes = []
     const g = new Simulation(
       [],
@@ -384,4 +429,43 @@ test('Night and pursuit starts share the selected chassis and cannot write a sto
     assert.equal(g.chaseResult, result)
   }
   assert.equal(writes.length, 0)
+})
+
+test('Checkpoints from before the new cars keep their vehicle, and every numbering of the van still finds a patrol', () => {
+  const game = () =>
+    new Simulation(
+      [],
+      () => {},
+      () => {}
+    )
+  const g = game()
+  g.driveFromGarage(8)
+  const state = structuredClone(g.state)
+  const resume = (change) => {
+    const next = game()
+    next.load(JSON.stringify({ ...state, ...change }))
+    return next
+  }
+  for (const style of civilians.slice(1)) {
+    const next = resume({ style })
+    assert.equal(next.car.style, style)
+    assert.equal(next.state.style, style)
+    assert.ok(next.car.reserved && next.car === next.traffic.car(style), vehicles[style].name)
+    assert.ok(!next.policeCar)
+  }
+  // 22, 29 and 30 were the van before the classics, the TX and the A.C.R. car.
+  for (const style of [22, 29, 30, 31]) {
+    const next = resume({ style, patrol: 'van' })
+    assert.equal(next.state.style, vanStyle)
+    assert.equal(next.car.kind, 'van')
+    assert.ok(next.policeCar)
+  }
+  // A van without a patrol, an unknown car and a damaged number all fall
+  // back to the family car without losing the rest of the checkpoint.
+  for (const change of [{ style: 31 }, { style: 49 }, { style: -2 }, { style: 'x' }]) {
+    const next = resume(change)
+    assert.equal(next.state.style, 0, JSON.stringify(change))
+    assert.equal(next.car, next.dacia)
+    assert.equal(next.state.stage, state.stage)
+  }
 })

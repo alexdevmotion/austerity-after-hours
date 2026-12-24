@@ -1,3 +1,7 @@
+type Drive = 'F' | 'R' | '4'
+type Tune = { drag: number; boost: number; response: number }
+type Traits = { drive?: Drive; open?: boolean; tune?: Tune }
+
 /** Metres and kilograms in the compressed game world. The chassis and both
  * occupants share a local frame centred on the footprint, with -Z forward. */
 function model(
@@ -16,7 +20,7 @@ function model(
   torque: number,
   brake: number,
   grip: number,
-  tune?: { drag: number; boost: number; response: number }
+  { drive = 'F', open = false, tune }: Traits = {}
 ) {
   return {
     name,
@@ -35,9 +39,12 @@ function model(
     brake,
     grip,
     tune,
+    drive,
+    /** Travels with the hood folded. Rain or snow raises it. */
+    open,
     heavy: mass > 3500,
     /** Driven front axle and low range. Climbs loose ground others slide off. */
-    offroad: name.startsWith('ARO'),
+    offroad: drive === '4',
   }
 }
 
@@ -51,7 +58,53 @@ export const Dacia1100 = 22,
   Moskvich = 27,
   Skoda = 28,
   Dacia1310 = 29,
-  DaciaRally = 30
+  DaciaRally = 30,
+  // Saved patrols carry the van's number. New cars continue after it.
+  vanStyle = 31,
+  Lada1200 = 32,
+  Lada2107 = 33,
+  Niva = 34,
+  Fiat125 = 35,
+  Gaz21 = 36,
+  ParadeVolga = 37,
+  Renault4 = 38,
+  Deux = 39,
+  Spider = 40,
+  Sl280 = 41,
+  Kadett = 42,
+  Capri = 43,
+  Uaz = 44,
+  Man = 45,
+  Aro240 = 46,
+  DaciaCabrio = 47,
+  Tramp = 48
+
+/** A service vehicle. It can be taken from a patrol, but never replaces a
+ * civilian traffic or garage registration. */
+export const ministryVan = model(
+  'Ministry van',
+  2.12,
+  5.04,
+  2.43,
+  2100,
+  3.184,
+  0.48,
+  0.645,
+  -1.14,
+  -0.75,
+  1.415,
+  32,
+  9.35,
+  18.2,
+  8.1,
+  { drive: 'R' }
+)
+
+const R: Traits = { drive: 'R' },
+  awd: Traits = { drive: '4' },
+  openF: Traits = { open: true },
+  openR: Traits = { drive: 'R', open: true },
+  openAwd: Traits = { drive: '4', open: true }
 
 // Stable registration numbers are shared by traffic, the saved game, the
 // detailed driving mesh, the audio mix and the vehicle inspection screen.
@@ -65,13 +118,30 @@ export const vehicles = [
   model('Dacia Papuc', 1.73, 4.73, 1.58, 1220, 2.8, 0.37, 0.045, -0.38, 0.01, 0.95, 33, 10.1, 18.3, 7.6),
   model('Daewoo Tico', 1.49, 3.39, 1.43, 680, 2.33, 0.32, -0.035, -0.15, 0.2, 0.87, 30, 11.1, 21.4, 9.8),
   model('Dacia 1300', 1.71, 4.34, 1.45, 955, 2.52, 0.37, -0.02, -0.1, 0.29, 0.95, 36, 11.2, 20.5, 9.1),
-  model('DAC 26.280', 2.5, 7.46, 3.29, 14600, 4.08, 0.66, 1.16, -2.57, -2.65, 1.14, 23.6, 5.55, 11.85, 5.7),
-  model('ROMAN 8.135 F', 2.45, 7.76, 3.17, 7650, 4.5, 0.625, 0.98, -2.81, -2.87, 1.09, 26.4, 6.45, 13.2, 6.2),
+  model('DAC 26.280', 2.5, 7.46, 3.29, 14600, 4.08, 0.66, 1.16, -2.57, -2.65, 1.14, 23.6, 5.55, 11.85, 5.7, R),
+  model('ROMAN 8.135 F', 2.45, 7.76, 3.17, 7650, 4.5, 0.625, 0.98, -2.81, -2.87, 1.09, 26.4, 6.45, 13.2, 6.2, R),
   model('Dacia 500 Lăstun', 1.45, 3.04, 1.39, 550, 1.92, 0.309, -0.052, 0.02, 0.405, 1.02, 26.6, 8.6, 18.9, 8.7),
   model('Trabant 601', 1.55, 3.6, 1.45, 675, 2.045, 0.335, -0.022, 0.03, 0.43, 1.055, 29.2, 9.5, 19.3, 8.8),
   model('Dacia Logan', 1.77, 4.29, 1.54, 1075, 2.63, 0.379, 0.024, -0.128, 0.29, 0.981, 40.8, 12.5, 21.7, 9.62),
-  model('GAZ-24 Volga', 1.855, 4.86, 1.53, 1530, 2.82, 0.398, 0.018, -0.115, 0.31, 1.015, 37.8, 10.1, 18.6, 7.7),
-  model('ARO 244', 1.81, 4.27, 1.98, 1785, 2.35, 0.404, 0.276, -0.065, 0.325, 0.95, 31.6, 8.95, 17.5, 8.9),
+  model(
+    'GAZ-24 Volga',
+    1.855,
+    4.86,
+    1.53,
+    1530,
+    2.82,
+    0.398,
+    0.018,
+    -0.115,
+    0.31,
+    1.015,
+    37.8,
+    10.1,
+    18.6,
+    7.7,
+    R
+  ),
+  model('ARO 244', 1.81, 4.27, 1.98, 1785, 2.35, 0.404, 0.276, -0.065, 0.325, 0.95, 31.6, 8.95, 17.5, 8.9, awd),
   model(
     'Dacia 1410 Sport',
     1.695,
@@ -88,7 +158,7 @@ export const vehicles = [
     15.65,
     24.7,
     11.6,
-    { drag: 0.0058, boost: 0, response: 9.5 }
+    { tune: { drag: 0.0058, boost: 0, response: 9.5 } }
   ),
   model(
     'Lada 2105 VFTS',
@@ -106,7 +176,7 @@ export const vehicles = [
     17.4,
     25.8,
     9.84,
-    { drag: 0.0057, boost: 0, response: 11.8 }
+    { drive: 'R', tune: { drag: 0.0057, boost: 0, response: 11.8 } }
   ),
   model(
     'Renault 5 Turbo',
@@ -124,7 +194,7 @@ export const vehicles = [
     20.25,
     26.9,
     11.1,
-    { drag: 0.005, boost: 0.239, response: 12.6 }
+    { drive: 'R', tune: { drag: 0.005, boost: 0.239, response: 12.6 } }
   ),
   model(
     'Mercedes-Benz 500 E',
@@ -142,7 +212,7 @@ export const vehicles = [
     19.55,
     25.4,
     10.74,
-    { drag: 0.00358, boost: 0, response: 7.4 }
+    { drive: 'R', tune: { drag: 0.00358, boost: 0, response: 7.4 } }
   ),
   model(
     'BMW M3 E30',
@@ -160,7 +230,7 @@ export const vehicles = [
     21.3,
     28.1,
     12.26,
-    { drag: 0.00419, boost: 0, response: 10.8 }
+    { drive: 'R', tune: { drag: 0.00419, boost: 0, response: 10.8 } }
   ),
   model(
     'Porsche 911 Turbo (930)',
@@ -178,9 +248,26 @@ export const vehicles = [
     24.7,
     29.5,
     10.34,
-    { drag: 0.00412, boost: 0.314, response: 9.7 }
+    { drive: 'R', tune: { drag: 0.00412, boost: 0.314, response: 9.7 } }
   ),
-  model('Dacia 1100', 1.49, 3.99, 1.41, 755, 2.27, 0.327, -0.035, -0.012, 0.311, 0.887, 34.7, 9.93, 18.75, 8.53),
+  model(
+    'Dacia 1100',
+    1.49,
+    3.99,
+    1.41,
+    755,
+    2.27,
+    0.327,
+    -0.035,
+    -0.012,
+    0.311,
+    0.887,
+    34.7,
+    9.93,
+    18.75,
+    8.53,
+    R
+  ),
   model(
     'Dacia D6 Estafette',
     1.78,
@@ -198,7 +285,7 @@ export const vehicles = [
     15.95,
     7.31
   ),
-  model('ARO 10.4', 1.6, 3.594, 1.725, 1120, 2.1, 0.357, 0.153, 0.071, 0.415, 0.992, 30.6, 9.06, 17.76, 9.37),
+  model('ARO 10.4', 1.6, 3.594, 1.725, 1120, 2.1, 0.357, 0.153, 0.071, 0.415, 0.992, 30.6, 9.06, 17.76, 9.37, awd),
   model(
     'Polski Fiat 126p',
     1.377,
@@ -214,7 +301,8 @@ export const vehicles = [
     29.2,
     8.72,
     18.37,
-    8.28
+    8.28,
+    { drive: 'R' }
   ),
   model(
     'Wartburg 353 Tourist',
@@ -248,9 +336,10 @@ export const vehicles = [
     38.6,
     11.39,
     19.82,
-    8.04
+    8.04,
+    { drive: 'R' }
   ),
-  model('Škoda 120 L', 1.61, 4.2, 1.4, 895, 2.4, 0.348, -0.048, -0.029, 0.307, 0.913, 38.9, 11.51, 20.25, 8.86),
+  model('Škoda 120 L', 1.61, 4.2, 1.4, 895, 2.4, 0.348, -0.048, -0.029, 0.307, 0.913, 38.9, 11.51, 20.25, 8.86, R),
   model('Dacia 1310 TX', 1.71, 4.38, 1.89, 1015, 2.52, 0.37, -0.02, -0.1, 0.29, 0.95, 37.5, 11.04, 20.2, 8.94),
   model(
     'Dacia 1310 A.C.R.',
@@ -268,30 +357,260 @@ export const vehicles = [
     14.43,
     24.9,
     11.14,
-    { drag: 0.0058, boost: 0, response: 10.36 }
+    { tune: { drag: 0.0058, boost: 0, response: 10.36 } }
+  ),
+  ministryVan,
+  model(
+    'Lada 1200',
+    1.611,
+    4.073,
+    1.44,
+    955,
+    2.424,
+    0.352,
+    -0.018,
+    -0.07,
+    0.292,
+    0.93,
+    36.6,
+    10.92,
+    19.9,
+    8.46,
+    R
+  ),
+  model(
+    'Lada 2107',
+    1.62,
+    4.145,
+    1.446,
+    1030,
+    2.424,
+    0.354,
+    -0.02,
+    -0.072,
+    0.29,
+    0.93,
+    39.3,
+    11.66,
+    20.4,
+    8.69,
+    R
+  ),
+  model('Lada Niva', 1.68, 3.74, 1.64, 1150, 2.2, 0.366, 0.148, 0.02, 0.402, 1.06, 34.2, 10.34, 18.9, 9.24, awd),
+  model(
+    'Polski Fiat 125p',
+    1.625,
+    4.226,
+    1.44,
+    990,
+    2.505,
+    0.355,
+    -0.014,
+    -0.086,
+    0.281,
+    0.932,
+    40.1,
+    11.82,
+    21.1,
+    8.58,
+    R
+  ),
+  model('GAZ-21 Volga', 1.8, 4.81, 1.62, 1460, 2.7, 0.388, 0.078, -0.082, 0.312, 0.984, 33.9, 8.72, 16.4, 7.28, R),
+  model(
+    'GAZ-24 Cabriolet',
+    1.82,
+    4.735,
+    1.44,
+    1550,
+    2.8,
+    0.394,
+    0.012,
+    -0.115,
+    0.31,
+    1.015,
+    36.3,
+    9.82,
+    18.3,
+    7.56,
+    openR
+  ),
+  model('Renault 4', 1.485, 3.669, 1.55, 695, 2.42, 0.323, 0.032, -0.03, 0.317, 0.872, 31.7, 9.31, 19.1, 8.34),
+  model(
+    'Citroën 2CV',
+    1.48,
+    3.83,
+    1.6,
+    585,
+    2.4,
+    0.318,
+    0.041,
+    -0.052,
+    0.275,
+    0.846,
+    29.9,
+    8.24,
+    18.6,
+    8.06,
+    openF
+  ),
+  model(
+    'Alfa Romeo Spider',
+    1.63,
+    4.12,
+    1.29,
+    1040,
+    2.25,
+    0.351,
+    -0.132,
+    0.178,
+    0.628,
+    1.158,
+    50.8,
+    16.1,
+    24.3,
+    10.42,
+    {
+      ...openR,
+      tune: { drag: 0.0054, boost: 0, response: 10.4 },
+    }
+  ),
+  model(
+    'Mercedes-Benz 280 SL',
+    1.79,
+    4.39,
+    1.3,
+    1500,
+    2.46,
+    0.386,
+    -0.076,
+    0.104,
+    0.57,
+    1.194,
+    54.7,
+    15.92,
+    24.1,
+    10.12,
+    {
+      ...openR,
+      tune: { drag: 0.0047, boost: 0, response: 8.2 },
+    }
+  ),
+  model('Opel Kadett', 1.666, 3.998, 1.4, 880, 2.52, 0.357, -0.044, -0.062, 0.312, 0.951, 41.4, 12.24, 21.5, 9.42),
+  model('Ford Capri', 1.7, 4.34, 1.35, 1050, 2.56, 0.364, -0.084, 0.062, 0.522, 1.206, 43.6, 13.62, 22.6, 9.64, R),
+  model(
+    'UAZ-469',
+    1.785,
+    4.025,
+    1.95,
+    1650,
+    2.38,
+    0.401,
+    0.298,
+    -0.032,
+    0.342,
+    0.932,
+    27.8,
+    8.24,
+    16.3,
+    8.62,
+    openAwd
+  ),
+  model('MAN 19.280', 2.49, 6.05, 2.9, 6900, 3.5, 0.652, 1.082, -1.894, -1.962, 1.112, 27.3, 7.28, 13.9, 6.38, R),
+  model(
+    'ARO 240',
+    1.775,
+    4.033,
+    1.9,
+    1580,
+    2.35,
+    0.4,
+    0.271,
+    -0.034,
+    0.354,
+    0.976,
+    31.4,
+    9.14,
+    17.6,
+    8.96,
+    openAwd
+  ),
+  model(
+    'Dacia 1410 Cabrio',
+    1.64,
+    4.16,
+    1.34,
+    960,
+    2.44,
+    0.361,
+    -0.071,
+    -0.085,
+    0.385,
+    1.172,
+    39.6,
+    12.14,
+    21.2,
+    9.36,
+    openF
+  ),
+  model(
+    'Trabant Tramp',
+    1.51,
+    3.48,
+    1.49,
+    645,
+    2.02,
+    0.329,
+    0.004,
+    0.031,
+    0.425,
+    1.042,
+    27.8,
+    9.42,
+    19.1,
+    8.72,
+    openF
   ),
 ] as const
-export const fleetCount = vehicles.length - 1
-// The Ministry van is a service vehicle. It can be taken from a patrol,
-// but never replaces a civilian traffic or garage registration.
-export const vanStyle = vehicles.length
-export const ministryVan = model(
-  'Ministry van',
-  2.12,
-  5.04,
-  2.43,
-  2100,
-  3.184,
-  0.48,
-  0.645,
-  -1.14,
-  -0.75,
-  1.415,
-  32,
-  9.35,
-  18.2,
-  8.1
-)
+export const vehicleFor = (a: { style?: number }) => vehicles[a.style ?? 0] ?? vehicles[0]
+
+/** Everything the player can be handed the keys to: all but the Ministry van. */
+export const civilians: readonly number[] = vehicles.flatMap((_, style) => (style === vanStyle ? [] : style))
+export const isCivilian = (style: unknown): style is number => civilians.includes(style as number)
+// Traffic owns one chassis per civilian model. The Scara B car stays unique.
+const licensed = civilians.slice(1)
+/** The style in a traffic slot, and the slot of a style. */
+export const registration = (slot: number) => licensed[slot % licensed.length]
+export const roadSlot = (style: number) => licensed.indexOf(style)
+export const roadSlots = licensed.length
+
+// A model whose own body has not been delivered wears its nearest relative.
+const relatives: Readonly<Partial<Record<number, number>>> = {
+  [Lada1200]: Moskvich,
+  [Lada2107]: Moskvich,
+  [Niva]: Aro10,
+  [Fiat125]: Moskvich,
+  [Gaz21]: 14,
+  [ParadeVolga]: 14,
+  [Renault4]: 2,
+  [Deux]: Dacia1100,
+  [Spider]: 16,
+  [Sl280]: 19,
+  [Kadett]: 2,
+  [Capri]: 16,
+  [Uaz]: 15,
+  [Man]: 10,
+  [Aro240]: 15,
+  [DaciaCabrio]: 16,
+  [Tramp]: 12,
+}
+export const bodyOf = (style: number) => relatives[style] ?? style
+/** Stretch of a borrowed body to the footprint that the physics gives it. */
+export function bodyFit(style: number) {
+  const own = vehicles[style],
+    lent = vehicles[bodyOf(style)]
+  return { x: own.w / lent.w, z: own.d / lent.d }
+}
+
 // Garage and Protocol display the two 1300s together. Never persist these
 // display numbers in place of the registration IDs used by the simulation.
 export const garageOrder: readonly number[] = [
@@ -326,13 +645,27 @@ export const garageOrder: readonly number[] = [
   Skoda,
   Dacia1310,
   DaciaRally,
+  Lada1200,
+  Lada2107,
+  Fiat125,
+  Gaz21,
+  Niva,
+  Renault4,
+  Kadett,
+  Capri,
+  Man,
+  DaciaCabrio,
+  ParadeVolga,
+  Spider,
+  Sl280,
+  Deux,
+  Tramp,
+  Aro240,
+  Uaz,
 ]
 export const garageName = (style: number) => (style === 0 ? 'Dacia 1300 · Scara B' : vehicles[style].name)
 export const drives = ['Sunset', 'Night', 'Pursuit'] as const
 export type DriveMode = (typeof drives)[number]
-export const registration = (slot: number) => 1 + (slot % fleetCount)
-export const vehicleFor = (a: { style?: number }) =>
-  a.style === vanStyle ? ministryVan : (vehicles[a.style ?? 0] ?? vehicles[0])
 
 export function doorSpace(a: { style?: number }, pair = false) {
   const v = vehicleFor(a)

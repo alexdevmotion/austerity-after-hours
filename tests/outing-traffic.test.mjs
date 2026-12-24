@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Dacia1310, vanStyle, vehicles } from '../src/fleet.ts'
+import { Dacia1310, Lada1200, vanStyle, vehicles } from '../src/fleet.ts'
 import { resumeOuting } from '../src/life/outing.ts'
 import { routes, outings } from '../src/life/places.ts'
 import { parity } from '../src/life/sunday.ts'
@@ -21,7 +21,11 @@ function step(g, frames = 4) {
 }
 const civilian = (traffic) => traffic.cars.map((c) => c.actor).filter((a) => a.active && !a.reserved)
 const mainland = [1, 2, 6, 8, 9, 10, 11, 12, 14, 15, 16, 22, 23, 24, 25, 26, 27, 28]
-const period = new Set([...mainland, Dacia1310])
+const visitors = Array.from({ length: vehicles.length - Lada1200 }, (_, i) => Lada1200 + i)
+const period = new Set([...mainland, Dacia1310, ...visitors])
+// The places in traffic that are filled, by the model they belong to.
+const places = (traffic) =>
+  traffic.roster.street.flatMap(({ actor: a }, i) => (a.active && !a.reserved ? [i + 1] : []))
 function checkCars(traffic, space, min) {
   const moving = civilian(traffic)
   assert.ok(moving.length >= min, moving.length + ' ambient vehicles')
@@ -51,7 +55,8 @@ test('All ’89 starts use local saloons and estate cars alongside period import
     } else {
       const ids = checkCars(g.traffic, g.space, 14)
       for (const n of [1, 8, 11, 12, 22, 23, 24, 25, 26, 27, 28])
-        assert.ok(n === style || ids.includes(n), id + ' / ' + vehicles[n].name)
+        assert.ok(n === style || places(g.traffic).includes(n), id + ' / ' + vehicles[n].name)
+      assert.ok(ids.filter((n) => visitors.includes(n)).length >= 3, id + ' / visitors')
     }
     assert.equal(g.life.sunday.plate, registration(style, false, true))
   }
@@ -67,15 +72,19 @@ test('The period choice travels through town, the ring, the capital and the coas
     traffic.reset(true)
     hero.reset(where)
     traffic.update(1 / 60, 0, hero, 0, false, noop, undefined, false, 0, undefined, outing)
-    return outing ? checkCars(traffic, space, 14) : civilian(traffic).map((a) => a.style)
+    if (outing) checkCars(traffic, space, 14)
+    return places(traffic)
   }
   assert.deepEqual(start(town, true), mainland)
   assert.deepEqual(start(ring, true), mainland)
   assert.ok(!start(landmarks.arch, true).includes(Dacia1310))
   assert.ok(start(coast.arrival, true).includes(Dacia1310))
+  const everyday = Array.from({ length: 21 }, (_, i) => i + 1)
+  assert.deepEqual(start(town, false), everyday)
+  // The first street of the campaign belongs to the original fleet.
   assert.deepEqual(
-    start(town, false),
-    Array.from({ length: 21 }, (_, i) => i + 1)
+    civilian(traffic).map((a) => a.style),
+    everyday
   )
   assert.deepEqual(
     start(ring, false),
