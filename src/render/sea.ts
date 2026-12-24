@@ -2,6 +2,7 @@ import * as T from 'three'
 import { terrainSize } from '../fringe.ts'
 import { windRipples } from './wind.ts'
 import { coast } from '../litoral.ts'
+import { airShader } from './air.ts'
 
 // Keep the grid anchored to the coast. The columns are fine enough for the
 // falling side of a wave on the bar and coarser over the distant deep water.
@@ -90,7 +91,8 @@ const seaFragment = /*glsl*/ `
 #include <shadowmask_pars_fragment>
 uniform float dusk,wet,time,fogLimit;
 uniform sampler2D mirror,grain,wind,terrain;
-uniform vec3 fogTint,solarDir,sunColor;
+uniform vec3 solarDir,sunColor;
+${airShader}
 varying vec3 world;
 varying vec4 proj,water;
 varying float depth;
@@ -139,7 +141,7 @@ void main(){
   sampleLight+=texture2D(mirror,uv+vec2(.0017,.0025)).rgb*.23;
   sampleLight+=texture2D(mirror,uv-vec2(.0017,.0025)).rgb*.23;
   float angular=saturate(r.y);
-  vec3 sky=mix(fogTint*.98,vec3(.047,.231,.473)*(1.-dusk*.82),smoothstep(.025,.68,angular));
+  vec3 sky=mix(airlight(normalize(vec3(r.x,abs(r.y),r.z)))*.98,vec3(.047,.231,.473)*(1.-dusk*.82),smoothstep(.025,.68,angular));
   vec3 reflected=mix(sky,sampleLight,wet*edge*.94);
 
   // Shorter paths come back greener. The lake is sheltered behind the
@@ -175,9 +177,7 @@ void main(){
   float fizz=(1.-smoothstep(.073,.94,shore+.68*B.w+.32*D.w-.31*A.x));
   float foam=pond?.125*fizz:max(spill*(.216+breakers*.662),fizz)*(.34+.77*bubbles);
   c=mix(c,vec3(.677,.791,.813)*(.86+.14*shadow)*(1.-.78*dusk),saturate(foam));
-  float haze=smoothstep(22.,fogLimit*1.25,dist);
-  float horizon=smoothstep(251.,min(334.,fogLimit*1.45),dist);
-  c=mix(c,fogTint,haze*.61+horizon*(1.-haze*.61));
+  c=inAir(c,world-cameraPosition,1.,min(334.,fogLimit*1.45));
   gl_FragColor=vec4(c,smoothstep(.04,1.48,shore+B.x*.51));
   #include <colorspace_fragment>
 }`

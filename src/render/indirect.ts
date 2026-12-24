@@ -1,3 +1,4 @@
+import { airShader } from './air.ts'
 import { headlampShader } from './headlamps.ts'
 
 /** A small screen-space gather in scene-linear light. Reconstruct the
@@ -10,6 +11,7 @@ export const indirectShader = /* glsl */ `
   uniform vec2 pixel, scale;
   uniform vec2 clipDepth;
   uniform float details;
+  ${airShader}
   ${headlampShader}
   float eyeZ(vec2 uv) {
     return 1./mix(clipDepth.x,clipDepth.y,texture2D(zBuffer,uv).r);
@@ -29,11 +31,13 @@ export const indirectShader = /* glsl */ `
     vec3 p=unproject(uv);
     float z=-p.z;
     gl_FragColor=vec4(0.);
-    if(z>68.)return;
+    if(z>104.)return;
     vec3 dx=along(p,uv,vec2(pixel.x,0.));
     vec3 dy=along(p,uv,vec2(0.,pixel.y));
     vec3 normal=normalize(cross(dx,dy));
-    float size=clamp(.895/(scale.y*pixel.y*z),4.,73.);
+    // Seats and shoes up close, the foot of a tree line further away.
+    float breadth=1.+.016*z;
+    float size=clamp(.895*breadth/(scale.y*pixel.y*z),4.,73.);
     float bias=max(.003,z*.00095);
     // Interleaved angles stay fixed when the game clock is paused.
     float turn=6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
@@ -51,7 +55,7 @@ export const indirectShader = /* glsl */ `
       vec3 v=unproject(at)-p;
       float d2=dot(v,v);
       float facing=max(0.,(dot(normal,v)-bias)*inversesqrt(d2+.00008)-.062);
-      float w=facing*(1.-smoothstep(.018,2.4,d2));
+      float w=facing*(1.-smoothstep(.018,2.4*breadth*breadth,d2));
       blocked+=w;
       if(w>0.){
         vec3 incoming=max(texture2D(image,at).rgb,vec3(0.));
@@ -60,7 +64,9 @@ export const indirectShader = /* glsl */ `
         bounce+=w*incoming/(1.+.39*max(incoming.r,max(incoming.g,incoming.b)));
       }
     }
-    float strength=(1.-smoothstep(41.,68.,z))/samples;
+    float strength=(1.-smoothstep(62.,104.,z))/samples;
+    // Only the surface is in the corner, not the haze in front of it.
+    if(airTint.w>.5)strength*=exp(-(airLayers.x+airLayers.z)*max(0.,z-airSun.w));
     gl_FragColor=vec4(bounce,min(blocked,.62*samples))*strength;
     gl_FragColor.rgb+=vec3(1.,.809,.504)*roadLight(p,normal)*(1.-smoothstep(48.,68.,z));
   }
@@ -92,5 +98,26 @@ export const resolveLight = /* glsl */ `
     vec3 ambient=1.-vec3(1.43,1.34,1.18)*min(lights.a,.48);
     vec3 bleed=lights.rgb*(.056+.42*sqrt(min(vec3(1.),max(c,vec3(0.)))));
     return c*ambient+bleed;
+  }
+  uniform sampler2D mirrored;
+  void gatherGloss(vec2 at,float center,float k,inout vec4 light,inout float sum) {
+    float gap=abs(depth((floor(at/pixel)+.5)*pixel)-center);
+    float delta=gap/(.05+.02*center);
+    float w=k/(1.+delta*delta);
+    light+=texture2D(mirrored,at)*w;
+    sum+=w;
+  }
+  vec3 glossy(vec3 c,vec2 uv,float z) {
+    vec2 g=uv/halfStep-.5;
+    vec2 f=fract(g);
+    vec2 here=(floor(g)+.5)*halfStep;
+    vec4 light=vec4(0.);
+    float count=0.;
+    gatherGloss(here,z,(1.-f.x)*(1.-f.y),light,count);
+    gatherGloss(here+vec2(halfStep.x,0.),z,f.x*(1.-f.y),light,count);
+    gatherGloss(here+vec2(0.,halfStep.y),z,(1.-f.x)*f.y,light,count);
+    gatherGloss(here+halfStep,z,f.x*f.y,light,count);
+    light/=max(.02,count);
+    return c*(1.-min(1.,light.a))+light.rgb;
   }
 `

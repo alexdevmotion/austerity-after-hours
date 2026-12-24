@@ -175,7 +175,8 @@ test('The four far banks read from the avenues, share one lightweight material a
   assert.ok(banks.length && banks.length <= 16)
   const material = banks[0].material
   assert.ok(banks.every((m) => m.material === material && !m.castShadow))
-  assert.equal(material.uniforms.mist.value, scene.fog.color)
+  // Hazed by the same air as the street in front of them.
+  assert.match(material.fragmentShader, /uniform Air \{[^]*airlight\(normalize\(block-cameraPosition\)\)/)
   for (const { geometry } of banks) {
     const p = geometry.attributes.position
     for (let i = 0; i < p.count; i++) {

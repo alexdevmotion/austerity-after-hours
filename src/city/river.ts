@@ -4,6 +4,7 @@ import { Batch, surface, type Vec } from './batch.ts'
 import { bench, tree } from './street.ts'
 import { basins, channelWidth, halfChannel, riverZ } from './riverPath.ts'
 import type { Box } from '../world.ts'
+import { airShader } from '../render/air.ts'
 
 const cream = 0xffc997,
   violet = 0x423448,
@@ -188,7 +189,7 @@ export function waterfront(g: Batch, solids: Box[], cx: number) {
 
 const waterShader = /* glsl */ `
 uniform float clock, free;
-uniform vec3 haze;
+${airShader}
 varying vec3 world;
 varying vec2 bank;
 varying vec2 lit;
@@ -218,7 +219,7 @@ void main() {
   float d=length(vec2(fountain,bank.y*17.));
   col+=free*vec3(.115,.23,.47)*(1.+sin(d*3.-5.*t+ripple*4.))*(1.-smoothstep(3.,11.,d));
   col*=.55+.45*smoothstep(0.,.17,edge);
-  col=mix(col,haze,smoothstep(65.,308.,length(world-cameraPosition)));
+  col=inAir(col,world-cameraPosition,1.,308.);
   // Looking along the water, let the reflection in the ground shader through.
   gl_FragColor=vec4(col,mix(.72,.24,v*v));
   #include <colorspace_fragment>
@@ -228,8 +229,7 @@ void main() {
 // A translucent, moving highlight layer preserves the boulevard's planar reflections.
 export function riverScene(scene: T.Scene) {
   const clock = { value: 0 }
-  const free = { value: 0 },
-    haze = { value: scene.fog?.color ?? new T.Color(0x958373) }
+  const free = { value: 0 }
   const water = new Batch()
   const reflections: { id: string; first: number; channel: number }[] = []
   for (let cx = -350; cx < 400; cx += 100) {
@@ -253,7 +253,7 @@ export function riverScene(scene: T.Scene) {
       depthWrite: false,
       // The quads wind downwards. This also keeps the layer out of the mirror pass.
       side: T.BackSide,
-      uniforms: { clock, free, haze },
+      uniforms: { clock, free },
       vertexShader: `attribute vec2 bankLights;
     varying vec3 world; varying vec2 bank; varying vec2 lit;
     void main() {

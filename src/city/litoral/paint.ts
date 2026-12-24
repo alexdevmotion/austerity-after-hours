@@ -516,9 +516,8 @@ export function coastalPaint(base: T.MeshLambertMaterial) {
           '#include <fog_fragment>',
           `
         #if defined(USE_FOG) && !defined(FOG_EXP2)
-          float depth=mix(vFogDepth,.645*vFogDepth,smoothstep(1.,15.,weather.z));
-          float veil=max(smoothstep(fogNear,fogFar,depth),smoothstep(336.,422.,vFogDepth));
-          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,veil);
+          float reach=mix(fogFar,422.,smoothstep(1.,15.,weather.z));
+          gl_FragColor.rgb=inAir(gl_FragColor.rgb,vFogRay,1.,reach);
         #else
           #include <fog_fragment>
         #endif`

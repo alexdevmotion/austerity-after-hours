@@ -1,6 +1,7 @@
 import { groundY } from './carpati/grade.ts'
 import { coverTunnel } from '../life/weather.ts'
 import * as T from 'three'
+import { airShader } from './air.ts'
 import { rainfall } from '../life/weather.ts'
 import { footImpressions, type Walker } from './life/footprints.ts'
 import { flurries } from './life/flurries.ts'
@@ -23,11 +24,12 @@ function plume(scene: T.Scene, noise: T.Texture, smoke: boolean) {
       forceSinglePass: true,
       blending: smoke ? T.NormalBlending : T.AdditiveBlending,
       defines: smoke ? { SMOKE: 1 } : {},
-      uniforms: { time: { value: 0 }, noiseMap: { value: noise }, fogTint: { value: scene.fog!.color } },
+      uniforms: { time: { value: 0 }, noiseMap: { value: noise } },
       vertexShader: /*glsl*/ `
       varying vec2 uv0;
       varying vec4 params;
       varying float range;
+      varying vec3 ray;
       uniform float time;
       void main(){
         vec4 source=instanceMatrix[3];
@@ -52,6 +54,7 @@ function plume(scene: T.Scene, noise: T.Texture, smoke: boolean) {
         #endif
         vec4 centre=viewMatrix*vec4(p,1.);
         range=length(centre.xyz);
+        ray=p-cameraPosition;
         centre.xy+=position.xy*size;
         gl_Position=projectionMatrix*centre;
         uv0=uv;
@@ -62,7 +65,8 @@ function plume(scene: T.Scene, noise: T.Texture, smoke: boolean) {
       varying vec2 uv0;varying vec4 params;varying float range;
       uniform float time;
       uniform sampler2D noiseMap;
-      uniform vec3 fogTint;
+      varying vec3 ray;
+      ${airShader}
       float octave(vec2 v){
         return texture2D(noiseMap,v*.001953125).r*.52+
           texture2D(noiseMap,v*.0041).g*.28+
@@ -81,7 +85,7 @@ function plume(scene: T.Scene, noise: T.Texture, smoke: boolean) {
           float detail=smoothstep(.04,.79,.78-d+(n-.38)*1.57);
           vec3 plume=mix(vec3(.016,.017,.018),vec3(.143,.132,.122),n*n+age*.6);
           plume+=vec3(.32,.08,.019)*pow(max(0.,1.-age*3.1),2.)*(1.-uv0.y);
-          plume=mix(plume,fogTint,smoothstep(19.,226.,range)*.76);
+          plume=inAir(plume,ray,.8,320.);
           gl_FragColor=vec4(plume,.83*detail*fade*visibility*(1.-smoothstep(.8,1.,d)));
         #else
           float y=uv0.y;
@@ -194,7 +198,8 @@ function drizzle(scene: T.Scene) {
       depthWrite: false,
       uniforms: { time: { value: 0 }, level: { value: 1 } },
       vertexShader: /*glsl*/ `
-      uniform float time,level; varying float alpha;
+      uniform float time,level; varying float alpha; varying vec3 shine;
+      ${airShader}
       void main(){
         float end=mod(float(gl_VertexID),2.);
         vec3 p=position*vec3(30.,16.,30.);
@@ -204,11 +209,15 @@ function drizzle(scene: T.Scene) {
         p+=end*vec3(.034,-.24,.014);
         vec4 v=viewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*v;
+        // Drops bend the sky into the lens, most of all from beside the sun.
+        float through=airPhase(dot(normalize(p-cameraPosition),airSun.xyz));
+        shine=(airTint.rgb+airCool.rgb)*1.05+airGlow.rgb*(.2+2.4*through)+airCool.w*vec3(.16,.15,.14);
         alpha=level*(.048+.073*position.x)*smoothstep(.9,4.,-v.z)*(1.-smoothstep(8.,16.,-v.z))*(1.-end*.62);
         // Keep the outside rain visible through the portal before entry.
         if(abs(p.x-(${coverTunnel.x.toFixed(2)}))<${coverTunnel.width} && p.z<${coverTunnel.start.toFixed(2)} && p.z>${coverTunnel.end.toFixed(2)})alpha=0.;
       }`,
-      fragmentShader: 'varying float alpha; void main(){gl_FragColor=vec4(.71,.81,.9,alpha);}',
+      fragmentShader:
+        'varying float alpha; varying vec3 shine; void main(){gl_FragColor=vec4(shine*vec3(.93,1.,1.06),alpha);}',
     })
   )
   mesh.renderOrder = 16

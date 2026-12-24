@@ -2,6 +2,7 @@ import * as T from 'three'
 import { perimeterLimit } from '../fringe.ts'
 import { random } from '../city/atlas.ts'
 import type { Vec } from '../city/batch.ts'
+import { airShader } from './air.ts'
 
 /** One clump of curved blades. Roots are fixed and seed heads bend in
  * the same gusts as the long grass along the flooded summer gardens. */
@@ -53,7 +54,7 @@ function blades() {
 const growth = /*glsl*/ `
   attribute vec4 root;
   attribute float intensity;
-  uniform vec3 haze;
+  ${airShader}
   uniform float seconds,dusk;
   varying vec3 tint;
   void main(){
@@ -71,7 +72,7 @@ const growth = /*glsl*/ `
     vec3 grass=intensity>0.?leaf:seed;
     grass*=abs(intensity)*(.86+.21*s+.22*wind);
     grass*=mix(vec3(1.21,.99,.8),vec3(.26,.32,.41),dusk);
-    tint=mix(grass,haze,smoothstep(18.,224.,-view.z));
+    tint=inAir(grass,world-cameraPosition,1.,240.);
     gl_Position=projectionMatrix*view;
   }`
 const paint = /*glsl*/ `
@@ -120,7 +121,7 @@ function birds() {
 }
 const flight = /*glsl*/ `
   attribute vec4 flock;
-  uniform vec3 haze;
+  ${airShader}
   uniform float seconds;
   varying vec3 tint;
   void main(){
@@ -132,8 +133,9 @@ const flight = /*glsl*/ `
     float altitude=flock.z+3.4*sin(phase*1.55)+position.y+
       abs(position.x)*flap*.61-position.x*.17;
     path+=side*position.x*(1.-.19*abs(flap))+heading*position.z;
-    vec4 view=viewMatrix*vec4(path.x,altitude,path.y,1.);
-    tint=mix(vec3(.012,.017,.024),haze,smoothstep(18.,224.,-view.z));
+    vec3 at=vec3(path.x,altitude,path.y);
+    vec4 view=viewMatrix*vec4(at,1.);
+    tint=inAir(vec3(.012,.017,.024),at-cameraPosition,1.,240.);
     gl_Position=projectionMatrix*view;
   }`
 
@@ -228,7 +230,8 @@ function meadow(scene: T.Scene, uniforms: Record<string, T.IUniform>, roots: T.I
       attribute vec4 root;
       uniform float seconds,dusk;
       varying vec2 uvMeadow;
-      varying vec4 exposure;
+      varying vec3 exposure,veil;
+      ${airShader}
       void main(){
         float pond=step(.82,root.z);
         float a=root.w+position.z*1.57;
@@ -246,19 +249,21 @@ function meadow(scene: T.Scene, uniforms: Record<string, T.IUniform>, roots: T.I
         float tile=pond*2.+step(.5,fract(root.w*.32+position.z*.33));
         uvMeadow=vec2((tile+.5+position.x*.976)*.25,.011+.97*h);
         vec3 brightness=mix(vec3(1.13,1.,.86),vec3(.31,.36,.46),dusk);
-        exposure=vec4(brightness*(.29+.74*smoothstep(0.,.55,h))*(.91+.26*cos(a)),smoothstep(18.,224.,-view.z));
+        // Haze is linear in colour, so two samples of it give share and tint.
+        vec3 ray=vec3(p.x,y,p.y)-cameraPosition;
+        veil=inAir(vec3(0.),ray,1.,240.);
+        exposure=brightness*(.29+.74*smoothstep(0.,.55,h))*(.91+.26*cos(a))*(inAir(vec3(1.),ray,1.,240.)-veil);
         gl_Position=projectionMatrix*view;
       }`,
     fragmentShader: `
       uniform sampler2D weeds;
-      uniform vec3 haze;
       varying vec2 uvMeadow;
-      varying vec4 exposure;
+      varying vec3 exposure,veil;
       void main(){
         vec4 blade=texture2D(weeds,uvMeadow);
         float edge=abs(fract(uvMeadow.x*4.)-.5);
         if(blade.a<.31+.64*smoothstep(.32,.49,edge)) discard;
-        gl_FragColor=vec4(mix(blade.rgb*exposure.rgb,haze,exposure.w),1.);
+        gl_FragColor=vec4(blade.rgb*exposure+veil,1.);
         #include <colorspace_fragment>
       }`,
   })
@@ -403,7 +408,6 @@ function patches(plots: number[]) {
 export function marsh(scene: T.Scene, plots: number[], vents: Vec[]) {
   const uniforms = {
     seconds: { value: 0 },
-    haze: { value: scene.fog?.color ?? new T.Color(0xd8ae8a) },
     dusk: { value: 0 },
   }
   const mesh = (g: T.BufferGeometry, vertexShader: string, name: string) => {

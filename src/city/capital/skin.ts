@@ -570,12 +570,8 @@ const windows = `
 export const skylineLimit = 458
 const skylineFog = `
   #if defined(USE_FOG) && !defined(FOG_EXP2)
-    float haze = smoothstep(fogNear, fogFar, vFogDepth);
-    float crown = smoothstep(fogNear, fogFar, .446*vFogDepth);
-    float above = smoothstep(7., 71., weather.z);
-    float layer = mix(haze, crown, above);
-    float veil = mix(layer,1.,smoothstep(363.,${skylineLimit}.,vFogDepth));
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, veil);
+    float reach = mix(fogFar, ${skylineLimit}., smoothstep(7., 71., weather.z));
+    gl_FragColor.rgb = inAir(gl_FragColor.rgb, vFogRay, 1., reach);
   #else
     #include <fog_fragment>
   #endif

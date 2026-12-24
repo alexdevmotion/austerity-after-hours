@@ -4,6 +4,7 @@ import { foliage, random, type Tile } from '../atlas.ts'
 import { Batch, type Vec } from '../batch.ts'
 import type { District } from '../beltway.ts'
 import { turned } from '../estuary.ts'
+import { airShader } from '../../render/air.ts'
 
 // The opposite bank sits beyond the last recoverable car position. Its
 // streets can only be seen across the water. Use a single wall per face,
@@ -312,7 +313,7 @@ function ensemble(g: Batch, side: number, start: number) {
   }
 }
 
-function skylineMaterial(scene: T.Scene) {
+function skylineMaterial() {
   const light = { value: 0 }
   const trees = { value: null as T.Texture | null }
   const material = new T.ShaderMaterial({
@@ -325,7 +326,7 @@ function skylineMaterial(scene: T.Scene) {
     blendDst: T.OneMinusSrcAlphaFactor,
     blendSrcAlpha: T.OneFactor,
     blendDstAlpha: T.OneMinusSrcAlphaFactor,
-    uniforms: { night: light, trees, mist: { value: scene.fog?.color ?? new T.Color(0xc69d87) } },
+    uniforms: { night: light, trees },
     vertexShader: `
       varying vec3 paint;
       varying vec3 block;
@@ -340,7 +341,7 @@ function skylineMaterial(scene: T.Scene) {
         detail=vec3(style<2.?uv:(uv*4096.-vec2(style*512.,0.)-2.5)/16.,style-2.);
       }`,
     fragmentShader: `
-      uniform vec3 mist;
+      ${airShader}
       uniform sampler2D trees;
       uniform float night;
       varying vec3 paint;
@@ -389,7 +390,7 @@ function skylineMaterial(scene: T.Scene) {
         float lastStreet=max(abs(block.x),abs(block.z));
         opacity*=1.-smoothstep(1432.,1460.,lastStreet);
         float air=mix(.78,.35,haze)*mix(.41,1.,relief);
-        gl_FragColor=vec4(mix(mist,face,air),opacity);
+        gl_FragColor=vec4(mix(airlight(normalize(block-cameraPosition)),face,air*.72),opacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -398,7 +399,7 @@ function skylineMaterial(scene: T.Scene) {
 }
 
 export function outskirtsSkyline(d: District) {
-  const { material, light, trees } = skylineMaterial(d.scene)
+  const { material, light, trees } = skylineMaterial()
   const rows: T.Mesh[] = []
   for (let side = 0; side < 4; side++)
     for (let i = -2; i < 2; i++) {

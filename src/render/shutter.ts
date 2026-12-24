@@ -11,7 +11,8 @@ export function drivingShutter() {
   const velocity = new Vector3(),
     rotation = new Matrix3(),
     offset = new Matrix4()
-  function update(car: Actor | undefined, view: PerspectiveCamera, quality: number) {
+  /** `floor` is the altitude of the road under the car. */
+  function update(car: Actor | undefined, view: PerspectiveCamera, quality: number, floor = 0) {
     const delta = displacement.value
     if (!quality || !car || car.speed <= 9 || car.sink > 0.14) {
       delta.setScalar(0)
@@ -22,7 +23,7 @@ export function drivingShutter() {
     rotation.setFromMatrix4(view.matrixWorldInverse)
     velocity.set(car.velocity.x, 0, car.velocity.y).applyMatrix3(rotation).multiplyScalar(exposure)
     delta.set(0.5 * p[0] * velocity.x, 0.5 * p[5] * velocity.y, velocity.z, quality)
-    offset.makeTranslation(-car.x, car.sink, -car.z)
+    offset.makeTranslation(-car.x, car.sink - floor, -car.z)
     carFromEye.value.makeRotationY(-car.yaw).multiply(offset).multiply(view.matrixWorld)
     footprint.value.set(car.w * 0.5 + 0.22, car.height + 0.42, car.d * 0.5 + 0.22)
   }
@@ -48,13 +49,15 @@ export const shutterShader = /* glsl */ `
                  / max(.4,d-displacement.z);
     float pixels = length(trail/pixel);
     if(pixels<.52)return center;
-    trail *= min(1.,(displacement.w>1.?10.:6.)/pixels);
+    trail *= min(1.,(displacement.w>1.?14.:9.)/pixels);
     vec3 sum=center;
     float mass=1.;
-    int pairs=displacement.w>1.?4:2;
-    for(int i=1;i<=4;i++) {
+    int pairs=displacement.w>1.?5:3;
+    // Offset the taps per pixel. In step they print lettering several times.
+    float slip=fract(52.9829189*fract(dot(floor(uv/pixel),vec2(.06711056,.00583715))));
+    for(int i=1;i<=5;i++) {
       if(i>pairs)break;
-      float t=float(i)/float(pairs);
+      float t=(float(i)-slip)/float(pairs);
       // A closer surface must not bleed onto a more distant one.
       for(int k=0;k<2;k++){
         vec2 tap=uv+trail*(k==0?-t:t);

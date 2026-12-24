@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { airShader, deck } from './air.ts'
 
 const { smoothstep } = T.MathUtils
 
@@ -23,8 +24,9 @@ export function solarPath(hour: number, dusk: number, summer = 0) {
 }
 export const skyFragment = /*glsl*/ `
   uniform sampler2D clouds,grain;
-  uniform vec3 fogTint,solarDir;
+  uniform vec3 solarDir;
   uniform float dusk,time,storm,midday,winter,summer;
+  ${airShader}
   varying vec3 dir;
 
   float hash(vec2 p){
@@ -100,16 +102,21 @@ export const skyFragment = /*glsl*/ `
       marine+=vec3(5.1,4.2,2.86)*(1.-smoothstep(.0165,.02,solar));
       c=mix(c,marine,fair*(.21+.76*midday));
     }
-    vec3 late=mix(vec3(.010,.026,.067),vec3(.074,.063,.099),low)
-      +vec3(.045,.044,.063)*(edge*1.51-.63*shadows);
+    vec3 late=mix(vec3(.006,.014,.034),vec3(.034,.034,.05),low)
+      +vec3(.024,.024,.033)*(edge*1.51-.63*shadows);
     late+=(moonlight(n)+vec3(.81,.89,1.)*stars(n)*smoothstep(.11,.42,h))*(1.-.81*shadows);
     c=mix(c,late,dusk);
     c=mix(c,vec3(.295,.391,.475)*(l+.369)+vec3(.5,.32,.201)*silver,
       winter*(.72-.53*dusk)*(1.-dusk*.82));
+    // Rain closes the deck. Its folds still show where the sheet is thin.
+    vec3 deck=airZenith.rgb*(.62+.5*l+.34*(mist-.5)+.2*(wisp-.5));
+    c=mix(c,deck,.93*smoothstep(.0,.6,airZenith.w));
+    c=mix(vec3(dot(c,vec3(.25,.65,.1))),c,.8+.35*summer);
     c+=storm*vec3(.62,.72,.95)*l*1.6;
     float afterglow=summer*(1.-dusk)*(1.-midday);
-    vec3 tint=fogTint+afterglow*(vec3(.62,.163,.034)*exp(-solar*2.9)+vec3(.021,.0,.021));
-    c=mix(tint,c,smoothstep(.0,.159,h));
+    c+=afterglow*vec3(.2,.062,.018)*exp(-4.6*h);
+    vec3 tint=airlight(n)+afterglow*(vec3(.62,.163,.034)*exp(-solar*2.9)+vec3(.021,.0,.021));
+    c=mix(c,tint,airBand(n.y));
     c+=afterglow*vec3(3.91,1.63,.37)*exp(-solar*27.)*smoothstep(.0,.042,h);
     gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
@@ -120,41 +127,54 @@ export function sunlight(sun: T.DirectionalLight, hemi: T.HemisphereLight, fog: 
     midday = { value: 0 },
     winter = { value: 0 },
     summer = { value: 0 }
-  const sunset = new T.Color(0xc69d87),
-    noon = new T.Color(0xa6c2d0),
-    night = new T.Color(0x51546a)
+  const sunset = new T.Color(0.5, 0.35, 0.25),
+    noon = new T.Color(0.375, 0.445, 0.485),
+    night = new T.Color(0.026, 0.031, 0.045)
   const candle = new T.Color(0xffc583),
     white = new T.Color(0xfff0d7),
     moon = new T.Color(0x9abbfe)
-  const snow = new T.Color(0xb5c6cf)
+  const snow = new T.Color(0xb5c6cf),
+    drizzle = new T.Color(0.235, 0.27, 0.295)
+  const zenith = new T.Color(),
+    ember = new T.Color(0.2, 0.215, 0.27),
+    azure = new T.Color(0.15, 0.26, 0.39),
+    midnight = new T.Color(0.012, 0.018, 0.034)
   const marine = new T.Color(0xaccfe1),
     sand = new T.Color(0xbb9667)
   const fill = new T.Color(0xd0e7ff),
     steel = new T.Color(0xadceff)
   const ground = new T.Color(0x9a8b86),
-    nightGround = new T.Color(0x927c86)
+    nightGround = new T.Color(0x767880)
   const shadowRay = new T.Vector3()
-  function update(hour: number, dusk: number, frost: number, storm: number, coast = 0) {
+  function update(hour: number, dusk: number, frost: number, storm: number, coast = 0, rain = 0) {
     const { day, altitude, bearing } = solarPath(hour, dusk, coast)
     summer.value = coast
     const sunDir = solarDir.value.set(Math.sin(bearing), altitude, -Math.cos(bearing)).normalize()
     midday.value = day
     winter.value = frost
-    const mist = frost * (1 - 0.82 * dusk)
+    const mist = frost * (1 - 0.82 * dusk),
+      closed = deck(rain, day)
     fog.color
       .copy(sunset)
       .lerp(noon, day)
       .lerp(night, dusk)
       .lerp(snow, mist * 0.93)
       .lerp(marine, coast * day * 0.9)
+      .lerp(drizzle, closed * 0.85 * (1 - dusk))
+    zenith
+      .copy(ember)
+      .lerp(azure, day)
+      .lerp(snow, mist * 0.7)
+      .lerp(drizzle, closed * 0.9)
+      .lerp(midnight, dusk)
     sun.color.copy(candle).lerp(white, day).lerp(moon, dusk)
-    sun.intensity = (3.56 - 0.55 * day - dusk * 2.79) * (1 - 0.42 * mist)
+    sun.intensity = (3.95 - 0.55 * day - dusk * 3.22) * (1 - 0.42 * mist) * (1 - 0.6 * closed)
     hemi.color.copy(fill).lerp(steel, dusk)
     hemi.groundColor
       .copy(ground)
       .lerp(nightGround, dusk)
       .lerp(sand, coast * day * 0.75)
-    hemi.intensity = 1.625 - 0.49 * dusk + 0.133 * day + 0.125 * mist + storm * 1.4
+    hemi.intensity = 1.17 - 0.44 * dusk + 0.11 * day + 0.36 * mist + storm * 1.4
     // Lift very low shadows enough to keep fine pavement detail within a
     // single moving shadow atlas. Preserve the exact solar bearing.
     shadowRay.copy(sunDir)
@@ -163,5 +183,5 @@ export function sunlight(sun: T.DirectionalLight, hemi: T.HemisphereLight, fog: 
     shadowRay.z += (-0.91 - shadowRay.z) * dusk
     shadowRay.normalize()
   }
-  return { update, solarDir, midday, winter, summer, shadowRay }
+  return { update, solarDir, midday, winter, summer, shadowRay, zenith }
 }

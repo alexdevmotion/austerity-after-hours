@@ -16,6 +16,7 @@ import sandColour from '../city/textures/sand_02.webp?url'
 import sandNormal from '../city/textures/sand_02_nor_gl.webp?url'
 import { resortRoads, shoreMaterial, promenadeMaterial } from './seashore.ts'
 import { metroHoles } from '../metro-stops.ts'
+import { airShader } from './air.ts'
 
 const fragmentShader = /*glsl*/ `
 #include <common>
@@ -31,6 +32,7 @@ uniform sampler2D snow, snowBump, sandColour, sandNormal;
 uniform float wet,dusk,time,storm,fogLimit,sunLevel,rain;
 uniform vec3 solarDir,shadowRay,sunColor;
 uniform vec3 car,fogTint;
+${airShader}
 ${dryWell}
 ${passMask}
 uniform vec2 lights;
@@ -291,8 +293,8 @@ void main(){
   float fres=pow(1.-clamp(dot(normal,eye),0.,1.),2.);
   float occlusion=getShadowMask();
   float sun=saturate(dot(normal,shadowRay))*occlusion;
-  vec3 irradiance=vec3(.422,.524,.63)+sunColor*sun*sunLevel*.485;
-  irradiance=mix(irradiance,vec3(.147,.219,.345)+sun*vec3(.127,.181,.306),dusk);
+  vec3 irradiance=vec3(.303,.374,.446)*airStreet.z*(1.-.12*airZenith.w)+sunColor*sun*sunLevel*.44;
+  irradiance=mix(irradiance,vec3(.102,.128,.172)+sun*vec3(.085,.108,.156),dusk);
   base*=irradiance+vec3(.66,.79,1.)*storm;
   vec2 uv=proj.xy/max(proj.w,.001)*.5+.5;
   float spread=(.003+.013*(1.-puddle))*(1.-smoothstep(16.,110.,range));
@@ -300,9 +302,13 @@ void main(){
   vec3 ref=texture2D(mirror,uv).rgb*.44;
   ref+=texture2D(mirror,uv+vec2(.001,.002+spread)).rgb*.28;
   ref+=texture2D(mirror,uv-vec2(.001,.002+spread)).rgb*.28;
-  float shine=mix(.19,.62,road)*(.16+.96*puddle)*(.13+.87*fres);
+  float damp=airStreet.x;
+  float shine=mix(.19,.62,road)*(.13+.3*damp+(.99-.18*damp)*puddle)*(.13+(.87+.32*damp)*fres);
   shine=mix(shine*(1.-summerAir*.82),.21+.49*fres,lake);
-  base+=mix(vec3(.21,.215,.24),ref,wet)*shine;
+  // Without a street mirror the water shows the open sky between the blocks.
+  vec3 up=reflect(-eye,normal);
+  up.y=max(.03,up.y);
+  base+=mix(airSky(up)*.58,ref,wet)*shine;
   float glint=pow(max(0.,dot(normal,normalize(eye+solarDir))),90.);
   base+=sunColor*.94*glint*(.16+puddle)*occlusion*(1.-.94*dusk);
   base+=vec3(1.,.945,.84)*powder*occlusion*(.74*glint+.34*smoothstep(.767,.93,flecks)*fres)*(1.-.8*dusk);
@@ -315,7 +321,7 @@ void main(){
   float side=step(100.*boulevard,street.x);
   float lamp=(floor(street.y*.03)+12.)*4.+side*2.+(vertical?0.:1.);
   float activeLamp=texture2D(lampMask,(vec2(lamp,4.+boulevard)+.5)/vec2(96.,9.)).r;
-  base+=vec3(1.,.367,.079)*(.15+.18*dusk)*exp(-lampDist*.49)*(.42+fine)*activeLamp*(1.-smoothstep(406.,411.,radius));
+  base+=vec3(1.,.367,.079)*(.15+.25*dusk)*exp(-lampDist*.45)*mix(.42+fine,.75+.4*fine,dusk)*activeLamp*(1.-smoothstep(406.,411.,radius));
   // Warm pools on the two causeways, in phase with the suspended lamps.
   if(dusk>.05 && min(p.x,p.y)>444. && min(p.x,p.y)<652. && abs(max(p.x,p.y)-984.)<10.5){
     bool north=p.x>p.y;
@@ -345,7 +351,7 @@ void main(){
     float spill=max(0.,dot(normal,light))*(.075+.13*wear);
     base+=vec3(1.,.075,.012)*signal.w*(glint+spill)/(1.+r2)*(1.-smoothstep(0.,196.,r2));
   }
-  base=mix(base,fogTint,smoothstep(21.,fogLimit,range));
+  base=inAir(base,world-cameraPosition,1.,fogLimit);
   gl_FragColor=vec4(base,1.);
   #include <colorspace_fragment>
 }`
