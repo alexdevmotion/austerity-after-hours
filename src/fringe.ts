@@ -3,6 +3,7 @@ import { resortDepth } from './litoral.ts'
 import { deckEdge, inPass } from './carpati.ts'
 import { nearestPass, terraces } from './carpati/terrain.ts'
 import { halfChannel, riverZ } from './city/riverPath.ts'
+import { borgoDepth } from './borgo/terrain.ts'
 import { apron, bridgeOffset, orbitalRadius, outerTrack, roadEdge } from './outer.ts'
 
 /** The last beach stops before 1254 m. Leave room for a fast car to
@@ -49,6 +50,11 @@ export function shoreDepth(x: number, z: number) {
     // corner retain the full distance field for waves and wet sand.
     if (r > 796 && Math.min(a, b) > 502) return resortDepth(x, z)
     if (r > 572) return union(resortDepth(x, z), originalShore(x, z, a, b, r))
+  }
+  // The Borgo corner replaces the open water northeast of the quays.
+  if (x > 396 && z < -396) {
+    if (r > 796 && Math.min(a, b) > 502) return borgoDepth(x, z)
+    if (r > 572) return union(borgoDepth(x, z), originalShore(x, z, a, b, r))
   }
   return originalShore(x, z, a, b, r)
 }
@@ -158,7 +164,7 @@ export function terrainFields() {
       if (Math.max(Math.abs(x), Math.abs(z)) < 405) continue
       const k = (j * terrainSize + i) * 2
       if (
-        (x < 0 || z < 0) &&
+        (x < 0 || (z < 0 && x < 502)) &&
         Math.max(Math.abs(x), Math.abs(z)) > 796 &&
         Math.min(Math.abs(x), Math.abs(z)) > 502
       ) {

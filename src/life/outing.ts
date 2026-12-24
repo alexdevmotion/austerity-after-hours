@@ -1,3 +1,4 @@
+import { inBorgo } from '../borgo.ts'
 import { inPass } from '../carpati.ts'
 import { validCheckpoint, validPose } from '../checkpoint.ts'
 import { checkpointWriter } from '../checkpoint-writer.ts'
@@ -116,6 +117,7 @@ export function chapterOf(b: OutingSummary): Outing | 'metro' | 'capital' {
   const p = b.state.driving ? b.state.car : b.state.hero
   if (inPass(p)) return 'pass'
   if (atSea(p)) return 'sea'
+  if (inBorgo(p)) return 'dracula'
   if (distance(p, stations.peco) < 45) return 'works'
   return outings.find((id) => id !== 'sea' && distance(p, routes[id].hero) < 90) ?? 'capital'
 }

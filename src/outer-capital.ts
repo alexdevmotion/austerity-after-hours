@@ -1,4 +1,5 @@
 import { terraces } from './carpati/terrain.ts'
+import { borgo } from './borgo.ts'
 import { atSea, coast, resortX, resortZ } from './litoral.ts'
 import type { Point, Pose } from './world.ts'
 
@@ -13,6 +14,10 @@ export const lots = {
   alimentara: { x: 618, z: 17, yaw: quarterTurn },
   promenade: { x: 969, z: -90, yaw: quarterTurn },
   village: { x: 302, z: 998, yaw: Math.PI },
+  // Legends' grounds. These are centres of the site, not a frontage.
+  stadium: { x: 1112, z: 300, yaw: quarterTurn },
+  gymnasium: { x: 1096, z: -300, yaw: quarterTurn },
+  borgo: { ...borgo.inn },
 } as const
 
 /** The central entrance is on the north side. The clerk and customer

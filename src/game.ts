@@ -71,6 +71,8 @@ import { footPhase } from './models/footwork.ts'
 import { firstPersonHands } from './models/first-person.ts'
 import { bindControls } from './controls.ts'
 import { roadSound } from './render/pavement.ts'
+import { buildBorgo } from './render/borgo/index.ts'
+import { legendViews } from './render/legends/index.ts'
 import { broadcastLength, type Transmission } from './render/telecast.ts'
 import { Sharpness } from './render/sharpness.ts'
 
@@ -104,6 +106,8 @@ export class Game {
   private readonly litoral
   private readonly range
   private readonly cabins
+  private readonly borgo
+  private readonly legends
   private detail = 1
   private readonly resort
   private readonly districts
@@ -166,7 +170,9 @@ export class Game {
     this.litoral = buildLitoral(this.view.scene, this.city.material, this.city.solids, this.city.overhangs)
     this.range = buildRange(this.view.scene, quality)
     this.cabins = buildCabins(this.view.scene, quality, this.city.material, makePerson)
-    for (const area of [this.range, this.cabins]) {
+    this.borgo = buildBorgo(this.view.scene, quality)
+    this.legends = legendViews({ scene: this.view.scene, city: this.city, quality })
+    for (const area of [this.range, this.cabins, this.borgo, this.legends]) {
       for (const b of area.solids) this.city.solids.push(b)
       for (const b of area.overhangs) this.city.overhangs.push(b)
     }
@@ -377,6 +383,7 @@ export class Game {
     if (result?.escaped && result.record === undefined)
       result.record = recordEscape(this.sim.startStyle, result.seconds)
     this.hud.update(this.sim, this.view.camera, this.sim.pursuers, this.audio.station())
+    this.legends.hud(this.sim, this.hud.map)
   }
   private swimView() {
     const g = this.sim,
@@ -415,7 +422,12 @@ export class Game {
     }
     if (this.photo) this.club.move(g, this.keys, dt)
     this.onFootView =
-      !this.photo && this.establishing <= 0 && !g.life.holiday.active && !g.life.aquatics.boat && atEyeLevel(g)
+      !this.photo &&
+      this.establishing <= 0 &&
+      !g.life.holiday.active &&
+      !g.life.legends.active &&
+      !g.life.aquatics.boat &&
+      atEyeLevel(g)
     if (this.onFootView) {
       this.driver.hide()
       this.hero.root.visible = false
@@ -568,6 +580,7 @@ export class Game {
     if (!this.photo && (g.life.panel || g.life.shift || g.life.queue)) conversation(g, cam, this.hero.root)
     if (!this.photo && s.stage === 'free' && !g.flowing) valveShot(g, cam, this.hero.root)
     if (!this.photo) activityCamera(g, cam, this.hero)
+    if (!this.photo) this.legends.camera(g, cam, this.hero, dt)
     if (g.life.concert) concertShot(g.life.concert, cam, this.hero)
     if (g.life.panel === 'concert' || g.life.panel === 'review') concertLobby(cam, this.hero)
     if (g.plan.cinema.watching) {
@@ -628,11 +641,17 @@ export class Game {
     const sink = (1 - seat) * g.hero.sink + seat * car.sink
     this.hero.root.position.set(p.x, (s.upstairs ? 5.1 : groundY(p)) + p.y + g.hero.lift - sink, p.z)
     this.hero.root.rotation.set(seat * followRoad(p, p.yaw), p.yaw, g.hero.fall?.roll ?? 0, 'YXZ')
+    const guest = this.legends.hero(g)
+    if (guest) {
+      const { x, y, z, yaw } = guest.pose
+      this.hero.root.position.set(x, groundY(guest.pose) + y, z)
+      this.hero.root.rotation.set(0, yaw, 0)
+    }
     const aquatic = g.life.aquatics.active ? waterPosture(this.hero.root, g) : undefined
     const fitting = g.life.panel === 'clothes'
     this.hero.animate(
-      g.time + (fitting ? g.life.panelTime : 0),
-      !fitting && g.hero.active ? g.hero.speed : 0,
+      g.time + g.life.legends.time + (fitting ? g.life.panelTime : 0),
+      guest ? (guest.speed ?? 0) : !fitting && g.hero.active ? g.hero.speed : 0,
       g.flowing && s.upstairs && g.speed < 0.08 && !a.aiming && !a.wrench,
       s.stage === 'load' && !seat && (!t || t.approaching) && !a.wrench && !a.sidearm,
       g.hero.reaction,
@@ -698,6 +717,7 @@ export class Game {
         pitch: g.pitch,
         forward: g.hero.longitudinal,
         strafe: Math.cos(p.yaw) * g.hero.velocity.x - Math.sin(p.yaw) * g.hero.velocity.y,
+        ...guest?.action,
       }
     )
     const drawCar = (model: ReturnType<typeof makeCar>, car: Actor) => {
@@ -793,6 +813,7 @@ export class Game {
       false,
       {
         player: g.player,
+        legends: g,
         venue: g.night.active,
         hacked: s.hacked,
         places: soundPlaces,
@@ -935,7 +956,9 @@ export class Game {
     this.litoral(this.view.camera, g.time + g.life.holiday.time, dusk)
     if (this.range.update(g, this.view.camera, this.detail)) this.view.warm()
     this.cabins.update(g, this.view.camera, this.detail)
+    if (this.borgo.update(g, this.view.camera, this.detail)) this.view.warm()
     this.resort(g, this.view.camera, this.hero)
+    if (this.legends.update(g, this.view.camera, this.detail, dusk)) this.view.warm()
     this.breath.update(g, this.view.camera, this.photo ? 0 : dt)
     this.pigeons(g, this.view.camera)
     this.bears(g, this.view.camera)

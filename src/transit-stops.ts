@@ -72,6 +72,17 @@ export const transitStops: readonly TransitStop[] = [
   { key: 'see-unirea', name: 'Magazinul Unirea', board: 'UNIREA', line: 131, x: -7.96, z: 1000.42, yaw: south },
   { key: 'sea', name: 'Costinești', board: 'COSTINEȘTI', line: 331, x: 997.6, z: 957, yaw: east },
   { key: 'pass', name: 'Poarta A.C.R.', board: 'TRANSFĂGĂRĂȘAN', line: 204, x: -972, z: -768, yaw: east },
+  { key: 'hagi', name: 'Stadion', board: 'STADION', line: 131, x: 1000.42, z: 262, yaw: east },
+  {
+    key: 'nadia',
+    name: 'Sala de gimnastică',
+    board: 'SALA DE GIMNASTICĂ',
+    line: 131,
+    x: 1000.42,
+    z: -262,
+    yaw: east,
+  },
+  { key: 'dracula', name: 'Pasul Bârgăului', board: 'BÂRGĂU', line: 204, x: 995.6, z: -664, yaw: east },
   { key: 'afi', name: 'Cotroceni', board: 'COTROCENI', line: 105, x: -286, z: 252.7, yaw: east },
 ]
 

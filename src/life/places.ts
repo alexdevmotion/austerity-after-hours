@@ -2,6 +2,9 @@ import { mountainStart, mountainStops, villageWindows } from '../carpati/places.
 import { trailStop } from '../carpati/terrain.ts'
 import { coast } from '../litoral.ts'
 import { DaciaRally, Dacia1310 } from '../fleet.ts'
+import { hagiStations, hagiStart } from '../legends/hagi/places.ts'
+import { nadiaStations, nadiaStart } from '../legends/nadia/places.ts'
+import { draculaStations, draculaStart } from '../legends/dracula/places.ts'
 import { landmarks, lots, unireaFloor } from '../outer-capital.ts'
 import { peco } from '../peco-site.ts'
 import { circus } from '../outer.ts'
@@ -21,6 +24,9 @@ export const place = (id: Lot, x: number, depth: number, turn = 0): Pose => ({
  * coordinates as the façades and their collision shapes. */
 export const stations = {
   ...mountainStops,
+  ...hagiStations,
+  ...nadiaStations,
+  ...draculaStations,
   villageBread: villageWindows.bread.customer,
   villagePost: villageWindows.post.customer,
   hiker: trailStop,
@@ -113,7 +119,7 @@ export const soundPlaces: readonly SoundPlace[] = [
   { ...stations.electro, kind: 'shop' },
 ]
 
-export const outings = ['line', 'works', 'promenade', 'ignat', 'sea', 'pass'] as const
+export const outings = ['line', 'works', 'promenade', 'ignat', 'sea', 'pass', 'hagi', 'nadia', 'dracula'] as const
 export type Outing = (typeof outings)[number]
 export const isOuting = (id: unknown): id is Outing => outings.some((k) => k === id)
 const routes = {
@@ -190,6 +196,42 @@ const routes = {
     goal: coast.desk,
     style: Dacia1310,
   },
+  hagi: {
+    title: 'Hagi',
+    label: 'Lovitură liberă',
+    guide:
+      'Meet Gheorghe Hagi at the floodlit ground behind the boulevard. Bend free kicks over the wall, then try his goal from forty metres.',
+    hint: 'Talk to Hagi beside the ball.',
+    location: 'Stadionul din cartier',
+    ...hagiStart,
+    lot: 'stadium',
+    goal: hagiStations.hagi,
+    style: Dacia1310,
+  },
+  nadia: {
+    title: 'Nadia Comăneci',
+    label: 'Nota 10',
+    guide:
+      'Train on the beam with Nadia Comăneci. Keep your balance, time each element and hold the landing. The scoreboard only has room for 1.00.',
+    hint: 'Talk to Nadia beside the beam.',
+    location: 'Sala de gimnastică',
+    ...nadiaStart,
+    lot: 'gymnasium',
+    goal: nadiaStations.nadia,
+    style: Dacia1310,
+  },
+  dracula: {
+    title: 'Castelul Dracula',
+    label: 'Pasul Bârgăului',
+    guide:
+      'Drive the forest road over the Borgo Pass to a castle run by the state tourist office. The night porter is a Count, and he is on rations too.',
+    hint: 'Ask at Hanul Coroana de Aur about the castle.',
+    location: 'Munții Bârgăului',
+    ...draculaStart,
+    lot: 'borgo',
+    goal: draculaStations.innkeeper,
+    style: Dacia1310,
+  },
 } satisfies Record<
   Outing,
   {
@@ -230,7 +272,7 @@ export const stops = [
       key: id as string,
       name: routes[id].title,
       label: routes[id].label,
-      landing: routes[id].hero,
+      landing: id === 'hagi' ? hagiStart.landing : id === 'nadia' ? nadiaStart.landing : routes[id].hero,
     })),
   ...sights
     .filter((id) => id !== 'village')
@@ -258,6 +300,9 @@ const shortLabels: Record<string, string> = {
   ignat: 'Ignat',
   sea: 'Costinești',
   pass: 'A.C.R.',
+  hagi: 'Stadion',
+  nadia: 'Gimnastică',
+  dracula: 'Borgo',
   'see-press': 'Casa Scînteii',
   'see-arch': 'Arcul de Triumf',
   'see-concert': 'Sala Palatului',
@@ -302,6 +347,7 @@ export const countersOnMap = (
     ['board', 'Șah', 'Grădina de șah', 'club', 3.3],
     ['loudspeaker', 'Radio', 'Radio Vacanța', 'music', 3.9],
     ['catalin', 'Obelisc', 'Obeliscul', 'trail', 4.5],
+    ['castleGate', 'Castel', 'Hotel Castel Dracula', 'chalet', 1],
     ['marquee', 'Circul de Stat', 'Circul de Stat', 'club', 1.45],
     ['peco', 'PECO', 'Stația PECO', 'fuel', 1.45],
     ['landing', 'Blocul 32', 'Blocul 32 · Scara B', 'chalet', 2.6],

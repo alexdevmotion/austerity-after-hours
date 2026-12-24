@@ -4,6 +4,10 @@ import { groupSize, ids, type Medal } from './profile.ts'
 // to cut through the raised linework, even at the small in-game size.
 const waves = `<path d="M7 43q6 5 12 0t12 0 12 0 12 0M14 51q6 5 12 0t12 0 12 0" stroke="var(--glaze)" stroke-width="3.1"/>`
 const dies: Record<Medal, string> = {
+  freeKick: `<path d="M5 54V24h54v30M5 34h54M5 44h54M18 24v30M32 24v30M46 24v30" stroke-width="2"/><circle cx="32" cy="23" r="15" fill="var(--foil)" stroke="var(--enamel)" stroke-width="2.4"/><path d="m32 15 7 5-3 8h-8l-3-8Z" fill="var(--enamel)" stroke="none"/><path d="M32 15V8m7 12 7-3m-10 11 4 6m-12-6-4 6m1-14-7-3" stroke="var(--enamel)" stroke-width="2"/>`,
+  longLob: `<path d="M40 54V34h20v20M40 44h20M50 34v20" stroke-width="2.4"/><path d="M6 52Q24-14 49 38" stroke="var(--glaze)" stroke-width="3" stroke-dasharray="6 4"/><circle cx="26" cy="12" r="7" fill="var(--foil)" stroke="var(--enamel)"/><path d="M3 56h58"/>`,
+  perfectTen: `<path d="M6 48h52M14 48v10m36-10v10" stroke-width="5"/><path d="M32 45V29m0 0L15 18m17 11 17-11M32 45l-13-8" stroke="var(--foil)" stroke-width="4.6"/><circle cx="32" cy="19" r="5.5" fill="var(--foil)"/><path d="m45 5 1 3 3 .2-2.4 2 .8 3L45 11.500l-2.400 1.700.8-3-2.400-2 3-.2Z" fill="var(--band)" stroke="none"/>`,
+  nightPorter: `<path d="M8 56V30l6-7 6 7v6h6V20l6-9 6 9v16h6v-6l6-7 6 7v26Z" fill="var(--band)" stroke-linejoin="round"/><path d="M28 56V46q4-6 8 0v10M14 35v5m36-5v5M32 24v5" stroke="var(--glaze)"/><path d="M3 12q6-5 9 0 2-3 3 0 3-5 9 0-5 0-6 4-4-2-9 0-1-4-6-4Z" fill="currentColor" stroke="none"/>`,
   cable: `<path d="M5 19 59 5M33 12v8m-7 0h14m-25 7 6-7h23l6 7 3 19-4 7H16l-4-7zM14 44h36M29 22v20M39 22v20"/><path d="m20 33 4-6m17 9 5-7" stroke="var(--glaze)"/>`,
   circuitBoard: `<path d="M11 35Q32 24 53 35L46 50Q32 42 18 50ZM25 31L23 45M39 31L41 45M28 52v6M36 52v6"/><path d="M34 4 22 17h9l-3 10 14-14h-9l4-9Z" fill="var(--foil)" stroke-width="1"/>`,
   saved: `<path d="M12 47 28 14l6 12 6-17 16 38Z"/><circle cx="31" cy="40" r="15" fill="var(--band)"/><path d="M31 32v16M23 40h16" stroke-width="6" stroke-linecap="square"/>`,
@@ -220,6 +224,7 @@ const mount = [
    <circle cx="64" cy="64" r="44" stroke-width="2.3" fill="var(--foil)"/>`,
   `<path d="M5 81 30 21l17 12L64 4l21 31 16-11 22 56-23 27-36 17-34-17Z" fill="var(--band)"/><path d="M13 78 32 30l15 16 17-32 25 32 10-10 17 43L97 104l-33 11-35-12Z" fill="var(--glaze)"/>`,
   `<polygon points="${rays(12, 50, 62)}" fill="var(--band)"/><circle cx="64" cy="64" r="50" stroke="var(--foil)" stroke-width="9" stroke-dasharray="13.08997 13.08997" fill="var(--bevel)"/>`,
+  `<path d="M64 3 79 19l21-5 2 22 21 8-9 20 9 20-21 8-2 22-21-5-15 16-15-16-21 5-2-22-21-8 9-20-9-20 21-8 2-22 21 5Z" fill="var(--band)"/><circle cx="64" cy="64" r="47" stroke-width="3" stroke="var(--foil)" fill="var(--glaze)"/>`,
 ]
 
 // The large certificate, small cabinet pins and HUD share the same dies.

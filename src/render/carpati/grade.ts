@@ -2,6 +2,9 @@ import type { Object3D } from 'three'
 import { elevation } from '../../carpati/terrain.ts'
 import type { Point, Pose } from '../../world.ts'
 
+/** Both mountain corners. Everywhere else is level. */
+const hilly = (p: Point, edge: number) => (p.x < -edge && p.z < -edge) || (p.x > 520 && p.z < -400)
+
 /** Physics, shots and doorway clearances all use metres above the
  * local surface. Only translate to world altitude at the render boundary. */
 export const groundY = ({ x, z }: Point) => elevation(x, z)
@@ -30,7 +33,7 @@ export function axlePlane(car: Chassis) {
 /** Fit one plane through the four tyres. Bound the heave so that a tyre
  * hanging out over a dam or viaduct cannot pull the whole car through it. */
 export function sitOnRoad(root: Object3D, car: Chassis, offset: number, roll = 0) {
-  if (car.x >= -602 || car.z >= -602) {
+  if (!hilly(car, 602)) {
     root.position.set(car.x, offset, car.z)
     root.rotation.set(0, car.yaw, roll, 'YXZ')
     return
@@ -41,7 +44,7 @@ export function sitOnRoad(root: Object3D, car: Chassis, offset: number, roll = 0
 }
 
 export function followRoad(p: Point, yaw: number) {
-  if (p.x >= -596 || p.z >= -596) return 0
+  if (!hilly(p, 596)) return 0
   const dx = 5 * Math.sin(yaw),
     dz = 5 * Math.cos(yaw)
   const rise = elevation(p.x - dx, p.z - dz) - elevation(p.x + dx, p.z + dz)
@@ -51,7 +54,7 @@ export function followRoad(p: Point, yaw: number) {
 /** Keep the orbit clear of a hillside without pushing the target off screen.
  * The arm already handles local roofs, trees and railings. */
 export function clearSlope(p: Point, y: number, eye: Point & { y: number; pitch: number }) {
-  if (p.x >= -590 || p.z >= -590) return
+  if (!hilly(p, 590)) return
   const dx = eye.x - p.x,
     dz = eye.z - p.z,
     span = Math.hypot(dx, dz)

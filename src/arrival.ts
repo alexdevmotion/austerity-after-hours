@@ -27,6 +27,10 @@ const help: Record<Outing, string> = {
     'Try an amandină or ask Vasile for the papers. To enter the Dacia draw, find Dad’s savings book in No. 16.',
   pass: 'Brake before the turn and follow the co-driver. The red cable car runs between Bâlea Cascadă and the lake.',
   sea: 'Press E by the towels to talk, share a drink or kick a ball. Follow the loudspeakers to the volleyball court.',
+  hagi: 'Aim with the mouse or WASD, hold Space for power and bend the ball with Q and E while it charges.',
+  nadia: 'Balance with A and D. Press the key on the card as the ring closes, then hold still on the landing.',
+  dracula:
+    'Drive on past the inn and follow the road up through the forest. Take the garlic. The castle gate closes at dusk.',
   ignat:
     'Ignat, 20 December, is the day of the Christmas pig. Take bread to the pen or talk to Veta. After dinner, carry a plate to each neighbour.',
 }
@@ -37,8 +41,11 @@ function choose(style?: number, mode?: DriveMode, job?: Assignment): Card {
       image: outingPhotos[job],
       title: r.label,
       area:
-        (job === 'pass' ? 'Carpați ’89  /  ' : job === 'sea' ? 'Costinești ’89  /  ' : 'București ’89  /  ') +
-        r.location,
+        (job === 'pass' || job === 'dracula'
+          ? 'Carpați ’89  /  '
+          : job === 'sea'
+            ? 'Costinești ’89  /  '
+            : 'București ’89  /  ') + r.location,
       detail: help[job],
       keys: [
         ['E', 'Interact'],

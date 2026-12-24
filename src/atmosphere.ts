@@ -202,7 +202,7 @@ export function createView(canvas: HTMLCanvasElement) {
       u.boatInverse.value.makeRotationFromEuler(f.rotation).setPosition(f.x, f.y, f.z).invert()
     } else u.boatInverse.value.elements[15] = 0
     const inside = upstairs || inLobby(g.player)
-    time.value = u.time.value = g.time + g.life.holiday.time
+    time.value = u.time.value = g.time + g.life.holiday.time + g.life.legends.time
     const shelter = inside || g.life.indoors
     storm.value = u.storm.value = shelter ? 0 : lightning
     const rain = rainfall(g)

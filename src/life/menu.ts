@@ -16,6 +16,9 @@ import promenade from './prints/promenade.webp'
 import ignat from './prints/ignat.webp'
 import sea from './prints/sea.webp'
 import pass from './prints/pass.webp'
+import hagi from './prints/hagi.webp'
+import nadia from './prints/nadia.webp'
+import dracula from './prints/dracula.webp'
 import metro from './prints/metro.webp'
 import capital from './prints/capital.webp'
 import './menu.css'
@@ -27,10 +30,23 @@ export const outingPhotos: Record<ReturnType<typeof chapterOf>, string> = {
   ignat,
   sea,
   pass,
+  hagi,
+  nadia,
+  dracula,
   metro,
   capital,
 }
-const english = ['Food queues', 'Factory work', 'Shops & papers', 'Winter feast', 'Black Sea', 'Rally & hiking']
+const english = [
+  'Food queues',
+  'Factory work',
+  'Shops & papers',
+  'Winter feast',
+  'Black Sea',
+  'Rally & hiking',
+  'Football',
+  'Gymnastics',
+  'Borgo Pass',
+]
 
 function progress(b: OutingSummary, pocket: Pocket) {
   const task = activityOf(b, pocket)
@@ -110,11 +126,23 @@ export function openCity(
     b.onfocus = () => {
       selected = index
       panel.querySelector('.locality')!.textContent =
-        shown === 'sea' ? 'Litoral' : shown === 'pass' ? 'Carpați' : 'București'
+        shown === 'sea' ? 'Litoral' : shown === 'pass' || shown === 'dracula' ? 'Carpați' : 'București'
       panel.querySelector('.season')!.textContent =
-        shown === 'sea' ? 'August' : shown === 'pass' ? 'Iulie' : 'Decembrie'
+        shown === 'sea'
+          ? 'August'
+          : shown === 'pass'
+            ? 'Iulie'
+            : shown === 'dracula' || shown === 'hagi' || shown === 'nadia'
+              ? 'Octombrie'
+              : 'Decembrie'
       panel.querySelector('.origin')!.textContent =
-        shown === 'sea' ? 'Costinești' : shown === 'pass' ? 'Făgăraș' : 'București'
+        shown === 'sea'
+          ? 'Costinești'
+          : shown === 'pass'
+            ? 'Făgăraș'
+            : shown === 'dracula'
+              ? 'Bârgău'
+              : 'București'
       buttons.forEach((n, j) => n.classList.toggle('picked', j === index))
       for (const img of panel.querySelectorAll<HTMLElement>('[data-photo]'))
         img.classList.toggle('shown', img.dataset.photo === shown)
@@ -132,7 +160,7 @@ export function openCity(
       e.preventDefault()
       const delta = /Left|Up/.test(e.key) ? -1 : 1
       buttons[(selected + buttons.length + delta) % buttons.length].focus({ preventScroll: true })
-    } else if (!e.repeat && /^[1-6]$/.test(e.key)) {
+    } else if (!e.repeat && /^[1-9]$/.test(e.key)) {
       e.preventDefault()
       buttons[Number(e.key) - 1 + offset].click()
     }

@@ -12,6 +12,8 @@ import { WaterAudio } from './audio/water.ts'
 import { WildSounds } from './audio/wild.ts'
 import { inPass } from './carpati.ts'
 import { MountainAudio } from './audio/mountain/index.ts'
+import { LegendSounds } from './audio/legends/index.ts'
+import type { Simulation } from './simulation.ts'
 import { aboard } from './audio/mountain/landscape.ts'
 import { StationStrip } from './audio/mountain/calls.ts'
 import { atSea, lakeDepth, seaDepth } from './litoral.ts'
@@ -67,6 +69,8 @@ export type SoundScene = Surroundings & {
   /** One 30 s dance. Change take to restart, time is in seconds from beat zero. */
   disc?: { take: number; time: number }
   venue?: Challenge
+  /** The live run, for the guests' own crowd and apparatus sounds. */
+  legends?: Simulation
   places?: readonly SoundPlace[]
   feast?: boolean
   hacked?: readonly number[]
@@ -183,6 +187,7 @@ export class Sound {
   private water?: WaterAudio
   private wild?: WildSounds
   private mountain?: MountainAudio
+  private guests?: LegendSounds
   private stationStrip = new StationStrip((text, seconds) => this.onNotice?.(text, seconds, 'Telecabină'))
   private quietPA?: MetroPA
   private metroCaption = (text: string, duration: number) => this.onNotice?.(text, duration, 'Metrou')
@@ -306,6 +311,7 @@ export class Sound {
       this.summer?.pause()
       this.water?.pause()
       this.mountain?.pause()
+      this.guests?.pause()
       this.sound?.family.pause()
       this.sound?.neighbourhood.pause()
       this.sound?.neighbours.pause()
@@ -374,6 +380,7 @@ export class Sound {
       scene && !scene.metro && !scene.concert && !scene.family && inPass(scene.player) ? scene : undefined
     const guided = !!(alpine?.mountain?.ride || alpine?.mountain?.rally || alpine?.mountain?.game)
     if (!alpine || silent) this.mountain?.pause(!alpine)
+    if (silent || !scene?.legends || scene.metro || scene.concert || scene.family) this.guests?.pause()
     if (guided && this.sound) {
       this.endTape()
       this.silence(this.sound.f)
@@ -452,7 +459,9 @@ export class Sound {
     const heat = scene?.searching ? Math.max(0, stars - 2) : stars
     if (resort) this.summer ??= new Summer(f, (text, duration) => this.onNotice?.(text, duration, 'Radio Vacanța'))
     const requested = resort && !party && !scene.intro && heat < 3 && this.summer?.sponsored(scene)
-    const mix = scene?.disc || requested ? 'silent' : this.receiver.mix(driving, party, scene?.portable)
+    const floor =
+      !!scene?.legends && (this.guests ??= new LegendSounds(f)).update(scene.legends, scene.yaw ?? 0, dt)
+    const mix = floor || scene?.disc || requested ? 'silent' : this.receiver.mix(driving, party, scene?.portable)
     const opening = !!scene?.intro && f.radioReady
     const celebration = neighbourhood.celebrating
     // Keep room for the exchange all the way to the counter, including

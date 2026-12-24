@@ -166,7 +166,7 @@ test('Pre-existing story, annex, tape and pursuit records count without a notifi
   assert.equal(writes.length, 2)
 })
 
-test('All forty awards can be earned and restored independently of game saves', () => {
+test('Every award can be earned and restored independently of game saves', () => {
   const { book, g, frame, writes } = run()
   Object.assign(g.state, { stage: 'free', file: 3, hacked: [0, 1, 2, 3, 4, 5], best: 81 })
   for (const id of jobs) g.plan.archive.score(id, 53)
@@ -175,7 +175,21 @@ test('All forty awards can be earned and restored independently of game saves', 
     Object.assign(g.state.hero, p)
     frame()
   }
-  for (const feat of ['combo', 'parry', 'pulse', 'scatter', 'arc', 'takeover', 'patrol', 'circuit', 'contender'])
+  for (const feat of [
+    'combo',
+    'parry',
+    'pulse',
+    'scatter',
+    'arc',
+    'takeover',
+    'patrol',
+    'circuit',
+    'contender',
+    'freeKick',
+    'longLob',
+    'perfectTen',
+    'nightPorter',
+  ])
     g.onFeat(feat)
   g.pocket.collect('ration', 0)
   frame()
@@ -201,7 +215,7 @@ test('All forty awards can be earned and restored independently of game saves', 
   g.car.body.setLinearVelocity({ x: 0, y: -49 })
   g.chaseResult = { escaped: true, seconds: 26.1 }
   frame()
-  assert.equal(book.count, 40)
+  assert.equal(book.count, 44)
   g.pocket.post(
     'Transfăgărășan',
     0,
@@ -219,7 +233,7 @@ test('All forty awards can be earned and restored independently of game saves', 
     }
   )
   frame()
-  assert.equal(book.count, 48)
+  assert.equal(book.count, 52)
   assert.equal(new Set(book.pending).size, ids.length)
   assert.equal(book.pending.length, ids.length)
   const restored = new Profile(writes.at(-1))
@@ -316,8 +330,8 @@ test('the ticket office restores prior bests silently and damaged or unfinished 
 
 test('the original pins keep their positions and the two new racks have eight distinct enamel dies', () => {
   assert.equal(groupSize, 4)
-  assert.equal(groups.length, 12)
-  assert.deepEqual(groups.slice(-4), ['Litoral', 'Nautic', 'Munții Făgăraș', 'Transfăgărășan'])
+  assert.equal(groups.length, 13)
+  assert.deepEqual(groups.slice(-5), ['Litoral', 'Nautic', 'Munții Făgăraș', 'Transfăgărășan', 'Legende'])
   assert.equal(ids[31], 'prize')
   assert.deepEqual(ids.slice(32, 40), [
     'forumKey',

@@ -548,6 +548,8 @@ export function residences(build: Architecture, apartments: Architecture = build
     house(3, u + s * 41, 942, 12, 6, 'turn', pi, 'CEC')
     house(3, u - s * 30, 947, 5, 13, 'slab', pi)
     house(3, u, 1026, 6, 21, 'slab', 0, u < 0 ? 'RESTAURANT' : 'POȘTA')
+    // The south block gives its back row to the football ground.
+    if (s > 0) continue
     house(3, u + s * 26, 1145, 10, 8, 'slab', pi)
     house(3, u - s * 35, 1143, 6, 10, 'link', pi)
   }

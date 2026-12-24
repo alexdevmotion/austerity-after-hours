@@ -732,3 +732,11 @@
     animation: none;
   }
 }
+.die-12 {
+  --band: #7b1d26;
+  --enamel: #1d1626;
+  --foil: #f2c869;
+  --bevel: #5a3420;
+  --glaze: #d8b46a;
+  color: #fff3d2;
+}

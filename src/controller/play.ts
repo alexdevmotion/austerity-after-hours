@@ -12,6 +12,8 @@ function modal(game: Game, p: Buttons) {
   // and the player's score intact for Resume.
   if (p.hit(Menu)) return game.pause()
   if (p.hit(B)) return tap('Escape')
+  const guest = l.legends?.active
+  if (guest) return guest.pad(p, game.keys)
   const holiday = l.holiday
   if (holiday?.active) {
     if (holiday.match) {

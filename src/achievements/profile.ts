@@ -263,6 +263,26 @@ export const medals = {
     hint: 'Enter from the gate. The times on your road book are personal bests.',
     total: 4,
   },
+  freeKick: {
+    title: 'Regele',
+    goal: 'Win a round of free kicks against Hagi’s wall.',
+    hint: 'Find the floodlit ground behind the boulevard at Universitate.',
+  },
+  longLob: {
+    title: 'Columbia ’94',
+    goal: 'Score from forty metres with the goalkeeper off his line.',
+    hint: 'Win a round with Hagi first. Lift the ball from the left touchline.',
+  },
+  perfectTen: {
+    title: '1.00',
+    goal: 'Score a perfect ten on Nadia’s beam.',
+    hint: 'Hit every element, stay on the line and hold the landing.',
+  },
+  nightPorter: {
+    title: 'Portar de noapte',
+    goal: 'Survive a night at Hotel Castel Dracula.',
+    hint: 'Take the forest road northeast of the capital over the Borgo Pass.',
+  },
 } as const
 
 export type Medal = keyof typeof medals
@@ -280,6 +300,7 @@ export const groups = [
   'Nautic',
   'Munții Făgăraș',
   'Transfăgărășan',
+  'Legende',
 ]
 export const groupSize = ids.length / groups.length
 export const tools = ['pulse', 'scatter', 'arc'] as const
@@ -292,6 +313,10 @@ export type Feat =
   | 'circuit'
   | 'provisions'
   | 'norm'
+  | 'freeKick'
+  | 'longLob'
+  | 'perfectTen'
+  | 'nightPorter'
   | (typeof tools)[number]
 
 export function target(id: Medal) {

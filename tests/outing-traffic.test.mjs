@@ -45,6 +45,9 @@ test('All ’89 starts use local saloons and estate cars alongside period import
       // A two-lane pass has a much thinner stream than the avenues.
       assert.equal(checkCars(g.traffic, g.space, 6).length, 6)
       assert.equal(civilian(g.traffic).filter((a) => a.speed < 0.1).length, 2)
+    } else if (id === 'dracula') {
+      // Few drivers cross the Bârgău after the harvest.
+      checkCars(g.traffic, g.space, 3)
     } else {
       const ids = checkCars(g.traffic, g.space, 14)
       for (const n of [1, 8, 11, 12, 22, 23, 24, 25, 26, 27, 28])

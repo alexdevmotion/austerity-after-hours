@@ -77,10 +77,10 @@ function beds() {
   for (const [side, u] of [
     [0, 300],
     [3, -300],
-    [3, 300],
   ]) {
     for (const s of [-1, 1]) {
-      bed(side, u + 37 * s, 1090, 59, 59, 13, 1.03)
+      // The gymnastics hall stands on the lawn at Universitate.
+      if (!side) bed(side, u + 37 * s, 1090, 59, 59, 13, 1.03)
       bed(side, u + 57 * s, 1168, 37, 11, 6, 0.72)
     }
   }

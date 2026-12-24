@@ -301,6 +301,7 @@ export function lifeHud() {
       l.mountain.active ||
       !!l.mountain.rally ||
       l.holiday.active ||
+      !!l.legends.active ||
       l.audience !== undefined ||
       !!l.concert ||
       map ||
@@ -317,19 +318,21 @@ export function lifeHud() {
           ? 'panou'
           : l.mountain.rally && !l.panel
             ? 'probe'
-            : l.holiday.active
-              ? 'sea'
-              : l.audience !== undefined
-                ? 'circus'
-                : l.concert
-                  ? 'concert'
-                  : l.moving
-                    ? 'travel'
-                    : l.panel
-                      ? 'paper'
-                      : l.shift
-                        ? 'factory'
-                        : ''
+            : l.legends.active
+              ? l.legends.active.key
+              : l.holiday.active
+                ? 'sea'
+                : l.audience !== undefined
+                  ? 'circus'
+                  : l.concert
+                    ? 'concert'
+                    : l.moving
+                      ? 'travel'
+                      : l.panel
+                        ? 'paper'
+                        : l.shift
+                          ? 'factory'
+                          : ''
     if (board.dataset.scene !== mode) board.dataset.scene = mode
     sheet.hidden = !l.panel || map
     work.hidden = !l.shift || map

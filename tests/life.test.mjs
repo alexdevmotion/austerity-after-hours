@@ -84,7 +84,7 @@ test('Corrupt pockets do not grant money, food, holiday credit or clippings', ()
   assert.equal(p.book.history.length, 0)
 })
 
-test('All six on-foot starts have an immediate E action and leave the campaign untouched', () => {
+test('All on-foot starts have an immediate E action and leave the campaign untouched', () => {
   for (const id of outings) {
     const { g, l, writes } = start(id)
     assert.equal(l.quick, id)

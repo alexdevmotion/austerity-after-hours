@@ -1,6 +1,7 @@
 import { ministry, type MinistryPage } from './allocation.ts'
 import { mountainDesk } from '../carpati/desks.ts'
 import type { MountainPage } from '../carpati/mountain.ts'
+import type { LegendPage } from '../legends/index.ts'
 import type { HolidayPage } from '../litoral/holiday.ts'
 import type { PecoPage } from './sunday.ts'
 import { garageName } from '../fleet.ts'
@@ -34,6 +35,7 @@ export type Page =
   | HouseholdPage
   | BookPage
   | PecoPage
+  | LegendPage
   | 'marquee'
   | 'circus'
   | 'evening'
@@ -140,6 +142,7 @@ export function counter(life: Life, page: Page): Form {
         }
       : close('Sit with the family', 'Enjoy the rest of the afternoon')
   }
+  if (life.legends.hosts(page)) return life.legends.page(page)
   switch (page) {
     case 'pipes':
       return life.risers.form(life)

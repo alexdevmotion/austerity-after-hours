@@ -6,6 +6,7 @@ import { Mountain } from '../carpati/mountain.ts'
 import { Aquatics } from '../litoral/aquatics.ts'
 import { Beach } from '../litoral/beach.ts'
 import { Holiday, beachStops } from '../litoral/holiday.ts'
+import { Legends, legendStops } from '../legends/index.ts'
 import { atSea } from '../litoral.ts'
 import { navigation } from '../trails.ts'
 import { angle, clamp, distance, sites, start, type Pose, type Point } from '../world.ts'
@@ -60,6 +61,7 @@ import { department, rack, radioPrice, enamelPrice, unireaHints } from './unirea
 type Spot = { id: Station; radius: number; verb: string }
 const contacts: Spot[] = [
   ...beachStops,
+  ...legendStops,
   { id: 'peco', radius: 3.8, verb: 'PECO · Sunday deliveries' },
   { id: 'marquee', radius: 5.2, verb: 'Circul de Stat · Show times' },
   { id: 'circus', radius: 4.65, verb: 'Watch the acrobats' },
@@ -123,6 +125,7 @@ export class Life {
   readonly aquatics = new Aquatics(this)
   readonly holiday = new Holiday(this)
   readonly beach = new Beach(this)
+  readonly legends = new Legends(this)
   readonly bottles = new Bottles(this)
   readonly home = new Home(this)
   readonly family = new Homecoming(this)
@@ -184,6 +187,7 @@ export class Life {
       this.family.active ||
       this.mountain.active ||
       this.holiday.active ||
+      this.legends.active ||
       this.approaching ||
       this.shift ||
       this.audience !== undefined ||
@@ -328,11 +332,12 @@ export class Life {
   get indoors() {
     if (this.metro) return true
     const { x, z } = this.g.player
+    if (this.legends.all.some((l) => l.indoors(this.g.player))) return true
     if (inPass(this.g.player)) return !!this.mountain.ride || mountainInterior(x, z)
     if ((x - circus.tent.x) ** 2 + (z - circus.tent.z) ** 2 < circus.tent.radius ** 2) return true
     if (Math.abs(x) < 32 && z > 1049 && z < 1090) return true
     const id = this.currentLot
-    if (!id || id === 'ignat' || id === 'sea' || id === 'pass') return false
+    if (id !== 'line' && id !== 'works' && id !== 'promenade') return false
     const l = lots[routes[id].lot]
     const depth = l.x - this.g.player.x
     return (
@@ -433,6 +438,8 @@ export class Life {
     if (pass) return pass
     const glass = this.bottles.status
     if (glass) return glass
+    const guest = this.legends.status
+    if (guest) return guest
     const task = contacts.find((c) => stations[c.id] === g.waypoint)
     if (task?.id === 'basket' && g.pocket.hasBasket)
       return {
@@ -571,6 +578,7 @@ export class Life {
     this.mountain.reset()
     this.aquatics.reset()
     this.holiday.reset()
+    this.legends.reset()
     this.sunday.reset(true)
     this.metro = undefined
     this.clockOrigin = this.g.driveMode === 'Sunset' ? 16 * 60 + 17 : 20 * 60 + 35
@@ -597,7 +605,19 @@ export class Life {
   ready(id: Outing) {
     this.quick = id
     this.clockedIn = this.g.pocket.book.shifts
-    this.setClock({ line: 6.42, works: 15.22, promenade: 16.05, ignat: 16.18, sea: 10.33, pass: 9.25 }[id])
+    this.setClock(
+      {
+        line: 6.42,
+        works: 15.22,
+        promenade: 16.05,
+        ignat: 16.18,
+        sea: 10.33,
+        pass: 9.25,
+        hagi: 17.05,
+        nadia: 15.5,
+        dracula: 16.8,
+      }[id]
+    )
     const g = this.g
     g.pitch = id === 'line' ? -0.042 : id === 'works' ? 0.079 : id === 'ignat' ? 0.131 : -0.036
     g.viewYaw = g.player.yaw
@@ -1035,6 +1055,8 @@ export class Life {
   key(code: string) {
     if (this.mountain.active) return this.mountain.key(code)
     if (this.holiday.active) return this.holiday.key(code)
+    const guest = this.legends.active
+    if (guest) return code === 'KeyX' || code === 'Escape' ? guest.cancel() : guest.press(code)
     if (this.family.active) return this.family.key(code)
     const trip = this.moving
     if (trip) {
@@ -1095,6 +1117,7 @@ export class Life {
     if (this.mountain.active) return this.mountain.key('KeyX')
     if (this.holding?.returning) return this.holding.stopWalking()
     if (this.holiday.active) return this.holiday.reset()
+    if (this.legends.active) return this.legends.active.cancel()
     if (this.family.active) return this.family.finish()
     if (this.sunday.phase) return this.sunday.stop()
     this.approaching = undefined
@@ -1484,6 +1507,7 @@ export class Life {
     this.sunday.tick(dt)
     this.residents.update(this.g, dt)
     this.beach.tick(dt)
+    for (const l of this.legends.all) l.roam(dt)
     for (const q of this.lines) q.tick(dt)
     if (this.audience !== undefined) {
       const g = this.g

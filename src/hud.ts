@@ -178,6 +178,7 @@ export class Hud {
     this.daily(g, this.map)
     if (
       g.life.holiday.active ||
+      g.life.legends.active ||
       g.life.panel ||
       g.life.moving ||
       g.life.shift ||

@@ -75,6 +75,14 @@ const init = () => ({
   dance: 0,
   summer: false,
   requests: 0,
+  // Hagi: best free-kick round, bit 0 a won round and bit 1 the long lob.
+  freeKicks: 0,
+  hagi: 0,
+  // Nadia: best beam score in thousandths, so 10000 is a perfect ten.
+  beam: 0,
+  // Dracula: story progress and the number of nights survived.
+  castle: 0,
+  castleNights: 0,
   // One strip of cumulative split stamps per A.C.R. stage. The last is
   // the finish time. Empty strips leave older household saves eligible.
   rallyRecords: Array.from({ length: 4 }, () => [] as number[]),
@@ -129,6 +137,8 @@ function parse(raw: string | null) {
       'swimTime',
       'lakeTime',
       'seaTime',
+      'freeKicks',
+      'castleNights',
     ] as const)
       if (valid(data[k])) clean[k] = data[k]
     if (valid(data.outfits, (1 << rack.length) - 1)) clean.outfits = data.outfits | atHome
@@ -145,6 +155,9 @@ function parse(raw: string | null) {
     if (valid(data.papers, 15)) clean.papers = data.papers
     if (valid(data.sundays, 3)) clean.sundays = data.sundays
     if (valid(data.hotelKey, 2)) clean.hotelKey = data.hotelKey
+    if (valid(data.hagi, 3)) clean.hagi = data.hagi
+    if (valid(data.beam, 10000)) clean.beam = data.beam
+    if (valid(data.castle, 255)) clean.castle = data.castle
     if (valid(data.trailBook, 31)) clean.trailBook = data.trailBook
     if (valid(data.salvage, 3)) clean.salvage = data.salvage
     clean.rescueReturn = data.rescueReturn === true && clean.salvage === 3

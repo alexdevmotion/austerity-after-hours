@@ -115,6 +115,12 @@ export function bindControls(game: Game) {
   node.addEventListener('pointerdown', (e) => {
     mouse = !e.pointerType || e.pointerType === 'mouse'
     if (game.paused || game.hud.map || e.button !== 0) return
+    const guest = game.sim.life.legends.active
+    if (guest) {
+      if (!locked() && mouse) capture()
+      else guest.trigger?.(true)
+      return
+    }
     const h = game.sim.life.holiday
     if (!h?.active) return
     if (h.chess) {
@@ -174,6 +180,7 @@ export function bindControls(game: Game) {
     if (e.button === 0) a.press()
   })
   window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) game.sim.life.legends.active?.trigger?.(false)
     if (e.button === 0) {
       if (
         drag &&
@@ -197,6 +204,15 @@ export function bindControls(game: Game) {
     if (mountain?.ride && !game.paused && (locked() || drag)) {
       const speed = preferences.lookSpeed
       mountain.look(-e.movementX * 0.003 * speed, e.movementY * 0.0027 * speed * tilt())
+      return
+    }
+    const guest = game.sim.life.legends.active
+    if (guest && !game.paused && !game.hud.map) {
+      if (locked() || drag)
+        guest.look?.(
+          -e.movementX * 0.0031 * preferences.lookSpeed,
+          e.movementY * 0.0028 * preferences.lookSpeed * tilt()
+        )
       return
     }
     if (game.sim.plan.cinema.watching) return
@@ -425,6 +441,7 @@ export function bindControls(game: Game) {
   window.addEventListener('keyup', (e) => {
     const k = controlCode(e)
     game.keys.delete(k)
+    game.sim.life.legends.active?.release?.(k)
     if (k === 'KeyJ') game.sim.action.firing = false
     if (k === 'KeyG') game.sim.action.block(false)
   })
@@ -480,6 +497,18 @@ export function bindControls(game: Game) {
       if (k.startsWith('Arrow') || ['KeyA', 'KeyW', 'KeyS', 'KeyD'].includes(k)) game.keys.add(k)
       else g.life.key(k)
       if (!g.life.holiday.match) clear()
+      return
+    }
+    const guest = g.life.legends.active
+    if (guest && !game.hud.map) {
+      e.preventDefault()
+      if (guest.holds(k)) game.keys.add(k)
+      else g.life.key(k)
+      if (!guest.active) {
+        clear()
+        restore()
+      }
+      game.drawHud()
       return
     }
     if (!game.hud.map && g.life.busy) {

@@ -1607,6 +1607,8 @@ export class Simulation {
   step(keys: Input, dt: number) {
     if (this.life.mountain.cut(dt, keys)) return
     if (this.life.holiday.active) return this.life.holiday.tick(keys, dt)
+    const guest = this.life.legends.active
+    if (guest) return guest.tick(keys, dt)
     if (this.life.family.active) return this.life.family.tick(dt)
     if (this.life.metro) return this.life.metro.step(keys, dt)
     if (this.life.panel) return this.life.advancePanel(dt)

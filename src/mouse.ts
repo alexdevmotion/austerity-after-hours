@@ -19,5 +19,10 @@ export function needsCursor(game: Game) {
   const { life, plan } = game.sim
   // Travel freezes the camera, but the ticket click is our last user
   // gesture before the destination. The cursor can return to the game now.
-  return !!plan.panel || (life.busy && !life.moving) || !!life.metro?.peek || (game.photo && game.club.album)
+  return (
+    !!plan.panel ||
+    (life.busy && !life.moving && !life.legends.active) ||
+    !!life.metro?.peek ||
+    (game.photo && game.club.album)
+  )
 }

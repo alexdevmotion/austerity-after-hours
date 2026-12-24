@@ -44,6 +44,7 @@ import { shoePitch } from './summer/canvas.ts'
 import { Transfer } from '../motor.ts'
 import { vanStyle, vehicleFor, doorSpace } from '../fleet.ts'
 import type { Takeover } from '../takeover.ts'
+import type { Choreography, Kit } from './legends/kit.ts'
 
 type Role = 'ilie' | 'alex' | 'nicu' | 'builder' | 'citizen' | 'inspector'
 export type { Outfit, Task, Wardrobe }
@@ -73,6 +74,8 @@ export type PersonAction = {
   /** Progress from the towel pose to standing, facing the feet. */
   towelRise?: number
   beachKick?: { phase: number; reach: number }
+  /** Replaces the gait, gestures and every other pose for this frame. */
+  choreography?: Choreography
   cargo?: Cargo
   bag?: boolean
   plate?: boolean
@@ -608,6 +611,11 @@ function limbRig(actor: T.Object3D) {
     rotate(b, delta)
     if (shoe) c.quaternion.slerp(frame.invert().multiply(foot), weight)
     else rotate(c, lift ? delta.lerp(up, lift).normalize() : delta)
+  }
+  function remember(name: string) {
+    const b = actor.getObjectByName(name)!
+    if (!source.has(b)) source.set(b, b.quaternion.clone())
+    return b
   }
   function capture() {
     if (posed) return
@@ -1234,6 +1242,11 @@ function limbRig(actor: T.Object3D) {
     chest.rotateY((0.18 - 0.31 * strike) * weight)
     head.rotateX(0.27 * weight)
   }
+  function choreograph(run: Choreography, time: number, gait: Footwork) {
+    capture()
+    // Any joint may move here. Remember its sampled angle the first time.
+    run({ actor, limbs, solver: { point, foot, pole, solve }, bone: remember, time, gait })
+  }
   let restOnMat: ReturnType<typeof sunbather> | undefined
   function towel(time: number, seed: number, rise = 0) {
     restOnMat ??= sunbather(actor, bone('Hips'), limbs, { point, foot, pole, solve })
@@ -1596,6 +1609,7 @@ function limbRig(actor: T.Object3D) {
     holdRail,
     sand,
     volley,
+    choreograph,
     afloat,
     disco,
     towel,
@@ -1616,7 +1630,7 @@ const stature = (seed: number) => 0.954 + (seed % 11) * 0.009
 const clamp = T.MathUtils.clamp
 const smooth = T.MathUtils.smoothstep
 const noAction: PersonAction = {}
-export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
+export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
   seed = Math.abs(Math.floor(seed))
   const hero = role === 'ilie'
   const mara = role === 'builder' && seed === 28
@@ -1624,7 +1638,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const profile = extra && outfit ? resident(outfit, seed) : undefined
   const beach = profile?.outfit === 'sportiv' || profile?.outfit === 'turist' || profile?.outfit === 'btt'
   const tudor = profile?.outfit === 'tata'
-  const key = profile?.key ?? (mara ? 'mara' : extra ? extras[seed % extras.length] : role)
+  const key = guest?.body ?? profile?.key ?? (mara ? 'mara' : extra ? extras[seed % extras.length] : role)
   const asset = cast.get(key)
   if (!asset) throw new Error('Call preloadPeople() before making ' + key)
   const root = new T.Group()
@@ -1636,7 +1650,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
   const driver = hero ? seatedCostume(standing) : undefined
   const far = actor.getObjectByName('Distant') as T.SkinnedMesh | undefined
   const tone = profile?.coat ?? (extra ? coats[Math.floor(seed * 0.77) % coats.length] : 0xffffff)
-  const boxer = hero || (!profile && extra && seed >= 4 && seed <= 6)
+  const boxer = hero || (!profile && !guest && extra && seed >= 4 && seed <= 6)
   const suit = costume(near, tone, profile, boxer)
   near.material = suit
   const dress = hero ? fittingRoom(actor, near, standing, suit, dirt) : undefined
@@ -1680,6 +1694,8 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     const width = role === 'inspector' ? [1.052, 0.992, 0.969, 1.082][seed % 4] : 0.911 + (seed % 7) * 0.034
     actor.scale.set(width, height, width)
   }
+  if (guest) actor.scale.set(guest.width ?? 1, guest.height ?? 1, guest.width ?? 1)
+  const dresser = guest?.dress?.({ root, actor, near, far, weave: dirt })
   const streetScale = actor.scale.clone()
   const { shadow: footprint, plant } = soleShadow(root, actor, near.skeleton, standing)
   const left = actor.getObjectByName('LeftHand')!
@@ -1756,6 +1772,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     const passenger = extra && !!action.audience
     const rail = (hero || extra) && !passenger ? action.rail : undefined
     const audience = (hero || extra) && action.audience
+    const show = action.choreography
     const seat = audience ? 1 : (action.seat ?? 0)
     const recharge = action.recharge ?? 0
     const t = time + timer
@@ -1768,6 +1785,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
       !fall &&
       !dance &&
       !action.volley &&
+      !show &&
       !action.takeover
     const row = atSea ? action.row : undefined
     const swim = atSea && !row && action.swim && action.swim.immersion > 0 ? action.swim : undefined
@@ -1829,7 +1847,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     resort?.change(waterKit)
     if (!waterKit && skirt && layer) layer.geometry = towel ? tucked(skirt, near.skeleton) : skirt
     if (!waterKit && hem && resort?.far) resort.far.geometry = towel ? tucked(hem, near.skeleton) : hem
-    const air = hero && !water && !volley ? Math.min(smooth(jump, 0, 0.14), 1 - smooth(jump, 0.8, 1)) : 0
+    const air = hero && !water && !volley && !show ? Math.min(smooth(jump, 0, 0.14), 1 - smooth(jump, 0.8, 1)) : 0
     const strike = Math.min(smooth(punch, 0, 0.21), 1 - smooth(punch, 0.71, 1))
     const point = pistol
       ? T.MathUtils.lerp(pistol.focus, 0.51, pistol.handling)
@@ -1855,6 +1873,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
         : undefined
     const shopping = handsFree && !equipped && !serving && !!(action.bag || cargo)
     const free =
+      !show &&
       !water &&
       !towel &&
       !volley &&
@@ -1917,7 +1936,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     play('punch', 0, boxing)
     amount *= 1 - fight
     const signalWeight = amount * point + airborneAim
-    if (volley || disco || row || (swim && swim.immersion >= 1)) {
+    if (show || volley || disco || row || (swim && swim.immersion >= 1)) {
       // These foot and wrist targets already include the entire step. A
       // running clip underneath would rotate the shoulder out of reach.
       play('idle', t, amount, true)
@@ -1955,10 +1974,13 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     }
     // Pivot through the door, then settle onto the seat.
     const turn = Math.sin(sit * Math.PI)
-    actor.rotation.y = Math.PI + side * turn * 0.55
+    actor.rotation.set(0, Math.PI + side * turn * 0.55, 0)
     actor.position.set(0, -turn * 0.07, 0)
     const phase = action.doorPhase
-    if (audience && !fall) {
+    if (show) {
+      rig ??= limbRig(actor)
+      rig.choreograph(show, t, gait)
+    } else if (audience && !fall) {
       rig ??= limbRig(actor)
       if (passenger) rig.commute(t, seed, key, profile, action.operator)
       else rig.watch(t, !!action.clapping)
@@ -2032,6 +2054,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit) {
     }
     if (
       holidayWear &&
+      !show &&
       !water &&
       !disco &&
       !towel &&
