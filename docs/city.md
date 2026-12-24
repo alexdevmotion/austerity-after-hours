@@ -50,11 +50,11 @@ The survey combines the exported geometry with the fixed obstacles from the chec
 
 ## Surface imagery
 
-The seven 1024 px diffuse maps in `src/city/textures` are [Poly Haven CC0 assets](https://polyhaven.com/license). The game and garage share WebP files in the web build. The portable game embeds them in its HTML.
+The walls of the city share one array texture of fourteen 1024 px layers (`src/city/walls.ts`, files in `src/city/textures/walls`). A layer packs the relief in red and green (surface normal) and the grain in blue (square root of the brightness, with the mean at the middle), so the colour always comes from the paint of the mesh. The last layer holds weather: slow stains, chips, hanging streaks and rising damp. `surface` in `src/city/batch.ts` names the finish of each quad and `src/city/surfaces.ts` reads the layer in metres. Façades, their rooms and the shops are drawn by `src/city/fronts.ts` near the player; beyond about 150 m the painted atlas tile takes over. Performance reads fewer layers and draws no rooms behind the glass.
+
+The remaining 1024 px diffuse maps in `src/city/textures` and the sources of the layers are CC0 assets from [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://docs.ambientcg.com/license/), credited in `public/NOTICES.txt`. The game and garage share WebP files in the web build. The portable game embeds them in its HTML.
 
 - [Cracked Concrete Wall](https://polyhaven.com/a/cracked_concrete_wall) by Dimitrios Savva with guidance from Rico Cilliers
-- [Broken Brick Wall](https://polyhaven.com/a/broken_brick_wall) by Amal Kumar
 - [Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet) by Amal Kumar
-- [Wooden Planks](https://polyhaven.com/a/wooden_planks) by Charlotte Baglioni and Dario Barresi
-- [Fine Grained Wood](https://polyhaven.com/a/fine_grained_wood) and [Snow 01](https://polyhaven.com/a/snow_01) by Rob Tuytel
+- [Snow 01](https://polyhaven.com/a/snow_01) by Rob Tuytel
 - [Snow Floor](https://polyhaven.com/a/snow_floor) by eye-candy.xyz

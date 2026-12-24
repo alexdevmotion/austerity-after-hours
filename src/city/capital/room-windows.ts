@@ -9,7 +9,7 @@ export function separateGlass(mesh: T.Mesh, glass: T.Material) {
     finish = geo.getAttribute('finish'),
     indices = geo.index!.array
   let end = indices.length
-  for (let i = 0; i < end; ) {
+  for (let i = 0; i < end;) {
     if (finish.getX(indices[i]) < 32) {
       i += 3
       continue
@@ -44,7 +44,9 @@ export function apartmentGlass(map: T.Texture | null, evening: T.Vector4, skylin
       attribute float finish;
       varying vec4 vPane;
       varying vec3 paneTint, sheetUV;
+      flat varying vec3 outward;
       void main(){
+        outward=normal;
         // All apartment meshes are stationary. Interpolate the unnormalised
         // eye ray so both triangles share one perspective across the mullion.
         vec3 ray=position-cameraPosition;
@@ -60,6 +62,7 @@ export function apartmentGlass(map: T.Texture | null, evening: T.Vector4, skylin
       #include <common>
       #include <fog_pars_fragment>
       varying vec3 paneTint, sheetUV;
+      flat varying vec3 outward;
       uniform sampler2D sheet;
       uniform float seconds;
       ${paneShader}
@@ -96,6 +99,17 @@ export function apartmentGlass(map: T.Texture | null, evening: T.Vector4, skylin
             vec3 interior=flatRoom(uv,tile,seconds,pane,metres);
             pane=mix(pane,interior,detail);
           }
+        }
+        // Each old pane leans its own way and bends its piece of sky.
+        if(airTint.w>.5){
+          float lean=fract(seed*.377+step(.498,uv.x)*.41);
+          vec2 bow=.05*(vec2(lean,fract(lean*7.3))-.5)+.014*vec2(sin(uv.y*11.+seed),cos(uv.x*9.+seed));
+          vec3 eye=vPane.xyz/metres;
+          vec3 back=normalize(vec3(eye.xy+2.*bow,-eye.z));
+          vec3 ray=vec3(outward.z,0.,-outward.x)*back.x+vec3(0.,back.y,0.)-outward*back.z;
+          float skyline=.2+.13*sin(floor(ray.x*5.)*3.7+floor(ray.z*5.)*2.1);
+          vec3 street=airSky(vec3(ray.x,max(.02,ray.y),ray.z))*mix(.2,1.,smoothstep(skyline-.03,skyline+.03,ray.y));
+          pane+=street*(.12+.75*pow(1.-facing,4.))*(.75+.5*lean);
         }
         float edge=1.-facing;
         pane=mix(frame,pane+vec3(.01,.014,.017)*edge*edge*edge*edge,mask);

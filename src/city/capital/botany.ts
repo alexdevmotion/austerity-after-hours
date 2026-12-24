@@ -13,10 +13,8 @@ type Brush = CanvasRenderingContext2D
 // grow down the page, from the fixed stem at y=0 to the moving tips at 511.
 function twigs(c: Brush, sparse: boolean) {
   const rand = random(sparse ? 789 : 1019)
-  const woods = ['#655347', '#49372c', '#755b44', '#4e4539', '#766448']
-  const leaves = sparse
-    ? ['#a67d4e', '#875933', '#935628']
-    : ['#a67839', '#b48343', '#a1772d', '#90692a', '#bb9247']
+  const woods = ['#5a5048', '#463b33', '#655a4d', '#4a443c', '#6b6152']
+  const leaves = sparse ? ['#a67d4e', '#875933', '#935628'] : ['#7d5a35', '#6d4c2c', '#876238']
   const pick = (palette: string[]) => palette[Math.floor(rand() * palette.length)]
   function shoot(x: number, y: number, angle: number, h: number, r: number, n: number) {
     const t = angle + (rand() - 0.5) * 0.24
@@ -33,9 +31,10 @@ function twigs(c: Brush, sparse: boolean) {
     c.quadraticCurveTo(x + (u - x) * 0.49 + (rand() - 0.5) * h * 0.15, y + 0.43 * (v - y), u, v)
     c.stroke()
     if (n === 0) {
-      const size = sparse ? 1.7 : 3.13
-      if (rand() < (sparse ? 0.945 : 0.28)) return
-      for (let j = 0; j < (sparse ? 4 : 17); j++) {
+      // What the frost left on a lime: seed wings and a few curled leaves.
+      const size = sparse ? 1.7 : 2.4
+      if (rand() < (sparse ? 0.945 : 0.86)) return
+      for (let j = 0; j < (sparse ? 4 : 6); j++) {
         const a = rand() * 6.28,
           d = Math.sqrt(rand()) * (13.4 + rand() * 12.6)
         c.fillStyle = pick(leaves)

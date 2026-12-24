@@ -557,9 +557,16 @@ const windows = `
         float bank=smoothstep(.12,.67,broad+.29*cos(weather.z*.92));
         lightFilm=vec3(.46,.29,.118)*bank*evening.x*smoothstep(.048,.15,edge);
       }else if(tile>=31.){
-        lightFilm=paper*vec3(1.13,.91,.64)*(.36+.84*evening.x);
+        lightFilm=paper*vec3(1.13,.91,.64)*(.16+1.04*evening.x);
       }
       outgoingLight+=lightFilm*openPane*behind;
+      // Old panes are never quite flat, so each shows its own piece of sky.
+      vec2 sash=floor(uv*vec2(2.,1.));
+      vec3 bow=vec3(sin(weather.z*3.1+sash.x*4.),cos(weather.x*2.7+weather.z),sin(weather.x*4.3+sash.x))*.03;
+      vec3 toEye=normalize(cameraPosition-vec3(place.x,weather.z,place.y));
+      vec3 skin_=normalize(facing+bow);
+      float graze=pow(1.-clamp(dot(skin_,toEye),0.,1.),4.);
+      outgoingLight+=mirrored(reflect(-toEye,skin_))*(.15+.75*graze)*openPane*airTint.w;
     }
   #endif
 `

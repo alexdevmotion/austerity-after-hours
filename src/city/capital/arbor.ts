@@ -123,7 +123,7 @@ function lime(g: Batch, rng: Random, p: Point, narrow = false) {
   const trunkHeight = 3.48 + rng() * 1.23
   const w = narrow ? 0.212 : 0.25
   const bronze = rng() < 0.45
-  const shade = bronze ? 0xffdda7 : 0xd9d3c8
+  const shade = bronze ? 0xd8c7ab : 0xc9c5bc
   const n = narrow ? 13 : 10
   g.frame(p.x, p.z, tau * rng())
   g.surface = surface.canvas

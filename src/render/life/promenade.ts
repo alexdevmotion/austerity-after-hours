@@ -133,7 +133,7 @@ function chiosc(g: Craft) {
 
 function building(g: Craft) {
   // A cream curtain wall spanning the pre-war café and the modern savings office.
-  g.surface = surface.render
+  g.surface = surface.stucco
   g.mass(0, -26.44, 65.48, 5.49, 9.717, 0x938776)
   slab(g, 0, 5.043, -17.968, 66.1, 0.393, 17.52, plaster)
   g.box(0, 17.03, -21.54, 65.41, 23.91, 18.79, 0xb19e81, true)
@@ -148,7 +148,7 @@ function building(g: Craft) {
       const decorative = j < 6 || j > 14,
         litRoom = g.random() < 0.196
       if (decorative) {
-        g.surface = surface.render
+        g.surface = surface.stucco
         g.box(x, y + 1.5, -12.04, 2.97, 2.934, 0.18, j % 2 ? plaster : 0xb39c7c)
         sash(g, x, y + 1.557, -11.888, 1.98, 1.679, litRoom)
       } else {
@@ -173,7 +173,7 @@ function building(g: Craft) {
       g.windows.add(g, x, y + 1.64, -30.971, -1.844, 1.651, litRoom)
     }
     for (const x of [-23.08, 23.08]) {
-      g.surface = surface.render
+      g.surface = surface.concrete
       g.box(x, y + 0.166, -11.811, 18.96, 0.252, 0.78, 0xd7c9a5, true)
     }
   }
@@ -196,7 +196,7 @@ function building(g: Craft) {
     for (let k = -2; k <= 2; k++) g.box(x + 0.467 * k, 31.924, -19, 0.061, 0.063, 1.121 - 0.168 * k, charcoal)
   }
   // The colonnade takes the weight of the office floors.
-  g.surface = surface.render
+  g.surface = surface.marble
   for (const x of [-32.58, -7.96, 2.183, 12.737, 32.58]) {
     g.mass(x, -16.331, 0.479, 5.02, 10.613, plaster)
     g.mass(x, -9.61, 0.64, 5.04, 0.64, 0xd6c6a9)

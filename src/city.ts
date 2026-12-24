@@ -2,7 +2,9 @@ import * as T from 'three'
 import { paintAtlas, random, screenMap, penumbra, facade, blank } from './city/atlas'
 import { occupation, type Fire } from './city/occupation'
 import { printAtlas } from './city/posters'
-import { gusts, makeWeatheredMaterial } from './city/surfaces'
+import { gusts, makeWeatheredMaterial, street } from './city/surfaces'
+import { wallDetail } from './city/walls'
+import { flatPower } from './city/capital/rooms'
 import { Batch, pigment } from './city/batch'
 import { campus, glazing } from './city/cotroceni'
 import { block } from './city/blocks'
@@ -39,12 +41,20 @@ function silhouette(scene: T.Scene, material: T.Material, boxes: Box[]) {
   return mesh
 }
 
+/** Share of the flats with a lamp on. One bulb of 40 W per room, and early nights. */
+export function lampsOn(hour: number) {
+  const bump = (at: number, wide: number) => Math.exp(-(((((hour - at + 36) % 24) - 12) / wide) ** 2))
+  return Math.min(0.46, 0.035 + 0.4 * bump(19, 2.6) + 0.26 * bump(6, 1.1) + 0.1 * bump(16, 1.4))
+}
+
 const atlasSizes = [2048, 3072, 4096]
 
 export function createCity(scene: T.Scene, quality: number) {
   const solids: Box[] = []
   const overhangs: T.Box3[] = []
   const fires: Fire[] = []
+  wallDetail(quality)
+  street.value.x = quality ? 1 : 0
   const clutter = makeWeatheredMaterial(printAtlas())
   const districts: { x: number; z: number; main: T.Mesh; distant: T.Mesh | null; debris: T.Mesh }[] = []
   const heading = new T.Vector3()
@@ -53,6 +63,8 @@ export function createCity(scene: T.Scene, quality: number) {
   function setQuality(level: number) {
     if (level === quality) return
     quality = level
+    wallDetail(level)
+    street.value.x = level ? 1 : 0
     material.map?.dispose()
     material.map = horizon.map = paintAtlas(atlasSizes[level])
   }
@@ -134,7 +146,7 @@ export function createCity(scene: T.Scene, quality: number) {
   const colors = [0xff3518, 0xffb521, 0x34ffb3].map(pigment)
   const off = pigment(0x331e32)
   const day = new T.Color(0xffffff),
-    evening = new T.Color(0xa6a6e2)
+    evening = new T.Color(0x9cabdf)
   let state = 0
   const fireOrigins = fires.map(({ x, z }) => ({ x, z }))
   function update(
@@ -174,6 +186,11 @@ export function createCity(scene: T.Scene, quality: number) {
       }
     }
     gusts.value = time
+    if (hour !== undefined) {
+      street.value.y = lampsOn(hour)
+      street.value.z = flatPower(hour)
+      street.value.w = hour >= 19 && hour < 22 ? 1 : 0
+    }
     outer(time, camera, dusk, hour, showSeconds)
     river(time, liberated, broken)
     for (let i = 0; i < fires.length; i++) {

@@ -45,6 +45,8 @@ const finishes = [
   [0xd4b89d, 0x886354],
   [0xdaab81, 0xa65d47],
 ]
+/** Finish of a block by its decade: poured panels, render or washed gravel. */
+const skins = { slab: surface.panel, turn: surface.panel, court: surface.aggregate, link: surface.stucco }
 const pi = Math.PI
 const tileWidth = 4.21
 const shops = [
@@ -104,6 +106,8 @@ function arcade(
   const dining = ['RESTAURANT', 'CEAINĂRIE', 'VINURI'].includes(trade)
   const books = ['LIBRĂRIE', 'PAPETĂRIE', 'BIBLIOTECĂ'].includes(trade)
   const fabric = ['CONFECȚII', 'ROMARTA', 'PANTOFI'].includes(trade)
+  // The better shops were clad in travertine, the rest in washed gravel.
+  const columns = seed % 2 ? surface.marble : surface.terrazzo
   g.surface = surface.canvas
   for (let i = 0; i < count; i++) {
     const x = (i - (count - 1) * 0.5) * unit
@@ -168,12 +172,14 @@ function arcade(
     g.surface = surface.canvas
     // Open colonnade under the slab. The glass line is two metres back
     // from the supports, leaving a continuous sheltered pavement.
+    g.surface = columns
     if (i === 0) {
       g.box(-w / 2 + 0.24, 1.98, z + 2.96, 0.47, 3.96, 0.57, ivory)
       g.solid(-w / 2 + 0.24, z + 2.96, 0.47, 0.57, 3.96)
     }
     g.box(x + unit * 0.5 - 0.24, 1.98, z + 2.96, 0.47, 3.96, 0.57, ivory)
     g.solid(x + unit * 0.5 - 0.24, z + 2.96, 0.47, 0.57, 3.96)
+    g.surface = surface.canvas
     if (seed % 3 === 0) {
       g.quad(
         [x - 4.1, 2.8, z + 1.57],
@@ -188,9 +194,11 @@ function arcade(
         g.strut([x + side * 4.06, 2.8, z + 0.29], [x + side * 4.06, 2.79, z + 1.57], 0.041, slate)
     }
   }
+  g.surface = surface.concrete
   g.box(0, 4.14, z + 1.6, w + 0.71, 0.39, 3.82, marble, true)
   g.overhang(0, 4.14, z + 1.6, w + 0.71, 0.39, 3.82)
   const length = Math.min(w * 0.8, trade.length * 1.11 + 1.47)
+  g.surface = surface.enamel
   g.box(0, 3.68, z + 3.48, length, 1.19, 0.28, paint, true)
   if (near) lettering(g, trade, 0, 3.71, z + 3.68, 0.78, 0xffd18a, true)
   if (front) bladeSigns(g, front, w, z, near)
@@ -219,6 +227,7 @@ function ordinaryFace(
       if (near && (i < 2 || j % 3 === 1)) {
         const l = x - step * 0.338,
           r = x + step * 0.338
+        g.surface = surface.concrete
         g.quad(
           [l, y - 0.92, z + 0.037],
           [r, y - 0.92, z + 0.037],
@@ -226,12 +235,15 @@ function ordinaryFace(
           [l, y - 0.96, z + 0.31],
           bone
         )
+        g.surface = surface.canvas
         g.panel(x, y - 1.024, z + 0.31, step * 0.676, 0.134, runoff, ivory)
       }
     }
     if (j % 4 === 0) {
+      g.surface = surface.concrete
       g.box(x - step * 0.48, 4.17 + (n * h) / 2, z + 0.19, 0.37, n * h, 0.55, trim)
       if (near) g.box(x - step * 0.42, 4.17 + (n * h) / 2, z + 0.29, 0.11, n * h, 0.21, bone)
+      g.surface = surface.canvas
     }
     if (!near && j % 2) continue
     g.panel(x, 1.96, z + 0.13, step - 0.22, 2.92, j % 4 ? ashlar : ironwork, ink)
@@ -331,7 +343,10 @@ function balcony(
       }
     }
   }
+  const was = g.surface
+  g.surface = surface.concrete
   for (const s of [-1, 1]) g.box(u + s * width * 0.5, 4.21 + h * n * 0.5, z + 0.75, 0.26, h * n, 1.54, ivory, true)
+  g.surface = was
 }
 
 export function apartment(g: Batch, b: House, near: boolean) {
@@ -346,14 +361,15 @@ export function apartment(g: Batch, b: House, near: boolean) {
   g.solid(0, 0, w, d, h)
   g.pool(0, 1.92, w * 1.54, d + 21)
   g.box(0, 2.11, 0, w, 4.22, d, form === 'link' ? trim : glass)
-  g.surface = form === 'link' || seed % 5 === 3 ? surface.render : surface.canvas
+  g.surface = form === 'slab' && seed % 3 === 0 ? surface.stucco : skins[form]
   g.box(0, 4.25 + (h - 4.25) * 0.5, 0, w, h - 4.25, d, ink)
+  g.surface = surface.concrete
   g.box(0, h + 0.16, 0, w + 1.21, 0.43, d + 1.43, bone, true)
   g.box(0, h + 0.56, 0, w + 0.78, 0.39, d + 0.99, trim)
-  g.surface = surface.canvas
   const out = seed % 2 ? -1 : 1
   g.box(w * 0.19 * out, h + 1.71, 0, w * 0.32, 2.08, d * 0.59, 0x797267)
   g.box(w * 0.19 * out, h + 2.94, 0, w * 0.32 + 0.51, 0.29, d * 0.59 + 0.63, marble, true)
+  g.surface = surface.canvas
   aerial(g, w * 0.21 * out, 0, h + 2.97, near)
   if (near && w > 30) {
     aerial(g, -w * 0.31 * out, 2.31, h + 0.71, near)
@@ -363,11 +379,14 @@ export function apartment(g: Batch, b: House, near: boolean) {
   ordinaryFace(g, w, d / 2, cols, n, step, ink, trim, seed, near)
   if (form === 'court') {
     // A continuous pale ribbon crosses the formal frontages by the Sala.
+    g.surface = surface.concrete
     for (let i = 1; i <= n; i++) g.box(0, 4.21 + i * step, d / 2 + 0.36, w + 0.42, 0.36, 1.27, marble, true)
+    g.surface = surface.canvas
     for (const s of [-1, 1])
       balcony(g, s * w * 0.33, d / 2, w * 0.19, n, step, trim, seed + (s + 1) * 7, near, !!front)
   } else if (form === 'turn') {
     balcony(g, 0, d / 2, w * 0.69, n, step, trim, seed, near)
+    g.surface = surface.concrete
     g.box(w * 0.42, h * 0.5, d / 2 + 0.34, 1.61, h, 0.81, ivory)
   } else {
     const length = form === 'link' ? 2 : 3
@@ -388,7 +407,9 @@ export function apartment(g: Batch, b: House, near: boolean) {
     } else {
       const k = seed % 2 ? 1 : -1
       g.panel(k * d * 0.25, h * 0.5, edge + 0.11, d * 0.38, h, ashlar, ink)
+      g.surface = surface.stucco
       g.box(-k * d * 0.19, h * 0.5, edge + 0.17, 3.81, h, 0.43, trim)
+      g.surface = surface.canvas
       for (let j = 0; j < n; j++) {
         const y = 5.74 + j * step
         const x = -k * d * 0.19
@@ -397,6 +418,7 @@ export function apartment(g: Batch, b: House, near: boolean) {
       }
     }
     if (near) {
+      g.surface = surface.terrazzo
       g.box(0, 0.52, edge + 0.27, d, 0.97, 0.56, bronzeTrim)
       const pipe = d * 0.42
       g.surface = surface.metal
@@ -417,7 +439,7 @@ export function apartment(g: Batch, b: House, near: boolean) {
 function university(g: Batch, near: boolean) {
   const p = site(3, 104, 896, pi)
   face(g, p)
-  g.surface = surface.canvas
+  g.surface = surface.marble
   plinth(g, 114, 19, 32, ivory, near)
   for (const a of [0, 1, 2, 3]) {
     face(g, p, 0, 0, (a * pi) / 2)
@@ -428,7 +450,7 @@ function university(g: Batch, near: boolean) {
       for (let j = 0; j < 3; j++) {
         const y = 3.56 + j * 5.79
         casement(g, x, y, z + 0.13, 2.18, 3.94, i * 7 + j)
-        if (near) g.box(x, y - 2.04, z + 0.24, 2.4, 0.21, 0.6, bronzeTrim, true)
+        if (near) g.box(x, y - 2.04, z + 0.24, 2.4, 0.21, 0.6, bone, true)
       }
       if (near) vault(g, x, 4.39, z + 0.64, 1.21, 6.42, 0.51, ivory, true)
     }

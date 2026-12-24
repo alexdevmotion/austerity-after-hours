@@ -53,6 +53,83 @@ function load(url: string) {
   return t
 }
 
+// Twenty winters on a board of enamelled sheets, one 1024 x 128 strip: the
+// sheets never matched, the sun took the top, the rain found every screw.
+function weather(c: CanvasRenderingContext2D, rng: () => number, id: number) {
+  const wash = (x: number, y: number, w: number, h: number, from: string, to: string, across = false) => {
+    const fade = c.createLinearGradient(x, y, across ? x + w : x, across ? y : y + h)
+    fade.addColorStop(0, from)
+    fade.addColorStop(1, to)
+    c.fillStyle = fade
+    c.fillRect(x, y, w, h)
+  }
+  c.beginPath()
+  c.rect(0, 0, 1024, 128)
+  c.clip()
+  const sheets = 5 + (id % 3)
+  const screws: number[] = []
+  for (let k = 0; k < sheets; k++) {
+    const x = (1024 * k) / sheets,
+      w = 1024 / sheets
+    c.fillStyle =
+      rng() < 0.5 ? `rgba(20,16,12,${0.02 + 0.13 * rng()})` : `rgba(236,226,200,${0.02 + 0.09 * rng()})`
+    c.fillRect(x, 0, w, 128)
+    if (k) {
+      c.fillStyle = '#0d0b0a99'
+      c.fillRect(x - 1, 0, 2, 128)
+      c.fillStyle = '#fff6dc2e'
+      c.fillRect(x + 1, 0, 1, 128)
+      wash(x - 9, 0, 18, 128, '#2a190e33', '#2a190e00')
+    }
+    screws.push(x + 9, x + w - 9)
+  }
+  wash(0, 0, 1024, 58, '#e9dfc638', '#e9dfc600')
+  wash(0, 0, 1024, 9, '#0c0a0988', '#0c0a0900')
+  wash(0, 84, 1024, 44, '#17110c00', '#17110c7a')
+  // Soot and rain settle in broad, uneven runs.
+  for (let k = 0; k < 46; k++) {
+    const w = 3 + 26 * rng() ** 2
+    wash(1024 * rng(), 0, w, 40 + 88 * rng(), `rgba(22,16,11,${0.05 + 0.17 * rng()})`, '#16100b00')
+  }
+  for (const x of screws)
+    for (const y of [13, 113]) {
+      const old = rng()
+      if (old < 0.62) wash(x - 1 - 3 * rng(), y, 3 + 5 * rng(), 22 + 74 * rng(), '#5f2a10c0', '#5f2a1000')
+      c.fillStyle = old < 0.62 ? '#43200f' : '#1c1a18b0'
+      c.beginPath()
+      c.arc(x, y, old < 0.62 ? 3.4 : 2.5, 0, 7)
+      c.fill()
+      c.fillStyle = '#f3e6c866'
+      c.fillRect(x - 1, y - 2, 2, 1)
+    }
+  // Enamel leaves in shells: black steel, a rust halo and a pale rim.
+  for (let k = 0; k < 15; k++) {
+    const edge = rng() < 0.7
+    const x = 1024 * rng(),
+      y = edge ? (rng() < 0.5 ? 4 * rng() : 128 - 5 * rng()) : 128 * rng()
+    const r = 2 + (edge ? 11 : 5) * rng() ** 2
+    for (const [grow, ink] of [
+      [1.5, '#6a331899'],
+      [1.18, '#d9cbaa8c'],
+      [1, '#2a1a13'],
+    ] as const) {
+      c.fillStyle = ink
+      c.beginPath()
+      for (let n = 0; n < 9; n++) {
+        const a = (n * Math.PI * 2) / 9,
+          d = r * grow * (0.72 + 0.5 * Math.abs(Math.sin(k * 3.1 + n * 2.3)))
+        c.lineTo(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d)
+      }
+      c.fill()
+    }
+    if (rng() < 0.6) wash(x - r * 0.5, y, r, 18 + 40 * rng(), '#5f2a1088', '#5f2a1000')
+  }
+  for (let k = 0; k < 420; k++) {
+    c.fillStyle = k % 3 ? '#1d130c30' : '#fff4d824'
+    c.fillRect(1024 * rng(), 128 * rng(), 1 + 2 * rng(), 1 + 2 * rng())
+  }
+}
+
 function paint() {
   const paper = document.createElement('canvas')
   paper.width = 2048
@@ -80,18 +157,7 @@ function paint() {
     c.fillStyle = fg
     c.fillText(text, 0, 0, 974)
     c.restore()
-    // Worn enamel, chips and the two pairs of screw heads.
-    for (let i = 0; i < 1100; i++) {
-      c.fillStyle = i % 4 ? '#2a170d35' : '#fffad62e'
-      c.fillRect(1024 * rng(), 128 * rng(), 6 * rng(), 3 * rng())
-    }
-    for (const x of [18, 1005])
-      for (const y of [16, 110]) {
-        c.fillStyle = '#161616a6'
-        c.fillRect(x, y, 5, 5)
-        c.fillStyle = '#f9edca75'
-        c.fillRect(x + 1, y + 1, 3, 2)
-      }
+    weather(c, rng, i)
     c.restore()
   })
   const texture = new T.CanvasTexture(paper)
@@ -101,10 +167,13 @@ function paint() {
 }
 
 export function printStocks() {
+  // Lit by the street like the wall behind it, and a little by its own lamp.
+  const signs = new T.MeshLambertMaterial({ map: paint(), emissive: 0x5c5650 })
+  signs.emissiveMap = signs.map
   return {
     news: newsprint(),
     print: new T.MeshLambertMaterial({ map: load(posterUrl), emissive: 0x221f17 }),
-    signs: new T.MeshBasicMaterial({ map: paint() }),
+    signs,
     mural: new T.MeshLambertMaterial({ map: load(mosaicUrl), emissiveMap: null, emissive: 0x151215 }),
   }
 }

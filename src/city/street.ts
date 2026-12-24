@@ -22,7 +22,8 @@ export function tree(g: Batch, rng: () => number, x: number, z: number, wild = f
     bend = rng() - 0.5,
     split = rng()
   const rnd = random((x * 347 + z * 193) | 0)
-  const bare = rnd() < 0.36
+  // December: only a few plane trees still hold last summer's leaves.
+  const bare = rnd() < 0.93
   const h = 2.9 + size * 0.29
   g.frame(x, z)
   if (!wild)
@@ -76,8 +77,8 @@ export function tree(g: Batch, rng: () => number, x: number, z: number, wild = f
     fork(g, origin, joint, high ? 0.068 : 0.084, 0.055, barkTint)
     fork(g, joint, end, 0.06, 0.034, barkTint)
     if (!high && rnd() < 0.135) continue // snapped limb
-    const twig = bare || (!high && rnd() < 0.16) ? 2 : species === 2 ? 0 : species
-    const tint = species === 2 ? 0xe4c49b : 0xf9eed5
+    const twig = bare || (!high && rnd() < 0.5) ? 2 : 0
+    const tint = species === 2 ? 0xc4ae92 : 0xc8c1b2
     const height = size * (high ? 0.38 : 0.34 + 0.2 * rnd())
     const width = height * (0.47 + 0.13 * spread)
     const lean = high ? 0.3 : height * (0.13 + 0.27 * rnd())

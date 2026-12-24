@@ -41,7 +41,22 @@ export const surface = {
   shopfront: 19,
   neon: 20,
   floodlit: 21,
+  // The upper floors of the inner city, on the tiles of `facade`.
+  front: 22,
+  // Photographed walls. Untagged paint is still told apart by its colour.
+  panel: 23,
+  stucco: 24,
+  marble: 25,
+  terrazzo: 26,
+  glazed: 27,
+  enamel: 28,
+  concrete: 29,
+  aggregate: 30,
 } as const
+
+// A box shows the blank tile from edge to edge, any other plain face only its
+// centre. The shader wears the edges of the former.
+const edged: Tile = [...blank]
 
 export type Vec = [number, number, number]
 const samePoint = (a: Vec, b: Vec) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2]
@@ -191,10 +206,11 @@ export class Batch {
   quad(a: Vec, b: Vec, c: Vec, d: Vec, tint: Tint, tile: Tile = blank, shade = 1) {
     const n = this.count
     const [x, y, w, h] = tile
-    const u0 = (x + 2.5) / 4096,
-      u1 = (x + w - 2.5) / 4096
-    const v0 = 1 - (y + h - 2.5) / 4096,
-      v1 = 1 - (y + 2.5) / 4096
+    const inset = tile === blank ? 15.5 : 2.5
+    const u0 = (x + inset) / 4096,
+      u1 = (x + w - inset) / 4096
+    const v0 = 1 - (y + h - inset) / 4096,
+      v1 = 1 - (y + inset) / 4096
     const color = pigment(tint)
     this.uv.push(u0, v0, u1, v0, u1, v1, u0, v1)
     for (const [px, py, pz] of [a, b, c, d]) {
@@ -232,12 +248,12 @@ export class Batch {
       t = y + h / 2,
       f = z + d / 2,
       k = z - d / 2
-    this.quad([l, b, f], [r, b, f], [r, t, f], [l, t, f], tint, blank, 0.8)
-    this.quad([r, b, k], [l, b, k], [l, t, k], [r, t, k], tint, blank, 0.53)
-    this.quad([l, b, k], [l, b, f], [l, t, f], [l, t, k], tint, blank, 0.73)
-    this.quad([r, b, f], [r, b, k], [r, t, k], [r, t, f], tint, blank, 0.48)
-    this.quad([l, t, f], [r, t, f], [r, t, k], [l, t, k], tint)
-    if (underside) this.quad([l, b, k], [r, b, k], [r, b, f], [l, b, f], tint, blank, 0.26)
+    this.quad([l, b, f], [r, b, f], [r, t, f], [l, t, f], tint, edged, 0.8)
+    this.quad([r, b, k], [l, b, k], [l, t, k], [r, t, k], tint, edged, 0.53)
+    this.quad([l, b, k], [l, b, f], [l, t, f], [l, t, k], tint, edged, 0.73)
+    this.quad([r, b, f], [r, b, k], [r, t, k], [r, t, f], tint, edged, 0.48)
+    this.quad([l, t, f], [r, t, f], [r, t, k], [l, t, k], tint, edged)
+    if (underside) this.quad([l, b, k], [r, b, k], [r, b, f], [l, b, f], tint, edged, 0.26)
   }
 
   // Crossed ribbons keep cables and lattice bracing visible against the sky.

@@ -29,6 +29,7 @@ export function exposedCorner(
     corner(face)
     const w = span - radius
     const u = (face ? 1 : -1) * (radius + w / 2)
+    g.surface = surface.front
     for (let i = 0; i < floors; i += 6) {
       const count = Math.min(6, floors - i)
       const tile = facade(style)

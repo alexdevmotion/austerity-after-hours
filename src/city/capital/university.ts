@@ -86,7 +86,7 @@ function suite(g: Batch, p: Pose, near: boolean) {
     crown(g, { ...p, yaw: p.yaw + turn }, near)
     const angle = p.yaw + Math.PI / 3 + turn
     g.frame(p.x, p.z, angle)
-    g.surface = surface.canvas
+    g.surface = surface.panel
     g.box(0, 49.19, 20.72, 7.88, 77.59, 6.42, whiteStone)
     cartouche(g, near)
     g.surface = surface.canvas
@@ -194,7 +194,7 @@ function windowBay(g: Batch, x: number, z: number, near: boolean, main = false) 
 function proscenium(g: Batch, near: boolean) {
   const p = site(3, 81.97, 1103)
   face(g, p)
-  g.surface = surface.canvas
+  g.surface = surface.marble
   plinth(g, 12 * width, 32.21, 84, whiteStone, near)
   for (const turn of [0, 1, 2, 3]) {
     face(g, p, 0, 0, (turn * Math.PI) / 2)

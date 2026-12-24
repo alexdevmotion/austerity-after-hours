@@ -1,6 +1,7 @@
 import { Batch, pigment, surface, type Vec } from './batch'
 import { exposedCorner } from './shell'
-import { banner, bistro, blank, facade, flag, neon, notice, service, shop, spill, workshop } from './atlas'
+import { banner, bistro, blank, facade, flag, neon, notice, random, service, shop, spill, workshop } from './atlas'
+import { aerial, fittings } from './fittings'
 import type { Box } from '../world'
 
 const halfPi = Math.PI / 2
@@ -16,7 +17,7 @@ export function hoarding(batch: Batch, screens: Batch, x: number, y: number, z: 
   batch.box(0, y, 0, w + 0.42, h + 0.42, 0.35, iron, true)
   for (const sign of [-1, 1]) {
     batch.box(sign * w * 0.38, y, -0.2, 0.15, h + 1.6, 0.18, iron)
-    batch.box(0, y + sign * (h / 2 + 0.12), 0.19, w, 0.055, 0.065, 0xff7c4c)
+    batch.box(0, y + sign * (h / 2 + 0.12), 0.19, w, 0.055, 0.065, 0x8a5a40)
   }
   screens.frame(x, z, yaw).panel(0, y, 0.185, w, h, [0, 0, 4096, 4096])
 }
@@ -35,11 +36,11 @@ function turret(g: Batch, x: number, z: number, h: number, r: number) {
       g.quad(pt(t, from, a), pt(s, from, a), pt(s, to, b), pt(t, to, b), color, blank, 0.65 - 0.28 * Math.sin(s))
     }
   }
-  ring(h - 0.15, h + 2.5, r * 0.93, r * 0.93, 0xc49985)
-  ring(h + 2.5, h + 2.9, r * 0.95, r, 0xf1cd9e)
-  ring(h + 2.9, h + 4.5, r, r * 0.85, 0x534660)
-  ring(h + 4.5, h + 6, r * 0.85, r * 0.48, 0x564762)
-  ring(h + 6, h + 6.7, r * 0.48, 0.3, 0x8c715f)
+  ring(h - 0.15, h + 2.5, r * 0.93, r * 0.93, 0xb3a48c)
+  ring(h + 2.5, h + 2.9, r * 0.95, r, 0xc4b594)
+  ring(h + 2.9, h + 4.5, r, r * 0.85, 0x4f5a56)
+  ring(h + 4.5, h + 6, r * 0.85, r * 0.48, 0x4c5653)
+  ring(h + 6, h + 6.7, r * 0.48, 0.3, 0x6f675a)
   g.box(0, h + 7.7, 0, 0.13, 2.4, 0.13, iron)
 }
 
@@ -64,13 +65,16 @@ function face(
     .multiplyScalar(0.78 + rng() * 0.28)
   const classic = style < 4
   g.frame(x, z, yaw)
-  if (!breached)
+  if (!breached) {
+    g.surface = surface.front
     for (let i = 0; i < floors; i += 6) {
       const count = Math.min(floors - i, 6)
       const tile = facade(style)
       tile[3] = (1024 * count) / 6
       g.panel(0, 4 + (i + count / 2) * 3.2, 0, width + 0.016, count * 3.2 + 0.014, tile, tone)
     }
+    g.surface = surface.render
+  }
   if (!detailed) {
     // The backs of the blocks face service yards and, at TVR, the studio alley.
     const count = Math.round(width / 6)
@@ -92,13 +96,13 @@ function face(
   }
   const shopCount = Math.max(2, Math.round(width / 8))
   const segment = width / shopCount
-  g.panel(0, 2, -0.035, width + 0.016, 4.05, blank, 0x221b30)
+  g.panel(0, 2, -0.035, width + 0.016, 4.05, blank, 0x24231f)
   const firstShop = Math.floor(rng() * 16)
   for (let j = 0; j < shopCount; j++) {
     const u = -width / 2 + segment * (j + 0.5)
     const index = (firstShop + j * 7) % 16
     const open = index % 3 !== 0 || !index
-    g.surface = open ? surface.shopfront : surface.render
+    g.surface = surface.shopfront
     g.panel(u, 1.97, 0, segment - 0.18, 3.94, shop(index), 0xe7e6dc)
     g.surface = surface.render
     g.pool(u, 0.55, segment * 2, 3.9)
@@ -120,21 +124,31 @@ function face(
     if (index === 5 || index === 8 || index === 11 || index === 1) {
       const a = u - segment / 2 + 0.2,
         b = u + segment / 2 - 0.2
-      const color = index === 1 ? 0xb32e35 : 0x7d2a4f
+      const color = index === 1 ? 0x8c3428 : 0x4c5a50
       g.overhang(u, 2.68, 0.505, segment - 0.4, 0.64, 1.01)
       g.quad([a, 2.59, 1], [b, 2.59, 1], [b, 2.99, 0.02], [a, 2.99, 0.02], color)
-      g.panel(u, 2.48, 1, segment - 0.4, 0.23, blank, 0x552445)
-      g.panel(u, 2.4, 1.008, segment - 0.4, 0.034, blank, 0xffae6c)
+      g.panel(u, 2.48, 1, segment - 0.4, 0.23, blank, 0x3c3a34)
+      g.panel(u, 2.4, 1.008, segment - 0.4, 0.034, blank, 0xb3a88f)
     }
   }
   g.overhang(0, 4, 0.12, width + 0.35, 0.29, 0.64)
-  g.box(0, 4, 0.12, width + 0.35, 0.29, 0.64, classic ? 0xbfa499 : 0x5d5161, true)
+  g.box(0, 4, 0.12, width + 0.35, 0.29, 0.64, classic ? 0xaaa191 : 0x67645c, true)
   if (breached) return
+  fittings(
+    g,
+    x,
+    z,
+    width,
+    floors,
+    style > 9 ? 9 : classic ? 5 : 6,
+    style > 9 ? undefined : classic ? { height: 0.594, width: 0.48 } : { height: 0.931, width: 0.7 },
+    shopCount
+  )
   if (classic) {
     for (const end of [-1, 1]) {
-      g.box(end * (width / 2 - 0.47), (height + 4) / 2, 0.068, 0.72, height - 4, 0.32, 0xc8a396)
+      g.box(end * (width / 2 - 0.47), (height + 4) / 2, 0.068, 0.72, height - 4, 0.32, 0xb0a797)
     }
-    g.box(0, height - 0.64, 0.13, width + 0.5, 0.24, 0.58, 0xb39b99, true)
+    g.box(0, height - 0.64, 0.13, width + 0.5, 0.24, 0.58, 0xa39c90, true)
   } else if (style < 8) {
     // A real cantilevered stack breaks up the flat planes of the prefab blocks.
     const u = (rng() < 0.5 ? 1 : -1) * width * 0.25
@@ -142,13 +156,13 @@ function face(
     g.overhang(u, (height + 4.08) / 2, 0.59, w, height - 4.08, 1.2)
     for (let n = 0; n < floors; n++) {
       const h = 4.2 + n * 3.2
-      g.box(u, h, 0.55, w, 0.23, 1.25, 0x938292, true)
-      g.panel(u, h + 0.55, 1.17, w, 0.87, blank, n % 3 === 0 ? 0x806579 : 0x515062)
-      g.panel(u, h + 1, 1.18, w, 0.072, blank, 0xd59f85)
+      g.box(u, h, 0.55, w, 0.23, 1.25, 0x8d8980, true)
+      g.panel(u, h + 0.55, 1.17, w, 0.87, blank, n % 3 === 0 ? 0x7d7a70 : 0x5f6764)
+      g.panel(u, h + 1, 1.18, w, 0.072, blank, 0xa59f90)
     }
   } else if (style >= 10) {
     for (const end of [-1, 1])
-      g.panel(end * (width / 2 - 0.32), (height + 4) / 2, 0.03, 0.14, height - 4, blank, 0xff8783)
+      g.panel(end * (width / 2 - 0.32), (height + 4) / 2, 0.03, 0.14, height - 4, blank, 0x8a4a3c)
   }
   const sign = rng()
   if (feature || sign < 0.19) {
@@ -227,14 +241,18 @@ export function block(g: Batch, screens: Batch, solids: Box[], rng: () => number
         const swap = a !== b
         exposedCorner(g, x + (a * w) / 2, z + (b * d) / 2, yaw, swap ? d : w, swap ? w : d, style, floors)
       } else {
-        g.box(0, height + 0.15, 0, w + 0.76, 0.35, d + 0.76, style < 4 ? 0xcda699 : 0x675564, true)
+        g.box(0, height + 0.15, 0, w + 0.76, 0.35, d + 0.76, style < 4 ? 0xa89f90 : 0x6a675f, true)
         g.box(0, height + 0.56, 0, w - 0.2, 0.48, d - 0.2, roof[style % 4])
+        const sky = random((x * 311 + z * 577) | 0)
+        for (let i = 0; i < 2; i++)
+          aerial(g, sky, a * (w / 2 - 0.6 - sky()), height + 0.7, (sky() - 0.5) * (d - 3))
+        if (b) aerial(g, sky, (sky() - 0.5) * (w - 3), height + 0.7, b * (d / 2 - 0.6 - sky()))
         if (style < 4) {
           g.box(0, height + 1.31, 0, w - 3, 1.16, d - 3, roof[style % 4])
           if (a && b && (hero || rng() < 0.26))
             turret(g, x + a * (w / 2 - 3.4), z + b * (d / 2 - 3.4), height, 3.65)
         } else {
-          g.box(1, height + 2, 0, 5.2, 2.8, 6, 0x806774)
+          g.box(1, height + 2, 0, 5.2, 2.8, 6, 0x7b776d)
           if (rng() < 0.55) {
             const mastTop = height + 7 + rng() * 8
             g.box(1, (height + mastTop) / 2, 0, 0.12, mastTop - height, 0.12, iron)

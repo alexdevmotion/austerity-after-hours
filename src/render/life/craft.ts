@@ -243,7 +243,7 @@ export function tiles(
     d = depth / nz
   const y = 0.023
   g.box(x, 0.01, z, width, 0.018, depth, 0x423e38)
-  g.surface = enamel
+  g.surface = surface.terrazzo
   for (let i = 0; i < nx; i++)
     for (let j = 0; j < nz; j++) {
       const l = x - width / 2 + i * w + 0.01,
@@ -260,6 +260,7 @@ export function tiles(
         0.87 + g.random() * 0.15
       )
     }
+  g.surface = enamel
 }
 
 export function cabinet(g: Craft, x: number, z: number, w: number, h: number, d: number, tint = blue) {

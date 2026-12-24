@@ -1,3 +1,4 @@
+import { blank } from '../../city/atlas.ts'
 import { Batch, surface } from '../../city/batch.ts'
 import {
   type Craft,
@@ -38,7 +39,7 @@ export function apartment(g: Craft, centre: number, z: number, width: number, fi
     w = width / count
   const depth = 14
   const top = first + floors * 2.88
-  g.surface = surface.render
+  g.surface = surface.aggregate
   slab(g, centre, (top + first) / 2, z - depth * 0.5, width, top - first, depth, peach)
   for (const s of [-1, 1]) {
     const back = s === 1
@@ -46,7 +47,7 @@ export function apartment(g: Craft, centre: number, z: number, width: number, fi
     for (let i = 0; i < count; i++) {
       const x = w * (i + 0.5 - count * 0.5)
       const balcony = i % 5 < 2
-      g.surface = surface.render
+      g.surface = surface.panel
       if (i % 5 === 0) g.box(x - w * 0.5, (top + first) * 0.5, 0.1, 0.18, top - first, 0.19, concrete)
       if (!balcony) g.box(x, (top + first) * 0.5, 0.036, w * 0.923, top - first, 0.06, i % 4 ? 0xbb9e83 : 0x967970)
       if (i % 5 === 2) g.box(x + w * 0.41, (top + first) * 0.5, 0.2, 0.08, top - first, 0.13, brown)
@@ -58,7 +59,7 @@ export function apartment(g: Craft, centre: number, z: number, width: number, fi
           } else sash(g, x, y + 1.52, 0.092, w * 0.59, 1.48, g.random() < 0.3)
           continue
         }
-        g.surface = surface.render
+        g.surface = surface.concrete
         g.box(x, y + 0.13, 0.59, w, 0.2, 1.53, 0xbfb29e, true)
         g.box(x, y + 0.66, 1.23, w - 0.03, 0.93, 0.12, (i + j) % 3 ? 0x8c8275 : 0x8c6452, true)
         g.box(x, y + 1.14, 1.23, w, 0.06, 0.153, 0x382f2a)
@@ -341,16 +342,23 @@ function door(g: Craft, x: number, exit = false) {
 function storefront(g: Craft, stock: Batch) {
   g.surface = surface.render
   g.mass(-10.24, -22.1, 23.5, 4.96, 2.22, 0x9aa283)
+  g.surface = surface.glazed
   for (const x of [-21.9, 1.34]) g.mass(x, -16.66, 0.47, 4.82, 10.47, concrete)
   g.box(-10.26, 1.09, -20.974, 22.94, 2.06, 0.08, 0x719483)
   tiles(g, -10.24, -16.39, 23.1, 9.53, 31, 14, 0xa7a58d, 0x856759)
   slab(g, -10.29, 4.63, -16.66, 23.68, 0.37, 11.69, 0xbeb394)
+  // Distemper that was white for the opening, turned by the tubes and the flat above.
+  g.surface = surface.render
+  g.quad([-22, 4.43, -22.4], [1.5, 4.43, -22.4], [1.5, 4.43, -10.9], [-22, 4.43, -10.9], 0xcfc8b2, blank, 0.72)
+  g.surface = enamel
   for (const [x, w] of [
     [-16.94, 9.75],
     [-8.6, 1.26],
     [-1.88, 6.33],
   ]) {
+    g.surface = surface.terrazzo
     g.mass(x, -11.8, w, 0.671, 0.356, 0x807970)
+    g.surface = enamel
     g.solid(x, -11.8, w, 0.124, 4.29, 'glass')
     g.box(x, 0.65, -11.71, w + 0.09, 0.124, 0.472, 0xdfd7b6, true)
     g.box(x, 3.844, -11.8, w, 0.95, 0.19, 0x6a7668)

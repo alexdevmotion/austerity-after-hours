@@ -260,7 +260,9 @@ function shoppingCentre(g: Batch, panes: Batch, solids: Box[]) {
       const n = Math.round(wide / 8)
       for (let k = 0; k < n; k++) {
         const u = ((k + 0.5) * wide) / n - wide / 2
+        g.surface = surface.shopfront
         g.panel(u, 2.26, off + 0.02, wide / n - 0.25, 4.52, shop((k * 5 + j + 2) % 16))
+        g.surface = surface.render
         g.solid(u - wide / n / 2, off, 0.26, 0.48, 14.95, 'metal')
         g.box(u - wide / n / 2, 7.47, off, 0.26, 14.95, 0.48, trim)
       }

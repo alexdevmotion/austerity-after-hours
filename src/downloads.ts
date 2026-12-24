@@ -1,21 +1,18 @@
+import { wallPhotographs } from './city/wall-files.ts'
 import sky from './materials/cloudfront.webp?url'
 import asphalt from './materials/asphalt_04_diff.webp?url'
 import asphaltBump from './materials/asphalt_04_nor_gl.webp?url'
 import paving from './materials/concrete_pavement_02_diff.webp?url'
 import pavingBump from './materials/concrete_pavement_02_nor_gl.webp?url'
-import concrete from './city/textures/cracked_concrete_wall.webp?url'
-import brick from './city/textures/broken_brick_wall.webp?url'
-import rust from './city/textures/rusty_metal_sheet.webp?url'
-import oak from './city/textures/fine_grained_wood.webp?url'
-import planks from './city/textures/wooden_planks.webp?url'
 import snow from './city/textures/snow_01.webp?url'
 import snowBump from './city/textures/snow_floor.webp?url'
 import sand from './city/textures/sand_02.webp?url'
 import sandBump from './city/textures/sand_02_nor_gl.webp?url'
 
 const photographs = [
-  ...[sky, asphalt, asphaltBump, paving, pavingBump, concrete, brick],
-  ...[rust, oak, planks, snow, snowBump, sand, sandBump],
+  ...[sky, asphalt, asphaltBump, paving, pavingBump],
+  ...[snow, snowBump, sand, sandBump],
+  ...wallPhotographs,
 ]
 let asked = 0
 let arrived = 0

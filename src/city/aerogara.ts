@@ -422,7 +422,9 @@ function forecourt(g: Batch, label: Lettering) {
   g.box(0, 8.85, 0, 107.8, 0.43, 15.8, iron, true)
   for (let i = -6; i <= 6; i++) {
     const u = i * 8
+    g.surface = surface.shopfront
     g.panel(u, 2.12, 7.23, 7.13, 4.24, shop((i + 15) % 15))
+    g.surface = surface.render
     g.box(u, 4.47, 8.1, 7.92, 0.17, 2.11, i % 2 ? claret : blue, true)
     g.panel(u, 6.42, 7.23, 7.6, 2.84, grate, 0x44616b)
     g.box(u, 6.84, 7.31, 7.58, 0.11, 0.17, cream)

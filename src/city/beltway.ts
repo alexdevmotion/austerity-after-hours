@@ -213,7 +213,9 @@ function flats(
         g.panel(a, 3.45 + (k + span * 0.5) * 3.2, edge + 0.035, width, span * 3.2, tile, paint)
       }
       if (i) continue
+      g.surface = surface.shopfront
       g.panel(a, 1.57, edge + 0.073, width - 0.54, 2.93, shop(Math.floor(rng() * 15)))
+      g.surface = surface.render
       g.box(a, 3.14, edge + 0.68, width - 0.36, 0.16, 1.63, finish, true)
       if (j % 2) continue
       for (let k = 0; k < floors; k++) {

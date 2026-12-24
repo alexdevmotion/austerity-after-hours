@@ -1,5 +1,6 @@
 import { evidencePhoto } from '../render/protocol.ts'
 import { atlasInk } from '../render/ink.ts'
+import { stones } from './fronts.ts'
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
 export function random(seed: number) {
@@ -24,6 +25,8 @@ export const flag: Tile = [2560, 3744, 240, 336]
 export const metro: Tile = [2816, 3744, 256, 256]
 export const notice: Tile = [3088, 3744, 224, 336]
 export const bistro: Tile = [3328, 3744, 256, 256]
+export const poster = (i: number): Tile => [2816 + i * 64, 4002, 64, 92]
+export const plate = (i: number): Tile => [3328 + (i % 2) * 128, 4002 + (i >> 1) * 47, 128, 47]
 
 function texture(size: number, height = size) {
   const canvas = document.createElement('canvas')
@@ -193,20 +196,7 @@ function tornPaper(g: Context, rnd: () => number, w: number, h: number) {
 function paintBlock(g: Context, i: number) {
   const rnd = random(18333 + i)
   const age = random(9042 + i)
-  const stone = [
-    '#c3c0ae',
-    '#bfc2b8',
-    '#a1816f',
-    '#c9b9a2',
-    '#b8b2a1',
-    '#a3aea6',
-    '#897e78',
-    '#747e7d',
-    '#a08b77',
-    '#777873',
-    '#414a49',
-    '#4a5053',
-  ][i]
+  const stone = stones[i]
   const classic = i < 4,
     office = i >= 10,
     social = i >= 4 && i < 8
@@ -216,7 +206,7 @@ function paintBlock(g: Context, i: number) {
   fill(g, stone, 0, 0, 1024, 1024)
   // Patched render, rain streaks and the shadows of recessed bays.
   for (let n = 0; n < 6800; n++) {
-    fill(g, rnd() < 0.5 ? '#1c0c2208' : '#fff1c90a', rnd() * 1024, rnd() * 1024, 2 + rnd() * 12, 2 + rnd() * 60)
+    fill(g, rnd() < 0.5 ? '#17120c08' : '#fff1c90a', rnd() * 1024, rnd() * 1024, 2 + rnd() * 12, 2 + rnd() * 60)
   }
   for (let b = 0; b < bays; b++) {
     g.save()
@@ -224,7 +214,7 @@ function paintBlock(g: Context, i: number) {
     const inset = (social && (b === 1 || b === 4)) || (i === 8 && b === 0)
     if (inset) fill(g, '#10171483', 0, 0, w, 1024)
     if (classic) {
-      fill(g, '#2b183339', 0, 0, 24, 1024)
+      fill(g, '#1f1a1539', 0, 0, 24, 1024)
       fill(g, '#fff0d6aa', 1, 0, 6, 1024)
       fill(g, stone, 7, 0, 9, 1024)
     }
@@ -232,10 +222,10 @@ function paintBlock(g: Context, i: number) {
       g.save()
       g.translate(0, f * h)
       if (!office) {
-        fill(g, rnd() < 0.5 ? '#d9ac7233' : '#39294620', 0, 0, w, h)
-        fill(g, '#2a193839', 0, 0, w, 2)
-        fill(g, '#20133537', 0, 0, 2, h)
-        if (classic) for (let j = 0; j < 5; j++) fill(g, '#33213550', 0, (j * h) / 5, w, 1)
+        fill(g, rnd() < 0.5 ? '#d9ac7233' : '#2a282520', 0, 0, w, h)
+        fill(g, '#201c1839', 0, 0, w, 2)
+        fill(g, '#1b171337', 0, 0, 2, h)
+        if (classic) for (let j = 0; j < 5; j++) fill(g, '#2a242050', 0, (j * h) / 5, w, 1)
       }
       const ww = w * (office ? 0.94 : inset ? 0.89 : classic ? 0.48 : 0.7)
       const wh = office ? h * 0.82 : classic ? 107 : 89
@@ -246,15 +236,15 @@ function paintBlock(g: Context, i: number) {
       const lit = rnd() < (office ? 0.08 : 0.14)
       const tint = rnd() < 0.18 ? '#a4f5ff' : rnd() < 0.46 ? '#ffb077' : '#ffe4aa'
       const glass = lit
-        ? gradient(g, y, wh, '#8a554a', tint)
+        ? gradient(g, y, wh, '#7a4a28', tint)
         : gradient(g, y, wh, '#121619', rnd() < 0.4 ? '#6a6661' : '#3a4d52')
       fill(g, glass, x, y, ww, wh)
       if (lit) {
         // Ceiling strip lights, side curtains and interior shadows.
         fill(g, '#fffae5', x + ww * 0.17, y + 11, ww * 0.6, 5)
-        fill(g, '#53244377', x, y, ww * rnd() * 0.52, wh)
-        fill(g, '#54304166', x + ww * 0.76, y, ww * 0.24, wh)
-        if (rnd() < 0.5) fill(g, '#3c203266', x, y + wh * 0.69, ww * 0.4, wh * 0.31)
+        fill(g, '#4a241877', x, y, ww * rnd() * 0.52, wh)
+        fill(g, '#4a2c1c66', x + ww * 0.76, y, ww * 0.24, wh)
+        if (rnd() < 0.5) fill(g, '#30201866', x, y + wh * 0.69, ww * 0.4, wh * 0.31)
       }
       if (rnd() < 0.17) {
         const slats = 4 + Math.floor(rnd() * 10)
@@ -262,7 +252,7 @@ function paintBlock(g: Context, i: number) {
       }
       fill(g, '#161918da', x, y, ww, 7)
       fill(g, '#1b1a16c2', x, y, 7, wh)
-      const frame = office ? '#211e2c' : rnd() < 0.5 ? '#38313c' : '#d6cbbd'
+      const frame = office ? '#24262a' : rnd() < 0.5 ? '#332c26' : '#d6cbbd'
       const panes = classic ? 2 : inset ? 4 : 3
       if (!office) {
         for (let j = 1; j < panes; j++) fill(g, frame, x + (ww * j) / panes, y, 4, wh)
@@ -271,7 +261,7 @@ function paintBlock(g: Context, i: number) {
         fill(g, gradient(g, y + wh + 8, 16, '#120918a8', '#170f2300'), x - 8, y + wh + 8, ww + 16, 16)
       }
       if (classic) {
-        fill(g, '#5432407b', x - 17, y - 17, ww + 34, 13)
+        fill(g, '#3a30287b', x - 17, y - 17, ww + 34, 13)
         fill(g, '#ffead5', x - 18, y - 21, ww + 36, 7)
         if (i !== 2) poly(g, '#fff1d4ae', [x - 20, y - 21, w / 2, y - 34, x + ww + 20, y - 21])
         if (i === 3) {
@@ -286,8 +276,8 @@ function paintBlock(g: Context, i: number) {
       }
       if (inset) {
         fill(g, '#989688', 0, h - 42, w, 42)
-        fill(g, '#39303b', 0, h - 48, w, 7)
-        for (let j = 0; j < 10; j++) fill(g, '#35232c', (w * j) / 10, h - 43, 3, 38)
+        fill(g, '#33302c', 0, h - 48, w, 7)
+        for (let j = 0; j < 10; j++) fill(g, '#2c2824', (w * j) / 10, h - 43, 3, 38)
         if (rnd() < 0.5) {
           for (let j = 0; j < 3; j++)
             fill(g, ['#ab574e', '#e7d8b0', '#58768a'][j], 20 + j * 35, h - 51, 30, rnd() * 25 + 18)
@@ -299,12 +289,12 @@ function paintBlock(g: Context, i: number) {
         fill(g, '#afac9d', ax, ay, 40, 26)
         g.beginPath()
         g.arc(ax + 14, ay + 13, 10, 0, 7)
-        g.fillStyle = '#4f4951'
+        g.fillStyle = '#4c4a47'
         g.fill()
         for (let j = 0; j < 6; j++) fill(g, '#998e7a', ax + 4, ay + 4 + j * 3, 20, 1)
         fill(g, '#cd664e', ax + 29, ay + 4, 9, 4)
       }
-      if (!lit && age() < (social ? 0.38 : 0.25)) {
+      if (!lit && age() < 0.07) {
         const col = Math.floor(age() * panes)
         const from = office ? 0 : (col * ww) / panes
         brokenWindow(g, age, x + from + 3, y + 3, (office ? ww : ww / panes) - 5, wh - 6, !office && age() < 0.26)
@@ -317,7 +307,7 @@ function paintBlock(g: Context, i: number) {
         }
       }
       if (age() < 0.42) seep(g, age, x, y + wh + 5, ww, h * 0.34)
-      if (!office && age() < 0.31)
+      if (classic && age() < 0.24)
         spall(
           g,
           age,
@@ -326,7 +316,7 @@ function paintBlock(g: Context, i: number) {
           12 + age() * 16,
           15 + age() * 40
         )
-      fill(g, gradient(g, 0, 25, '#120a2169', '#1d162000'), 0, 0, w, 25)
+      fill(g, gradient(g, 0, 25, '#120e0a69', '#1d162000'), 0, 0, w, 25)
       g.restore()
     }
     g.restore()
@@ -334,149 +324,78 @@ function paintBlock(g: Context, i: number) {
 }
 
 const stores = [
-  ['FARMACIE', '#1d574d', '#8cffdf'],
-  ['PÂINE CALDĂ', '#803135', '#ffe496'],
-  ['APĂ POTABILĂ', '#285155', '#b6edf1'],
-  ['NON STOP', '#c43827', '#fffbdd'],
-  ['ELECTRO', '#182f55', '#85d7ff'],
-  ['CANTINĂ', '#383127', '#ffbf78'],
-  ['AMANET', '#6f3030', '#ffd958'],
-  ['CARTEA', '#253239', '#fbf7da'],
-  ['CAFEA • CEAI', '#452925', '#ffb789'],
-  ['BIROU DE TAXE', '#212641', '#d0d5ed'],
-  ['FRIZERIE', '#4d3025', '#ffad77'],
-  ['COVRIGI', '#962a21', '#ffdf86'],
-  ['PIESE AUTO', '#293d43', '#c8dacf'],
-  ['RAȚII', '#6d3224', '#ffd5ab'],
-  ['ALIMENTARA', '#5b3038', '#ffb793'],
-  ['POȘTA', '#253e66', '#fff0b2'],
+  ['FARMACIE', '#24463c', '#9fe8c4'],
+  ['PÂINE CALDĂ', '#6e2b26', '#e8d5a4'],
+  ['APĂ POTABILĂ', '#2f4f52', '#d5dccf'],
+  ['NON STOP', '#8c2c20', '#e5dcc0'],
+  ['ELECTRO', '#26344a', '#8fc4e8'],
+  ['CANTINĂ', '#3b342c', '#dcb279'],
+  ['AMANET', '#54302b', '#d8bd72'],
+  ['CARTEA', '#2d3a3d', '#dcd6bd'],
+  ['CAFEA • CEAI', '#46312a', '#e0b48c'],
+  ['BIROU DE TAXE', '#2c3138', '#c2c5c2'],
+  ['FRIZERIE', '#463429', '#ff9d62'],
+  ['COVRIGI', '#7a2f22', '#ffc877'],
+  ['PIESE AUTO', '#344244', '#c4cabb'],
+  ['RAȚII', '#5c3225', '#dcc09c'],
+  ['ALIMENTARA', '#47332f', '#ff7a52'],
+  ['POȘTA', '#31455c', '#e6d9a4'],
 ]
+export const signs = {
+  board: stores.map((s) => s[1]),
+  letter: stores.map((s) => s[2]),
+  /** Bent tubes. The others are cut from sheet metal and painted. */
+  neon: [0, 4, 10, 11, 14],
+}
+/** What a shop lets out on the pavement: a cold tube or a warm bulb. */
 export function spill(i: number) {
-  return stores[i][2]
+  return i % 2 ? '#ffb468' : '#b9d6c6'
 }
 
+/** A sign takes the upper seven eighths of its tile in two halves, one over
+ * the other, for twice the resolution. Red is the letter, green the glow round
+ * it and blue a number per letter, by which the shader lets some die or fall.
+ * The last strip holds the card on the door. Everything else is `store`. */
 function paintShop(g: Context, i: number) {
+  const [name] = stores[i]
   const rnd = random(1222 + i)
-  const [name, panel, light] = stores[i]
-  const cafe = [2, 5, 8, 10].includes(i),
-    closed = [3, 5, 6, 9, 12, 15].includes(i)
-  const bakery = [1, 2, 11].includes(i)
-  const door = [2, 0, 4, 3, 1][i % 5]
-  const age = random(19890 + i)
-  fill(g, '#211d2b', 0, 0, 512, 256)
-  fill(g, gradient(g, 71, 185, '#2c1e34', cafe || bakery ? '#fe9157' : '#59687d'), 8, 71, 496, 185)
-  for (let x = 0; x < 5; x++) {
-    const sx = x * 96 + 14
-    if (x === door) {
-      fill(g, '#1a1b37a0', sx, 85, 96, 171)
-      fill(g, panel, sx + 13, 141, 72, 26)
-      label(g, closed ? 'ÎNCHIS' : i % 4 === 0 ? 'EVACUAT' : 'DESCHIS', light, sx + 49, 156, 14, 62)
-      fill(g, '#e5be98', sx + 77, 176, 4, 26)
-      fill(g, '#3e3348', sx, 239, 96, 17)
-    } else if (closed) {
-      fill(g, gradient(g, 106, 122, '#776575', '#302738'), sx, 102, 96, 135)
-      for (let j = 0; j < 17; j++) {
-        fill(g, '#201934', sx, 104 + j * 8, 96, 2)
-        fill(g, '#bda68f66', sx, 106 + j * 8, 96, 1)
+  const neon = signs.neon.includes(i)
+  fill(g, '#000', 0, 0, 512, 256)
+  for (const half of [0, 1])
+    inside(g, [0, half * 112, 512, 112], () => {
+      const pick = random(77 + i * 13)
+      g.globalCompositeOperation = 'lighter'
+      g.textAlign = 'left'
+      g.textBaseline = 'middle'
+      g.lineJoin = 'round'
+      const face = [2, 5, 7, 8, 10].includes(i) ? 'Georgia, serif' : 'Arial, sans-serif'
+      let size = 88
+      g.font = `bold ${size}px ${face}`
+      const gap = 5
+      const across = () => [...name].reduce((sum, c) => sum + g.measureText(c).width + gap, -gap)
+      while (across() > 900 && size > 40) g.font = `bold ${--size}px ${face}`
+      let x = 512 - across() / 2 - half * 512
+      for (const c of name) {
+        const own = Math.floor(pick() * 256)
+        g.shadowColor = '#0f0'
+        g.shadowBlur = 16
+        g.fillStyle = g.strokeStyle = `rgb(255,0,${own})`
+        g.lineWidth = 7
+        if (neon) g.strokeText(c, x, 60)
+        else g.fillText(c, x, 60)
+        x += g.measureText(c).width + gap
       }
-      if (x === 3 || x === 1) {
-        fill(g, '#c7ae91', sx + 22, 126, 53, 74)
-        star(g, sx + 48, 147, 15, '#92273b')
-        label(g, 'SIGILAT', '#631a27', sx + 48, 177, 14, 50)
-      }
-    } else if (cafe || bakery) {
-      fill(g, '#412338', sx + 49, 88, 2, 35)
-      g.beginPath()
-      g.arc(sx + 50, 124, 11, 0, Math.PI * 2)
-      g.shadowColor = '#ffb663'
-      g.shadowBlur = 21
-      g.fillStyle = '#fff3ba'
-      g.fill()
-      g.shadowBlur = 0
-      if (bakery) {
-        for (let j = 0; j < 3; j++) {
-          const y = 172 + 21 * j
-          fill(g, '#442131', sx, y, 96, 6)
-          for (let n = 0; n < 4; n++) {
-            g.beginPath()
-            g.ellipse(sx + 15 + n * 22, y - 6, 10, 6, -0.2, 0, 7)
-            g.fillStyle = j === 1 ? '#ffa336' : '#ffda82'
-            g.fill()
-          }
-        }
-      } else {
-        fill(g, '#34172c', sx + 10, 195, 86, 8)
-        fill(g, '#35152c', sx + 44, 197, 8, 37)
-        for (let n = 0; n < 7; n++) {
-          const x = sx + 14 + n * 10
-          const height = 8 + rnd() * 18
-          fill(g, '#502634', x, 195, 7, -height)
-          fill(g, '#522334', x + 2, 195 - height, 3, -6)
-          fill(g, '#ffb47e', x, 188, 7, -4)
-        }
-        fill(g, '#311626', sx, 209, 28, 20)
-        fill(g, '#311626', sx + 71, 209, 24, 20)
-      }
-    } else {
-      for (let shelf = 0; shelf < 3; shelf++) {
-        const sy = 154 + shelf * 31
-        fill(g, '#382431', sx, sy, 96, 7)
-        for (let item = 0; item < 7; item++) {
-          const color = ['#ffd4a6', '#402a30', '#9e444d', '#e59b6d', '#8895a4'][Math.floor(rnd() * 5)]
-          const xx = sx + 13 * item
-          fill(g, color, xx, sy, 11, -9 - rnd() * 17)
-          fill(g, '#fff3df70', xx, sy - 6, 10, -3)
-        }
-      }
-      fill(g, '#34244063', sx, 106, 96, 120)
-      if (x === 1 && i === 0) {
-        fill(g, '#40ffae', sx + 39, 121, 21, 68)
-        fill(g, '#40ffae', sx + 15, 145, 69, 21)
-      }
-    }
-    fill(g, '#252132', sx, 78, 8, 178)
-    fill(g, '#8f7877', sx + 8, 78, 2, 178)
-    if (!closed && !cafe && !bakery) fill(g, light, sx + 17, 91, 69, 4)
-    poly(g, '#ffb3cb24', [sx + 10, 78, sx + 96, 78, sx + 96, 123, sx + 10, 179])
-    if (!closed && (i % 4 === 0 || age() < 0.6)) {
-      if (x !== door) brokenWindow(g, age, sx + 8, 105, 86, 121, age() < 0.63)
-      else if (i !== 0) {
-        fill(g, '#25160e', sx + 6, 127, 82, 51)
-        label(g, 'EVACUAT', '#fccc75', sx + 46, 151, 14, 71)
-      }
-    }
-    if (age() < 0.65) seep(g, age, sx + 4, 73, 93, 42)
-    fill(g, '#1f1629', sx, 105, 96, 5)
-    if (x !== door) fill(g, '#241c2a', sx, 227, 96, 29)
-  }
-  fill(g, panel, 4, 5, 504, 64)
-  g.shadowColor = light
-  g.shadowBlur = closed ? 0 : 12
-  const letter = cafe ? 'Georgia, serif' : 'Arial, sans-serif'
-  label(g, name, light, 256, 39, closed ? 37 : 49, bakery ? 357 : 440, letter)
-  if (bakery) for (const x of [51, 461]) star(g, x, 38, 21, light)
-  if (i % 2 === 0) fill(g, light, 9, 66, 494, 3)
+    })
   g.shadowBlur = 0
-  for (let j = 0; j < 14; j++) fill(g, '#0f0b1824', 0, j * 5, 512, 1)
-  if (i === 2 || i === 5 || i === 6 || i === 12 || i === 15) {
-    g.save()
-    g.translate(251, 187)
-    g.rotate((age() - 0.5) * 0.24)
-    fill(g, '#1f180fcc', -157, -25, 314, 51)
-    label(
-      g,
-      ['FĂRĂ APĂ', 'CARTELĂ OBLIGATORIE', 'NE-AȚI MINȚIT', 'AJUTOR!', 'OAMENII AU PLECAT'][
-        [2, 5, 6, 12, 15].indexOf(i)
-      ],
-      '#cebfa0',
-      0,
-      1,
-      29,
-      301
-    )
-    g.restore()
-  }
-  fill(g, gradient(g, 204, 52, '#120e0a02', '#171912c9'), 0, 204, 512, 52)
+  const card = [
+    'NU AVEM',
+    'MARFĂ NU ESTE',
+    'REVIN IMEDIAT',
+    'INVENTAR',
+    'NUMAI CU CARTELĂ',
+    'NU MAI STAȚI LA COADĂ',
+  ][Math.floor(rnd() * 6)]
+  label(g, i % 3 || !i ? card : 'ÎNCHIS', '#fff', 256, 240, 28, 480)
 }
 
 // Each tile is one fork, rooted at the middle of its lower edge. Keeping the
@@ -705,6 +624,50 @@ export function paintAtlas(size: number) {
     label(g, 'Nr.  404 / 2036', '#301a26', 112, 193, 21, 200)
     for (let i = 0; i < 9; i++) fill(g, '#5d4b44', 20, 223 + i * 9, i % 3 === 2 ? 156 : 180, 4)
   })
+  for (let i = 0; i < 4; i++) {
+    const rnd = random(5511 + i)
+    inside(g, poster(i), () => {
+      fill(g, ['#c9bd9c', '#a9382b', '#ccc4a8', '#d5cfba'][i], 0, 0, 64, 92)
+      if (i === 0) {
+        fill(g, '#23363f', 4, 5, 56, 45)
+        for (let k = 0; k < 9; k++) fill(g, '#9fa79a', 8 + rnd() * 46, 12 + rnd() * 28, 3, 9)
+        label(g, 'CINEMA', '#7c1f1a', 32, 60, 14, 54)
+        label(g, 'LUCEAFĂRUL', '#2c2620', 32, 73, 9, 54)
+        label(g, 'orele 15 · 17 · 19', '#2c2620', 32, 84, 6, 52)
+      } else if (i === 1) {
+        star(g, 32, 24, 15, '#e3bd66')
+        label(g, 'CÎNTAREA', '#efe0b8', 32, 52, 13, 56)
+        label(g, 'ROMÂNIEI', '#efe0b8', 32, 66, 13, 56)
+        label(g, 'etapa de masă', '#efe0b8', 32, 80, 7, 50)
+      } else if (i === 2) {
+        g.fillStyle = '#c98a2c'
+        g.beginPath()
+        g.arc(32, 25, 14, 0, 7)
+        g.fill()
+        fill(g, '#4b4436', 26, 38, 12, 8)
+        label(g, 'STINGE', '#33291f', 32, 58, 14, 56)
+        label(g, 'LUMINA!', '#33291f', 32, 72, 14, 56)
+        label(g, 'un bec de 40 W ajunge', '#33291f', 32, 85, 6, 54)
+      } else {
+        label(g, 'VÎND', '#2b3550', 32, 13, 14, 50)
+        label(g, 'BUTELIE', '#2b3550', 32, 28, 12, 54)
+        label(g, 'schimb cu cafea', '#2b3550', 32, 41, 7, 54)
+        for (let k = 0; k < 7; k++) if (k !== 2 && k !== 5) fill(g, '#7b7a72', 4 + k * 8.2, 58, 1, 34)
+        for (let k = 0; k < 3; k++) fill(g, '#6e6c66', 8, 48 + k * 3, 46 - k * 9, 1)
+        fill(g, '#8a8371', 20, 58, 8, 34)
+        fill(g, '#8a8371', 45, 58, 8, 34)
+      }
+      tornPaper(g, rnd, 64, 92)
+    })
+    inside(g, plate(i), () => {
+      fill(g, '#dcdcd2', 0, 0, 128, 47)
+      fill(g, '#1c3563', 3, 3, 122, 41)
+      label(g, ['STR. LUMINII', 'STR. RÎNDULUI', 'INTRAREA GĂRII', 'STR. RAȚIEI'][i], '#e6e6dc', 64, 20, 17, 112)
+      label(g, ['SECTORUL 2', 'SECTORUL 3', 'SECTORUL 1', 'SECTORUL 4'][i], '#c6ccd2', 64, 36, 9, 70)
+      fill(g, '#6d3a20', i * 31 + 4, 3, 5, 3)
+      fill(g, '#6d3a20', 114 - i * 23, 40, 9, 4)
+    })
+  }
   inside(g, bistro, () => {
     fill(g, '#761835', 0, 0, 256, 256)
     label(g, '24', '#ffe9bb', 128, 104, 158, 202)

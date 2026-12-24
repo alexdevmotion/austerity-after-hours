@@ -59,9 +59,10 @@ export function casement(
         : roll % 3
           ? 0
           : 1
+  const wall = g.surface
   g.surface = finish
   g.panel(x, y, z, w, h, detail(ink))
-  g.surface = surface.canvas
+  g.surface = wall
 }
 
 // Recessed vault, with a continuous wall over the round head. The
@@ -123,7 +124,11 @@ export function plinth(g: Batch, w: number, h: number, d: number, tint: number, 
   g.box(0, h * 0.5, 0, w, h, d, tint)
   g.box(0, h - 0.19, 0, w + 0.94, 0.44, d + 1.02, bone, true)
   if (near) {
-    g.box(0, 0.51, 0, w + 0.6, 1.02, d + 0.6, bronzeTrim)
+    // Granite, where the snow lies and the boots knock.
+    const wall = g.surface
+    g.surface = surface.terrazzo
+    g.box(0, 0.51, 0, w + 0.6, 1.02, d + 0.6, 0x85817a)
+    g.surface = wall
     g.box(0, h + 0.075, 0, w + 1.54, 0.11, d + 1.58, ivory, true)
     g.box(0, h - 0.82, 0, w + 0.57, 0.17, d + 0.62, ivory, true)
   }

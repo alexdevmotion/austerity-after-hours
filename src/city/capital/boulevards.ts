@@ -34,6 +34,7 @@ function standard(g: Batch, p: Pose, light: Lights, twin: boolean) {
   g.pool(0, 0, 1.72, 1.98)
   g.surface = surface.canvas
   g.box(0, 0.61, 0, 0.31, 1.22, 0.31, bone)
+  g.surface = surface.enamel
   g.box(0, 4.27, 0, 0.149, 6.69, 0.162, pole)
   g.box(0, 6.52, 0, 0.24, 0.32, 0.28, iron)
   const beacon = twin ? 0xffbe6a : 0xffdd94
@@ -45,7 +46,7 @@ function standard(g: Batch, p: Pose, light: Lights, twin: boolean) {
       g.surface = surface.light
       g.box(1.13 * s, 7.74, 2.17, 0.39, 0.11, 0.86, beacon, true)
       light.add(g.point(1.13 * s, 7.61, 2.17), beacon, id)
-      g.surface = surface.canvas
+      g.surface = surface.enamel
     }
   else {
     insulators(g)
