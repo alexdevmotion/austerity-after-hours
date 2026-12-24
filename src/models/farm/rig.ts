@@ -53,6 +53,21 @@ function surfaceMaterial() {
           '#include <color_fragment>',
           `
         #include <color_fragment>
+        #ifdef BEAR_COAT
+        // Comb down the flanks and back along the ridge in bind space.
+        vec2 st = vec2(hair.z + .54*hair.x, hair.y + .37*hair.x);
+        float tone = texture2D(uFibre,.048*st).b;
+        st.x += .022*tone - .31*st.y;
+        st.y += .018*tone + .28*hair.z;
+        float clump = texture2D(uFibre,st*vec2(.26,.066)).r;
+        float fibre = texture2D(uFibre,st*vec2(1.12,.17)).g;
+        // Short facial hair runs outwards from the bridge of the nose.
+        float face = smoothstep(.96,1.21,-hair.z);
+        vec2 muzzle = vec2(hair.x, hair.y + .36*abs(hair.x) - .48*hair.z);
+        fibre = mix(fibre,texture2D(uFibre,muzzle*vec2(.75,1.35)).r,face);
+        float surface = (1.32*(fibre-.5)+.66*(1.-face)*(clump-.5)+.37*(tone-.5)) * (1.-hair.w);
+        diffuseColor.rgb *= max(.22,1.+surface) * (.54+.46*smoothstep(.12,.67,hair.y));
+        #else
         vec2 st = vec2(hair.y + .37*hair.x, hair.z + .79*hair.x);
         vec2 comb = vec2(st.x+.041*sin(st.y*6.4),st.y*.39);
         float fibre = texture2D(uFibre, 2.3 * comb).g;
@@ -66,6 +81,7 @@ function surfaceMaterial() {
           diffuseColor.rgb = mix(diffuseColor.rgb,cream,band);
         }
         diffuseColor.rgb *= (1.+surface) * (.79+.21*smoothstep(0.,.31,hair.y));
+        #endif
       `
         )
         .replace(
@@ -79,6 +95,9 @@ function surfaceMaterial() {
           '#include <opaque_fragment>',
           `
         float edge=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),3.);
+        #ifdef BEAR_COAT
+        edge *= .36;
+        #endif
         outgoingLight+=diffuseColor.rgb*(.106+.32*edge)+vec3(.039,.042,.053)*edge;
         float reflection=pow(max(0.,dot(normal,normalize(vec3(.18,.32,1.)))),81.);
         outgoingLight+=vec3(.58,.65,.71)*reflection*hair.w;

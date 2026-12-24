@@ -38,6 +38,7 @@ export type CueKind =
   | 'flareBloom'
   | 'flareLoad'
   | 'bearRoar'
+  | 'bearSnarl'
   | 'bearSwipe'
   | 'bearHurt'
   | 'bowDraw'

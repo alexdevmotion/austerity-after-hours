@@ -61,6 +61,20 @@ test('Hundreds of dens line the pass, on dry ground clear of the road and both v
   assert.ok(inHaven(terraces.gate) && inHaven(terraces.village) && !inHaven(terraces.dam ?? passAt(2600, 3)))
 })
 
+test('A closing hunter gives a positional warning without pausing or stacking calls', () => {
+  const { g, b, a } = duel(12)
+  b.mood = 'charge'
+  const calls = () => g.events.filter((e) => e.kind === 'bearSnarl')
+  g.bears.update(g, dt)
+  assert.equal(calls().length, 1)
+  assert.equal(distance(calls()[0].at, a), 0)
+  assert.equal(b.mood, 'charge')
+  g.bears.update(g, dt)
+  assert.equal(calls().length, 1)
+  g.space.step(dt)
+  assert.ok(distance(a, g.hero) < 12)
+})
+
 test('A walker is hunted down, then rescued without a fine, an arrest or a star', () => {
   const g = hike()
   let hunters = 0,

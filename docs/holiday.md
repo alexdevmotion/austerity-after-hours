@@ -42,7 +42,7 @@ The road draws on [a construction engineer’s account](https://agerpres.ro/soci
 
 ![A bear charges on the road above Vidraru](progress/ursi/bow.jpg)
 
-Bears live all along the pass and hunt in groups of up to seven. Paw prints on the radar mark the ones nearby. A red dot is hunting you. They smell you from 56 m on foot. In a car they come within 32 m, but let you go once you pass about 43 km/h. If they knock you out, Salvamont picks you up on the spot, with no fine and no stars.
+Bears live all along the pass and hunt in groups of up to seven. Paw prints on the radar mark the ones nearby. A red dot is hunting you. Listen for a low snarl as a charging bear closes to about 13 m. It drops its head and pins its ears back before the swipe. They smell you from 56 m on foot. In a car they come within 32 m, but let you go once you pass about 43 km/h. If they knock you out, Salvamont picks you up on the spot, with no fine and no stars.
 
 - **7** draws the bow. Hold the right mouse button until the string is fully back, then press **J** or the left mouse button. One full draw stops a bear. From the hip it takes two arrows.
 - **8** takes out the bear spray. It reaches about seven metres and stuns every bear in the cone for 1.5 seconds. The can holds five bursts and recovers in 4.2 seconds once empty.

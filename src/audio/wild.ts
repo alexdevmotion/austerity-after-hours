@@ -1,9 +1,17 @@
 import type { Field } from './field.ts'
 import { equipmentRate, recording } from './equipment.ts'
 
-export type WildSound = 'bearRoar' | 'bearSwipe' | 'bearHurt' | 'bowDraw' | 'bowShot' | 'arrowHit' | 'spray'
+type Clip = 'bearRoar' | 'bearSwipe' | 'bearHurt' | 'bowDraw' | 'bowShot' | 'arrowHit' | 'spray'
+export type WildSound = Clip | 'bearSnarl'
+const pitch: Partial<Record<WildSound, number>> = {
+  bearSnarl: 0.68,
+  bearRoar: 0.81,
+  bearHurt: 0.89,
+  bearSwipe: 0.86,
+}
 const strength: Record<WildSound, number> = {
   bearRoar: 0.92,
+  bearSnarl: 0.83,
   bearSwipe: 0.7,
   bearHurt: 0.66,
   bowDraw: 0.42,
@@ -54,7 +62,7 @@ function voice(seconds: number, from: number, to: number, growl: number, seed: n
   return finish(2.6)
 }
 
-function synth(kind: WildSound) {
+function synth(kind: Clip) {
   if (kind === 'bearRoar') return voice(1.5, 92, 61, 0.55, 5113)
   if (kind === 'bearHurt') return voice(0.62, 156, 104, 0.3, 887)
   if (kind === 'bearSwipe') {
@@ -103,32 +111,40 @@ function synth(kind: WildSound) {
 /** Bears and the mountain rescue kit. Each clip is built on first use, so
  * a player who never leaves the city pays nothing for them. */
 export class WildSounds {
-  private readonly clips = new Map<WildSound, AudioBuffer>()
+  private readonly clips = new Map<Clip, AudioBuffer>()
 
   constructor(private readonly f: Field) {}
 
   play(kind: WildSound, at: number, level: number, pan: number, distance: number) {
     const { ctx } = this.f
-    let buffer = this.clips.get(kind)
+    const snarl = kind === 'bearSnarl'
+    const clip = snarl ? 'bearRoar' : kind
+    let buffer = this.clips.get(clip)
     if (!buffer) {
-      const samples = synth(kind)
+      const samples = synth(clip)
       buffer = ctx.createBuffer(1, samples.length, equipmentRate)
       buffer.getChannelData(0).set(samples)
-      this.clips.set(kind, buffer)
+      this.clips.set(clip, buffer)
     }
     const source = ctx.createBufferSource()
     source.buffer = buffer
-    const wide = kind === 'bearRoar' || kind === 'bearHurt' ? 0.26 : 0.08
-    source.playbackRate.value = 1 - wide / 2 + Math.random() * wide
+    const rate = pitch[kind] ?? 1
+    source.playbackRate.value = rate + (Math.random() - 0.5) * (rate < 1 ? 0.14 : 0.08)
     const air = ctx.createBiquadFilter()
     air.frequency.value = 10500 / (1 + (distance / 26) ** 2)
     air.Q.value = -3
     const side = ctx.createStereoPanner()
-    side.pan.value = Math.max(-1, Math.min(1, pan))
+    side.pan.value = Math.max(-1, Math.min(1, snarl ? pan * 1.4 : pan))
     source
       .connect(air)
       .connect(side)
       .connect(this.f.bus(this.f.space, strength[kind] * level))
-    source.start(at)
+    // Take the ragged exhalation from the end of the roar, with a soft onset.
+    if (snarl) {
+      const cutoff = air.frequency
+      cutoff.setValueAtTime(90, at)
+      cutoff.exponentialRampToValueAtTime(3200, at + 0.055)
+      source.start(at, 0.62)
+    } else source.start(at)
   }
 }

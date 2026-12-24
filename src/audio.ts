@@ -851,6 +851,7 @@ export class Sound {
         this.sound.spanner.play(kind, at, level, pan, distance)
         break
       case 'bearRoar':
+      case 'bearSnarl':
       case 'bearSwipe':
       case 'bearHurt':
       case 'bowDraw':

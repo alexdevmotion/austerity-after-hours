@@ -99,6 +99,7 @@ export class Bears {
   private mauling = false
   private nextStrike = 0
   private nextRoar = 0
+  private nextSnarl = 0
   private survey = 0
   private warned = false
   private settled = false
@@ -129,7 +130,7 @@ export class Bears {
       b.den = undefined
     }
     if (colony) for (const den of colony) den.quiet = 0
-    this.nextStrike = this.nextRoar = this.nextProwl = this.survey = 0
+    this.nextStrike = this.nextSnarl = this.nextRoar = this.nextProwl = this.survey = 0
     this.mauling = this.settled = false
   }
 
@@ -354,6 +355,12 @@ export class Bears {
       if (time > b.until && gap > 5) {
         this.turn(b, 'flee', time, 7)
         continue
+      }
+      // Prowlers can skip the distant warning. Let the closest approach
+      // cut through the pack once, without interrupting the gallop.
+      if (gap < 13 && gap > 5 && time > this.nextSnarl) {
+        this.nextSnarl = time + 3
+        g.sound('bearSnarl', a)
       }
       // Spread around the player instead of queuing nose to tail.
       const flank = gap > 5 ? ((b.slot % 5) - 2) * Math.min(1.7, gap * 0.1) : 0
