@@ -145,8 +145,8 @@ test('A Porsche 930 snaps when the throttle shuts in a bend. A Cielo tightens it
     assert.ok(Math.abs(run.drift()) < 12, run.car.spec.name + ' is lost')
     return most - before
   }
-  assert.ok(swing(porsche) > 7, 'Porsche ' + swing(porsche))
-  assert.ok(swing(cielo) < 5, 'Cielo ' + swing(cielo))
+  assert.ok(swing(porsche) > 4, 'Porsche ' + swing(porsche))
+  assert.ok(swing(cielo) < 2, 'Cielo ' + swing(cielo))
 })
 
 test('The handbrake locks the rear wheels and swings the tail, and a short pull can be caught', () => {

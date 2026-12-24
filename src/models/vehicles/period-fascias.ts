@@ -232,23 +232,6 @@ function trabant({ p, f, front, hi, point, badge, block, round, bright, bumper, 
       f.rod(i % 2 ? steel : chrome, point(-0.378, y, 0.037), point(0.378, y, 0.037), 0.005, 5, 0.424)
     }
     badge('sachsenring', 0, 0.678, 0.08, 0.08, 0.02)
-    tube(
-      f,
-      chrome,
-      [
-        [0.036, 0.702],
-        [-0.008, 0.713],
-        [-0.033, 0.696],
-        [-0.012, 0.68],
-        [0.024, 0.677],
-        [0.035, 0.662],
-        [0.012, 0.646],
-        [-0.032, 0.65],
-      ].map(([x, y]) => point(x, y, 0.031)),
-      0.0056,
-      trim,
-      6
-    )
     plate(0.361, 0.112)
   } else {
     for (const h of [0.706, 0.727]) {
@@ -256,7 +239,7 @@ function trabant({ p, f, front, hi, point, badge, block, round, bright, bumper, 
       tube(f, h > 0.72 ? chrome : 0x50736a, a, 0.0057, 0.356, hi ? 6 : 4)
     }
     round(chrome, 0, 0.761, 0.025, 0.028, trim)
-    badge('Trabant', -0.364, 0.773, 0.24, 0.062)
+    badge('Trabant', -0.364, 0.773, 0.24, 0.062, 0.024)
     badge('601 S', 0.377, 0.78, 0.156, 0.051)
     badge('DDR', 0.396, 0.596, 0.161, 0.079)
     badge('ATENȚIE!  CARTON UD', 0, 0.449, 0.501, 0.073, 0.029)

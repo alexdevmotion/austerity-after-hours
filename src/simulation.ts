@@ -95,6 +95,13 @@ function dimple(car: Actor, at: Point, panel: string, severity: number): Hit {
     scrape: 0,
   }
 }
+/** How much of the closing speed a vehicle takes up itself, for whatever rides in the boot. */
+function give(car: Actor, hit: Actor, broken: boolean) {
+  if (hit.prop) return 0.065
+  if (hit.person) return hit.kind === 'bear' ? 0.34 : 0.095
+  if (hit.motor) return clamp((1.37 * hit.body.getMass()) / (car.body.getMass() + hit.body.getMass()), 0.12, 1)
+  return broken ? 0.56 : 1
+}
 type Stowed = { pose: Pose; integrity: number; damage: Damage }
 function readDamage(raw: Damage | undefined, hp: number) {
   const damage = panels()
@@ -1620,7 +1627,7 @@ export class Simulation {
       if (self === this.car && this.state.upstairs) continue
       if (wound) this.crushed(wound, false)
       if (self === this.car) {
-        if (this.state.driving) this.life.pile.jolt(speed * scale)
+        if (this.state.driving) this.life.pile.jolt(speed * give(self, hit, !!broken))
         this.shake = Math.max(this.shake, Math.min(0.23, speed * 0.009))
         if (
           speed > 19 &&

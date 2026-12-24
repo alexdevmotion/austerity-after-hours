@@ -40,7 +40,8 @@ import { belvedere, boards, forecourt, jetty, logs, stana, troita } from '../src
 import { Simulation } from '../src/simulation.ts'
 import { Traffic } from '../src/streets/traffic.ts'
 import { mapUnit, mapWaypoint, navigation } from '../src/trails.ts'
-import { angle, distance, district, pathLength } from '../src/world.ts'
+import { angle, clamp, distance, district, pathLength } from '../src/world.ts'
+import { chauffeur } from './chauffeur.mjs'
 
 const dt = 1 / 60,
   noop = () => {}
@@ -180,23 +181,16 @@ function motorist(space, line, from, to, right, limit) {
     train = new Powertrain(),
     keys = new Set()
   let worst = 0,
-    slowest = Infinity
+    slowest = Infinity,
+    s = from
+  const drive = chauffeur({ lane: (d) => at(clamp(s + dir * d, 0, line.length)), hold: 3.4, stop: 4, limit })
   for (let i = 0; i < 60 * 400; i++) {
     const p = line.nearest(car.x, car.z)
-    if ((to - p.s) * dir < 8) return { seconds: i * dt, worst, slowest }
+    s = p.s
+    if ((to - s) * dir < 8) return { seconds: i * dt, worst, slowest }
     worst = Math.max(worst, Math.abs(p.right - right * dir))
     if (i > 480) slowest = Math.min(slowest, car.speed)
-    const aim = at(p.s + dir * (4.5 + car.speed * 0.5))
-    const turn = angle(Math.atan2(car.x - aim.x, car.z - aim.z) - car.yaw)
-    // Look far enough ahead to brake for the next bend.
-    let bend = 0
-    for (const d of [6, 14, 24]) bend = Math.max(bend, Math.abs(angle(at(p.s + dir * d).yaw - car.yaw)) / d)
-    const pace = Math.min(limit, 2.35 / Math.sqrt(Math.max(0.004, bend)))
-    keys.clear()
-    if (turn > 0.03) keys.add('ArrowLeft')
-    if (turn < -0.03) keys.add('ArrowRight')
-    if (car.longitudinal < pace) keys.add('ArrowUp')
-    else if (car.longitudinal > pace + 1.4) keys.add('ArrowDown')
+    drive(car, keys)
     train.step(car, keys, dt, false)
     const hits = space.step(dt)
     assert.equal(hits.length, 0, `hit ${hits[0]?.b.material} at ${p.s.toFixed(0)}`)

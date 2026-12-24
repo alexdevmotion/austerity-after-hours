@@ -83,7 +83,10 @@ const digits = [
 function close(p: T.Vector3, palm: number, fist: number) {
   let x = p.x * palm,
     { y, z } = p
-  const thumb = smooth(z - 0.55 * (y - 0.05), 0.036, 0.046) * smooth(y, 0.028, 0.05) * (1 - smooth(y, 0.11, 0.122))
+  // Thumb and fingers lie 7 mm apart on either side of 0.087 in this measure.
+  // Lower down, the web between them gives.
+  const free = smooth(y, 0.05, 0.075)
+  const thumb = smooth(z + 1.2 * x, 0.062 + 0.021 * free, 0.091) * smooth(y, 0.028, 0.05)
   if (thumb > 0.01) {
     // Opposed across the fingers, then folded over them.
     const a = thumb * (0.16 + 0.75 * fist),

@@ -5,6 +5,7 @@ import { coats, legacy, masterMaterials, onWheel, spoke, wiper } from '../src/mo
 import { inside, looks, outside } from '../src/models/vehicles/lacquer.ts'
 import { makeEnamel, roadLight, turnSignals } from '../src/models/vehicles/enamel.ts'
 import { Skyline, vehicleLight } from '../src/models/vehicles/surroundings.ts'
+import { elevation, passAt } from '../src/carpati/terrain.ts'
 
 test('Every material of a master has a coat of its own', () => {
   assert.equal(new Set(masterMaterials).size, masterMaterials.length)
@@ -135,12 +136,18 @@ test('The shade under a car leaves the mirror strength of the road alone', () =>
   assert.equal(material.depthWrite, false)
 })
 
-test('The skyline holds finite slopes and never rises in the plain of the capital', () => {
+test('The skyline rises in the mountains and lies flat in the capital', () => {
   const skyline = new Skyline()
-  for (let i = 0; i < 40; i++) skyline.update({ x: 1003, z: -190 })
-  const data = skyline.texture.image.data
-  assert.ok(data.every(Number.isFinite))
-  for (let i = 0; i < data.length; i += 4) assert.ok(data[i] < 0.002, 'a mountain in the city')
+  assert.equal(skyline.texture.type, T.HalfFloatType)
+  const slopes = (p, forest) => {
+    skyline.update(p, elevation(p.x, p.z), forest)
+    const data = [...skyline.data].map(T.DataUtils.fromHalfFloat)
+    assert.ok(data.every((n) => Number.isFinite(n) && n >= 0))
+    return data.filter((_, i) => i % 4 === 0)
+  }
+  for (const p of [passAt(624, 1.9), passAt(2500, 1.9), { x: 1010, z: -700 }])
+    assert.ok(Math.max(...slopes(p, 1)) > 0.2, 'no mountain beside the road')
+  assert.equal(Math.max(...slopes({ x: 1003, z: -190 }, 0)), 0)
 })
 
 test('Indicators blink on their own side and a wreck blinks on both', () => {

@@ -210,7 +210,8 @@ test('Nadia hands out the page, the piece freezes the street and cancel gives it
   const { g, n, l } = visit()
   l.show('nadia')
   assert.equal(l.form.speaker, 'Nadia Comăneci')
-  assert.equal(l.form.choices.length, 5)
+  // Whoever owes Ilie a favour adds a line of their own.
+  assert.equal(l.form.choices.filter((c) => !c.pile).length, 5)
   l.form.choices[2].select()
   assert.equal(n.active, true)
   assert.equal(l.panel, undefined)

@@ -150,10 +150,17 @@ test('Every registration is independently physical, the van keeps 31 and the Sca
     assert.equal(actor.d, spec.d)
     assert.equal(actor.height, spec.height)
     assert.ok(Math.abs(actor.body.getMass() - spec.mass) < 1e-6)
-    actor.place({ x: 2, z: 352, yaw: 0 })
-    // Let each vehicle reach its limiter without reaching the far city wall.
-    step(key, spec.tune ? 510 : 900)
-    assert.ok(Math.abs(actor.longitudinal - spec.top) < 0.18, spec.name + ' speed ' + actor.longitudinal)
+    actor.place({ x: 2, z: 380, yaw: 0 })
+    // A real engine takes a minute over its last few km/h, more road than the
+    // city has. Arrive just below the top speed and let it find the rest.
+    actor.body.setLinearVelocity({ x: 0, y: -spec.top * 0.98 })
+    step(key, 480)
+    assert.ok(
+      actor.longitudinal > spec.top - (spec.tune ? 1.2 : 0.45) && actor.longitudinal < spec.top + 0.18,
+      spec.name + ' speed ' + actor.longitudinal
+    )
+    actor.place({ x: 2, z: 0, yaw: 0 })
+    actor.body.setLinearVelocity({ x: 0, y: -8 })
     step(['ArrowDown'], 225)
     assert.ok(actor.longitudinal < 0, spec.name + ' reverse')
   }
@@ -167,25 +174,22 @@ test('Workshop cars pull ahead of the Cielo, have distinct launches and stop aga
     step(key, 60)
     const second = actor.speed
     if (id > 4) {
-      step(['ArrowUp', 'Space'], 190)
+      step(['ArrowUp', 'Space'], 420)
       assert.equal(actor.speed, 0, vehicles[id].name)
     }
     return { first, second }
   })
   const [taxi, sport, vfts, turbo, protocol, m3, porsche] = runs
-  for (const run of runs.slice(1)) assert.ok(run.second > taxi.second * 1.15)
+  for (const run of runs.slice(1)) assert.ok(run.second > taxi.second * 1.08)
   assert.ok(vfts.first > sport.first && m3.first > protocol.first)
-  assert.ok(m3.first > porsche.first)
-  assert.ok(turbo.second - turbo.first > turbo.first)
-  assert.ok(porsche.second > m3.second)
-  assert.deepEqual(
-    [m3, porsche].map((r) => [r.first, r.second].map((speed) => Math.round(speed * 3.6))),
-    [
-      [72, 133],
-      [65, 138],
-    ]
-  )
-  assert.equal(new Set(runs.map((r) => Math.round(r.second * 3.6))).size, runs.length)
+  // The engine sits over the driven wheels. Nothing leaves a kerb like it.
+  assert.ok(porsche.first > m3.first && turbo.first > m3.first)
+  assert.ok(turbo.second > m3.second && porsche.second > vfts.second)
+  // Two seconds from rest, in km/h. The road tests say 0-100 in 5.4 s for the
+  // 930 and 6.7 s for the M3.
+  assert.ok(porsche.second * 3.6 > 34 && porsche.second * 3.6 < 48, 'Porsche ' + porsche.second * 3.6)
+  assert.ok(m3.second * 3.6 > 28 && m3.second * 3.6 < 40, 'M3 ' + m3.second * 3.6)
+  assert.equal(new Set(runs.map((r) => Math.round(r.second * 36))).size, runs.length)
 })
 
 test('The classics and A.C.R. competition car differ at launch, in a turn and under a full stop from 50 km/h', () => {
@@ -193,28 +197,27 @@ test('The classics and A.C.R. competition car differ at launch, in a turn and un
     const style = vehicles.findIndex((car) => car.name === name)
     const { actor, step } = drive(style)
     step(key, 120)
-    const launch = Math.round(actor.speed * 3.6)
+    const launch = actor.speed * 3.6
     actor.place({ x: 0, z: 50, yaw: 0 })
     actor.body.setLinearVelocity({ x: 0, y: -16 })
     step(['ArrowLeft', 'ArrowUp'], 19)
     const turn = actor.yaw
     actor.place({ x: 0, z: 50, yaw: 0 })
+    actor.body.setAngularVelocity(0)
     actor.body.setLinearVelocity({ x: 0, y: -50 / 3.6 })
-    for (let i = 0; actor.longitudinal > 0.1 && i < 120; i++) step(['ArrowDown'], 1)
+    for (let i = 0; actor.longitudinal > 0.1 && i < 180; i++) step(['ArrowDown'], 1)
     assert.ok(actor.longitudinal <= 0.1, name + ' brakes')
     return { launch, turn, stop: 50 - actor.z }
   })
   const [first, post, aro, maluch, wagon, moskvich, skoda, tx, acr] = runs
-  assert.deepEqual(
-    runs.map((r) => r.launch),
-    [61, 46, 56, 54, 59, 70, 71, 68, 89]
-  )
-  assert.ok(maluch.turn > aro.turn && aro.turn > first.turn && first.turn > wagon.turn && wagon.turn > tx.turn)
-  assert.ok(
-    post.stop > wagon.stop && wagon.stop > moskvich.stop && moskvich.stop > tx.stop && tx.stop > skoda.stop
-  )
-  assert.ok(runs.slice(0, -1).every((r) => r.stop > 4 && r.stop < 6))
-  assert.ok(acr.stop > 3 && acr.stop < 4 && acr.turn > tx.turn, JSON.stringify(acr))
+  // Seven to thirteen seconds to 80 km/h, not two.
+  for (const [i, r] of runs.slice(0, -1).entries()) assert.ok(r.launch > 17 && r.launch < 29, classics[i])
+  assert.ok(acr.launch > skoda.launch + 4 && skoda.launch > first.launch && first.launch > post.launch)
+  assert.ok(maluch.turn > first.turn && first.turn > aro.turn && tx.turn > wagon.turn)
+  // A real car on real tyres needs 12 to 16 m, on drums a little more than on discs.
+  assert.ok(runs.slice(0, -1).every((r) => r.stop > 12.4 && r.stop < 16.5))
+  assert.ok(first.stop > tx.stop && post.stop > tx.stop && maluch.stop > skoda.stop)
+  assert.ok(acr.stop < tx.stop && acr.stop > 10 && acr.turn > tx.turn, JSON.stringify(acr))
 })
 
 test('Different power, wheelbase and brake response can be felt from identical inputs', () => {
@@ -226,6 +229,7 @@ test('Different power, wheelbase and brake response can be felt from identical i
     step(['ArrowLeft', 'ArrowUp'], 19)
     const rotation = actor.yaw
     actor.place({ x: 0, z: 30, yaw: 0 })
+    actor.body.setAngularVelocity(0)
     actor.body.setLinearVelocity({ x: 0, y: -16 })
     step(['ArrowDown'], 34)
     return { launch, rotation, braking: actor.speed }
@@ -234,15 +238,18 @@ test('Different power, wheelbase and brake response can be felt from identical i
   assert.ok(
     cielo.launch > nova.launch &&
       nova.launch > papuc.launch &&
-      papuc.launch > roman.launch &&
-      roman.launch > dac.launch
+      papuc.launch > roman.launch * 1.4 &&
+      papuc.launch > dac.launch * 1.4
   )
-  assert.ok(tico.rotation > papuc.rotation && papuc.rotation > dac.rotation && dac.rotation > roman.rotation)
   assert.ok(
-    cielo.braking < tico.braking &&
-      tico.braking < papuc.braking &&
-      papuc.braking < roman.braking &&
-      roman.braking < dac.braking
+    tico.rotation > papuc.rotation && papuc.rotation > dac.rotation * 1.4 && papuc.rotation > roman.rotation * 1.4
+  )
+  // The Tico rolls on tyres of 135 mm: light, but no quicker to stop.
+  assert.ok(
+    cielo.braking < papuc.braking &&
+      cielo.braking < tico.braking &&
+      papuc.braking < roman.braking - 1 &&
+      tico.braking < dac.braking - 1
   )
 })
 
@@ -329,7 +336,7 @@ test('Garage runs stay out of story saves across exits, repairs, recovery and ci
     g.vehicle()
     frames(v.heavy ? 105 : 79)
     assert.ok(g.state.driving && !g.transfer, v.name + ' re-entry')
-    frames(47, key)
+    frames(v.heavy ? 110 : 80, key)
     assert.ok(distance(start, g.player) > 1.21)
     g.damageVehicle(g.car, local(g.car, 0, -v.d / 2), 0.36)
     assert.ok(g.car.damage.front > 0 && g.state.integrity < 100, v.name + ' damage')

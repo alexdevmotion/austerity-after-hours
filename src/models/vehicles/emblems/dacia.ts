@@ -196,13 +196,21 @@ function within(p: Loop, frame: Loop): Loop {
 }
 
 /** Bright letters on a black plaque, as on the boots of the 1300 and the 1310. */
-export type Plaque = { ground?: Skin; ink?: Skin; lean?: number; weight?: number; cap?: number; rim?: boolean }
+export type Plaque = {
+  ground?: Skin
+  ink?: Skin
+  lean?: number
+  weight?: number
+  cap?: number
+  rim?: boolean
+  serif?: number
+}
 export function plaque(
   r: Relief,
   text: string,
   w: number,
   h: number,
-  { ground = jet, ink = chrome, lean = 0, weight = 0.2, cap = 0.54, rim = true }: Plaque = {}
+  { ground = jet, ink = chrome, lean = 0, weight = 0.2, cap = 0.54, rim = true, serif = 0 }: Plaque = {}
 ) {
   const n = r.fine ? 3 : 1,
     z = rim ? 1.75 : 1.4
@@ -216,6 +224,7 @@ export function plaque(
     gap: 0.2,
     lean,
     fit: w * 0.87,
+    serif,
     z,
     depth: 0.7,
     skin: ink,

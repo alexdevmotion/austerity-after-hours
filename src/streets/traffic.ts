@@ -5,6 +5,7 @@ import { doorPoint, type Transfer } from '../motor.ts'
 import { Takeover } from '../takeover.ts'
 import { PatrolFire } from '../combat/patrol-fire.ts'
 import { offCamera } from './visibility.ts'
+import { gather } from '../dynamics/pull.ts'
 import { inCapital } from '../outer-capital.ts'
 import { avenuePursuit } from './capital-patrol.ts'
 import { rightOfWay } from './priority.ts'
@@ -514,7 +515,7 @@ export class Traffic {
     }
     c.braking = speed > target + 0.65 || Math.abs(target) < 0.51 || speed > priority.speed + dt
     c.steer = clamp(-change * 1.8, -1, 1)
-    const vel = forward(a.yaw, target)
+    const vel = forward(a.yaw, gather(a, target, dt))
     a.seek(vel.x, vel.z, c.braking ? 11.8 : heavy ? 4.1 : 6.7, dt)
     const turnLimit = heavy ? 1.18 : 1.84
     const omega = clamp(-change * 4.85, -turnLimit, turnLimit) * clamp(a.speed / 1.7, 0, 1)

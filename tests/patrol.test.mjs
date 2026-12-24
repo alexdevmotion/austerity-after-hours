@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
 import { vanStyle, vehicleFor } from '../src/fleet.ts'
 import { doorClear, doorPoint, hailSpeed } from '../src/motor.ts'
-import { distance, local } from '../src/world.ts'
+import { distance, forward, local } from '../src/world.ts'
 
 function game() {
   const feats = [],
@@ -64,7 +64,7 @@ test('A following Ministry van brakes before the occupied cruiser door during no
     step(60)
     g.vehicle()
     step(70)
-    step(64, 'KeyS')
+    step(94, 'KeyS')
     assert.equal(g.prompt(), 'F|Take Miliția cruiser')
     const car = g.availableCar
     const sill = doorPoint(car, -1)
@@ -112,19 +112,19 @@ test('Both sill approaches are protected without braking a clear lane or a depar
 
 test('F waits for a side shove to settle, then exits through the clear cruiser door', () => {
   const { g, step, finish } = game()
-  // Cancel the first approach, then take the cruiser on the second.
   g.vehicle()
-  step(4)
-  g.vehicle()
-  g.vehicle()
-  step(260)
-  assert.ok(g.state.driving)
-  // Another car rolls into the passenger door as the player wants to get out.
-  for (const a of g.traffic.roadVehicles) if (a !== g.car && distance(a, g.car) < 9) a.active = false
-  const other = g.space.actor('car', { ...local(g.car, 2.95, 1.5), yaw: g.car.yaw + Math.PI / 2 }, 0, 1)
-  other.body.setLinearVelocity({ x: -3.6 * Math.cos(g.car.yaw), y: 3.6 * Math.sin(g.car.yaw) })
-  for (let i = 0; i < 20 && g.car.speed < 0.38; i++) step()
-  assert.ok(g.car.speed > 0.38)
+  finish()
+  step(20)
+  // A second unit slides into the rear quarter, by the passenger door, just
+  // as the player is ready to exit.
+  const unit = g.traffic.patrols.find((a) => a.kind === 'car' && a !== g.car)
+  if (!g.traffic.dispatch.units.includes(unit)) g.traffic.dispatch.units.push(unit)
+  unit.reset({ ...local(g.car, 3.6, 0.5), yaw: g.car.yaw + Math.PI / 2 })
+  const v = forward(unit.yaw, 5)
+  unit.body.setLinearVelocity({ x: v.x, y: v.z })
+  for (let i = 0; i < 40 && g.car.speed <= 0.38; i++) step()
+  unit.stunned = 4
+  assert.ok(g.state.driving && g.car.speed > 0.38)
   g.vehicle()
   step(1)
   // Braked tyres pivot for a moment, then grip.

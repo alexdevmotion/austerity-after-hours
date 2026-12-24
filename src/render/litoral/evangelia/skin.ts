@@ -22,7 +22,7 @@ const ambient = /*glsl*/ `
 #include <lights_fragment_end>
  {float sky=vSkin.y;
  // Eyes get used to the dark, and rust is all the light has to bounce off.
- float gain=mix(5.6*sqrt(sky),1.6,smoothstep(.4,1.,sky));
+ float gain=mix(6.2*sqrt(sky),1.6,smoothstep(.4,1.,sky));
  vec3 around=mix(vec3(1.12,.94,.76),vec3(1.),smoothstep(.1,.75,sky))*gain;
  reflectedLight.indirectDiffuse*=around;
  reflectedLight.indirectSpecular*=around;
@@ -56,14 +56,14 @@ float paintLeft,damp,weed,pool;vec3 roomy;vec2 relief;
 const steelMap = /*glsl*/ `
  // Trodden decks flake finer than the sides of a hull.
  float deck=smoothstep(.6,.9,vFace.y);
- vec2 qr=vPlate/mix(2.2,1.5,deck),qf=vPlate*mix(.93,1.05,deck);
+ vec2 qr=vPlate/mix(2.2,1.5,deck),qf=vPlate*mix(.74,1.05,deck);
  float up=abs(vFace.y);
  vec3 bare=texture2D(map,qr).rgb;
  vec3 ra=texture2D(rustA,qr).rgb;
  vec3 coat=texture2D(flakeD,qf).rgb;
  vec3 fa=texture2D(flakeA,qf).rgb;
- // Broken edges inside the big flakes.
- fa.b=mix(fa.b,texture2D(flakeA,qf*3.1+.17).b,.27);
+ // Broken edges inside the big flakes, and a slow drift that hides the tile.
+ fa.b=fa.b*.56+texture2D(flakeA,qf*2.7+.17).b*.2+texture2D(flakeA,qf.yx*.31+.4).b*.24;
  float broad=texture2D(flakeA,vPlate*.043+.31).b;
  float patchy=texture2D(rustA,vPlate*.171+.13).b;
  // Rain draws the rust down anything that stands upright.
@@ -150,12 +150,13 @@ type Finish = {
   picture?: true
   water?: true
   glow?: number
+  sand?: true
 }
 const finishes: Record<string, Finish> = {
   steel: {
     steel: true,
     rough: 1,
-    mirror: 'max(damp*.16,pool*mix(.16,.6,pow(1.-saturate(dot(normal,geometryViewDir)),3.)))',
+    mirror: 'max(damp*.16,pool*mix(.12,.5,pow(1.-saturate(dot(normal,geometryViewDir)),3.)))',
   },
   /** Loose plate edges, nets, anything thin enough to see from behind. */
   sheet: { steel: true, rough: 1, double: true },
@@ -164,6 +165,7 @@ const finishes: Record<string, Finish> = {
   /** Cloth, rope, enamel, brass and glass: the shine is in the vertex. */
   plain: { rough: 1, metal: 1, double: true, shiny: true, mirror: 'vShine>.9?.25:vShine>.2&&vShine<.5?.05:0.' },
   picture: { rough: 0.8, picture: true },
+  sand: { rough: 1, sand: true, mirror: 'soak*mix(.05,.5,pow(1.-saturate(dot(normal,geometryViewDir)),3.))' },
   bilge: {
     rough: 0.07,
     water: true,
@@ -207,7 +209,10 @@ export function paints(quality: number) {
         m.roughnessMap = planks.arh
         m.aoMap = planks.arh
       }
-    } else if (f.water) own.rustA = { value: surface('rust').arh }
+    } else if (f.sand) {
+      own.rustA = { value: surface('rust').arh }
+      if (quality) m.normalMap = surface('rust').nor
+    } else if (f.water || f.bars) own.rustA = { value: surface('rust').arh }
     else if (f.picture) {
       m.map = atlas()
       m.transparent = true
@@ -227,7 +232,7 @@ export function paints(quality: number) {
       if (f.wood) s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', wooden)
       let body = s.fragmentShader.replace(
         '#include <common>',
-        '#include <common>\n' + pars + (f.steel ? steelPars : f.bars ? barPars : '')
+        '#include <common>\n' + pars + (f.steel ? steelPars : f.bars ? barPars : f.sand ? sandPars : '')
       )
       if (f.steel)
         body = body
@@ -235,6 +240,11 @@ export function paints(quality: number) {
           .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness*roomy.y;')
           .replace('#include <normal_fragment_maps>', steelNormal)
           .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=mix(.55,1.,roomy.x);')
+      else if (f.sand)
+        body = body
+          .replace('#include <map_fragment>', drifted)
+          .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(.95,.34,soak);')
+          .replace('#include <normal_fragment_maps>', grains)
       else if (f.water)
         body = body
           .replace('#include <common>', '#include <common>\nuniform sampler2D rustA;float scum;')
@@ -285,6 +295,7 @@ const weathered = /*glsl*/ `
  * out exactly, so they thin into an even tone with distance and never shimmer.
  * The bars stand on edge: seen from the side they close up. */
 const barPars = /*glsl*/ `
+uniform sampler2D rustA;
 vec2 crossed(vec2 x,vec2 w,vec2 p,vec2 h){
  vec2 a=(x-w*.5)/p,b=(x+w*.5)/p;
  return clamp((floor(b)*h+clamp(fract(b)*p,vec2(0.),h)-floor(a)*h-clamp(fract(a)*p,vec2(0.),h))/w,0.,1.);}
@@ -297,7 +308,24 @@ const bars = /*glsl*/ `
  float c=abs(dot(flat3,normalize(vViewPosition)));
  float side=min(.9,.42*sqrt(1.-c*c)/max(c,.04));
  diffuseColor.a=top+(1.-top)*side;
- diffuseColor.rgb*=mix(.3,1.,top/max(diffuseColor.a,.001));}`
+ float worn=smoothstep(.38,.68,texture2D(rustA,vPlate*.23).b*.6+texture2D(rustA,vPlate*1.3).b*.4);
+ diffuseColor.rgb*=mix(vec3(.62),vec3(.62,.36,.22),worn)*mix(.34,1.,top/max(diffuseColor.a,.001));}`
+const sandPars = /*glsl*/ `
+uniform sampler2D rustA;float soak;
+`
+/** Beach sand with rust in it, darker where the hold's water reaches. */
+const drifted = /*glsl*/ `
+ {float a=texture2D(rustA,vPlate*.19).b,b=texture2D(rustA,vPlate*.83+.3).b,c=texture2D(rustA,vPlate*5.3).b;
+ float above=vShip.y-vShip.z*${list.toFixed(3)}-.05;
+ soak=1.-smoothstep(.03,.34,above+(a-.5)*.3+(b-.5)*.12);
+ vec3 dry=vTone*(.72+.38*b)*(.7+.62*c);
+ dry=mix(dry,dry*vec3(.86,.58,.4),smoothstep(.5,.74,a*.7+b*.3)*.8);
+ diffuseColor.rgb=dry*mix(1.,.42,soak);}`
+const grains = /*glsl*/ `
+#ifdef USE_NORMALMAP
+ {vec3 a=texture2D(normalMap,vPlate*.7).xyz*2.-1.,b=texture2D(normalMap,vPlate*3.9).xyz*2.-1.;
+ normal=normalize(tbn*vec3((a.xy*.55+b.xy*.4)*(1.-.7*soak),1.));}
+#endif`
 /** Black water with rust dust gathered in the corners. */
 const stagnant = /*glsl*/ `
  vec2 drift=vPlate+vec2(sin(tide*.11+vPlate.y*.4),cos(tide*.09+vPlate.x*.3))*.35;

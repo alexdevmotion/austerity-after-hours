@@ -600,6 +600,16 @@ export type Lettering = {
   n?: number
 }
 /** Pen lines of a word, centred on the origin. */
+/** Uprights end level with the round letters, not half a stroke short of them. */
+function footed(line: Loop, from: number, t: number): V {
+  const [x, y] = line[from],
+    [u, v] = line[from ? from - 1 : 1]
+  const low = Math.abs(y - t / 2) < 1e-6,
+    high = Math.abs(y - 1 + t / 2) < 1e-6
+  if (!(low && v > y) && !(high && v < y)) return line[from]
+  if (Math.abs(y - v) < Math.abs(x - u) * 0.8) return line[from]
+  return [x + ((x - u) / Math.abs(y - v)) * (t / 2), low ? 0 : 1]
+}
 export function strokes(text: string, { h, weight, gap = 0.16, wide = 1, lean = 0, serif = 0, n = 5 }: Lettering) {
   const lines: Loop[] = [],
     feet: Loop[] = []
@@ -624,6 +634,7 @@ export function strokes(text: string, { h, weight, gap = 0.16, wide = 1, lean = 
       const clean = line.filter((p, i) => !i || Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) > 1e-4)
       // Keep the ink inside the cap height.
       const ink = clean.map(([px, py]): V => [x + px * wide, t / 2 + py * (1 - t)])
+      if (clean.length > 1) for (const from of [0, clean.length - 1]) ink[from] = footed(ink, from, t)
       lines.push(ink)
       if (serif)
         for (const [end, next] of [

@@ -1,4 +1,5 @@
 import { atSea, causewayHalf, resortTrack, resortX, resortZ } from '../litoral.ts'
+import { gather } from '../dynamics/pull.ts'
 import { Dacia1100, vehicleFor } from '../fleet.ts'
 import { outerTrack } from '../outer.ts'
 import {
@@ -599,7 +600,7 @@ export class AvenueTraffic {
     }
     car.braking = speed < a.speed - 0.48 || speed < 0.5 || priority.speed < a.speed - dt
     car.steer = clamp(-diff * 2.6, -1, 1)
-    const v = forward(a.yaw, speed)
+    const v = forward(a.yaw, gather(a, speed, dt))
     a.seek(v.x, v.z, car.braking ? 13 : heavy ? 5.6 : 8.5, dt)
     // Arc-length steering. A fixed yaw gain understeers at the entry
     // and overcorrects as the inside car rounds the same corner.

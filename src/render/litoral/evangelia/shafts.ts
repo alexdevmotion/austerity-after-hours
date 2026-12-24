@@ -23,14 +23,15 @@ for (let i = 0; i < 4; i++)
       long: 8.5,
       power: 0.5,
     })
-for (let i = 0; i < 3; i++)
+// The skylight's own bars cut one shaft into slats.
+for (let i = 0; i < 4; i++)
   beams.push({
     zone: 'engine',
-    at: [lights.engine.x0 + 0.6 + i * 1.15, boat.top - 0.1, -0.3 + 0.3 * (i % 2)],
+    at: [lights.engine.x0 + 0.5 + i * 0.84, boat.top - 0.1, -0.35],
     into: [0, -1, 0],
-    r: 0.62,
-    long: 14.5,
-    power: 1.7,
+    r: 0.4,
+    long: 15.5,
+    power: 3.4,
   })
 for (const l of lights.boilers)
   for (const e of [-0.4, 0.4])
@@ -96,7 +97,7 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f*=f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
 void main(){
  float e=1.-vBeam.x*vBeam.x;
- float a=e*e*pow(1.-vBeam.y,1.35)*smoothstep(0.,.02,vBeam.y);
+ float a=smoothstep(0.,.8,e)*.8*pow(1.-vBeam.y,1.1)*smoothstep(0.,.02,vBeam.y);
  float dust=.55+.9*noise(vDust*3.+vec2(time*.05,-time*.03))*noise(vDust*7.-time*.04);
  gl_FragColor=vec4(light*a*dust*vBeam.z,0.);
 }`

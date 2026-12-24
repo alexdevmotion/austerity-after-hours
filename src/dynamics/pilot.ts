@@ -50,15 +50,18 @@ export class Pilot {
       // Hands follow where the tail is heading, not only where it is.
       this.sense = blend(this.sense, drift, 6, dt)
       const going = this.sense + (drift - this.sense) * 3.2
+      // Nobody is ready for a tail that lets go as the throttle shuts.
       const slide = clamp(
-        Math.abs(going) - 0.78,
+        Math.abs(going) - 0.78 - car.snap * 2.5,
         0,
         hand ? 0.55 + clamp(Math.abs(drift) * reach * 4 - 1.3, 0, 0.5) : 1.3
       )
       // Turning into a slide is what the hands undo.
       const into = clamp(-this.stick * Math.sign(going), 0, 1)
       const caster = 0.22 + 0.78 * Math.min(1, Math.max(Math.abs(this.stick), slide))
-      angle = this.stick * full * (1 - slide * into) + path * caster
+      // With no corner to hold they go past straight, to push the nose back.
+      const catching = hand ? 0 : 0.8 * reach * Math.min(1, 1.6 * slide) * (1 - Math.abs(this.stick))
+      angle = this.stick * full * (1 - slide * into) + path * caster + catching * Math.sign(going)
       const safe = (1.25 * spec.tread.grip * gravity) / Math.max(u, 4)
       const excess = rate - clamp(rate, -safe, safe)
       if (!hand) angle -= 0.16 * excess * fast

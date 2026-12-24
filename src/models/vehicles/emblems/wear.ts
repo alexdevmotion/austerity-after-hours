@@ -7,7 +7,7 @@ import { seats } from './seats.ts'
 import { stand } from './stand.ts'
 
 const across = { script_rear_l: 'script_rear_r', script_rear_r: 'script_rear_l' } as const
-/** Some bodies give the badge of the boot the same place as a script. It then
+/** Some bodies give the badge of the boot nearly the same place as a script. It then
  * goes to the free side. */
 function placed(card: Card, mount: Mount, taken: Mount[]): Socket | undefined {
   const socket = card.sockets[mount]
@@ -15,7 +15,7 @@ function placed(card: Card, mount: Mount, taken: Mount[]): Socket | undefined {
   for (const script of ['script_rear_l', 'script_rear_r'] as const) {
     const other = card.sockets[script]
     if (!other || !taken.includes(script) || taken.includes(across[script])) continue
-    if (Math.hypot(other[0] - socket[0], other[1] - socket[1], other[2] - socket[2]) < 0.03)
+    if (Math.hypot(other[0] - socket[0], other[1] - socket[1], other[2] - socket[2]) < 0.2)
       return card.sockets[across[script]] ?? socket
   }
   return socket

@@ -142,6 +142,7 @@ export function trimmings(near: T.SkinnedMesh, weave: T.Texture, looks: Looks, w
     return [r * sin(a), y, r * cos(a) - 0.05]
   }
   const belt = 0.085
+  let order: T.Sphere | undefined
   if (war) {
     const strap = (i: number, j: number) => hoop((i / 40) * PI * 2, belt - 0.021 + 0.042 * j, 0.016)
     f.patch(0x1c0f08, 40, 1, strap, shine.hide)
@@ -243,9 +244,10 @@ export function trimmings(near: T.SkinnedMesh, weave: T.Texture, looks: Looks, w
     const [, y, z] = on(0, 0.352, 0.05)
     // The bind pose is slimmer than he is tall.
     medallion(f, 0.038, (x, h) => [x * 1.19, y + h, z + 0.12 * h])
+    order = new T.Sphere(new T.Vector3(0, y, z), 0.058)
   }
   const g = cast(f)
-  follow(g, near.geometry, cloth)
+  follow(g, near.geometry, cloth, order)
   const mesh = new T.SkinnedMesh(g, regalia(weave))
   mesh.name = war ? 'Curelărie' : 'Ceaprazuri și brâu'
   mesh.bind(near.skeleton, near.bindMatrix)
@@ -318,17 +320,38 @@ export function dragon(
   // Head turned back over the tail, jaws open, and one folded wing.
   const [hx, hy] = spine(0)
   const head = (x: number, y: number): P => at(hx - x * r, hy + y * r)
-  f.panel(
-    colour,
-    [head(-0.12, 0.12), head(0.2, 0.2), head(0.5, 0.06), head(0.12, 0.02)],
-    shine.gold,
-    [1, 1.2, 1, 0.7]
+  // Skull and lower jaw, half-round like the body: [along, across, half-width].
+  const bone = (rows: readonly P[], j: number) =>
+    f.patch(
+      colour,
+      rows.length - 1,
+      j,
+      (i, k) => {
+        const [x, y, w] = rows[i],
+          a = (k / j) * PI
+        const p = head(x, y - cos(a) * w)
+        return [p[0], p[1], p[2] + r * (0.03 + sin(a) * w * 0.95)]
+      },
+      shine.gold,
+      (i) => 1.15 - 0.08 * i
+    )
+  bone(
+    [
+      [-0.2, 0.0, 0.13],
+      [0.0, 0.06, 0.17],
+      [0.2, 0.1, 0.1],
+      [0.42, 0.09, 0.07],
+      [0.54, 0.05, 0.012],
+    ],
+    3
   )
-  f.panel(
-    colour,
-    [head(-0.12, -0.08), head(0.1, 0.0), head(0.4, -0.13), head(0.06, -0.17)],
-    shine.gold,
-    [0.8, 0.9, 0.8, 0.6]
+  bone(
+    [
+      [-0.04, -0.07, 0.08],
+      [0.18, -0.12, 0.05],
+      [0.42, -0.17, 0.012],
+    ],
+    2
   )
   f.panel(colour, [head(-0.05, 0.14), head(-0.22, 0.34), head(0.08, 0.18)], shine.gold)
   for (let k = 0; k < 5; k++) {

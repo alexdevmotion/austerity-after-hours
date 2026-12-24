@@ -290,7 +290,7 @@ test('Beltway passing traffic clears the slower kerb lane and stops when somebod
   }
   assert.ok(stopped)
   hero.place(local(a, 8, 0))
-  for (let f = 121; f <= 180; f++) {
+  for (let f = 121; f <= 210; f++) {
     traffic.update(dt, f * dt, hero, 0, false, noop)
     space.step(dt, f * dt)
   }

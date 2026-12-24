@@ -1,4 +1,5 @@
 import type { Actor, Physics } from '../physics.ts'
+import { gather } from '../dynamics/pull.ts'
 import { inCapital } from '../outer-capital.ts'
 import { outerTrack } from '../outer.ts'
 import { avenueIntercept } from './capital-patrol.ts'
@@ -131,7 +132,7 @@ export class FlyingSquad {
     const turn = angle(Math.atan2(a.x - mark.x, a.z - mark.z) - a.yaw)
     const speed = gap < 0.15 ? 0 : Math.min(15, gap * 3.5, Math.sqrt(23 * gap)) * Math.max(0, Math.cos(turn))
     a.body.setAngularVelocity(gap < 0.5 ? 0 : clamp(-turn * 2.5, -1.6, 1.6) * clamp(a.speed / 3, 0, 1))
-    const v = forward(a.yaw, speed)
+    const v = forward(a.yaw, gather(a, speed, dt, 2, 3.5))
     a.seek(v.x, v.z, 14, dt)
     return true
   }

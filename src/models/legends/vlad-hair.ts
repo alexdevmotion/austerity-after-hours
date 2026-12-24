@@ -68,7 +68,8 @@ type Strand = {
   /** Which way the ribbon faces. Out of the skull unless given. */
   out?: T.Vector3
 }
-const across = 2
+/** Quads across a ribbon: locks are arched, the hairs of moustache and brows flat. */
+const breadth = (s: Strand) => (s.kind ? 1 : 2)
 
 function weaveStrands(strands: Strand[]) {
   const shapes = [0, 1].map(() => [] as number[])
@@ -76,7 +77,8 @@ function weaveStrands(strands: Strand[]) {
     kind: number[] = [],
     index: number[] = []
   for (const s of strands) {
-    const along = s.from.length - 1
+    const along = s.from.length - 1,
+      across = breadth(s)
     const start = kind.length / 3
     ;[s.from, s.to].forEach((path, n) => {
       const w = n ? s.halfTo : s.half
@@ -327,7 +329,7 @@ function strands(body: T.SkinnedMesh) {
   // The moustache last, so that the Count can leave it out.
   list.sort((a, b) => Number(a.kind === 1) - Number(b.kind === 1))
   const g = weaveStrands(list)
-  const shaved = list.reduce((n, s) => n + (s.kind === 1 ? 0 : (s.from.length - 1) * across * 6), 0)
+  const shaved = list.reduce((n, s) => n + (s.kind === 1 ? 0 : (s.from.length - 1) * breadth(s) * 6), 0)
   return { g, shaved }
 }
 

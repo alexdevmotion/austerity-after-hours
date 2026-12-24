@@ -103,7 +103,8 @@ function militia(k: Stage) {
     ].entries())
       k.coat(side, color, { ...onSide(s, z, 0.765, r * 2, r * 2), round: true, lift: 0.003 + i * 0.0015 })
   }
-  k.sign('rear', 'MILIȚIA', onEnd(true, 0.4, 0.8, 0.344, 0.066))
+  const boot = k.panel(parts.boot)
+  if (boot) k.sign('top', 'MILIȚIA', onLid(true, 0.38, boot.z[1] - 0.13, 0.344, 0.1))
   const lifted = onRoof(k, 1.448, -0.094)
   // The fittings behind the cab stand on the boot lid instead.
   k.fit(
@@ -299,7 +300,8 @@ const liveries: Record<number, (k: Stage) => void> = {
     }
     k.sign('rear', 'corner', onEnd(true, -0.5, 1.05, 0.122, 0.122))
     const { back } = k.card
-    if (back) k.sign('rear', 'notice', onEnd(true, 0, back.head[0] - 0.075, back.high * 1.8, 0.13), 'glass')
+    // The middle pane of three.
+    if (back) k.sign('rear', 'notice', onEnd(true, 0, back.head[0] - 0.09, back.high * 1.02, 0.075), 'glass')
   },
   [Sport](k) {
     const { sill } = waist(k)
@@ -404,11 +406,21 @@ const liveries: Record<number, (k: Stage) => void> = {
   // The site's tipper and the bread lorry.
   9(k) {
     lorry(k, 'ȘANTIER  •  06', '26.280')
-    k.sign('rear', 'PĂSTRAȚI  DISTANȚA', onEnd(true, 0, 1.9, 1.192, 0.135))
-    const z0 = k.card.hub.front[2] + 1.3
+    const gate = k.panel(parts.boot)
+    if (gate) {
+      const z = gate.z[1] + 0.02
+      k.fit((f) => f.box(black, 0, gate.y[0] + 0.3, z - 0.012, 1.28, 0.19, 0.024, 0.008))
+      if (k.detail !== 'far')
+        k.prints.hull.print('PĂSTRAȚI  DISTANȚA', (u, v) => [
+          (u - 0.5) * 1.192,
+          gate.y[0] + 0.2325 + 0.135 * v,
+          z + 0.004,
+        ])
+    }
+    // Between the ribs of the tipper.
     for (const [s, side] of flanks)
-      for (let i = 0; i < 6; i++)
-        k.sign(side, i % 2 ? 'rust' : 'scuffs', onSide(s, z0 + 0.5 + i * 0.72, 1.85 - 0.12 * (i % 3), 0.62, 0.5))
+      for (let i = 0; i < 3; i++)
+        k.sign(side, 'rust', onSide(s, 0.465 + i * 1.34, 1.72 + 0.1 * (i % 2), 0.46, 0.42))
   },
   10(k) {
     lorry(k, 'I.C.R.A.', '8.135 F')

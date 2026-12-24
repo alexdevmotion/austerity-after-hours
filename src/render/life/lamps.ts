@@ -146,9 +146,9 @@ export function localLights() {
       // Held out in front, short of whatever stands there.
       const sx = -Math.sin(yaw),
         sz = -Math.cos(yaw)
-      const reach = boom(x, y + 1.2, z, sx, 0, sz, 1.15) - 0.45
+      const reach = Math.max(0.24, boom(x, y + 1.2, z, sx, 0, sz, 1) - 0.12)
       ;[torch.x, torch.y, torch.z] = toWorld(x + sx * reach, y + 1.2, z + sz * reach)
-      torch.strength = night ? 7 : 0
+      torch.strength = night ? 7 * Math.max(0.3, reach) : 0
       camp.strength = campfire.lit(life.hour) ? 15 : 0
     }
     const crossing = Math.abs(Math.min(p.x, p.z) - 548.5) < 117 && Math.abs(Math.max(p.x, p.z) - 984) < 24

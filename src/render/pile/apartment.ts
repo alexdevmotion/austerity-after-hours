@@ -10,9 +10,9 @@ import { flames, gasRing, type Flames } from './flames.ts'
 /** Colour of each source, and what a full measure of it is worth. */
 const colour: Record<Source, [hex: number, power: number]> = {
   bec: [0xffc27c, 3.1],
-  geam: [0xc4d6ec, 2.3],
+  geam: [0xc4d6ec, 6],
   tv: [0x86b4ff, 0.75],
-  lumanari: [0xff9a45, 2.6],
+  lumanari: [0xff9a45, 4.8],
   gaz: [0x7f9cff, 0.7],
   brad: [0xffb070, 0.55],
 }

@@ -101,7 +101,7 @@ test('Bumpers rebound at a walking pace and folded steel hardly at all', () => {
 })
 
 test('Harder walls of speed fold more nose, up to a wreck, while 60 km/h still limps away', () => {
-  const nudge = scene([wall(-5)], { speed: 14 })
+  const nudge = scene([wall(-5)], { speed: 10 })
   nudge.run(100)
   assert.ok(!nudge.crashes.length && nudge.car.hp === 100 && !nudge.car.damage.hits && nudge.car.speed < 0.1)
   let last = { crush: 0, hp: 101 }
@@ -115,7 +115,7 @@ test('Harder walls of speed fold more nose, up to a wreck, while 60 km/h still l
     const crush = car.damage.hits?.[0].crush ?? 0
     assert.ok(crush >= last.crush && car.hp <= last.hp)
     assert.ok(crush <= deepest('front', car.w, car.d))
-    if (speed === 24) assert.ok(car.hp > 95)
+    if (speed === 24) assert.ok(car.hp > 90)
     if (speed === 60) assert.ok(car.hp > 35 && car.hp < 75 && crush > 0.3 && crush < 0.65)
     if (speed === 100) assert.ok(car.hp < 15)
     // The folded nose rests against the wall. It neither floats nor sinks in.

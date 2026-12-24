@@ -51,7 +51,7 @@ export function lineCabin(f: Coach, card: Card, cloth: number) {
   )
   for (const s of [-1, 1]) {
     const x = s * half * 0.5,
-      y = screen.head[0] - 0.012
+      y = screen.head[0] + 0.005
     f.bezel(cloth, x, y, front + 0.012, half * 0.78, 0.021, 0.135, 0.01, 0.021)
     f.rod(
       iron,

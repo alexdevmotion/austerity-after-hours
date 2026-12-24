@@ -53,15 +53,27 @@ export const errand = (b: Book, l: Lead): Next => ({
   at: l.at(b),
   lead: l,
 })
-export const list = (ids: readonly DishId[]) => {
-  const names = ids.map((id) => goods[id].a)
+type Amount = { id: DishId; left?: number }
+/** The honest count after the drive home: ten eggs, 7 eggs, 1 bottle of wine. */
+export const amount = ({ id, left }: Amount) => {
+  const { a, pieces, piece } = goods[id]
+  if (left === undefined || left === pieces) return a
+  const what = id === 'vin' || id === 'boeuf' ? ' of ' + goods[id].en.toLowerCase() : ''
+  return left + ' ' + (left === 1 ? piece.replace(/s$/, '') : piece) + what
+}
+export const list = (items: readonly Amount[]) => {
+  const names = items.map(amount)
   return names.length < 2 ? (names[0] ?? '') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
 }
 
 function home(b: Book): Next | undefined {
   const hand = inHand(b)
   if (hand.length)
-    return { title: 'Acasă, la masă', detail: 'Put ' + list(hand) + ' on the table at No. 16.', at: 'masa' }
+    return {
+      title: 'Acasă, la masă',
+      detail: 'Put ' + list([...b.pile.loads, ...bagged(b).map((id) => ({ id }))]) + ' on the table at No. 16.',
+      at: 'masa',
+    }
   if (b.pile.table.length >= enough && !b.pile.evenings)
     return {
       title: 'Revelionul',

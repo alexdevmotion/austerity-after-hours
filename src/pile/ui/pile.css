@@ -58,7 +58,7 @@
 }
 /* The counter's own list scrolls. It always keeps a row and a half. */
 #lifeForm:has(#favours:not([hidden])) .docket {
-  max-height: 96vh;
+  max-height: 94vh;
   grid-template-rows: auto auto auto minmax(min(5.2em, 15vh), 1fr) auto auto auto;
 }
 #lifeForm:has(#favours:not([hidden])) .subtotal {
@@ -102,6 +102,9 @@
   padding-block: 0.24em 0.3em;
   background: #d8a04738;
   border-color: #c23c2b;
+}
+#favours[data-title^='What'] button[data-pile='take'] {
+  order: -1;
 }
 #favours button[data-pile='take'] b {
   display: block;

@@ -67,8 +67,8 @@ const portals: Portal[] = [
     power: 4.2,
   },
   // Sun on the control plates, thrown back up at the engine.
-  { rooms: ['engine'], at: [-3.4, 0.9, 1.2], into: [0, 1, 0], area: 6, power: 1.5 },
-  { rooms: ['engine'], at: [-9, 0.9, 3.4], into: [0, 1, 0], area: 7, power: 0.8 },
+  { rooms: ['engine'], at: [-4.6, 0.9, 4.4], into: [0, 1, 0], area: 7, power: 2.4 },
+  { rooms: ['engine'], at: [-9.4, 0.9, 3.4], into: [0, 1, 0], area: 7, power: 1.1 },
   ...lights.boilers.map((l): Portal => ({
     rooms: ['boilers'],
     at: [(l.x0 + l.x1) / 2, 6.1, (l.z0 + l.z1) / 2],

@@ -91,22 +91,31 @@ export function girth(geometry: T.BufferGeometry, use: (i: number) => boolean) {
 }
 
 /** Skin weights for a garment laid on a body: each point follows the nearest
- * vertex underneath it. */
-export function follow(garment: T.BufferGeometry, body: T.BufferGeometry, use: (i: number) => boolean) {
+ * vertex underneath it. What lies inside the sphere `stiff` is of metal and
+ * follows as one piece the vertex under its centre. */
+export function follow(
+  garment: T.BufferGeometry,
+  body: T.BufferGeometry,
+  use: (i: number) => boolean,
+  stiff?: T.Sphere
+) {
   const from = body.attributes,
     { position } = garment.attributes
   const near: number[] = []
   for (let i = 0; i < from.position.count; i++) if (use(i)) near.push(i)
   const joints = new Uint16Array(position.count * 4),
     weights = new Float32Array(position.count * 4)
+  const p = new T.Vector3()
   for (let i = 0; i < position.count; i++) {
     let best = near[0],
       gap = Infinity
+    p.fromBufferAttribute(position, i)
+    if (stiff?.containsPoint(p)) p.copy(stiff.center)
     for (const n of near) {
       const d =
-        (from.position.getX(n) - position.getX(i)) ** 2 +
-        (from.position.getY(n) - position.getY(i)) ** 2 +
-        (from.position.getZ(n) - position.getZ(i)) ** 2
+        (from.position.getX(n) - p.x) ** 2 +
+        (from.position.getY(n) - p.y) ** 2 +
+        (from.position.getZ(n) - p.z) ** 2
       if (d < gap) {
         gap = d
         best = n

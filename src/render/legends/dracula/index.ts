@@ -99,17 +99,40 @@ function exterior(stage: Stage, look: Palette) {
   const m = new T.Matrix4(),
     turn = new T.Matrix4(),
     size = new T.Matrix4()
-  /** At the well: whichever cup the county has at the moment. */
-  const cups = (['aluminium', 'gold'] as const).map((metal) => {
-    const c = cup(metal)
+  /** At the well: whichever cup the county has at the moment. The gold one is
+   * turned plain, since nobody out here gets closer than a sip. */
+  const plain = new Mason()
+  plain.turn(
+    'gilt',
+    0,
+    0,
+    0,
+    [
+      [0.045, 0],
+      [0.041, 0.009],
+      [0.016, 0.026],
+      [0.0105, 0.044],
+      [0.02, 0.058],
+      [0.012, 0.076],
+      [0.036, 0.096],
+      [0.0475, 0.13],
+      [0.0545, 0.19],
+      [0.051, 0.188],
+      [0.036, 0.105],
+      [0.001, 0.09],
+    ],
+    20,
+    true
+  )
+  const cups = [cup('aluminium'), ...[...plain.build(metres)].map(([name, g]) => new T.Mesh(g, look.get(name)))]
+  for (const c of cups) {
     const [x, y, z] = rimCup
     c.position
       .set(x, y, z)
       .applyAxisAngle(up, well.yaw)
       .add(new T.Vector3(well.x, 0, well.z))
     yard.add(c)
-    return c
-  })
+  }
   let shown = -1
   /** Set the tower clock. It is always right. */
   function wind(hour: number) {
@@ -282,7 +305,7 @@ export function draculaView(stage: Stage): LegendView {
       } else {
         hero.root.visible = false
         pockets?.hide()
-        view.still(camera, [5.3, 1.6, 8.5], [1.3, 1.4, 8.85], 40)
+        view.still(camera, [5.3, 1.6, 8.5], [1.3, 1.44, 9], 31)
         focus.set(2, 1.4, 9.6)
         players.attend(at, first)
       }

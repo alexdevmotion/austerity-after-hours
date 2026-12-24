@@ -468,8 +468,8 @@ function sand(ship: Ship) {
     return [x, heightOf(f, x, z), z]
   }
   y.play = 0.8
-  y.paint(0x9a8560, 1, () =>
-    y.sheetOf('plain', n, 34, (u, v) => {
+  y.paint(0x94856a, 1, () =>
+    y.sheetOf('sand', n, 34, (u, v) => {
       const p = at(u, v),
         a = at(min(1, u + 0.01), v),
         b = at(u, min(1, v + 0.01))

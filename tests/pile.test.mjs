@@ -3,6 +3,7 @@ import test from 'node:test'
 import { inEnglish } from '../src/audio/english.ts'
 import { Pocket } from '../src/life/pocket.ts'
 import { routes, stations } from '../src/life/places.ts'
+import { list } from '../src/pile/advice.ts'
 import { bruise, gentle } from '../src/pile/cargo.ts'
 import { dishes, enough, goods, hands, strings } from '../src/pile/goods.ts'
 import { guestIds, guestLines, seats } from '../src/pile/guests.ts'
@@ -143,6 +144,11 @@ test('a knock breaks a predictable number of eggs and a kerb breaks none', () =>
   const bottles = [load('vin')]
   assert.equal(bruise(bottles, 6).hit, undefined, 'a blanket is enough for a light knock')
   assert.equal(bruise(bottles, 9).loads[0].left, 1)
+  assert.equal(
+    list([load('oua'), load('vin', { left: 1 }), load('brad')]),
+    'ten eggs, 1 bottle of wine and a fir tree'
+  )
+  assert.equal(list([load('oua', { left: 7 }), load('lumina', { left: 1 })]), '7 eggs and 1 bulb')
   const steady = [load('brad'), load('sarmale')]
   assert.deepEqual(bruise(steady, 25).loads, steady)
 })

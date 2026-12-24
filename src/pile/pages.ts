@@ -1,7 +1,7 @@
 import type { Choice, Form } from '../life/counters.ts'
-import { dishes, enough, goods, stringGoods, strings, type DishId } from './goods.ts'
+import { dishes, enough, goods, stringGoods, strings } from './goods.ts'
 import { ditch, caiet, filtru, first, second } from './lines.ts'
-import { list, type Next } from './advice.ts'
+import { amount, list, type Next } from './advice.ts'
 import type { Pile, pilePages } from './index.ts'
 
 export type PilePage = (typeof pilePages)[number]
@@ -26,7 +26,7 @@ export function pilePage(pile: Pile, page: PilePage): Form {
       const next = pile.next(3)
       const owned = strings.filter((id) => book.strings[id]).map((id) => stringGoods[id].en.toLowerCase())
       const carrying = pile.loads.length
-        ? 'With you: ' + list(pile.loads.map((l) => l.id)) + '. '
+        ? 'With you: ' + list(pile.loads) + '. '
         : owned.length
           ? 'In your pocket: ' + owned.join(', ') + '. '
           : ''
@@ -80,7 +80,7 @@ export function pilePage(pile: Pile, page: PilePage): Form {
         title: 'Masa de Revelion',
         text:
           (pile.table.length
-            ? 'On the table: ' + list(pile.table.map((s) => s.id)) + '. '
+            ? 'On the table: ' + list(pile.table) + '. '
             : 'A clean cloth, eleven plates and nothing on them yet. ') +
           (pile.ready
             ? gone
@@ -91,7 +91,7 @@ export function pilePage(pile: Pile, page: PilePage): Form {
         choices: [
           ...hand.map((id) => ({
             title: goods[id].name,
-            detail: 'Put ' + brought(pile, id) + ' on the table',
+            detail: 'Put ' + amount(pile.loads.find((l) => l.id === id) ?? { id }) + ' on the table',
             badge: 'P.C.R.',
             pile: 'take' as const,
             select: () => void pile.serve(id),
@@ -217,7 +217,7 @@ export function pilePage(pile: Pile, page: PilePage): Form {
           },
           {
             title: 'Deschide portbagajul',
-            detail: 'Show ' + list(pile.loads.map((l) => l.id)) + '. He has to write it down.',
+            detail: 'Show ' + list(pile.loads) + '. He has to write it down.',
             select: () => answer(filtru.show, true),
           },
           ...(book.strings.kent
@@ -234,12 +234,6 @@ export function pilePage(pile: Pile, page: PilePage): Form {
       }
     }
   }
-}
-/** The honest count after the drive home. */
-const brought = (pile: Pile, id: DishId) => {
-  const left = pile.loads.find((l) => l.id === id)?.left ?? goods[id].pieces
-  const { a, pieces, piece } = goods[id]
-  return left === pieces ? a : left + ' ' + (left === 1 ? piece.replace(/s$/, '') : piece)
 }
 const key = (l: { gives: object }) => {
   const dish = 'dish' in l.gives ? dishes.indexOf(l.gives.dish as (typeof dishes)[number]) : dishes.length

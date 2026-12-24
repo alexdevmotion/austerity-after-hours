@@ -7,7 +7,7 @@ import { cast } from './surfaces.ts'
 
 /** Candelas for a full measure of each source, matched to the baked rooms so
  * that a face and the wallpaper behind it agree. */
-const power = { bec: 11, window: 15, candle: 2.1, tv: 0.5 }
+const power = { bec: 10, window: 26, candle: 2, tv: 0.5 }
 const warm = new T.Color(0xffc27c),
   flame = new T.Color(0xff9a45),
   snow = new T.Color(0xc4d6ec),

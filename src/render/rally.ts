@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { makeCar } from '../models.ts'
-import { vanStyle } from '../fleet.ts'
+import { roadSlot, vanStyle } from '../fleet.ts'
 import type { Simulation } from '../simulation.ts'
 import { distance } from '../world.ts'
 import { rallySplits } from '../plan/pace.ts'
@@ -36,7 +36,25 @@ export function paceCar(scene: T.Scene) {
       }`,
   })
   let style = -1,
-    root: T.Group | undefined
+    root: T.Group | undefined,
+    model: ReturnType<typeof makeCar> | undefined
+  function haunt(root: T.Group) {
+    root.traverse((obj) => {
+      if (obj instanceof T.Sprite) obj.visible = false
+      if (obj instanceof T.Mesh) {
+        if (
+          obj.geometry instanceof T.PlaneGeometry ||
+          !obj.geometry.hasAttribute('normal') ||
+          /lettering|transfers/.test(obj.name)
+        ) {
+          obj.visible = false
+          return
+        }
+        obj.material = film
+        obj.castShadow = obj.receiveShadow = false
+      }
+    })
+  }
   return (g: Simulation) => {
     if (root) root.visible = false
     const a = g.plan.pace
@@ -47,24 +65,15 @@ export function paceCar(scene: T.Scene) {
       car = run?.style ?? 16
     if (!root || car !== style) {
       if (root) scene.remove(root)
-      root = car === vanStyle ? makeCar('van').root : makeCar(car ? 'traffic' : 'dacia', car ? car - 1 : 0).root
-      root.traverse((obj) => {
-        if (obj instanceof T.Sprite) obj.visible = false
-        if (obj instanceof T.Mesh) {
-          if (
-            obj.geometry instanceof T.PlaneGeometry ||
-            !obj.geometry.hasAttribute('normal') ||
-            obj.name.endsWith('lettering')
-          ) {
-            obj.visible = false
-            return
-          }
-          obj.material = film
-          obj.castShadow = obj.receiveShadow = false
-        }
-      })
+      model = car === vanStyle ? makeCar('van') : car ? makeCar('traffic', roadSlot(car)) : makeCar('dacia')
+      root = model.root
+      haunt(root)
       style = car
       scene.add(root)
+    }
+    if (model?.dressing()) {
+      model.animate(g.time, 0, 0, false)
+      if (!model.dressing()) haunt(root)
     }
     const t = g.plan.ride!.time,
       best = g.plan.archive.best.rally ?? rallySplits[4]

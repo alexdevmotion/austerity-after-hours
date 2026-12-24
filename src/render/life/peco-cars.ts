@@ -3,9 +3,8 @@ import { Aro10, Tourist, vehicles } from '../../fleet.ts'
 import type { makePerson } from '../../models/people.ts'
 import { makeQueueCar } from '../../models/vehicles.ts'
 import { makeEnamel } from '../../models/vehicles/enamel.ts'
-import { changePlate } from '../../models/vehicles/markings.ts'
 import { profile } from '../../models/vehicles/profiles.ts'
-import { registration, waitingPlates } from '../../plates.ts'
+import { waitingPlates } from '../../plates.ts'
 import { pecoLane, pecoStyles } from '../../peco-site.ts'
 import { vapour } from './vapour.ts'
 
@@ -20,15 +19,14 @@ type Entry = Customer & {
   compact?: Car
   detail?: Detail
   active?: Car
-  markings?: T.BufferGeometry
   last: number
   time: number
   speed: number
   brakeUntil: number
 }
 
-function cabin({ style, seed }: Customer, cast: typeof makePerson) {
-  const car = makeQueueCar(style)
+function cabin({ style, seed, plate }: Customer, cast: typeof makePerson) {
+  const car = makeQueueCar(style, plate)
   const seat = vehicles[style]
   const driver = cast('citizen', seed)
   driver.root.name = 'Șofer'
@@ -83,8 +81,6 @@ export function pecoCars(scene: T.Scene, cast?: typeof makePerson) {
     // Keep the drivers visible under the canopy without altering street glass.
     const panes = car.body.getObjectByName('traffic / glazing') as T.Mesh
     panes.material = glass ??= makeEnamel(0.39).mat
-    const labels = car.body.getObjectByName('traffic / transfers') as T.Mesh
-    labels.geometry = slot.markings ??= changePlate(labels.geometry, registration(slot.style), slot.plate)
     scene.add(car.root)
   }
 
@@ -120,7 +116,7 @@ export function pecoCars(scene: T.Scene, cast?: typeof makePerson) {
       // road use the same four draws and seated silhouette as city traffic.
       const close = distance2 < (slot.detail && slot.active === slot.detail.car ? 26 : 22) ** 2
       const detail = close ? slot.detail : undefined
-      const car = detail?.car ?? (slot.compact ??= makeQueueCar(style, false))
+      const car = detail?.car ?? (slot.compact ??= makeQueueCar(style, slot.plate, false))
       mount(slot, car)
       car.root.position.set(pose.x, 0, pose.z)
       car.root.rotation.y = pose.yaw

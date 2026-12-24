@@ -96,7 +96,10 @@ export function sampleGround(x: number, z: number, rain: number, out: Patch) {
   out.surface = 'asphalt'
   out.height = out.level = elevation(x, z)
   const standing = surfaceWater(x, z, loose)
-  const wet = (out.wet = Math.min(1, Math.max(standing, roadFilm(x, z, rain) * (1 - 0.5 * loose))))
+  // A puddle left from yesterday is a film. Only rain makes it deep enough to
+  // float a tyre.
+  const pool = loose < 0.05 ? standing * (0.6 + 0.4 * rain) : standing
+  const wet = (out.wet = Math.min(1, Math.max(pool, roadFilm(x, z, rain) * (1 - 0.5 * loose))))
   if (!loose) street(x, z, out)
   else out.surface = loose > 0.04 ? soil(x, z, loose, wet) : 'asphalt'
   const feel = feels[out.surface]

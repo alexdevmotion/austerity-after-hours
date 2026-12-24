@@ -22,6 +22,8 @@ const hand =
 const slate = plastic(0x1d1f21),
   red = enamel(0xb5151a)
 const dull = { ink: silver, rim: false } as const
+// Slab letters of the black plaques from Mioveni.
+const slab = { ...dull, cap: 0.68, weight: 0.2, serif: 0.13 } as const
 
 /** Every emblem and lettering in the fleet, in millimetres. */
 export const emblems = {
@@ -63,11 +65,11 @@ export const emblems = {
 
   'DACIA 1300': sign('DACIA 1300', 168, 25),
   BREAK: sign('BREAK', 92, 25),
-  'DACIA 1310': sign('DACIA 1310', 190, 34, { ...dull, cap: 0.62, weight: 0.23 }),
-  TX: sign('TX', 72, 34, { ...dull, cap: 0.62, weight: 0.25 }),
-  'DACIA 1410': sign('DACIA 1410', 190, 34, { ...dull, cap: 0.62, weight: 0.23 }),
+  'DACIA 1310': sign('DACIA 1310', 196, 34, slab),
+  TX: sign('TX', 70, 34, slab),
+  'DACIA 1410': sign('DACIA 1410', 196, 34, slab),
   SPORT: sign('SPORT', 112, 34, { ink: red, rim: false, cap: 0.62, weight: 0.24, lean: 0.2 }),
-  'DACIA 1325': sign('DACIA 1325', 190, 34, { ...dull, cap: 0.62, weight: 0.23 }),
+  'DACIA 1325': sign('DACIA 1325', 196, 34, slab),
   LIBERTA: letters('LIBERTA', 150, 22, { ink: slate, lean: 0.2 }),
   'DACIA 1100': letters('DACIA 1100', 205, 20),
   'DACIA D6': letters('DACIA D6', 190, 26),

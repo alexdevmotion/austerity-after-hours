@@ -70,7 +70,7 @@ export type SoundScene = Surroundings & {
   beach?: boolean
   waterSport?: WaterSport
   /** The wreck, while somebody is aboard or has just left the hard way. */
-  wreck?: Epava
+  ship?: Epava
   keyReturned?: boolean
   /** Increment once for each paid request at the radio booth. */
   dedication?: number
@@ -545,8 +545,8 @@ export class Sound {
       if (!this.water && (scene.waterSport || seaDepth(x, z) > -30 || lakeDepth(x, z) > -15))
         this.water = new WaterAudio(f)
       this.water?.update(scene.waterSport, scene.player, scene.yaw, time)
-      if (scene.wreck) this.hull ??= new HullAudio(f)
-      this.hull?.update(scene.wreck)
+      if (scene.ship) this.hull ??= new HullAudio(f)
+      this.hull?.update(scene.ship)
       if (scene.waterSport) seaside = Math.max(seaside, 0.3)
     }
     const cable = alpine?.mountain?.ride

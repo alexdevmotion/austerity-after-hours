@@ -53,13 +53,23 @@ export function aerial(g: Batch, rnd: () => number, x: number, y: number, z: num
     v = Math.sin(turn)
   g.strut([x, y, z], [x + (rnd() - 0.5) * 0.2, top, z], 0.03, iron)
   g.strut([x - u * 0.7, top - 0.1, z - v * 0.7], [x + u * 0.9, top - 0.1, z + v * 0.9], 0.024, zinc)
-  for (let i = 0; i < 5; i++) {
-    const t = -0.65 + i * 0.36,
+  for (let i = 0; i < 4; i++) {
+    const t = -0.62 + i * 0.46,
       r = 0.52 - i * 0.055
     const a = x + u * t,
       b = z + v * t
     g.strut([a + v * r, top - 0.1, b - u * r], [a - v * r, top - 0.1, b + u * r], 0.019, zinc)
   }
+}
+
+// A cast sill: top, nose and drip. Its ends and back never face the street.
+function ledge(g: Batch, x: number, top: number, w: number) {
+  const l = x - w / 2,
+    r = x + w / 2,
+    foot = top - 0.06
+  g.quad([l, foot, 0.155], [r, foot, 0.155], [r, top, 0.155], [l, top, 0.155], 0x9a9384, undefined, 0.8)
+  g.quad([l, top, 0.155], [r, top, 0.155], [r, top + 0.012, 0], [l, top + 0.012, 0], 0x9a9384)
+  g.quad([l, foot, 0], [r, foot, 0], [r, foot, 0.155], [l, foot, 0.155], 0x9a9384, undefined, 0.26)
 }
 
 /** What the plumber, the electrician and the tenants fixed to a street front.
@@ -107,7 +117,7 @@ export function fittings(
 
   // Telephone and radio-relay wires, slack between their hooks.
   const run = 4.32 + rnd() * 0.12
-  const hooks = Math.max(3, Math.round(width / 4.5))
+  const hooks = Math.max(3, Math.round(width / 6))
   for (let i = 0; i < hooks; i++) {
     const a = -width / 2 + (width * i) / hooks,
       b = -width / 2 + (width * (i + 1)) / hooks
@@ -126,7 +136,7 @@ export function fittings(
         if (bays === 6 && sill.width > 0.6 && (i === 1 || i === 4)) continue
         const u = -width / 2 + bay * (i + 0.5)
         const y = 4 + n * 3.2 + sill.height
-        g.box(u, y - 0.035, 0.07, bay * sill.width + 0.16, 0.06, 0.17, 0x9a9384, true)
+        ledge(g, u, y - 0.005, bay * sill.width + 0.16)
         const kept = rnd()
         if (kept < 0.1) {
           // No room in the fridge, or no current for it.
@@ -144,7 +154,7 @@ export function fittings(
           g.strut([u + bay * 0.12, y - 0.13, 0.13], [u + bay * 0.12, y + 0.02, 0.13], 0.012, wire)
           g.surface = surface.concrete
         } else if (kept < 0.19) {
-          for (let k = 0; k < 3; k++)
+          for (let k = 0; k < 2; k++)
             g.box(u - bay * 0.16 + k * 0.13, y + 0.07, 0.09, 0.085, 0.14, 0.085, k === 1 ? 0x7c8a5a : 0xa5543c)
         }
       }

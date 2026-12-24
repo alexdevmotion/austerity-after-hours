@@ -125,9 +125,9 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
   const idle = new Set(),
     power = new Set(['ArrowUp'])
   for (const [name, launch, frames, speed] of [
-    ['AFI', null, 260, 36],
-    ['beltway', orbitalRoad(72, 5.68), 550, 24],
-    ['avenue', capitalRoad(capitalLoops[0][6], 24, 2.5), 780, 16],
+    ['AFI', null, 600, 36],
+    ['beltway', orbitalRoad(72, 5.68), 500, 24],
+    ['avenue', capitalRoad(capitalLoops[0][6], 24, 2.5), 400, 16],
   ]) {
     const drive = (sound) => {
       const g = new Simulation(
@@ -138,11 +138,14 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
       g.load(null)
       // Wait at AFI for a car to approach on green. For the other two
       // drives, resume the stolen car on a straight with fresh traffic.
-      if (!launch) for (let i = 0; i < 300; i++) g.step(idle, dt)
+      if (!launch) for (let i = 0; i < 70; i++) g.step(idle, dt)
       g.vehicle()
       for (let i = 0; i < 320 && g.transfer; i++) g.step(idle, dt)
       if (launch) g.load(JSON.stringify({ ...g.state, stars: 0, car: launch }))
       if (sound) g.toggleSiren()
+      // Join the open road at its pace: only the crossing is about a launch.
+      const v = forward(g.car.yaw, launch ? speed * 0.8 : 0)
+      g.car.body.setLinearVelocity({ x: v.x, y: v.z })
       const start = { x: g.car.x, z: g.car.z }
       for (let i = 0; i < frames; i++) g.step(g.car.speed < speed ? power : idle, dt)
       assert.equal(g.siren, sound && 'cruiser', name)
@@ -163,7 +166,7 @@ test('A driver brakes visibly on green for the cruiser, then clears the crossing
   vehicle(c.actor, c.path, c.cruise)
   vehicle(patrol, { x: 2, z: 40.4, yaw: 0 }, 16)
   let braking = 0
-  for (let i = 0; i < 330; i++) {
+  for (let i = 0; i < 420; i++) {
     t.drive(c, dt, 12 + i * dt, patrol)
     if (c.braking) braking++
     assert.equal(space.step(dt).length, 0)

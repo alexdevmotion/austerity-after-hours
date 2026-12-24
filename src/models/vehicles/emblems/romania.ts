@@ -44,7 +44,7 @@ export function oltcit(r: Relief, size = 78) {
   const s = size / 100,
     n = r.fine ? 30 : 12
   const at = (p: Loop) => move(p, (x, y) => [x * s, y * s])
-  r.slab(at(ellipse(0, -4, 50, 25, n)), 0, 3 * s, chrome, 0.7, [at(ellipse(0, -4, 42, 17.5, n))])
+  r.slab(at(ellipse(0, -4, 50, 25, n)), 0, 3 * s, chrome, 0.7, [at(ellipse(0, -4, 32, 20.5, n))])
   // Two blades meet in a ridge, so the letter catches the light like a star.
   for (const m of [1, -1]) {
     const blade: Loop = [
@@ -98,13 +98,13 @@ export function lion(r: Relief, w = 96) {
   const frame = at(rect(0, 0, 120, 78, r.fine ? 6 : 0, 3))
   r.slab(frame, 0, 3, chrome, 0.7, [inset(frame, 4 * s)])
   const [body] = path(
-    'M-40 -30 L-40 -24 L-32 -22 L-29 -8 C-34 2 -34 10 -28 14 L6 13 C14 26 22 32 32 32 L36 28 L44 24 L44 19 L36 17 C35 10 32 4 28 0 L28 -22 L35 -26 L35 -30 L19 -30 L19 -10 L12 -6 L-10 -5 L-16 -12 L-12 -24 L-6 -26 L-6 -30 L-20 -30 L-24 -20 L-28 -26 L-24 -30 Z',
+    'M-34 -29 L-25 -13 L-29 -5 L-22 5 L-8 8 L13 14 L24 24 L36 30 L45 25 L53 17 L50 12 L43 10 L45 4 L40 -10 L32 -24 L34 -30 L19 -30 L19 -13 L-6 -11 L-18 -20 L-20 -29 Z',
     1
   )
   r.slab(at(body), 0, 3.6, chrome, 0.8)
-  r.line(at(path('M-29 10 C-42 12 -40 -8 -52 -16', r.fine ? 5 : 2)[0]), 4.5 * s, 0, 3.2, chrome)
+  r.line(at(path('M-24 2 C-36 -4 -40 -20 -52 -30', r.fine ? 5 : 2)[0]), 4.5 * s, 0, 3.2, chrome)
   if (r.fine)
-    for (const d of ['M10 14 C16 8 18 0 18 -8', 'M22 26 C26 18 26 8 24 0', 'M-26 6 C-20 2 -18 -4 -20 -12'])
+    for (const d of ['M14 13 C20 6 20 -4 19 -13', 'M28 25 C34 18 33 8 40 -8', 'M-17 6 C-8 2 -8 -6 -16 -17'])
       r.line(at(path(d, 3)[0]), 1.5, 3.5, 0.5, chrome)
 }
 

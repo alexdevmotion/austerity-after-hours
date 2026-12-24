@@ -53,8 +53,10 @@ class Wheel {
   slideX = 0
   slideZ = 0
   steer = 0
-  /** The arm of the rear axle gives: the wheels turn out on a closed throttle. */
+  /** Angle that the arm of the rear axle gives when the throttle shuts in a
+   * bend, and the push it had got used to. */
   toe = 0
+  wound = 0
   /** Damage: 0 straight, 1 folded under the wing. */
   bent = 0
   torque = 0
@@ -96,6 +98,8 @@ export class Vehicle {
   /** What the pedal would push the car with on the floor, newtons at the
    * tread, once the engine has been spun up with it. */
   thrust = 0
+  /** How much a shut throttle is upsetting the rear axle, 0 on most cars. */
+  snap = 0
   asleep = false
   /** Speeds of the centre of gravity along and across the car. */
   u = 0
@@ -131,6 +135,7 @@ export class Vehicle {
       yaw = m.yaw - m.turn * dt
     const c = Math.cos(yaw),
       s = Math.sin(yaw)
+    this.snap = 0
     for (const p of this.wheels) {
       const ahead = p.spec.x + this.spec.centre
       const g = this.ground(x - s * ahead + c * p.spec.y, z - c * ahead - s * p.spec.y, rain, p.ground)
@@ -140,8 +145,15 @@ export class Vehicle {
       if (p.bent) p.to += 0.012 * p.bent * Math.sin(p.spin)
       this.shape(p)
       if (!p.spec.front && p.load > 1) {
-        const give = clamp(-p.fx / p.load, -0.03, 0.4) * this.spec.toe * (p.spec.right ? 1 : -1)
-        p.toe += (give - p.toe) * 0.25
+        // The push of the engine winds the arm up. Let go in a bend it springs
+        // back and points the wheel out of the corner, until it has settled.
+        const push = p.fx / p.load
+        p.wound += (push - p.wound) * Math.min(1, dt / 0.8)
+        const jolt = this.spec.toe * clamp(p.wound - push - 0.06, 0, 0.35)
+        p.toe -= (jolt * clamp(p.fy / p.load, -1, 1) + p.toe) * 0.25
+        // The tread is still busy with the change of load.
+        p.peak *= 1 - Math.min(0.4, jolt * 0.3)
+        this.snap = Math.max(this.snap, jolt)
       }
     }
   }
@@ -228,7 +240,7 @@ export class Vehicle {
     this.sample(m, dt, controls.rain)
 
     box.step(spec, Math.abs(u), controls.gas, controls.reverse, dt)
-    const gate = box.gear < 0 ? spec.reverse : spec.gates[Math.max(0, box.gear - 1)]
+    const gate = (box.gear < 0 ? spec.reverse : spec.gates[Math.max(0, box.gear - 1)]) / this.crawler(u)
     const way = box.gear < 0 ? -1 : 1
     const driven = spec.transfer ? wheels.length : wheels.filter((p) => p.spec.driven).length
     const force = (spec.watts / gate) * controls.power
@@ -386,7 +398,7 @@ export class Vehicle {
     }
 
     const speed = Math.hypot(u, w)
-    const held = (controls.brake > 0.3 || controls.hand) && controls.gas < 0.01
+    const held = controls.hand || (controls.brake > 0.3 && controls.gas < 0.01)
     if (held && speed < 0.035 && Math.abs(q) < 0.02) {
       u = w = q = 0
       let calm = Math.abs(this.vy) + Math.abs(this.pitchRate) + Math.abs(this.rollRate)
@@ -409,6 +421,12 @@ export class Vehicle {
     this.nextZ = m.z + m.vz * dt
     this.yaw = yaw
     this.publish(m.x, m.z, m.yaw)
+  }
+  /** The low range of a cross-country car, for walking pace off the tarmac. */
+  private crawler(speed: number) {
+    const { spec, box, wheels } = this
+    if (!spec.transfer || box.gear > 1 || wheels[0].ground.loose < 0.5) return 1
+    return 1 + 0.9 * clamp((spec.gates[0] * 0.5 - Math.abs(speed)) / (spec.gates[0] * 0.15), 0, 1)
   }
   private spread(a: Wheel, b: Wheel) {
     return b.y - a.y + this.roll * 2 * this.spec.track

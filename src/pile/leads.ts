@@ -105,7 +105,7 @@ export const leads: readonly Lead[] = [
     task: (b) =>
       b.sundays & 1
         ? 'Granny left ten eggs for you at Veta’s house.'
-        : 'Pick up Granny’s parcel at the PECO queue and drive it to the village.',
+        : 'Take Granny’s parcel from the PECO queue to the village.',
     deed: 'the Sunday parcel',
     earned: (b) => !!(b.sundays & 1),
     ask: ['Cine-mi aduce pachetul nu pleacă cu mâna goală.', 'Nobody who brings my parcel leaves empty-handed.'],
@@ -348,7 +348,7 @@ export const leads: readonly Lead[] = [
     task: (b) =>
       b.sundays & 2
         ? 'The printer left a cozonac with Vasile at the newsstand.'
-        : 'Pick up the printer’s proofs at the PECO queue and drive them to Casa Scînteii.',
+        : 'Take the printer’s proofs from PECO to Casa Scînteii.',
     deed: 'the Sunday proofs',
     earned: (b) => !!(b.sundays & 2),
     ask: [

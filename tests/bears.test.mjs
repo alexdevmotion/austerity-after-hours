@@ -256,7 +256,7 @@ test('A loaded climb is slow. A lorry crawls, a rally car does not, and only an 
   assert.ok(lorry > 12 && lorry < 40, 'DAC ' + lorry)
   assert.ok(porsche > dacia * 1.8, 'Porsche ' + porsche)
 
-  // Straight up the meadows beside the road, six seconds from a standstill.
+  // Straight up the meadows beside the road, nine seconds from a standstill.
   const gained = (style) => {
     const gains = []
     for (let s = 500; s < 10300 && gains.length < 24; s += 37) {
@@ -268,7 +268,7 @@ test('A loaded climb is slow. A lorry crawls, a rally car does not, and only an 
         a = p.actor(style ? 'car' : 'dacia', { x: at.x, z: at.z, yaw: Math.atan2(-x, -z) }, 0, style)
       const train = new Powertrain(),
         up = new Set(['ArrowUp'])
-      for (let i = 0; i < 360; i++) {
+      for (let i = 0; i < 540; i++) {
         train.step(a, up, dt, false)
         p.step(dt)
       }

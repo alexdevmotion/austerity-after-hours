@@ -1,4 +1,5 @@
 import { Dacia1310, vehicleFor } from '../fleet.ts'
+import { gather } from '../dynamics/pull.ts'
 import { atSea } from '../litoral.ts'
 import { rightOfWay } from './priority.ts'
 import { beltway, orbitalLength, orbitalProgress, orbitalRadius, orbitalRoad, serviceRoad } from '../outer.ts'
@@ -336,7 +337,7 @@ export class OrbitalTraffic {
     speed = Math.min(speed, priority.speed)
     c.steer = clamp(-delta * 1.9, -1, 1)
     c.braking = speed < a.speed - 0.48 || speed < 0.5 || priority.speed < a.speed - dt
-    const v = forward(a.yaw, speed)
+    const v = forward(a.yaw, gather(a, speed, dt))
     a.seek(v.x, v.z, c.braking ? 13 : heavy ? 4.1 : 6.7, dt)
     a.body.setAngularVelocity(clamp(-delta * 3.9, -1.37, 1.37) * clamp(a.speed / 1.84, 0, 1))
     return true

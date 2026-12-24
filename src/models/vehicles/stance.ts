@@ -22,13 +22,14 @@ const fragmentShader = /* glsl */ `
   uniform float bogie,rainfall;
   uniform vec4 weather,daylight;
   void main(){
-    vec2 q=abs(ground)-hull.xy*vec2(.5,.485)+vec2(.16);
-    float edge=length(max(q,0.))+min(max(q.x,q.y),0.)-.16;
-    // Under the floor hardly any light leaks in from the sides.
-    float under=1.-.42*exp(min(0.,edge)*5.5);
+    vec2 q=abs(ground)-hull.xy*vec2(.5,.485)+vec2(.34);
+    float edge=length(max(q,0.))+min(max(q.x,q.y),0.)-.34;
     // Beside the car the flank hides part of the sky, less so in full sun.
+    // Under the floor hardly any light leaks in from the sides.
     float sunny=daylight.w*(1.-rainfall)*(1.-weather.y);
-    float beside=(.58-.2*sunny)*exp(-max(0.,edge)*(3.1-hull.z*.7));
+    float sill=.58-.2*sunny;
+    float beside=sill*exp(-max(0.,edge)*(3.1-hull.z*.7));
+    float under=1.-(1.-sill)*exp(min(0.,edge)*4.2);
     float shade=edge<0.?under:beside;
     vec2 tyre=vec2(abs(ground.x)-frame.x,ground.y-(ground.y<0.?frame.y:frame.z));
     tyre.y=min(abs(tyre.y),abs(ground.y-bogie));

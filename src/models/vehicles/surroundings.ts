@@ -136,8 +136,9 @@ const bearings = 96,
  * bearings are surveyed per frame, so the whole ring follows within half a
  * second and costs a fraction of a millisecond. Flat country stays at zero. */
 export class Skyline {
-  readonly data = new Float32Array(bearings * 4)
-  readonly texture = new T.DataTexture(this.data, bearings, 1, T.RGBAFormat, T.FloatType)
+  /** Half floats, since phones cannot blend between full ones. */
+  readonly data = new Uint16Array(bearings * 4)
+  readonly texture = new T.DataTexture(this.data, bearings, 1, T.RGBAFormat, T.HalfFloatType)
   private next = 0
   private flat = true
 
@@ -183,7 +184,9 @@ export class Skyline {
         trees = wood
       }
     }
-    this.data.set([slope, far, trees, 1], i * 4)
+    this.data[i * 4] = T.DataUtils.toHalfFloat(slope)
+    this.data[i * 4 + 1] = T.DataUtils.toHalfFloat(far)
+    this.data[i * 4 + 2] = T.DataUtils.toHalfFloat(trees)
   }
 }
 

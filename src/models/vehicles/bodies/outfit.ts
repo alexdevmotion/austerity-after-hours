@@ -1,9 +1,11 @@
 import * as T from 'three'
 import type { BodySize, Kind } from '../wreckage.ts'
 import { DamageRig, clean, type VehicleDamage } from '../damage.ts'
-import type { Axles, makeEnamel } from '../enamel.ts'
+import { roadLight, type Axles, type makeEnamel } from '../enamel.ts'
 import type { Hinges } from '../parts.ts'
 import { carRain } from '../rain.ts'
+import { changePlate } from '../markings.ts'
+import { registration } from '../../../plates.ts'
 import { sizeOf, type Card } from './card.ts'
 import { cardOf } from './roster.ts'
 import type { Hooded } from './skin.ts'
@@ -67,11 +69,14 @@ export class Outfit {
     private readonly car: Frame,
     private readonly style: number,
     private readonly level: Level,
-    private readonly edition?: Edition
+    private readonly edition?: Edition,
+    /** A number of its own, for the second car of a kind. */
+    private readonly plate?: string
   ) {
     this.kind = car.kind
     this.size = car.size
     this.fitted = !!cardOf(style)
+    this.renumber()
     this.worn = [car.hull, ...(car.doors ?? []).map((d) => d.leaf)].flatMap((leaf) =>
       [leaf.steel, leaf.glazing, leaf.transfers].filter((m): m is T.Mesh => !!m)
     )
@@ -91,6 +96,11 @@ export class Outfit {
     if (this.fitted && !this.card) this.dress()
     if (this.card) this.fold()
     this.rig.update(damage)
+  }
+
+  private renumber() {
+    const labels = this.car.hull.transfers
+    if (this.plate && labels) labels.geometry = changePlate(labels.geometry, registration(this.style), this.plate)
   }
 
   /** The rig remembers the shapes it was given, so new shapes need a new one. */
@@ -168,6 +178,7 @@ export class Outfit {
       { mesh: this.wear(hull, 'glazing', suit.glass.down)!, suit: suit.glass },
     ]
     this.wear(hull, 'transfers', suit.labels, suit.sheet)
+    this.renumber()
     for (const thing of car.spare ?? []) if (thing) thing.visible = false
     if (street) this.recede(street.far)
     this.card = card
@@ -208,8 +219,16 @@ export class Outfit {
       brakes?.[i]?.home.set(s * tail.at[0], tail.at[1], tail.at[2] + 0.03)
     }
     const shade = root.getObjectByName('Contact shade') as T.Mesh<T.BufferGeometry, T.ShaderMaterial> | undefined
-    shade?.material.uniforms.frame?.value.set(front[0], front[2], rear[2], tail.at[0])
-    shade?.material.uniforms.hull?.value.set(size[0], size[2], Math.min(2, front[1] / 0.31))
+    const uniforms = shade?.material.uniforms
+    if (!uniforms?.frame) return
+    if (uniforms.frame.value.w) {
+      uniforms.frame.value.set(front[0], front[2], rear[2], tail.at[0])
+      uniforms.hull.value.set(size[0], size[2], Math.min(2, front[1] / 0.31))
+      return
+    }
+    // Traffic shares one material for each size of car.
+    shade!.removeFromParent()
+    roadLight(root, hub, size[0], size[2])
   }
 
   /** A folding top goes up in rain or snow. */

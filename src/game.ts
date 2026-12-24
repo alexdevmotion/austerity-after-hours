@@ -854,7 +854,7 @@ export class Game {
         family: g.life.family.sound,
         keyReturned: g.pocket.book.hotelKey === 2,
         waterSport: g.life.aquatics.audio,
-        wreck: g.life.aquatics.ship.audible,
+        ship: g.life.aquatics.ship.audible,
         mountain: {
           rally: g.life.mountain.rally,
           ride: g.life.mountain.ride,

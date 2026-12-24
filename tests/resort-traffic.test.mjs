@@ -113,6 +113,11 @@ test('A driver leaving the beach junction brakes through the full diagonal sprin
     closest = Math.min(closest, distance(a, hero))
   }
   assert.ok(closest > a.d * 0.5 + 1.5 && hero.x < 981)
+  for (let frame = 0; frame < 150; frame++) {
+    street.begin(hero)
+    street.drive(car, hero, 0, dt)
+    space.step(dt)
+  }
   assert.ok(a.speed > 5, 'traffic resumes once the runner is clear')
 })
 

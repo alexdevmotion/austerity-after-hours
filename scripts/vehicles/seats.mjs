@@ -54,6 +54,21 @@ export function foot(geometry, most) {
   const step = Math.max(1, points.length / most)
   return Array.from({ length: Math.min(most, points.length) }, (_, i) => points[Math.floor(i * step)])
 }
+/** Loose letters follow a curve. Small castings and plates are stiff, and a
+ * plate betrays itself by one large facet. */
+function loose(geometry) {
+  const p = geometry.getAttribute('position'),
+    order = geometry.index,
+    { min, max } = geometry.boundingBox
+  if (max.x - min.x < 0.1) return false
+  const span = (t, get) => {
+    const v = [0, 1, 2].map((k) => get.call(p, order ? order.getX(t + k) : t + k))
+    return Math.max(...v) - Math.min(...v)
+  }
+  for (let t = 0; t < (order ?? p).count; t += 3)
+    if (span(t, p.getX) > (max.x - min.x) * 0.4 && span(t, p.getY) > (max.y - min.y) * 0.4) return false
+  return true
+}
 function solve(rows, values, weights) {
   const n = rows[0].length
   const m = Array.from({ length: n }, (_, i) => [
@@ -72,7 +87,7 @@ const round = (v) => +v.toFixed(5)
 
 /** The surface z = f(x, y) a badge must follow. A grille offers only its
  * bars, so whatever lies well below the outermost metal does not count. */
-function fit(points, heights, curved) {
+function fit({ points, heights, bends }, curved) {
   const hits = points.map(([x, y], i) => ({ x, y, z: heights[i] })).filter((h) => h.z !== undefined)
   if (hits.length < 3) return
   const levels = hits.map((h) => h.z).sort((a, b) => b - a),
@@ -84,14 +99,15 @@ function fit(points, heights, curved) {
   if (!curved || metal.length < 12 || metal.length < points.length * 0.6 || wide(metal) < wide(hits) * 0.8)
     return flat
   const size = wide(hits) / 2
-  const row = ({ x, y }) => [1, x / size, y / size, (x / size) ** 2, (x * y) / size ** 2, (y / size) ** 2]
+  const row = ({ x, y }) =>
+    [1, x / size, y / size, (x / size) ** 2, (x * y) / size ** 2, (y / size) ** 2].slice(0, bends ? 6 : 3)
   const c = solve(
     metal.map(row),
     metal.map((h) => h.z),
     [0, 1e-3, 1e-2, 1e-2, 0.1, 0.1]
   )
   const seat = c.map((v, i) => round(v / size ** [0, 1, 1, 2, 2, 2][i]))
-  return metal.some((h) => bend(seat, h.x, h.y) < h.z - 0.0025) ? flat : seat
+  return metal.some((h) => bend(seat, h.x, h.y) < h.z - 0.0015) ? flat : seat
 }
 
 /** Largest distances, in metres, of the badge's foot above and below the metal. */
@@ -122,7 +138,7 @@ export function* measure() {
           points = foot(geometry, most)
         geometry.computeBoundingBox()
         const metal = pieces.flatMap((p) => under(p, inverse, geometry.boundingBox))
-        return { points, heights: points.map(([x, y]) => height(metal, x, y)) }
+        return { points, heights: points.map(([x, y]) => height(metal, x, y)), bends: loose(geometry) }
       }
       yield {
         ...badge,
@@ -138,8 +154,8 @@ export function* measure() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const seats = {}
   for (const b of measure()) {
-    const near = fit(b.near.points, b.near.heights, true),
-      street = fit(b.street.points, b.street.heights, false)
+    const near = fit(b.near, true),
+      street = fit(b.street, false)
     const mm = (v) => (v * 1000).toFixed(1).padStart(6)
     const g = near && gaps(b.near.points, b.near.heights, near)
     console.log(
@@ -150,7 +166,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       g
         ? `moved ${mm(near[0])}  over ${mm(g.over)}  under ${mm(g.under)}  air ${Math.round(g.air * 100)}%`
         : 'NO METAL',
-      near?.length === 1 ? 'flat' : ''
+      { 1: 'level', 3: 'plane', 6: 'bent' }[near?.length] ?? ''
     )
     if (near) (seats[b.style] ??= {})[b.key] = [near, street?.[0] ?? near[0]]
   }

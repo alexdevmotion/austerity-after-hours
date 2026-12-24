@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { boneFrame, figure, morphs } from '../src/models/legends/vlad-body.ts'
 import { pearlCap } from '../src/models/legends/vlad-cap.ts'
 import { skirts } from '../src/models/legends/vlad-robe.ts'
 import { makeLooks } from '../src/models/legends/vlad-skin.ts'
@@ -137,4 +141,41 @@ test('The kaftan falls to the calf, lies over a raised knee and stays off the fl
     if (p.y < 0.86 && thigh.closestPointToPoint(p, true, q).distanceTo(p) < 0.07) inside++
   }
   assert.ok(inside <= 4, `${inside} points inside the leg`)
+})
+test('Both hands close on a hilt without tearing a finger', async () => {
+  const file = await readFile(new URL('../src/models/people/commuter.glb', import.meta.url))
+  // Only the shape: node has no pictures.
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  loader.register(() => ({ name: 'geometry-only', loadMaterial: async () => new T.MeshStandardMaterial() }))
+  const { scene } = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  const body = scene.getObjectByProperty('isSkinnedMesh', true)
+  scene.updateMatrixWorld(true)
+  const g = figure(body)
+  const { position, uv1 } = g.attributes
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    step = new T.Vector3()
+  for (const [name, morph] of [
+    ['LeftHand', morphs.fistLeft],
+    ['RightHand', morphs.fistRight],
+  ]) {
+    const into = boneFrame(body, name),
+      close = g.morphAttributes.position[morph]
+    const at = (out, i, fist) =>
+      out
+        .fromBufferAttribute(position, i)
+        .addScaledVector(step.fromBufferAttribute(close, i), fist)
+        .applyMatrix4(into)
+    let edges = 0
+    for (let n = 0; n < g.index.count; n++) {
+      const i = g.index.getX(n),
+        j = g.index.getX(n % 3 === 2 ? n - 2 : n + 1)
+      if (uv1.getX(i) >= 0.4 || at(a, i, 0).length() > 0.25 || a.y < 0.02) continue
+      const open = a.distanceTo(at(b, j, 0))
+      const half = at(a, i, 0.45).distanceTo(at(b, j, 0.45))
+      edges++
+      assert.ok(half < Math.max(0.012, open * 2.5), `${name} ${open} ${half}`)
+    }
+    assert.ok(edges > 300, name)
+  }
 })

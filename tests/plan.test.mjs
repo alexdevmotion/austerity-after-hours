@@ -5,7 +5,7 @@ import { Archive, ghostAt, sample } from '../src/plan/archive.ts'
 import { Switchboard } from '../src/plan/boards.ts'
 import { paceAt, rallySplits } from '../src/plan/pace.ts'
 import { copies, jobs, officeWalls, offices, rally, rendezvous, stops, tapes } from '../src/plan/districts.ts'
-import { angle, distance, local } from '../src/world.ts'
+import { angle, distance, forward, local } from '../src/world.ts'
 import { garageOrder, vanStyle } from '../src/fleet.ts'
 import { doorPoint } from '../src/motor.ts'
 import { windows } from '../src/paperwork.ts'
@@ -436,6 +436,11 @@ test('Street rumours enforce the right car, timing and location. The high-speed 
   assert.deepEqual(p.fruitOrigin, prior)
   g.driveFromGarage(21, 'Sunset', 'video')
   const keys = new Set(['ArrowUp'])
+  // Already flying down an empty street: the last stretch to 200 is the test.
+  g.traffic.update = () => 0
+  g.car.place({ x: 2, z: 285, yaw: 0 })
+  const fast = forward(g.car.yaw, 53.6)
+  g.car.body.setLinearVelocity({ x: fast.x, y: fast.z })
   for (let i = 0; i < 206; i++) {
     g.step(keys, 1 / 60)
     if (g.speed * 3.6 < 198.9) assert(!archive.done.has('viteza'))

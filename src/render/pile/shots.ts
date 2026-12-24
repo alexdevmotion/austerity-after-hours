@@ -1,8 +1,7 @@
 import * as T from 'three'
 import type { DishId } from '../../pile/goods.ts'
 import type { Scene } from '../../pile/scenes.ts'
-import { heart } from './dishes.ts'
-import { chairs } from './plan.ts'
+import { chairs, heart } from './plan.ts'
 
 type P = readonly [number, number, number]
 /** A camera move in the metres of the plot. `focus` is what stays sharp. */

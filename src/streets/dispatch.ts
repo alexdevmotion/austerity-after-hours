@@ -1,5 +1,6 @@
 import type { Actor, Physics } from '../physics.ts'
 import { doorSpace, vehicleFor } from '../fleet.ts'
+import { gather } from '../dynamics/pull.ts'
 import { inCapital } from '../outer-capital.ts'
 import { perimeterLimit } from '../fringe.ts'
 import { guardAvenue, patrolSpeed } from './capital-patrol.ts'
@@ -174,7 +175,7 @@ export class Dispatch {
     const gap = span * hit.t - a.d * 0.5
     const speed = Math.min(7, Math.max(0, (gap - 1.08) * 1.95), Math.abs(delta) > 0.72 ? 3.2 : 7)
     a.body.setAngularVelocity(clamp(-delta * 2.3, -1.2, 1.2) * clamp(a.speed / 2, 0, 1))
-    const v = forward(a.yaw, speed)
+    const v = forward(a.yaw, gather(a, speed, dt))
     a.seek(v.x, v.z, speed < a.speed ? 11 : 4.5, dt)
   }
 
@@ -196,7 +197,7 @@ export class Dispatch {
     const span = this.driving ? clamp(a.speed * 0.78 + 10, 15, 28) : clamp(a.speed * 0.78 + 5, 9, 28)
     const eye = { x: a.x, z: a.z, y: 0.64 }
     const ignore = (o: Actor) => o === a || o === goal || o.prop
-    const hit = this.space.trace(eye, { ...local(a, 0, -span), y: 0.64 }, 0, ignore, a.w * 0.51)
+    const hit = this.space.trace(eye, { ...local(a, 0, -span), y: 0.64 }, 0, ignore, a.w * 0.64)
     const other = hit.actor
     if (!other || (!other.motor && other.kind !== 'wall')) return null
     if (other.motor && other.speed > a.speed - 2 && other.speed > 5 && Math.cos(other.yaw - a.yaw) > 0.7)
@@ -362,7 +363,8 @@ export class Dispatch {
       turn = move.turn * -1.09
     }
     a.body.setAngularVelocity(turn * clamp((a.speed + 0.45) / 3, 0, 1))
-    const vel = forward(a.yaw, speed)
+    // Tuned engines and no mercy on the clutch, but no longer rockets.
+    const vel = forward(a.yaw, gather(a, speed, dt, 2, 3.5))
     const accel = urgent ? (speed < a.speed ? 17 : cruiser ? 13.4 : 10.7) : cruiser ? 12.4 : 10.5
     a.seek(vel.x, vel.z, accel, dt)
   }

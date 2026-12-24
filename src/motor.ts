@@ -1,8 +1,8 @@
 import { direction } from './controller/input.ts'
 import { mountainGrade } from './carpati/motoring.ts'
-import { strain } from './carpati/motoring/drive.ts'
 import type { ChassisState, Wounds } from './dynamics/contract.ts'
 import { Pilot } from './dynamics/pilot.ts'
+import { haul, pull } from './dynamics/pull.ts'
 import { specFor } from './dynamics/specs.ts'
 import { Vehicle, type Controls, type Motion } from './dynamics/vehicle.ts'
 import { doorSpace, vehicleFor } from './fleet.ts'
@@ -13,10 +13,6 @@ export const pressed = (keys: Set<string>, ...codes: string[]) => codes.some((ke
 // A hail commits the driver to braking. The door itself stays shut until
 // the wheels have settled and a path to the *actual* resting place exists.
 export const hailSpeed = 13.9
-
-/** The compressed climbs cost the engine as much as the full-length road.
- * This is the share of that which the drawn gradient does not already ask. */
-const haul = 1.9
 
 /** The player's car. Reads the keys, runs the vehicle model and hands the new
  * velocities to the contact solver, which stays the owner of the pose. */
@@ -92,9 +88,13 @@ export class Powertrain {
     controls.reverse = wish < 0 && !stopping
     controls.steer = pilot.steer
     controls.aid = pilot.aid
-    controls.power = powered ? clamp(0.54 + actor.hp * 0.0046 - actor.damage.front * 0.31, 0.28, 1) : 0
+    const uphill = this.grade * Math.sign(speed)
+    // Even a wreck has to crawl up the tarmac in first gear.
+    const crawl = Math.min(1, (0.4 + 9.81 * Math.max(0, uphill)) / pull(actor.style, 0))
+    const power = clamp(0.54 + actor.hp * 0.0046 - actor.damage.front * 0.31, crawl, 1)
+    controls.power = powered ? power : 0
     controls.rain = this.rain
-    controls.haul = haul * strain(this.grade * Math.sign(speed)) * Math.sign(speed)
+    controls.haul = this.offroad ? 0 : haul(actor.style, uphill) * power * power
     car.step(motion, controls, dt)
     this.gear = powered ? car.box.gear : 0
     if (car.asleep && !v.x && !v.y) return
@@ -109,6 +109,10 @@ export class Powertrain {
       car.chassis.wheels.some((p) => p.grounded && p.slip > 1.25 && Math.hypot(p.slideX, p.slideZ) > 1.7)
   }
 
+  /** Only the road is drawn shorter than it is. A meadow is as steep as it looks. */
+  private get offroad() {
+    return (this.car?.wheels[0].ground.loose ?? 0) > 0.5
+  }
   /** Bent wheels scrub, wander and drag the nose to their own side. */
   private wound(car: Vehicle, hurt: Wounds, speed: number) {
     const total = hurt.front + hurt.rear + hurt.left + hurt.right

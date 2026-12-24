@@ -177,8 +177,8 @@ export function makePatrolVan() {
 
 /** PECO needs a real cabin, lamps and an animated driver, but can keep the
  * city's batched wheels and reuse the exterior already in graphics memory. */
-export function makeQueueCar(style: (typeof pecoStyles)[number], detailed = true) {
-  const car = roadVehicle('traffic', style, detailed ? 'queue' : undefined)
+export function makeQueueCar(style: (typeof pecoStyles)[number], plate: string, detailed = true) {
+  const car = roadVehicle('traffic', style, detailed ? 'queue' : undefined, style, plate)
   function move(time: number, speed: number, steer: number, brake: boolean, running: boolean, metres: number) {
     car.animate(time, speed, steer, brake, clean, running, 0, metres)
   }
@@ -186,7 +186,13 @@ export function makeQueueCar(style: (typeof pecoStyles)[number], detailed = true
 }
 
 /** `registration` picks the body built in code, `style` the baked one that replaces it. */
-function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queue', style = registration) {
+function roadVehicle(
+  kind: Kind,
+  registration: number,
+  edition?: Edition | 'queue',
+  style = registration,
+  plate?: string
+) {
   const patrol = edition === 'patrol',
     prize = edition === 'prize',
     freshTX = registration === Dacia1310 || registration === DaciaRally,
@@ -365,7 +371,8 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
     },
     van || tram ? NaN : style,
     drivable ? 'near' : queue ? 'queue' : 'street',
-    patrol || prize ? edition : undefined
+    patrol || prize ? edition : undefined,
+    plate
   )
   function animate(
     time: number,

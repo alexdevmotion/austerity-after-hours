@@ -8,6 +8,7 @@ import peco from './peco-lines.json' with { type: 'json' }
 import nina from './nina-lines.json' with { type: 'json' }
 import { calls } from './mountain/lines.ts'
 import { nadiaEnglish } from '../legends/nadia/lines.ts'
+import { epavaEnglish } from '../litoral/epava/english.ts'
 import { paceLines } from '../carpati/notes.ts'
 import { queueEnglish } from './queue-lines.ts'
 import { summerEnglish } from './summer-lines.ts'
@@ -654,4 +655,5 @@ export const inEnglish = (line: string) =>
   summerEnglish(line) ??
   nadiaEnglish(words(line)) ??
   pileEnglish(words(line)) ??
+  epavaEnglish(words(line)) ??
   draculaEnglish(line)

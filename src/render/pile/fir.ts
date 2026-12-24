@@ -94,7 +94,6 @@ export function fir(): Fir {
     new T.MeshStandardMaterial({
       name: 'Cetină',
       map: sheet('cetina', 'colour', false),
-      alphaMap: sheet('cetina_alfa', 'data', false),
       alphaTest: 0.42,
       roughness: 0.75,
       side: T.DoubleSide,
@@ -179,7 +178,7 @@ export function fir(): Fir {
     const points = Array.from({ length: 26 }, (_, i) => {
       const t = i / 25,
         a = k * 2.1 + t * turns * 2 * PI,
-        h = 0.3 + 0.24 * k + 0.3 * t,
+        h = 0.24 + 0.22 * k + 0.24 * t,
         at = stem(h),
         r = (0.5 * (1 - h) ** 0.8 + 0.05) * (0.86 + 0.1 * sin(i * 1.9))
       return new T.Vector3(at.x + cos(a) * r, at.y - 0.05 - 0.03 * sin(i * 1.9), at.z + sin(a) * r)

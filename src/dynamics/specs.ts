@@ -36,8 +36,8 @@ type Row = {
   pivots?: [number, number]
   /** Rear tyre grip against the front: wider rubber or higher pressure. */
   heel?: number
-  /** Radians the rear wheels turn out when they push back as hard as they
-   * carry. Swing axles and semi-trailing arms are what makes a car snap. */
+  /** Radians the rear wheels steer out of a bend when the push behind them
+   * stops. Swing axles and semi-trailing arms are what makes a car snap. */
   toe?: number
   damping?: number
   /** Metres of bump before the rubber stop. */
@@ -328,7 +328,7 @@ const rows: Record<number, Row> = {
     bars: [0.9, 0.4],
     pivots: swing,
     heel: 1.08,
-    toe: 0.65,
+    toe: 1.8,
     damping: 0.4,
     lock: 0.3,
     shift: -0.13,
@@ -805,7 +805,7 @@ function derive(style: number) {
     roll: (mass * (w * w + height * height)) / 13,
     bars: [roll(0), roll(1)] as const,
     pivots,
-    toe: row.toe ?? (row.layout === 'B' ? 0.08 : 0),
+    toe: row.toe ?? (row.layout === 'B' ? 0.3 : 0),
     travel: row.travel ?? 0.085,
     watts,
     flex: row.flex ?? 0.25,

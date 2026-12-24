@@ -106,7 +106,7 @@ export function makeAro(detailed: boolean, style = 15) {
       }
       lamps.push(lamp(body, s, false), lamp(body, s, true))
     }
-  } else roadLight(root, axle, size.w, size.d)
+  } else roadLight(root, hub, size.w, size.d)
   const ride = new Ride(body, finish, hub, 'utility', !detailed, style)
   const outfit = new Outfit(
     {

@@ -3,9 +3,9 @@ import type { GuestId } from '../../pile/guests.ts'
 import { midnight, revelionBeats as beats, shutterAt, type Scene } from '../../pile/scenes.ts'
 import type { Performer } from '../legends/view.ts'
 import { rail } from './balcony.ts'
-import { heart, type Dishes } from './dishes.ts'
+import type { Dishes } from './dishes.ts'
 import { along, length, sitter, way, Sitter } from './guests.ts'
-import { candlesAt, chairs, ilieSeat, order } from './plan.ts'
+import { candlesAt, chairs, heart, ilieSeat, lean, order } from './plan.ts'
 import type { Stage } from './stage.ts'
 
 const { sin, PI, max, min, floor } = Math
@@ -91,7 +91,7 @@ export class Company {
       : tree
         ? { x: at.x + 0.62, z: at.z + 0.36, yaw: PI / 2 - 0.5 }
         : {
-            x: [3.62, 4.3, 4.95, 5.61, 6.24].reduce((a, b) => (Math.abs(b - at.x) < Math.abs(a - at.x) ? b : a)),
+            x: lean(at.x),
             z: -17.88,
             yaw: PI,
           }

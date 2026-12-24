@@ -262,13 +262,14 @@ test('No ambush at low alert, after a blind report, over tracks, at a dead end o
 
 test('A fast tail closes a moving gap, makes contact, then drops back instead of pushing indefinitely', () => {
   const { space, d, traffic, car, lead } = response()
-  car.place({ x: 2.35, z: -22, yaw: 0 })
+  car.place({ x: 2.35, z: 318, yaw: 0 })
   car.body.setLinearVelocity({ x: 0, y: -22 })
-  lead.reset({ x: 2.35, z: 22, yaw: 0 })
+  lead.reset({ x: 2.35, z: 362, yaw: 0 })
+  lead.body.setLinearVelocity({ x: 0, y: -22 })
   let peak = 0,
     contact = false,
     breakaway = 0
-  for (let i = 0; i < 635; i++) {
+  for (let i = 0; i < 1020; i++) {
     d.update(car, 5, dt, i * dt)
     traffic.chase(lead, car, 5, dt, i * dt, assert.fail, 0)
     const hits = space.step(dt)
@@ -301,7 +302,7 @@ test('A patrol braking behind a fast lorry leaves the rear bumper clear and make
       dispatch.units.push(unit)
       let gap = 0,
         fastestReturn = 0
-      for (let i = 0; i < 6 * 60; i++) {
+      for (let i = 0; i < 10 * 60; i++) {
         dispatch.update(truck, 5, dt, i * dt)
         traffic.chase(unit, truck, 5, dt, i * dt, assert.fail, 0)
         for (const hit of space.step(dt)) assert.ok(hit.a !== truck && hit.b !== truck, 'ran under the tailgate')
@@ -346,7 +347,7 @@ test('Cruisers reverse away from a jam and can steer past a stopped car without 
     const spotter = space.actor('inspector', { x: -1.3, z: -16, yaw: 0 })
     traffic.dispatch.units.push(spotter)
     let reverse = false
-    for (let i = 0; i < 390; i++) {
+    for (let i = 0; i < 480; i++) {
       traffic.dispatch.update(car, 5, dt, i * dt)
       traffic.chase(unit, car, 5, dt, i * dt, assert.fail, 0)
       space.step(dt)

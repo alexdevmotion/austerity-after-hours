@@ -1,7 +1,6 @@
-import { climbingPower, uphillPull } from '../carpati/motoring/drive.ts'
 import { passCourse, type Course } from '../carpati/motoring/course.ts'
 import type { Nearest } from '../carpati/terrain.ts'
-import { vehicleFor } from '../fleet.ts'
+import { pull, uphillPull } from '../dynamics/pull.ts'
 import type { Actor, Physics } from '../physics.ts'
 import { angle, clamp, forward } from '../world.ts'
 import { crossingSpeed } from './orbital.ts'
@@ -20,8 +19,6 @@ export function followPass(
   patrol = false,
   road = passCourse
 ) {
-  const vehicle = vehicleFor(a),
-    heavy = vehicle.heavy
   const span = clamp(3.2 + a.speed * 0.49, 4.2, 13.8)
   const target = road.lane(p.s + dir * span, dir, lane)
   const delta = angle(Math.atan2(a.x - target.x, a.z - target.z) - a.yaw)
@@ -29,13 +26,13 @@ export function followPass(
   if (err > 0.62) speed = Math.min(speed, 5.1)
   if (!a.hp || a.stunned) speed = 0
   const downhill = (p.y - target.y) / span
-  let accel = (patrol ? 8.6 : heavy ? 3.5 : 5.2) + clamp(downhill * 9.81, -2.5, 2.5)
   // Traffic labours up the same hills as the player. A tuned patrol engine
   // keeps a chase alive, but no longer flies up the switchbacks.
-  if (downhill < 0) {
-    const power = vehicle.torque * (patrol ? 1.5 : 1.15) * climbingPower(vehicle, a.speed, -downhill)
-    accel = Math.min(accel, Math.max(a.speed < 3 ? 1 : -9, power - uphillPull(-downhill) - 0.79))
-  }
+  const engine = pull(a.style, a.speed) * (patrol ? 1.5 : 1.15)
+  const accel =
+    downhill < 0
+      ? Math.max(a.speed < 3 ? 1 : -9, engine - uphillPull(a.style, -downhill))
+      : engine + Math.min(2.5, downhill * 9.81)
   const v = forward(
     a.yaw,
     clamp(speed, Math.max(0, a.longitudinal - (patrol ? 15 : 11.2) * dt), Math.max(0, a.longitudinal + accel * dt))

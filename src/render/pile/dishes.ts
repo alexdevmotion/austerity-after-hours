@@ -6,52 +6,11 @@ import type { Served } from '../../pile/state.ts'
 import { vapour } from '../life/vapour.ts'
 import { random } from '../../city/atlas.ts'
 import { unpack } from './pack.ts'
-import { bufet, candlesAt, chairs, firAt, table, type Seat } from './plan.ts'
+import { candlesAt, chairs, cloth as top, glassAt, places, type Spot } from './plan.ts'
 import { fir, garland, type Fir } from './fir.ts'
 import { sheet } from './surfaces.ts'
 
 const { sin, cos, PI, min } = Math
-type Spot = { x: number; y: number; z: number; yaw: number }
-const top = table.y + 0.004
-const on = (x: number, z: number, yaw = 0): Spot => ({ x, y: top, z, yaw })
-/** Down the middle of the cloth, between two rows of plates, with the
- * demijohn, the coffee and the second salad at the corners. */
-export const places: Record<Exclude<DishId, 'lumina'>, Spot> & { boeuf2: Spot; vin2: Spot; lumina: Spot } = {
-  boeuf: on(3.94, -17.1, 0.06),
-  boeuf2: on(3.59, -16.74, 1.32),
-  vin: on(3.6, -17.47, 0.4),
-  vin2: on(4.2, -16.99, 0),
-  paine: on(4.5, -17.12, 0.12),
-  sarmale: on(4.96, -17.09, 0.35),
-  cozonac: on(5.36, -17.1, -0.1),
-  oua: on(5.79, -17.08, 0),
-  portocale: on(6.05, -17.05, 0.5),
-  cafea: on(6.29, -16.75, -0.7),
-  brad: { x: firAt[0], y: 0, z: firAt[2], yaw: 0.4 },
-  lumina: { x: firAt[0], y: 1.1, z: firAt[2], yaw: 0 },
-  muzica: { x: bufet.x - 0.08, y: bufet.y + 0.002, z: bufet.z, yaw: -PI / 2 - 0.12 },
-}
-/** Where the camera looks when a dish has just arrived. */
-export const heart = (id: DishId) => {
-  const p = places[id]
-  const up = {
-    brad: 1.15,
-    lumina: 0.1,
-    muzica: 0.09,
-    sarmale: 0.11,
-    vin: 0.16,
-    cozonac: 0.06,
-    paine: 0.06,
-  } as Partial<Record<DishId, number>>
-  return new T.Vector3(p.x, p.y + (up[id] ?? 0.04), p.z)
-}
-
-/** The glass by a plate, a hand's width beyond the knife. */
-export function glassAt(s: Seat, i: number): [number, number] {
-  const ahead = i > 7 ? 0.74 : 0.62,
-    aside = i > 7 ? 0.17 : 0.2
-  return [s.x + cos(s.yaw) * aside - sin(s.yaw) * ahead, s.z - sin(s.yaw) * aside - cos(s.yaw) * ahead]
-}
 const lathe = (points: [number, number][], n = 20) =>
   new T.LatheGeometry(
     points.map(([x, y]) => new T.Vector2(x, y)),
