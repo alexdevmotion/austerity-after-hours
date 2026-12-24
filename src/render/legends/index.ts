@@ -28,6 +28,12 @@ export function legendViews(stage: Stage) {
     camera(g: Simulation, camera: T.PerspectiveCamera, hero: Performer, dt: number) {
       playing(g)?.camera(g, camera, hero, dt)
     },
+    room(g: Simulation, camera: T.PerspectiveCamera, hero: Performer, dt: number) {
+      for (const v of all) {
+        const scene = v.room?.(g, camera, hero, dt)
+        if (scene) return scene
+      }
+    },
     hero: (g: Simulation) => playing(g)?.hero(g),
     hud(g: Simulation, map: boolean) {
       for (const v of all) v.hud(g, map)

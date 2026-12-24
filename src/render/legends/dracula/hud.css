@@ -1,0 +1,518 @@
+#hud[data-scene='dracula'] > :not(#castleNight) {
+  display: none !important;
+}
+#castleNight {
+  --bone: #efe4cb;
+  --brass: #cf9f4c;
+  --garnet: #7d1220;
+  --coal: #100c0dd9;
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--bone);
+  font:
+    600 clamp(12px, min(1.95vh, 3.1vw), 27px)/1.2 Barlow,
+    sans-serif;
+  text-shadow: 0 1px 3px #000c;
+}
+#castleNight [hidden] {
+  display: none !important;
+}
+#castleNight > i {
+  position: absolute;
+  inset: 0;
+}
+#castleNight .gloom {
+  --dread: 0.2;
+  --red: 0;
+  background:
+    radial-gradient(ellipse at center, #0000 42%, rgb(96 4 12 / calc(var(--red) * 1.4)) 118%),
+    radial-gradient(ellipse at center, #0000 38%, rgb(2 1 4 / var(--dread)) 104%);
+}
+#castleNight .curtain {
+  opacity: var(--shut, 0);
+  transition: opacity 0.22s;
+  background:
+    repeating-linear-gradient(90deg, #0000 0 2.1em, #0007 2.6em, #0000 3.4em 4.3em) 0 0 / 100% 100%,
+    linear-gradient(90deg, #14060a 27%, #14060af2 31%, #0000 39%, #0000 61%, #14060af2 69%, #14060a 73%);
+  mask: linear-gradient(90deg, #000 30%, #0000 39%, #0000 61%, #000 70%);
+}
+/* Staves, a door ajar, the lid of a trunk. */
+#castleNight .curtain[data-veil='wood'] {
+  background:
+    repeating-linear-gradient(180deg, #0000 0 17.6%, #000a 17.7% 18.2%, #0000 18.3% 20%),
+    linear-gradient(180deg, #1a0f08 0 21%, #0d0704 24%, #0000 25% 70%, #0d0704 71%, #1a0f08 75%);
+  mask: none;
+}
+/* Whatever is cold, heavy and in the way. */
+#castleNight .curtain[data-veil='stone'] {
+  background: radial-gradient(ellipse 74% 66% at 54% 42%, #0000 58%, #060609d9 82%, #060609 104%);
+  mask: none;
+}
+#castleNight .fade {
+  opacity: var(--dark, 0);
+  background: #020102;
+}
+#castleNight .bar {
+  height: 9%;
+  background: #020102;
+  transform: scaleY(0);
+  transition: transform 0.35s;
+}
+#castleNight .top {
+  bottom: auto;
+  transform-origin: top;
+}
+#castleNight .foot {
+  top: auto;
+  transform-origin: bottom;
+}
+#castleNight.scene .bar {
+  transform: none;
+}
+
+#castleNight button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 2em;
+  padding: 0.3em 0.7em 0.3em 0.36em;
+  border: 0;
+  background: var(--coal);
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  text-transform: none;
+  text-shadow: none;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+#castleNight button::before {
+  display: none;
+}
+#castleNight button:is(:hover, :focus-visible) {
+  background: var(--bone);
+  color: #1a0f10;
+}
+#castleNight kbd {
+  min-width: 1.6em;
+  padding: 0.16em 0.36em;
+  border: 1px solid currentColor;
+  color: inherit;
+  font:
+    800 0.9em/1.2 Barlow,
+    sans-serif;
+  text-align: center;
+}
+#castleNight > [data-input='KeyX'] {
+  position: absolute;
+  top: 4%;
+  right: 3.35%;
+}
+
+/* The key tag of the shift. */
+#castleNight .duty {
+  position: absolute;
+  top: 4%;
+  left: 3.35%;
+  width: min(21em, 58cqw);
+  padding: 0.62em 0.9em 0.75em;
+  border-left: 0.26em solid var(--garnet);
+  background: linear-gradient(90deg, #100c0de6 55%, #100c0d00);
+}
+#castleNight .duty header {
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+}
+#castleNight time {
+  font: 900 2.05em/1 var(--big);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+#castleNight ol {
+  display: flex;
+  gap: 0.26em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#castleNight li {
+  width: 0.52em;
+  height: 0.86em;
+  background: #efe4cb2e;
+}
+#castleNight li.gone {
+  background: var(--brass);
+}
+#castleNight li.now {
+  background: var(--bone);
+}
+#castleNight .duty strong {
+  display: block;
+  margin-top: 0.24em;
+  font: 800 1.36em/1.12 var(--big);
+  text-transform: uppercase;
+  color: var(--brass);
+}
+#castleNight .duty p {
+  margin: 0.2em 0 0;
+  line-height: 1.26;
+}
+#castleNight .duty .howto {
+  margin-top: 0.5em;
+  font-size: 0.88em;
+  opacity: 0.82;
+}
+#castleNight.visit ol {
+  display: none;
+}
+
+/* How sure he is. */
+#castleNight .wary {
+  position: absolute;
+  top: 4.6%;
+  left: 50%;
+  width: 11em;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.25s;
+  text-align: center;
+}
+#castleNight .wary.on {
+  opacity: 1;
+}
+#castleNight .wary b {
+  display: block;
+  font: 900 1.3em/1.15 var(--big);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+#castleNight .wary i {
+  display: block;
+  height: 0.3em;
+  margin-top: 0.2em;
+  background: linear-gradient(90deg, #e0382f, #e0382f) center / calc(var(--alarm) * 100%) 100% no-repeat #0009;
+}
+#castleNight .wary.chase b {
+  font-size: 2em;
+  color: #ff5a4a;
+}
+
+#castleNight .lead {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+#castleNight .lead i {
+  position: absolute;
+  width: 0.72em;
+  height: 0.72em;
+  margin: -0.36em;
+  border: 0.15em solid var(--brass);
+  background: #100c0d80;
+  box-shadow: 0 0 0.5em #000b;
+  transform: rotate(45deg);
+}
+#castleNight .lead em {
+  position: absolute;
+  top: 0.62em;
+  width: 5em;
+  margin-left: -2.5em;
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.9em;
+  text-align: center;
+}
+#castleNight .lead.edge i {
+  background: var(--brass);
+}
+
+#castleNight .kit {
+  position: absolute;
+  bottom: 4.6%;
+  left: 3.35%;
+  display: grid;
+  gap: 0.28em;
+  justify-items: start;
+}
+#castleNight .kit button {
+  width: 9.6em;
+}
+#castleNight .kit em {
+  margin-left: auto;
+  font-style: normal;
+  font-weight: 800;
+}
+#castleNight .cell {
+  width: 2.1em;
+  height: 0.8em;
+  margin-left: auto;
+  padding: 1px;
+  border: 1px solid currentColor;
+}
+#castleNight .cell b {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  transform: scaleX(var(--left, 1));
+  transform-origin: left;
+}
+#castleNight .kit .on kbd {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: #1a0f10;
+}
+#castleNight .kit .low .cell {
+  color: #ff6b57;
+}
+#castleNight .kit .none {
+  opacity: 0.5;
+}
+#castleNight .noise {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.2em;
+  height: 1.5em;
+  padding-left: 0.36em;
+}
+#castleNight .noise span {
+  margin-right: 0.35em;
+  line-height: 1.5;
+}
+#castleNight .noise i {
+  width: 0.34em;
+  height: 0.45em;
+  background: #efe4cb3d;
+}
+#castleNight .noise i:nth-of-type(2) {
+  height: 0.65em;
+}
+#castleNight .noise i:nth-of-type(3) {
+  height: 0.85em;
+}
+#castleNight .noise i:nth-of-type(4) {
+  height: 1.05em;
+}
+#castleNight .noise i:nth-of-type(5) {
+  height: 1.25em;
+}
+#castleNight .noise i.on {
+  background: var(--bone);
+}
+#castleNight .noise i:nth-of-type(n + 4).on {
+  background: #ff6b57;
+}
+#castleNight .wind {
+  width: 9.6em;
+  height: 0.24em;
+  background: #0008;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+#castleNight .wind.on {
+  opacity: 1;
+}
+#castleNight .wind b {
+  display: block;
+  height: 100%;
+  background: var(--brass);
+  transform: scaleX(var(--left, 1));
+  transform-origin: left;
+}
+
+#castleNight .speech {
+  position: absolute;
+  bottom: 4.6%;
+  left: 50%;
+  width: min(38em, 88cqw);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 0.18s;
+  text-align: center;
+}
+#castleNight .speech.on {
+  opacity: 1;
+}
+#castleNight .speech b {
+  display: block;
+  margin-bottom: 0.15em;
+  color: var(--brass);
+  font: 800 0.95em/1.1 var(--big);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#castleNight .speech p {
+  display: inline;
+  margin: 0;
+  padding: 0.16em 0.5em;
+  background: #0b0809c2;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  font-size: 1.16em;
+  line-height: 1.5;
+}
+#castleNight .speech .english {
+  display: block;
+  margin-top: 0.12em;
+  font-size: 0.86em;
+  font-style: italic;
+  font-weight: 500;
+  opacity: 0.9;
+}
+
+#castleNight .deed {
+  position: absolute;
+  bottom: 30%;
+  left: 56%;
+  display: grid;
+  gap: 0.4em;
+  justify-items: start;
+}
+#castleNight.hush .deed {
+  left: 50%;
+  bottom: 27%;
+  justify-items: center;
+  transform: translateX(-50%);
+}
+#castleNight .deed button {
+  overflow: hidden;
+  font-size: 1.12em;
+  white-space: nowrap;
+}
+#castleNight .deed button > :not(i) {
+  z-index: 1;
+}
+#castleNight .deed button > i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 0.2em;
+}
+#castleNight .deed i b {
+  display: block;
+  height: 100%;
+  background: var(--brass);
+  transform: scaleX(var(--done, 0));
+  transform-origin: left;
+}
+#castleNight .deed .busy {
+  min-width: 11em;
+}
+#castleNight .deed .busy > i {
+  height: 100%;
+  opacity: 0.55;
+}
+#castleNight.scene :is(.kit, .wary, .duty) {
+  display: none;
+}
+#castleNight.scene .deed {
+  left: auto;
+  right: 3.35%;
+  bottom: 1.6%;
+  transform: none;
+}
+#castleNight.scene .deed button {
+  background: none;
+  opacity: 0.8;
+}
+#castleNight.visit .kit > :not([data-input='KeyC']) {
+  display: none;
+}
+
+/* Fingers only: a stick under the left thumb and larger buttons. */
+#castleNight .thumbs {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  #castleNight .thumbs {
+    display: block;
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #castleNight .stick {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+  }
+  #castleNight .stick::before {
+    content: '';
+    position: absolute;
+    width: 26vh;
+    height: 26vh;
+    margin: -13vh;
+    border: 2px solid #efe4cb66;
+    border-radius: 50%;
+    background: #100c0d40;
+  }
+  #castleNight .stick b {
+    position: absolute;
+    width: 10vh;
+    height: 10vh;
+    margin: -5vh;
+    border-radius: 50%;
+    background: #efe4cba6;
+  }
+  #castleNight kbd,
+  #castleNight .duty .howto {
+    display: none;
+  }
+  #castleNight button {
+    min-height: 44px;
+    padding-inline: 0.9em;
+  }
+  #castleNight .kit {
+    left: auto;
+    right: 3.35%;
+    bottom: 22%;
+  }
+}
+@container (max-aspect-ratio: 1 / 1) {
+  #castleNight .speech {
+    bottom: 27%;
+  }
+  #castleNight .deed,
+  #castleNight.hush .deed {
+    bottom: 41%;
+  }
+  #castleNight .wary {
+    top: 21%;
+  }
+}
+/* Held upright, the pockets go in a row under the words. */
+@media (hover: none) and (pointer: coarse) and (max-aspect-ratio: 1 / 1) {
+  #castleNight .kit {
+    right: 3.35%;
+    bottom: 4.6%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 93.3%;
+  }
+  #castleNight .kit button {
+    width: auto;
+    gap: 0.8em;
+  }
+  #castleNight .kit .noise {
+    order: -1;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  #castleNight .kit .wind {
+    order: -2;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #castleNight * {
+    transition: none !important;
+  }
+}

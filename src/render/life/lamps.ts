@@ -7,6 +7,8 @@ import { distance, type Point } from '../../world.ts'
 import type { Life } from '../../life/life.ts'
 import { floodlit, lampsLit } from '../../legends/hagi/places.ts'
 import { unireaFloor } from '../../outer-capital.ts'
+import { borgo } from '../../borgo.ts'
+import { lamps as lanterns } from '../legends/dracula/castle.ts'
 
 type Lamp = Point & { y: number; color: number; strength: number; distance: number; shimmer: number }
 function bulb(at: Point, y: number, color: number, strength: number, shimmer = 0): Lamp {
@@ -69,6 +71,9 @@ export function localLights() {
     bulb({ x: 7, z: 1068 }, 4.33, 0xf3dcaa, 62),
     bulb({ x: 0, z: 1081 }, 4.38, 0xc5efff, 61)
   )
+  const { castle } = borgo
+  for (const l of lanterns)
+    fixtures.push(bulb({ x: castle.x + l.x, z: castle.z + l.z }, castle.y + l.y, 0xffb46a, l.power, 0.05))
   const ring = [
     bulb({ x: 1016.11, z: 779.4 }, 2.05, 0xff3d1d, 12),
     bulb({ x: 1020.41, z: 780.3 }, 2.53, 0x1568ff, 21),

@@ -11,6 +11,7 @@ import { nadiaEnglish } from '../legends/nadia/lines.ts'
 import { paceLines } from '../carpati/notes.ts'
 import { queueEnglish } from './queue-lines.ts'
 import { summerEnglish } from './summer-lines.ts'
+import { draculaEnglish } from '../legends/dracula/script.ts'
 
 /** English for everything said in Romanian. Recorded lines are listed by
  * clip, so the compiler reports a new recording without a subtitle. */
@@ -624,4 +625,8 @@ for (const [milk, first] of [
 
 /** Look up a line with or without its speaker. */
 export const inEnglish = (line: string) =>
-  lines.get(words(line)) ?? queueEnglish(line) ?? summerEnglish(line) ?? nadiaEnglish(words(line))
+  lines.get(words(line)) ??
+  queueEnglish(line) ??
+  summerEnglish(line) ??
+  nadiaEnglish(words(line)) ??
+  draculaEnglish(line)

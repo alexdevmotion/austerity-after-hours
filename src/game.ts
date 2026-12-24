@@ -888,6 +888,16 @@ export class Game {
       return
     }
     if (!posed) this.actors()
+    const room = this.legends.room(g, this.view.camera, this.hero, posed ? 0 : dt)
+    if (room) {
+      this.onFootView = false
+      passingBy.value = 0
+      this.driver.hide()
+      this.eyes.reset()
+      this.arm.reset()
+      this.drawHud()
+      return this.view.interior(room, g.time + g.life.legends.time, g.hero.hp)
+    }
     const family = g.life.family
     if (family.active) {
       this.onFootView = false

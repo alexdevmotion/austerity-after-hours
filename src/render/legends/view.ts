@@ -24,6 +24,9 @@ export interface LegendView {
   /** Ilie's root and pose while the piece owns him, y in metres above the
    * local ground. `yaw` faces −Z at zero. */
   hero(g: Simulation): { pose: Pose & { y: number }; speed?: number; action: Partial<PersonAction> } | undefined
+  /** A scene of the piece's own, drawn instead of the street after the
+   * actors have moved. It borrows Ilie's root and frames the camera. */
+  room?(g: Simulation, camera: T.PerspectiveCamera, hero: Performer, dt: number): T.Scene | undefined
   /** The piece's own overlay inside #hud. Hide it unless it is active. */
   hud(g: Simulation, map: boolean): void
 }
