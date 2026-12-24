@@ -17,6 +17,8 @@ import { rainFilm, sweep } from './rain.ts'
 import { wingGlass } from './mirrors.ts'
 import { driverLegs } from './driver-legs.ts'
 import type { VehicleDamage } from './damage.ts'
+import { fitCabin, lineCabin, mirrorFaces } from './bodies/cabin.ts'
+import type { Card } from './bodies/card.ts'
 
 /** In chassis coordinates, looking down -Z. Positive pitch faces down. */
 export function cabinEye(style: number) {
@@ -410,15 +412,16 @@ function needle(x: number, y: number, z: number, r: number, part: string) {
   return hand
 }
 
-function fascia(p: Profile, group: T.Group) {
+function fascia(p: Profile, group: T.Group, card?: Card) {
   const f = new Trim(),
     print = instruments(p)
   // Follow the folded roof corners with the headliner, leaving the dials
   // and rear-view mirror in their calibrated positions.
   // These three share the folded roof press, so their lining must follow it too.
   const folded = p.fit || p.classic || p.style === Trabant || p.style === Logan || p.style === Volga
-  const liner = folded ? new Trim() : f
-  trimCabin(liner, p, print)
+  const liner = folded && !card ? new Trim() : f
+  if (card) lineCabin(f, card, p.vintage ? 0x756451 : p.modern ? 0x595858 : 0x57534c)
+  else trimCabin(liner, p, print)
   if (liner !== f) f.include(p.press(liner.finalize()))
   const { seatX, seatY, seatZ } = p.size
   const x = -seatX,
@@ -730,8 +733,10 @@ export function makeCabin(
   helm: T.Mesh,
   glazing: T.Mesh[],
   driver: { value: number },
-  prize = false
+  prize = false,
+  card?: Card
 ) {
+  if (card) p = fitCabin(p, card)
   const outside = glazing.map((g) => g.material)
   const glass = (clear ??= makeEnamel(0.068, false, undefined, true).mat)
   const group = new T.Group()
@@ -742,10 +747,10 @@ export function makeCabin(
     paint = helm.material,
     detailed = dashboardWheel(p)
   const sway = p.style === 0 || p.style === Dacia1310 || prize ? pendant(group, body, p.style) : null
-  const gauges = fascia(p, group),
+  const gauges = fascia(p, group, card),
     wipe = wipers(p, group),
-    reflect = wingGlass(p, body, group)
-  return function cockpit(
+    reflect = wingGlass(p, body, group, false, card && mirrorFaces(card))
+  function cockpit(
     active: boolean,
     speed: number,
     _steer: number,
@@ -769,4 +774,18 @@ export function makeCabin(
     reflect(damage)
     sway?.(time)
   }
+  /** Leave the car as it was, for a cabin that fits another body. */
+  function strip() {
+    if (group.visible) {
+      driver.value = 0
+      helm.geometry = simple
+      helm.material = paint
+      glazing.forEach((g, i) => (g.material = outside[i] ?? g.material))
+    }
+    body.remove(group)
+    group.traverse((o) => {
+      if (o instanceof T.Mesh) o.geometry.dispose()
+    })
+  }
+  return Object.assign(cockpit, { strip })
 }

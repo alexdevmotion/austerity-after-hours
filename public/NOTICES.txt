@@ -504,15 +504,34 @@ Drackenstein Quarry (Pure Sky) by Andreas Mischok and Jarod Guest
 https://polyhaven.com/a/drackenstein_quarry_puresky
 Cracked Concrete Wall by Dimitrios Savva with guidance from Rico Cilliers
 https://polyhaven.com/a/cracked_concrete_wall
-Broken Brick Wall by Amal Kumar
-https://polyhaven.com/a/broken_brick_wall
 Rusty Metal Sheet by Amal Kumar
 https://polyhaven.com/a/rusty_metal_sheet
+Rust Coarse 01 by Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/rust_coarse_01
+Rusty Metal 04 by Amal Kumar
+https://polyhaven.com/a/rusty_metal_04
 Wooden Planks by Charlotte Baglioni and Dario Barresi
 https://polyhaven.com/a/wooden_planks
 Fine Grained Wood and Snow 01 by Rob Tuytel
 https://polyhaven.com/a/fine_grained_wood
 https://polyhaven.com/a/snow_01
+Painted Plaster Wall and Damaged Plaster by Amal Kumar
+https://polyhaven.com/a/painted_plaster_wall
+https://polyhaven.com/a/damaged_plaster
+Concrete Wall 006 by Dario Barresi and Charlotte Baglioni
+https://polyhaven.com/a/concrete_wall_006
+Gravel Embedded Concrete by Charlotte Baglioni
+https://polyhaven.com/a/gravel_embedded_concrete
+Brick Wall 11, Green Metal Rust and Plastered Wall 03 by Rob Tuytel
+https://polyhaven.com/a/brick_wall_11
+https://polyhaven.com/a/green_metal_rust
+https://polyhaven.com/a/plastered_wall_03
+Long White Tiles by Jenelle van Heerden and Sergej Majboroda
+https://polyhaven.com/a/long_white_tiles
+Rust Coarse 01 by Dimitrios Savva and Rico Cilliers
+https://polyhaven.com/a/rust_coarse_01
+Worn Plaster Wall by Dimitrios Savva
+https://polyhaven.com/a/worn_plaster_wall
 Snow Floor by eye-candy.xyz
 https://polyhaven.com/a/snow_floor
 Sand 02 by Charlotte Baglioni
@@ -526,7 +545,109 @@ Fern 02 by Rob Tuytel and Rico Cilliers
 https://polyhaven.com/a/fern_02
 Grass Medium 02 by Rico Cilliers
 https://polyhaven.com/a/grass_medium_02
+Marble Mosaic Tiles by Amal Kumar
+https://polyhaven.com/a/marble_mosaic_tiles
+Cherry Veneer by Jenelle van Heerden
+https://polyhaven.com/a/cherry_veneer
+Knitted Fleece and Floral Jacquard by colormass and Rico Cilliers
+https://polyhaven.com/a/knitted_fleece
+https://polyhaven.com/a/floral_jacquard
+Alarm Clock 01 by Yann Kervran and James Ray Cock
+https://polyhaven.com/a/alarm_clock_01
+Book Encyclopedia Set 01 by John Malcolm
+https://polyhaven.com/a/book_encyclopedia_set_01
+Dining Chair 02, Side Table 01 and Vintage Wooden Drawer 01 by James Ray Cock
+https://polyhaven.com/a/dining_chair_02
+https://polyhaven.com/a/side_table_01
+https://polyhaven.com/a/vintage_wooden_drawer_01
+Folding Wooden Stool and Gallinera Chair by Ulan Cabanilla
+https://polyhaven.com/a/folding_wooden_stool
+https://polyhaven.com/a/gallinera_chair
+Food Apple 01 by Oliver Harries
+https://polyhaven.com/a/food_apple_01
+Green Chair 01 and Painted Wooden Chair 02 by Kirill Sannikov
+https://polyhaven.com/a/GreenChair_01
+https://polyhaven.com/a/painted_wooden_chair_02
+Jug 01, Painted Wooden Chair 01, Pot Enamel 01, Wicker Basket 01 and Wooden Stool 01 by Kuutti Siitonen
+https://polyhaven.com/a/jug_01
+https://polyhaven.com/a/painted_wooden_chair_01
+https://polyhaven.com/a/pot_enamel_01
+https://polyhaven.com/a/wicker_basket_01
+https://polyhaven.com/a/wooden_stool_01
+Tea Set 01 by James Ray Cock, Rico Cilliers and Jurita Burger
+https://polyhaven.com/a/tea_set_01
+Television 01 by Gabriel Radić
+https://polyhaven.com/a/Television_01
+Throw Pillows 01 by Serhii Khromov
+https://polyhaven.com/a/throw_pillows_01
+Vintage Cabinet 01 by Rico Cilliers
+https://polyhaven.com/a/vintage_cabinet_01
+Vintage Day Bed by Aron Łyczek
+https://polyhaven.com/a/vintage_day_bed
+Vintage Suitcase by Maximilian Schuster
+https://polyhaven.com/a/vintage_suitcase
+Wall Clock by PierreB3D
+https://polyhaven.com/a/wall_clock
 
 ambientCG • CC0 1.0, https://docs.ambientcg.com/license/
 LeafSet 005, 008, 009, 011, 012, 014, 016, 018, 021, 024, 027 and 030 by Lennart Demes
 https://ambientcg.com/list?q=LeafSet
+Marble 012, Terrazzo 005, Leaking 001 and Leaking 008 by Lennart Demes
+https://ambientcg.com/a/Marble012
+https://ambientcg.com/a/Terrazzo005
+https://ambientcg.com/a/Leaking001
+https://ambientcg.com/a/Leaking008
+Fabric 034, 036, 044, 068, 069, 070 and 084 and Leather 021 and 033A, for the clothes
+https://ambientcg.com/list?q=Fabric
+https://ambientcg.com/list?q=Leather
+
+Vehicle bodies
+The licence of each source and what was changed. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+aro10: original work for this game
+
+aro240: original work for this game
+
+aro244: original work for this game
+
+dac26280: original work for this game
+
+dacia1300: "Renault 12" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
+Changes: Body panels, doors, glass and headlining cleaned, repaired, reshaped at the arches, reduced and refitted as a Dacia 1300; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
+
+dacia1310: "Renault 12" by boitaloran, CC BY 4.0
+https://sketchfab.com/3d-models/renault-12-f8c26a68a3dd45b492d6d9a33cda6fcd
+Changes: Body panels, doors, glass and headlining cleaned, reshaped at the arches, reduced and refitted as a Dacia 1310; bumpers, lamps, grille, wheels, cabin, engine bay and underside are original work
+
+daciad6: original work for this game
+
+gaz24: "Gaz 24 Volga" by assg709, CC BY 4.0
+https://sketchfab.com/3d-models/gaz-24-volga-6e87cb4fa6aa4a85b6afd4623a0c2dfb
+Changes: panels cut and refolded, symmetrised, trim thinned; new wheels, headlamps, glass seals, cabin, engine bay and underbody; lettering and plates removed
+
+gaz24cabrio: "Gaz 24 Volga" by assg709, CC BY 4.0
+https://sketchfab.com/3d-models/gaz-24-volga-6e87cb4fa6aa4a85b6afd4623a0c2dfb
+Changes: made into a four-door parade convertible from the gaz24 master: roof, upper door frames and rear window removed; new screen frame, waist rails, folded and raised hood
+
+lada2107: "LADA 2107 Low Poly" by Name's_Been_Classified, CC BY 4.0
+https://sketchfab.com/3d-models/lada-2107-low-poly-5959908e4e304234b22f3436291cb588
+Changes: one-piece shell cut into panels with folded edges, tail panel and boot lid rebuilt, wheel arches slimmed, lettering and emblem removed; new doors, lamps, seals, wheels, cabin, engine bay and underbody
+
+lastun: original work for this game
+
+man19280: original work for this game
+
+oltcit: original work for this game
+
+roman8135: original work for this game
+
+spider: "Alfa Romeo Spider" by Nommoc, CC BY 4.0
+https://sketchfab.com/3d-models/alfa-romeo-spider-c7d2ea0a66094d1aa68c2715722a090b
+Changes: body cage smoothed, rescaled and recut; flanks, wheel arches, tail, lamps, screen, wheels, cabin, hood, engine and underside modelled anew; emblems and plates removed
+
+trabant601: "Trabant" by haricsiko, CC BY 4.0
+https://sketchfab.com/3d-models/trabant-c39a112a1d8242e5a913141f703f2687
+Changes: Used as a measured reference: sections were read off it, the wheelbase corrected to 2.02 m, and every panel, lamp, wheel, cabin, engine and floor modelled anew.
+
+(end of vehicle bodies)

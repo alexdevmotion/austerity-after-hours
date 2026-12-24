@@ -73,7 +73,7 @@ export function passObstacle(
       const follow = other.motor ? Math.max(0, other.longitudinal * Math.cos(b.yaw - other.yaw)) : 0
       // Leave space to steer out from behind a parked car once an
       // oncoming queue clears. A bumper-to-bumper stop traps both lanes.
-      const parked = other.motor && other.speed < 0.24 && (other.claimed || !other.hp)
+      const parked = other.motor && other.speed < 0.24 && (other.claimed || other.disabled)
       const stop = parked ? 7.1 : other.person ? 2.16 : 1.65 + Math.min(3, a.speed * 0.25)
       return { actor: other, gap, speed: Math.sqrt(Math.max(0, follow ** 2 * 0.96 + (gap - stop) * 12.5)) }
     }
@@ -176,7 +176,7 @@ export function civilianSpeed(
     hit.actor.speed < 0.24 &&
     hit.gap > 3 &&
     hit.gap < 21 &&
-    (!hit.actor.hp || hit.actor.claimed) &&
+    (hit.actor.disabled || hit.actor.claimed) &&
     !c.delay
   ) {
     c.delay = 0.7

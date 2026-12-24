@@ -1,29 +1,32 @@
+import { impart, massOf } from './collisions.ts'
+import { exchange, meeting } from './dynamics/crash.ts'
 import type { Actor, Impact } from './physics.ts'
 import { clamp, type Point, type PropKind, type Scenery } from './world.ts'
 
-// Reference closing speed (m/s for a 1 t car), fraction carried through,
-// bodywork resistance and the number of deliberate hand strikes to break it.
+// Closing speed at which a 1 t car shears the anchors (the energy is the same
+// for every vehicle), fraction of speed carried through by the loose weight,
+// share of the energy that bends the car and the number of hand strikes.
 const materials = {
-  tree: [6.8, 0.78, 0.43, 6],
-  pole: [5.4, 0.86, 0.32, 4],
-  signal: [5.7, 0.84, 0.37, 5],
-  bench: [3.1, 0.9, 0.16, 2],
-  shelter: [4.1, 0.81, 0.31, 3],
-  bin: [1.35, 0.97, 0.045, 1],
-  fence: [2.4, 0.92, 0.09, 2],
-  barrier: [6.2, 0.75, 0.43, 5],
-  wreck: [6.9, 0.69, 0.48, 6],
-  rubble: [3.8, 0.83, 0.23, 3],
-  stall: [3.9, 0.83, 0.22, 3],
-  barrel: [1.85, 0.95, 0.09, 1],
-  rail: [3.6, 0.9, 0.15, 3],
-  sign: [1.6, 0.97, 0.06, 1],
-  planter: [5.3, 0.81, 0.31, 4],
-  cabinet: [3.5, 0.85, 0.21, 3],
-  bollard: [3.6, 0.91, 0.16, 2],
-  glass: [1.5, 0.95, 0.08, 1],
-  monument: [8.6, 0.7, 0.52, 8],
-  crate: [1.5, 0.96, 0.07, 1],
+  tree: [6.8, 0.78, 0.85, 6],
+  pole: [5.4, 0.86, 0.75, 4],
+  signal: [5.7, 0.84, 0.75, 5],
+  bench: [3.1, 0.9, 0.5, 2],
+  shelter: [4.1, 0.81, 0.45, 3],
+  bin: [1.35, 0.97, 0.3, 1],
+  fence: [2.4, 0.92, 0.4, 2],
+  barrier: [6.2, 0.75, 0.7, 5],
+  wreck: [6.9, 0.69, 0.6, 6],
+  rubble: [3.8, 0.83, 0.6, 3],
+  stall: [3.9, 0.83, 0.35, 3],
+  barrel: [1.85, 0.95, 0.5, 1],
+  rail: [3.6, 0.9, 0.6, 3],
+  sign: [1.6, 0.97, 0.4, 1],
+  planter: [5.3, 0.81, 0.85, 4],
+  cabinet: [3.5, 0.85, 0.55, 3],
+  bollard: [3.6, 0.91, 0.8, 2],
+  glass: [1.5, 0.95, 0.2, 1],
+  monument: [8.6, 0.7, 0.95, 8],
+  crate: [1.5, 0.96, 0.4, 1],
 } satisfies Record<PropKind, number[]>
 
 export type Broken = Scenery &
@@ -37,7 +40,8 @@ export type Broken = Scenery &
     slide: number
     side: number
     duration: number
-    resistance: number
+    /** Joules that bent the vehicle rather than the prop. */
+    absorbed: number
   }
 type Joint = {
   prop: Scenery
@@ -166,13 +170,16 @@ export class SceneryField {
     const bolted =
       kind === 'tree' || kind === 'signal' || kind === 'pole' || kind === 'monument' || kind === 'sign'
     const lamp = first.lamp !== undefined
+    // Bins, crates and drums keep most of the speed they are given and tumble
+    // on for longer. Concrete and scrap grind to a halt, and masts just topple.
+    const loose = equipment(id) ? 0 : clamp((materials[kind][1] - 0.86) / 0.1, bolted ? 0 : -1, 1)
     const duration = lamp
       ? clamp(1.34 - speed * 0.031, 0.56, 1.18)
-      : clamp(0.47 + Math.sqrt(height) * 0.22 - speed * 0.013, 0.43, 1.42)
+      : clamp(0.47 + Math.sqrt(height) * 0.22 - speed * 0.013, 0.43, 1.42) * (1 + 0.6 * Math.max(0, loose))
     const slide = lamp
-      ? speed * duration * 0.5
+      ? speed * duration * 0.62
       : clamp(
-          speed * duration * (bolted ? 0.36 : kind === 'wreck' ? 0.29 : 0.33),
+          speed * duration * (bolted ? 0.36 : kind === 'wreck' ? 0.29 : 0.33) * (1 + 0.45 * Math.min(0, loose)),
           0.26,
           equipment(id) ? 1.05 : bolted ? 11 : 8
         )
@@ -195,7 +202,7 @@ export class SceneryField {
       side,
       duration,
       floor: Math.max(0, first.floor) * 5.1 + first.lift,
-      resistance: materials[kind][2],
+      absorbed: 0,
     }
     landing(first, part, bolted)
     this.broken.set(id, part)
@@ -241,17 +248,19 @@ export class SceneryField {
     const dx = normal.x * sign,
       dz = normal.z * sign
     const part = this.shear(j, time, dx, dz, speed, mover)
-    // Remove only the energy absorbed normal to the surface. The solver
-    // still gets to resolve an adjacent building or another car this step.
-    const v = mover.velocity
-    const vn = Math.max(0, v.x * dx + v.y * dz)
-    const loss =
-      vn - Math.sqrt(Math.max(0, vn * vn - threshold * threshold)) * (1 - (1 - carry) * Math.min(1, mass))
-    mover.body.setLinearVelocity({ x: v.x - loss * dx, y: v.y - loss * dz })
-    if (mover.kind !== 'tram') {
-      const arm = (hit.at.x - mover.x) * dz - (hit.at.z - mover.z) * dx
-      mover.body.setAngularVelocity(mover.body.getAngularVelocity() - clamp(arm * loss * 0.036, -0.74, 0.74))
-    }
+    // Take only what the anchors absorbed and the loose weight carries off,
+    // at the point of contact, so clipping a post turns the car about it. The
+    // solver still resolves an adjacent building or another car this step.
+    const body = massOf(mover),
+      still = massOf(base)
+    const { closing, kn } = meeting(body, still, hit.at.x, hit.at.z, dx, dz)
+    const vn = Math.max(0, closing)
+    const left = Math.max(0, vn * vn - threshold * threshold)
+    const after = Math.sqrt(left) * (1 - (1 - carry) * Math.min(1, mass))
+    const push = (vn - after) / kn
+    exchange(body, still, hit.at.x, hit.at.z, push * dx, push * dz)
+    impart(mover, body)
+    part.absorbed = ((0.5 * (vn * vn - left)) / kn) * materials[j.prop.kind][2]
     return part
   }
   commit() {

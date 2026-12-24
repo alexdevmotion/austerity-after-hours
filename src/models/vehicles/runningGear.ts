@@ -630,16 +630,21 @@ export function interior(
 /** Render the people in the rest of the fleet as a single low-detail batch.
  * The player car uses the same articulated actor that approaches and opens it. */
 export function commuter(f: Coach, seed: number) {
-  const x = -0.369,
-    jacket = [0x353639, 0x353631, 0x453731, 0x3e4343][seed % 4]
-  const skin = [0xb17b5c, 0x895b44, 0xd19b73][seed % 3]
-  const hair = [0x3c3128, 0x292321, 0x22221e, 0x706456][seed % 4]
   f.box(0x282522, 0, 0.751, -0.801, 1.396, 0.192, 0.268)
   for (const s of [-1, 1]) {
     f.box(0x312c29, s * 0.372, 0.764, 0.137, 0.431, 0.365, 0.148)
     f.box(0x2a2927, s * 0.372, 1.056, 0.182, 0.266, 0.167, 0.112)
-    f.rod(jacket, [x + s * 0.161, 0.934, -0.08], [x + s * 0.157, 0.838, -0.472], 0.07, 6)
   }
+  occupant(f, seed)
+}
+
+/** The driver alone, for bodies that bring their own seats. */
+export function occupant(f: Coach, seed: number) {
+  const x = -0.369,
+    jacket = [0x353639, 0x353631, 0x453731, 0x3e4343][seed % 4]
+  const skin = [0xb17b5c, 0x895b44, 0xd19b73][seed % 3]
+  const hair = [0x3c3128, 0x292321, 0x22221e, 0x706456][seed % 4]
+  for (const s of [-1, 1]) f.rod(jacket, [x + s * 0.161, 0.934, -0.08], [x + s * 0.157, 0.838, -0.472], 0.07, 6)
   f.loft(
     jacket,
     x,

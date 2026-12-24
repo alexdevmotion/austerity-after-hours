@@ -3,31 +3,63 @@ import { clamp, smooth, tau } from './fabrication.ts'
 import type { Axles, makeEnamel } from './enamel.ts'
 import { windscreen } from './blades.ts'
 import { sweep } from './rain.ts'
+import type { ChassisState } from '../../dynamics/contract.ts'
+import { specFor } from '../../dynamics/specs.ts'
 
-// Visual response of the sprung body. The powertrain and collision hull stay
-// in the simulation. Pitch/roll limits are in radians, pivot height in metres.
+/** Attitude of a car that the full vehicle model drives, keyed by the root of
+ * its drawing. Every other car on the road keeps the light springs below. */
+const driven = new WeakMap<T.Object3D, ChassisState>()
+export function followChassis(root: T.Object3D, state: ChassisState | undefined) {
+  if (state) driven.set(root, state)
+  else driven.delete(root)
+}
+
+// Height the body rolls about, in metres, and full lock of the front wheels.
 const suspension = {
-  saloon: { hz: 1.57, damping: 0.63, pitch: 0.025, roll: 0.053, pivot: 0.41, lock: 0.51 },
-  sport: { hz: 2.12, damping: 0.78, pitch: 0.016, roll: 0.032, pivot: 0.33, lock: 0.49 },
-  utility: { hz: 1.34, damping: 0.6, pitch: 0.029, roll: 0.063, pivot: 0.59, lock: 0.52 },
-  freight: { hz: 1.23, damping: 0.71, pitch: 0.018, roll: 0.038, pivot: 0.72, lock: 0.46 },
+  saloon: { pivot: 0.41, lock: 0.51 },
+  sport: { pivot: 0.33, lock: 0.49 },
+  utility: { pivot: 0.59, lock: 0.52 },
+  freight: { pivot: 0.72, lock: 0.46 },
+}
+/** Traffic leans and dives as far as its real springs let it: the same rates
+ * the player feels, solved once for a hard corner and a hard stop. */
+const softness = (style: number) => {
+  const { wheels, mass, cg, bars, pivots } = specFor(style)
+  let roll = bars[0] + bars[1],
+    pitch = 0,
+    bounce = 0
+  for (const p of wheels) {
+    roll += p.spring * p.y * p.y
+    pitch += p.spring * p.x * p.x
+    bounce += p.spring
+  }
+  const g = mass * 9.81
+  const damper = wheels.reduce((sum, p) => sum + p.bump + p.rebound, 0) / 2
+  return {
+    hz: Math.sqrt(bounce / mass) / tau,
+    damping: T.MathUtils.clamp((1.5 * damper) / (2 * Math.sqrt(bounce * mass)), 0.3, 0.85),
+    roll: Math.min(0.2, (0.62 * g * Math.max(0.1, cg - 0.5 * (pivots[0] + pivots[1]))) / (roll - 0.8 * g * cg)),
+    pitch: Math.min(0.07, (0.62 * g * cg * 0.88) / pitch),
+  }
 }
 type Spring = { value: number; rate: number }
 const road = (d: number) =>
   0.0051 * Math.sin(d * 0.478) + 0.0038 * Math.sin(d * 1.53) + 0.0027 * Math.sin(d * 2.99)
 
+const idle = (time: number) => 0.00087 * Math.sin(time * 48.7)
+
 /** Follow the actual chassis turn rate. The outside wheels travel farther
  * in a bend. Traffic keeps its single batched set of tyres while articulated
  * vehicles also have independent knuckles and suspension damage. */
 export class Ride {
-  private style: (typeof suspension)[keyof typeof suspension]
+  private style: (typeof suspension)[keyof typeof suspension] & ReturnType<typeof softness>
+  private state?: ChassisState
   private roll: Spring = { value: 0, rate: 0 }
   private pitch: Spring = { value: 0, rate: 0 }
   private heave: Spring = { value: 0, rate: 0 }
   private wheelbase: number
   private previous = -Infinity
   private velocity = 0
-  private stroke = 0
   private yaw = 0
   private travel = 0
   private arc = 0
@@ -46,26 +78,26 @@ export class Ride {
     private hub: Axles,
     kind: keyof typeof suspension,
     private batched: boolean,
-    style: number
+    private model: number
   ) {
     this.wheelbase = (hub.rear + (hub.rear2 ?? hub.rear)) * 0.5 - hub.front
-    this.style = suspension[kind]
-    const frame = windscreen(style)
-    if (frame) {
-      this.stroke = frame.axis.w
-      finish.shafts.copy(frame.pivots)
-      finish.curve.copy(frame.bow)
-      finish.rotation.set(frame.axis.x, frame.axis.y, 1, 0)
-    }
+    this.style = { ...suspension[kind], ...softness(model) }
     this.angular = this.style.hz * tau
     this.drag = this.style.damping * this.angular
   }
 
   update(time: number, speed: number, steer: number, brake: boolean, running: boolean, metres?: number) {
     const { body, style } = this
-    const blade = running ? sweep(time) * this.stroke : 0
-    this.finish.rotation.z = Math.cos(blade)
-    this.finish.rotation.w = Math.sin(blade)
+    const frame = windscreen(this.model)
+    if (frame) {
+      const { finish } = this,
+        blade = running ? sweep(time) * frame.axis.w : 0
+      finish.shafts.copy(frame.pivots)
+      finish.curve.copy(frame.bow)
+      finish.rotation.set(frame.axis.x, frame.axis.y, Math.cos(blade), Math.sin(blade))
+    }
+    this.state = driven.get(body.parent!)
+    if (this.state) return this.sit(this.state, time, speed, running)
     const elapsed = time - this.previous
     // At PECO, skipping a place in line can move the car several metres in
     // one frame. Settle the springs instead of interpreting that as a bump.
@@ -127,19 +159,40 @@ export class Ride {
     const roll = this.follow(this.roll, lateral * style.roll)
     const pitch = this.follow(this.pitch, load * style.pitch + (front - rear) / this.wheelbase)
     const lift = this.follow(this.heave, (front + rear) * 0.5)
-    body.rotation.z = roll
-    body.rotation.x = pitch
-    const idle = running ? 0.00087 * Math.sin(time * 48.7) * (1 - rough) : 0
-    body.position.set(
-      style.pivot * Math.sin(roll),
-      lift + idle + style.pivot * (1 - Math.cos(pitch) * Math.cos(roll)),
-      -style.pivot * Math.sin(pitch) * Math.cos(roll)
-    )
+    this.pose(pitch, roll, lift + (running ? idle(time) * (1 - rough) : 0))
     if (this.batched) {
       // Cancel the body's roll and pitch for wheels inside the steel draw.
       body.updateMatrix()
       this.finish.unsprung.copy(body.matrix).invert()
     }
+  }
+
+  private pose(pitch: number, roll: number, lift: number) {
+    const { pivot } = this.style
+    this.body.rotation.z = roll
+    this.body.rotation.x = pitch
+    this.body.position.set(
+      pivot * Math.sin(roll),
+      lift + pivot * (1 - Math.cos(pitch) * Math.cos(roll)),
+      -pivot * Math.sin(pitch) * Math.cos(roll)
+    )
+  }
+  /** The model has done the work. Only the idle of the engine is added. */
+  private sit(state: ChassisState, time: number, speed: number, running: boolean) {
+    this.previous = time
+    this.velocity = speed
+    this.yaw = this.body.parent!.rotation.y
+    this.pose(
+      state.pitch,
+      -state.roll,
+      state.heave + (running ? idle(time) * (1 - smooth(Math.abs(speed) / 8)) : 0)
+    )
+    const [left, right] = state.wheels
+    const turn = (left.steer + right.steer) / 2
+    // The rim answers small corrections at speed and still stops at full lock.
+    this.steer = Math.sign(turn) * clamp(Math.abs(turn) / 0.6) ** 0.62
+    this.finish.axle.x = -left.spin
+    this.finish.axle.y = -turn
   }
 
   private follow(axis: Spring, target: number) {
@@ -152,6 +205,16 @@ export class Ride {
   wheel(mesh: T.Mesh) {
     const { position, rotation } = mesh
     const side = Math.sign(position.x)
+    if (this.state) {
+      const { heave, pitch, roll, wheels } = this.state
+      const last = this.hub.rear2 !== undefined && position.z > this.hub.rear + 0.3
+      const wheel = wheels[(position.z < 0 ? 0 : last ? 4 : 2) + (side > 0 ? 1 : 0)] ?? wheels[2]
+      const rest = (mesh.userData.rest ??= position.y) as number
+      position.y = rest + heave - pitch * position.z - roll * position.x + wheel.compression
+      rotation.x = -wheel.spin
+      rotation.y = -wheel.steer
+      return
+    }
     const along = this.step + side * this.arc
     const travel =
       position.z < 0 && this.arc

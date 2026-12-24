@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
 import { cellSize, rechargeTime } from '../src/action.ts'
-import { distance, garage, local, start } from '../src/world.ts'
+import { distance, forward, garage, local, start } from '../src/world.ts'
 import { doorPoint } from '../src/motor.ts'
 import { houseWalls } from '../src/obstacles.ts'
 
@@ -191,11 +191,14 @@ test('The door opens before seating, the actual occupant exits on the available 
     assert.ok(g.car.speed < 0.01)
     frames(50)
     assert.ok(s.driving && !g.hero.active)
-    assert.equal(g.transfer, null)
-    frames(40, 'ArrowUp')
+    assert.ok(!g.transfer)
+    // Nobody steps out at 30 km/h.
+    const rolling = forward(g.car.yaw, 8.4)
+    g.car.body.setLinearVelocity({ x: rolling.x, y: rolling.z })
+    frames(1, 'ArrowUp')
     g.vehicle()
-    assert.equal(g.transfer, null)
-    frames(65, 'Space')
+    assert.ok(!g.transfer)
+    frames(230, 'Space')
     const p = local(g.car, -side * 1.52, 0)
     g.space.wall({ ...p, w: 0.4, d: 0.4 })
     g.vehicle()
@@ -239,7 +242,7 @@ test('Repair stops on release, restores all damage and remains fixed after save/
   assert.equal(g.car.hp, 100)
   assert.deepEqual(s.damage, { front: 0, right: 0, left: 0, rear: 0 })
   assert.equal(saves.at(-1).integrity, 100)
-  frames(40, 'ArrowUp')
+  frames(110, 'ArrowUp')
   assert.ok(g.car.speed > 4)
   g.load(JSON.stringify(saves.at(-1)))
   assert.equal(g.state.integrity, 100)
@@ -313,9 +316,12 @@ test('Open doors stop walkers throughout the transfer and a moving impact cancel
   const van = g.space.actor('van', pose(g.car.x, g.car.z + 9))
   van.body.setLinearVelocity({ x: 0, y: -34 })
   frames(22)
-  assert.equal(g.transfer, null)
+  assert.ok(!g.transfer)
   assert.ok(s.driving && !g.hero.active && g.car.speed > 18)
-  assert.equal(g.car.body.getFixtureList().getNext(), null)
+  // The struck tail is folded into several pieces. None of them is a door.
+  assert.equal(g.car.openDoor, null)
+  for (let f = g.car.body.getFixtureList(); f; f = f.getNext())
+    for (const v of f.getShape().m_vertices) assert.ok(Math.abs(v.x) < g.car.w / 2 + 0.01)
 })
 
 test('Car recovery reserves the entire door sweep at the new location', () => {
@@ -330,7 +336,7 @@ test('Car recovery reserves the entire door sweep at the new location', () => {
   g.car.hp = s.integrity = 65
   frames(1)
   g.vehicle()
-  assert.equal(g.transfer, null)
+  assert.ok(!g.transfer)
   assert.match(g.toast, /obstructed/)
   g.callCar()
   g.vehicle()

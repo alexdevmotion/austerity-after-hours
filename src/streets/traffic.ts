@@ -8,6 +8,7 @@ import { offCamera } from './visibility.ts'
 import { inCapital } from '../outer-capital.ts'
 import { avenuePursuit } from './capital-patrol.ts'
 import { rightOfWay } from './priority.ts'
+import { Aftermath } from './aftermath.ts'
 import { deployOuter, OrbitalTraffic, outerPursuit, outside } from './orbital.ts'
 import { Dispatch } from './dispatch.ts'
 import { PassTraffic } from './pass-traffic.ts'
@@ -118,6 +119,10 @@ export class Traffic {
   takeover: Takeover | null = null
   private readonly orbital: OrbitalTraffic
   private readonly highways: readonly PassTraffic[]
+  readonly aftermath: Aftermath
+  /** Wrecked patrols taken off the road. No other comes in their place
+   * before the chase is over. */
+  private readonly towed = new Set<Actor>()
   private nextStrike = 0
   private seed = 0x794c9121
   private random = () => (this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -130,6 +135,7 @@ export class Traffic {
       new PassTraffic(passCourse, space, this.orbital, passExits),
       new PassTraffic(borgoCourse, space, this.orbital, borgoExits),
     ]
+    this.aftermath = new Aftermath(space, (a) => this.highways.some((road) => road.parked(a)))
     this.cars = Array.from({ length: CARS }, (_, i) => ({
       actor: space.actor('car', undefined, 0, registration(i)),
       path: lanePose(),
@@ -168,6 +174,8 @@ export class Traffic {
     this.orbital.reset()
     for (const road of this.highways) road.reset()
     this.roster.reset()
+    this.aftermath.reset()
+    this.towed.clear()
     this.nextStrike = 0
     this.regroup = 0
     this.seed = 0x794c9121
@@ -271,6 +279,7 @@ export class Traffic {
       if (this.patrols.includes(a)) a.active = false
       return false
     }
+    if (a.adrift) return true
     a.seek(0, 0, a === this.takeover?.car ? 21 : 16, dt)
     a.body.setAngularVelocity(a.body.getAngularVelocity() * Math.exp(-14 * dt))
     return true
@@ -470,7 +479,7 @@ export class Traffic {
             (this.stationed && other === this.watch) ||
             other === this.stagedVan) &&
           other.speed < 2
-        pass = other.motor && !red && (parked || !other.hp) && gap < 22
+        pass = other.motor && !red && (parked || other.disabled) && gap < 22
       }
       // Reserve stopping distance even if the obstacle itself is approaching.
       const follow = Math.sqrt(Math.max(0, closing ** 2 + 11 * gap))
@@ -661,7 +670,8 @@ export class Traffic {
   ) {
     if (!a.hp || a.stunned || a.down) {
       a.punch = 0
-      a.seek(0, 0, 9, dt)
+      if (a.motor) a.skid(dt)
+      else a.seek(0, 0, 9, dt)
       return 0
     }
     if (this.dispatch.reserves.cover(a, dt)) return 0
@@ -881,6 +891,7 @@ export class Traffic {
     for (const c of this.cars)
       if (c.actor.active && !street.includes(c) && !this.held(c.actor, selected, player, dt))
         c.actor.active = false
+    const view = { x: player.x, z: player.z, yaw: viewYaw }
     street.forEach((c, i) => {
       if (this.held(c.actor, selected, player, dt)) return
       // An outing keeps its year on both sides of the ring. Filter only
@@ -889,6 +900,7 @@ export class Traffic {
         c.actor.active = false
         return
       }
+      if (this.aftermath.drive(c, player, view, dt)) return
       const units = stars ? this.dispatch.units : undefined
       for (const road of this.highways) if (road.drive(c, player, dt, door, siren, units)) return
       if (this.orbital.drive(c, player, i, dt, door, siren)) return
@@ -901,7 +913,6 @@ export class Traffic {
       if (!c.actor.active || dist2(c.actor, player) > 158 ** 2) this.spawnCar(c, player, i, !c.actor.active, time)
       if (c.actor.active) this.drive(c, dt, time, siren)
     })
-    const camera = { x: player.x, z: player.z, yaw: viewYaw }
     this.walkers.forEach((p, i) => {
       if (p.actor.active && p.actor.dead && dist2(p.actor, player) <= 116 ** 2) {
         p.dancing = false
@@ -910,7 +921,7 @@ export class Traffic {
       if (p.actor.active && this.giveWay(p.actor, dt)) return
       if (this.hike(p, player, dt)) return
       if (this.orbital.walk(p, player, i, dt, time)) return
-      if (!p.actor.active || dist2(p.actor, player) > 116 ** 2) this.spawnWalker(p, camera, i, !p.actor.active)
+      if (!p.actor.active || dist2(p.actor, player) > 116 ** 2) this.spawnWalker(p, view, i, !p.actor.active)
       if (p.actor.active) this.walk(p, player, dt, time, free)
     })
     for (const p of this.drivers.values()) {
@@ -934,8 +945,13 @@ export class Traffic {
       casualties = 0
     const team = this.dispatch.units
     team.length = 0
+    if (!stars) this.towed.clear()
     this.patrols.forEach((a, i) => {
       if (this.held(a, selected, player, dt)) return
+      if (a.motor && a.active && a.disabled && dist2(a, player) > 45 ** 2 && offCamera(view, a, true)) {
+        a.active = false
+        this.towed.add(a)
+      }
       // A drive around the block must not redeploy a casualty. Keep the
       // four foot patrol slots until the chase ends and the body is out of view.
       if (a.active && a.dead) {
@@ -948,7 +964,8 @@ export class Traffic {
         return
       }
       const slot = a.person ? i - casualties : i
-      const wanted = !player.floor && stars > 0 && this.assigned(a, slot, stars, player.motor)
+      const wanted =
+        !player.floor && stars > 0 && !this.towed.has(a) && this.assigned(a, slot, stars, player.motor)
       if (this.stationed && a === this.watch) {
         if (!wanted) {
           a.seek(0, 0, 16, dt)
@@ -962,13 +979,13 @@ export class Traffic {
         if (a.active) {
           const retreat = Math.atan2(player.x - a.x, player.z - a.z)
           if (a.person) a.walk(retreat, 2.1, dt)
-          else this.dispatch.dismiss(a, dt)
+          else if (!a.adrift) this.dispatch.dismiss(a, dt)
         }
         return
       }
       // Unlike ambient traffic, active patrols never recycle into the road
       // ahead. Units left behind must drive to the last reported position.
-      if (!a.active) this.deploy(a, i, this.dispatch.searching ? this.dispatch.last : player, camera)
+      if (!a.active) this.deploy(a, i, this.dispatch.searching ? this.dispatch.last : player, view)
       if (!a.active) return
       team.push(a)
     })
@@ -981,6 +998,7 @@ export class Traffic {
     team.forEach((a, i) => {
       if (a.person && this.giveWay(a, dt)) return
       if (a.hp > 0 && !a.fallen && !a.stunned) this.pursuers.push(a)
+      if (a.adrift) return
       if (a.motor && this.coverDoor(a, player, dt)) return
       pressure = Math.max(pressure, this.chase(a, player, stars, dt, time, strike, i))
     })

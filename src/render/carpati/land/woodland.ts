@@ -1,40 +1,16 @@
 import * as T from 'three'
-import {
-  arch,
-  nearestPass,
-  passAt,
-  passDepth,
-  passLength,
-  terraces,
-  trailStop,
-  tunnel,
-} from '../../../carpati/terrain.ts'
-import { bedrock, elevation, hash, noise, padDistance, viaducts } from '../../../carpati/terrain/field.ts'
+import { arch, nearestPass, passDepth, trailStop, tunnel } from '../../../carpati/terrain.ts'
+import { elevation, hash, noise, padDistance, viaducts } from '../../../carpati/terrain/field.ts'
 import { smooth } from '../../../carpati/terrain/shore.ts'
-import { plantForest, undergrowth, type Cover, type Plant, type Species } from '../../flora/index.ts'
+import { plantForest, undergrowth, type Cover } from '../../flora/index.ts'
+import { crags, grove, hedge, rows, stops, youngTrees, type Crag } from '../../../carpati/planting.ts'
 import { saplings } from '../cabins/forecourts.ts'
 import { wideReach } from '../../air-shadow.ts'
 import { contact } from './contact.ts'
-import { outcrop, roadside } from './crags.ts'
+import { outcrop } from './crags.ts'
 import { trailDistance } from './meadow.ts'
 import type { Palette } from './paint.ts'
 import { shard } from './scree.ts'
-
-const stops = Object.values(terraces).map((t) => ({ ...t, cos: Math.cos(t.yaw), sin: Math.sin(t.yaw) }))
-function free(x: number, z: number, r: number) {
-  if (passDepth(x, z) > -r - 2) return false
-  if (x > -1467 && x < -1413 && z > -1003 && z < -953) return false
-  if (Math.abs(x + 1064) < 29 && Math.abs(z + 2149) < 70) return false
-  if (x > -1154 && x < -1067 && z < -2208 && z > -2238) return false
-  if (x > -1154 && x < -1064 && Math.abs((x + 1064) * 0.85 - z - 2157) < 14) return false
-  if (x > -1160 && x < -1028 && z > -2270 && z < -2170 && x + 1064 > -48 + 0.61 * (z + 2194)) return false
-  if (Math.abs(x - trailStop.x) < 19 && z < -1765 && z > -1828) return false
-  const t = (-(x + 1240) * 420 + (z + 2214) * 322) / (420 ** 2 + 322 ** 2)
-  if (t > -0.04 && t < 1.04 && Math.abs((x + 1240) * 322 + (z + 2214) * 420) < (r + 7) * 529.22) return false
-  for (const p of stops)
-    if (Math.abs(x - p.x) < 166 && Math.abs(z - p.z) < 166 && padDistance(x, z, p) < r + 3.4) return false
-  return true
-}
 
 /** Each rock is a run of ten numbers: position, scale, yaw, tint and the x
  * and z of the ground's normal where it should lie along the slope. */
@@ -47,139 +23,29 @@ type Level = {
   close: number
 }
 
-/** Beech and maple climb to about 120 metres, spruce and fir go on alone. */
-function species(y: number, pick: number): Species {
-  const high = smooth(48, 128, y + 26 * (pick - 0.5))
-  const broad: Species[] = ['beech', 'beech', 'beech', 'maple', 'birch', 'beech', 'oak', 'maple', 'birch']
-  if (pick * 1.02 < 0.74 * (1 - high)) return broad[Math.floor(pick * 977) % broad.length]
-  return (pick * 613) % 1 < 0.3 ? 'fir' : 'spruce'
-}
-const unit = (a: number, b: number) => 0.5 + 0.5 * hash(a, b)
-
 function* places() {
   const plants = saplings()
   const blocks = new Map<number, number[]>()
-  function cell(x: number, z: number) {
-    const n = Math.floor(-x / 234) + 16 * Math.floor(-z / 234)
-    let q = blocks.get(n)
-    if (!q) blocks.set(n, (q = []))
-    return q
-  }
-  const tree = (kind: Species, x: number, y: number, z: number, height: number, i: number, j: number) => {
-    // The season has only begun to turn, birch and maple first.
-    const early = kind === 'maple' || kind === 'birch' || kind === 'dogwood' ? 0.2 : 0
-    const turn = Math.max(0, 0.13 + early + 0.42 * noise(x * 0.021, z * 0.021) + 0.24 * hash(i + 9, j - 41))
-    plants.push({ species: kind, x, y, z, height, yaw: Math.PI * hash(j, i * 3), turn: Math.min(0.85, turn) })
-  }
   // Irregular groves thin out on bare scree and in the wet valley floors.
-  for (let i = 0; i < 229; i++) {
+  for (let i = 0; i < rows; i++) {
     if (i % 12 === 11) yield
-    for (let j = 0; j < 229; j++) {
-      const x = -614 - (i + hash(i, j) * 0.464) * 8.15,
-        z = -614 - (j + hash(j, i + 77) * 0.457) * 8.15
-      const grow = hash(i + 44, j + 123),
-        place = hash(j, i * 31 + 301)
-      const density = noise(x * 0.014, z * 0.014) * 0.77 + noise(x * 0.043, z * 0.053) * 0.33
-      if (!free(x, z, 2.7)) continue
-      const p = nearestPass(x, z)
-      const d = p.distance
-      if (d < 12.5 || (p.s > tunnel.start - 8 && p.s < tunnel.end + 8 && d < 26)) continue
-      const y = bedrock(x, z, p)
-      const incline = (y > 25 || d > 17) && (grow > -0.32 || y > 95)
-      const dx = incline ? (bedrock(x + 3.1, z, p) - y) / 3.1 : 0,
-        dz = incline ? (bedrock(x, z + 3.1, p) - y) / 3.1 : 0
-      const steep = smooth(0.62, 1.35, Math.abs(dx) + Math.abs(dz))
-      const f = (1 - smooth(108, 196, y + 22 * grow + 9 * density)) * (1 - steep)
-      if (f > 0.008 && grow < 0.34 + 1.32 * density + 0.63 * f - 1.11 * (1 - f) && y > 1 && d > 13) {
-        const height = (12.9 + 6.9 * place + 2.6 * hash(i + 55, j + 1)) * (0.42 + 0.58 * f)
-        if (d > height * 0.25 + 9.6) {
-          tree(species(y, unit(i + 753, j - 78)), x, y - 0.12, z, height, i, j)
-          continue
-        }
+    for (let j = 0; j < rows; j++) {
+      const p = grove(i, j)
+      if (!p) continue
+      if (!Array.isArray(p)) {
+        plants.push(p)
+        continue
       }
-      if (y > 4 && grow > 0.76 - 0.17 * smooth(110, 262, y) + density * 0.49 - 0.13 * steep) {
-        // Large blocks roll to the foot of a cliff. Only small stones find a ledge.
-        if (steep > 0.55 && place > -0.3) continue
-        const mountain = smooth(103, 248, y)
-        const cap = (0.45 + 0.53 * place) ** 2
-        let size = (0.92 + cap * (1.48 + 3.1 * mountain)) * (0.92 - 0.34 * density)
-        if (d < 25) size *= 0.41
-        size = Math.min(size, (d - 10) * 0.397)
-        if (size < 0.71 || (size > 1.3 && !free(x, z, size * 1.72))) continue
-        const wide = size * (1.32 + 0.51 * hash(j, i)),
-          h = size * (0.62 + 0.27 * mountain + 0.33 * grow)
-        const yaw = Math.atan2(dx, dz) + hash(i, j + 21) * 0.87
-        cell(x, z).push(
-          x,
-          y - h * (0.12 + steep * 0.2),
-          z,
-          wide,
-          h,
-          size * 0.92,
-          yaw,
-          hash(i + 222, j - 310),
-          -dx,
-          -dz
-        )
-      }
+      const n = Math.floor(-p[0] / 234) + 16 * Math.floor(-p[2] / 234)
+      const q = blocks.get(n)
+      if (q) q.push(...p)
+      else blocks.set(n, p)
     }
   }
   yield
-  // The hedge of the forest: hazel, dogwood, bramble and young spruce in
-  // drifts behind the ditch, with openings that leave the slope in view.
-  let row = 0
-  for (let s = 231; s < passLength - 225; s += 2.3) {
-    if (++row % 400 === 0) yield
-    if (s > tunnel.start - 62 && s < tunnel.end + 62) continue
-    if ([arch, ...viaducts].some((t) => s > t.start - 14 && s < t.end + 14)) continue
-    for (const side of [-1, 1]) {
-      const k = Math.round(s * 10)
-      const drift = noise(s * 0.034, side * 5 + 40) + 0.45 * hash(k, side * 13)
-      const r = 11.2 + 8.5 * unit(k, 75 * side)
-      const p = passAt(s + hash(k, side * 13) * 1.1, side * r)
-      if (!free(p.x, p.z, 0.7)) continue
-      const near = nearestPass(p.x, p.z)
-      const y = bedrock(p.x, p.z, near)
-      const lift = (y - p.y) / (r - 8.7)
-      if (near.distance < r - 0.3 || Math.abs(lift) > 1.1) continue
-      const low = 1 - smooth(92, 176, y + 12 * hash(k, 5))
-      const pick = unit(k, side * 811)
-      if (drift < 0.02 + 0.85 * (1 - low)) continue
-      const [kind, tall]: [Species, number] =
-        low < 0.35 || pick > 0.88
-          ? ['spruce', 2.2 + 3.4 * unit(k, 17)]
-          : pick < 0.3
-            ? ['hazel', 2.2 + 1.7 * unit(k, 17)]
-            : pick < 0.5
-              ? ['dogwood', 1.3 + 1.1 * unit(k, 17)]
-              : pick < 0.72
-                ? ['bramble', 0.7 + 0.5 * unit(k, 17)]
-                : ['fern', 0.7 + 0.45 * unit(k, 17)]
-      if (r < 10.6 + tall * 0.42) continue
-      tree(kind, p.x, y - 0.06, p.z, tall, k, side)
-    }
-  }
+  yield* hedge(plants)
   yield
-  // Young trees crowd to the light of the road wherever the forest reaches it.
-  for (let s = 233; s < passLength - 230; s += 4.4) {
-    if (++row % 300 === 0) yield
-    if (s > tunnel.start - 70 && s < tunnel.end + 70) continue
-    if ([arch, ...viaducts].some((t) => s > t.start - 22 && s < t.end + 22)) continue
-    for (const side of [-1, 1]) {
-      const k = Math.round(s * 10),
-        lot = unit(k, side * 37)
-      if (noise(s * 0.013, side * 6 + 11) + 0.35 * hash(k, side * 29) < -0.12) continue
-      const height = 5 + 8.5 * unit(k, side * 53)
-      const r = 11.4 + height * 0.26 + 13 * lot
-      const p = passAt(s + 1.6 * hash(k, side * 43), side * r)
-      if (!free(p.x, p.z, 2.4)) continue
-      const near = nearestPass(p.x, p.z)
-      const y = bedrock(p.x, p.z, near)
-      if (near.distance < r - 0.6 || Math.abs(y - p.y) > (r - 8.7) * 0.95) continue
-      if (unit(k, side * 61) < smooth(72, 150, y)) continue
-      tree(species(y, unit(k, side * 67)), p.x, y - 0.12, p.z, height, k, side)
-    }
-  }
+  plants.push(...youngTrees())
   return { plants, blocks }
 }
 
@@ -290,10 +156,10 @@ export function* woodland(root: T.Group, palette: Palette) {
     ao.mark(p.x, p.z, low ? p.height * 0.55 + 0.5 : 0.36 * p.height + 2.4, low ? 86 : 132)
   }
   yield
-  const cut = yield* roadside(free)
+  const cut = crags()
   const shapes = [0, 1, 2].map((v) => ({ near: outcrop(v, true), far: outcrop(v, false) }))
   yield
-  const reefs = new Map<string, typeof cut>()
+  const reefs = new Map<string, Crag[]>()
   for (const c of cut) {
     // One shape for each stretch of the road: small groups, one draw each.
     const id = `${Math.floor(c.x / 72)} ${Math.floor(c.z / 72)}`

@@ -2,6 +2,8 @@ import type { CueKind } from './action.ts'
 import type { Channel } from './preferences.ts'
 import type { PropKind } from './world.ts'
 import { breakSound } from './audio/breaks.ts'
+import { crashSound, rubs, violence } from './audio/crash.ts'
+import type { Crash } from './dynamics/contract.ts'
 import { SpannerAudio } from './audio/iron.ts'
 import { SignalAudio } from './audio/flare.ts'
 import { BottleAudio } from './audio/bottles.ts'
@@ -828,7 +830,7 @@ export class Sound {
       return
     }
     if (kind === 'glass') return this.action('glass', pan, distance)
-    const clank = ['metal', 'wreck', 'van', 'car', 'dacia', 'tram', 'drum', 'fence', 'pole'].includes(kind)
+    const clank = ['metal', 'rail', 'wreck', 'van', 'car', 'dacia', 'tram', 'drum', 'fence', 'pole'].includes(kind)
     const hollow = ['tree', 'wood', 'crate', 'cone'].includes(kind)
     const hit = hollow ? 'frame' : speed < 5 ? (clank ? 'clang' : 'bump') : speed < 14 ? 'crumple' : 'smash'
     f.shot(hit, at, level, pan, variation(0.16), this.sound.foley.room)
@@ -837,6 +839,24 @@ export class Sound {
       f.shot('shards', at + 0.19, level * 0.72, -pan, variation(0.23))
       f.shot('door', at + 0.31, level * 0.31, pan, 0.51)
     }
+  }
+
+  /** The crash model reports a blow with its energy. It replaces the plain
+   * sound of the same contact, which arrives in the same frame. */
+  crash(ev: Crash, pan = 0, distance = 0) {
+    if (!this.sound || this.muted || this.paused || distance > 70 || ev.struck === 'person') return
+    const f = this.sound.f,
+      at = f.ctx.currentTime + 0.004
+    if (rubs(ev)) {
+      if (ev.own) this.sound.foley.wreck.rub(Math.abs(ev.sliding) / 16, pan)
+      return
+    }
+    // Lamp glass and cans ring at any speed. Below a push there is no crash.
+    const level = (0.2 + 0.6 * violence(ev.energy)) * attenuation(distance * 0.7)
+    if (ev.closing < 0.7 || (at - this.lastHit < 0.14 && level < this.lastForce * 1.36)) return
+    this.lastHit = at
+    this.lastForce = level
+    crashSound(f, ev, at, level, pan, ev.own ? f.space : f.outside)
   }
 
   action(kind: Action, pan = 0, distance = 0) {

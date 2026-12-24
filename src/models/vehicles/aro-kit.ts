@@ -195,6 +195,14 @@ export function forestryPaint() {
   return stencil
 }
 
+/** Where an inscription sits on the forestry sheet. */
+export function forestLabelAt(label: string, u: number, v: number): [number, number] {
+  const tile = tiles[label as Inscription]
+  if (!tile) throw Error('Missing forestry decal ' + label)
+  const [x, y, w, h] = tile
+  return [(x + 1.5 + u * (w - 3)) / 1024, 1 - (y + 1.5 + (1 - v) * (h - 3)) / 1024]
+}
+
 export class Labels {
   private xyz: number[] = []
   private uv: number[] = []

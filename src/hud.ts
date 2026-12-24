@@ -1,3 +1,4 @@
+import { Silhouette } from './silhouette.ts'
 import { speakerName } from './cast.ts'
 import { monitor } from './render/protocol.ts'
 import { passAt } from './carpati/terrain.ts'
@@ -46,6 +47,7 @@ export class Hud {
   map = false
   readonly book = new FieldBook()
   readonly workbench: Workbench
+  private readonly silhouette = new Silhouette()
   private announcement?: { run: Simulation; until: number }
   private ticket?: Simulation['receipt']
   private framed: 'streets' | 'network' | undefined
@@ -97,7 +99,7 @@ export class Hud {
               <path id="leftPanel" d="M5 26L12 21L11 56L5 63ZM1 29L5 27V33H1Z"/>
               <path id="rightPanel" d="M37 26L30 21L31 56L37 63ZM41 29L37 27V33H41Z"/>
               <path id="rearPanel" d="M5 63L11 56H31L37 63V73Q37 76 32 76H10Q5 76 5 73Z"/>
-              <path fill="#132127" d="M12 21H30L31 56H11Z"/><path fill="#8da19b" d="M13 32H29L30 51H12Z"/>
+              <path fill="#132127" d="M12 21H30L31 56H11Z"/><path fill="#8da19b" d="M13 32H29L30 51H12Z"/><g id="dents"></g>
             </svg>
             <div id="speed"><span id="kmh"></span><small>KM/H</small></div>
           </div>
@@ -431,6 +433,8 @@ export class Hud {
       put('model', g.vehicleName(g.car))
       put('kmh', String(Math.round(Math.abs(g.speed) * 3.6)))
       this.damage(s.damage, s.integrity)
+      const dents = this.silhouette.draw(g.car)
+      if (dents !== undefined) $('dents').innerHTML = dents
       put('station', 'R   /   ' + station)
     }
     show('crosshair', aiming && !g.night.result)

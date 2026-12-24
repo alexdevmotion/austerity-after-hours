@@ -10,8 +10,10 @@ export type BladeFrame = {
   axis: T.Vector4
   bow: T.Vector3
 }
-const shapes = new Map<number, BladeFrame>()
-export const windscreen = (style: number) => shapes.get(bodyOf(style))
+const shapes = new Map<number, BladeFrame>(),
+  measured = new Map<number, BladeFrame>()
+/** The glass a style wears now: the measured one as soon as there is one. */
+export const windscreen = (style: number) => measured.get(style) ?? shapes.get(bodyOf(style))
 
 // On the forward-control D6 the windscreen stops below the roof cap.
 export const postalGlass = { shoulder: 1.135, top: 1.816 }
@@ -35,7 +37,7 @@ export function passengerPattern(p: Profile, single: boolean) {
  * The two parked arms stay in the steel batch. Finishes -1 and -1.25 select
  * their separate shafts in the vertex shader. Geometry is shared whether the
  * car is parked, in traffic or being driven. */
-export function exteriorBlades(f: Coach, style: number, glass: Surface, pattern: Pattern) {
+export function exteriorBlades(f: Coach, style: number, glass: Surface, pattern: Pattern, baked = false) {
   const { left, right, reach, arc } = pattern
   const bottom = glass(0.5, 0),
     top = glass(0.5, 1),
@@ -50,7 +52,7 @@ export function exteriorBlades(f: Coach, style: number, glass: Surface, pattern:
     rise = (4 * relief(middle)) / length ** 2
   const y = bottom[1] + 0.009,
     z = bottom[2] - 0.011
-  shapes.set(style, {
+  ;(baked ? measured : shapes).set(style, {
     pivots: new T.Vector4(left, right, y, z),
     axis: new T.Vector4(c, s, reach, arc),
     bow: new T.Vector3(side, rise, length),

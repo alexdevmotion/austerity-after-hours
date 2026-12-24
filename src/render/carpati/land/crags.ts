@@ -1,6 +1,5 @@
 import * as T from 'three'
-import { arch, nearestPass, passAt, passLength, tunnel } from '../../../carpati/terrain.ts'
-import { bedrock, hash, noise, viaducts } from '../../../carpati/terrain/field.ts'
+import { hash, noise } from '../../../carpati/terrain/field.ts'
 import { smooth } from '../../../carpati/terrain/shore.ts'
 
 /** A shoulder of bedded schist: a block broken along random planes, then
@@ -65,55 +64,4 @@ export function outcrop(variant: number, fine: boolean) {
   out.computeBoundingSphere()
   g.dispose()
   return out
-}
-
-export interface Crag {
-  variant: number
-  x: number
-  y: number
-  z: number
-  size: number
-  height: number
-  yaw: number
-  /** Downhill lean, towards the road. */
-  pitch: number
-}
-const spans = [tunnel, arch, ...viaducts]
-/** Rock ribs along the cuts of the road, always behind the ditch. */
-export function* roadside(free: (x: number, z: number, r: number) => boolean) {
-  const found: Crag[] = []
-  let done = 0
-  for (let s = 240; s < passLength - 240; s += 4.7) {
-    if (++done % 160 === 0) yield found
-    if (spans.some((t) => s > t.start - 34 && s < t.end + 34)) continue
-    for (const side of [-1, 1]) {
-      const seed = hash(Math.round(s * 10), side * 71)
-      const run = 0.5 + 0.5 * noise(s * 0.021, side * 9)
-      const p = passAt(s, side * 12)
-      const near = passAt(s, side * 13),
-        back = passAt(s, side * 21)
-      const y0 = bedrock(near.x, near.z, nearestPass(near.x, near.z)),
-        y1 = bedrock(back.x, back.z, nearestPass(back.x, back.z))
-      const cut = (y1 - y0) / 8
-      // Only where the hill is cut, in runs with grass between them.
-      if (cut < 0.42 || seed * 0.35 + run + 0.35 * smooth(0.5, 1.4, cut) < 0.62) continue
-      const size =
-        (1.5 + 2.4 * smooth(0.4, 1.5, cut)) * (0.72 + 0.4 * (0.5 + 0.5 * hash(Math.round(s * 7), side + 3)))
-      const off = 11.1 + size * 0.96 + 1.6 * (0.5 + 0.5 * hash(Math.round(s * 5), side + 9))
-      const c = passAt(s, side * off)
-      if (!free(c.x, c.z, size * 1.15) || nearestPass(c.x, c.z).distance < off - 0.4) continue
-      const y = bedrock(c.x, c.z, nearestPass(c.x, c.z))
-      found.push({
-        variant: Math.floor((0.5 + 0.5 * seed) * 2.999),
-        x: c.x,
-        y: y - size * 0.1,
-        z: c.z,
-        size,
-        height: size * (0.85 + 0.45 * smooth(0.5, 1.6, cut) + 0.16 * seed),
-        yaw: p.yaw + Math.PI / 2 + seed * 0.7,
-        pitch: 0.16 * seed,
-      })
-    }
-  }
-  return found
 }

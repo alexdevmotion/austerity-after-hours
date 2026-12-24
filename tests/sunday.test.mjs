@@ -287,7 +287,7 @@ test('Story saves keep the exact place in the PECO queue and pump reading, with 
   g.interact()
   assert.equal(g.life.sunday.phase, 'drive')
   const up = new Set(['ArrowUp'])
-  for (let i = 0; i < 97; i++) g.step(up, 1 / 60)
+  for (let i = 0; i < 135; i++) g.step(up, 1 / 60)
   const { remaining, metres } = g.life.sunday
   assert.ok(metres > 4 && remaining < g.life.sunday.litres)
   g.save(g.state)
@@ -319,7 +319,7 @@ test('Unattended vehicles parked midway in the queue do not get boxed in by new 
   g.load(JSON.stringify(g.state))
   step(15)
   assert.ok(s.positions.every((m) => m === Infinity))
-  step(90, new Set(['ArrowUp']))
+  step(150, new Set(['ArrowUp']))
   assert.ok(g.car.x < peco.pump.x)
   assert.equal(g.car.hp, 100)
 })

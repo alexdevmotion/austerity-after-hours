@@ -33,6 +33,9 @@ import {
 } from './story.ts'
 import type { Sound } from './audio.ts'
 import { Physics, panels, type Actor, type Impact, type Damage } from './physics.ts'
+import type { Blow, Wound } from './collisions.ts'
+import type { Hit } from './dynamics/contract.ts'
+import { remember, share, unpackHits } from './dynamics/crash.ts'
 import { Powertrain, Transfer, doorPoint, doorClear, hailSpeed, pressed } from './motor.ts'
 import { moveOnFoot } from './locomotion.ts'
 import { Action, type CueEvent, type CueKind } from './action.ts'
@@ -73,13 +76,34 @@ import type { Feat } from './achievements/profile.ts'
 export const barrier: Box = { ...afi(15.42, 26), w: 1.18, d: 4.12, kind: 'gate', height: 3.85 }
 export { holdDuration }
 const pose = (p: Point) => ({ x: p.x, z: p.z, yaw: 0 })
+/** A paw, a bullet or a crate marks one spot. It never folds a whole side. */
+function dimple(car: Actor, at: Point, panel: string, severity: number): Hit {
+  const c = Math.cos(car.yaw),
+    s = Math.sin(car.yaw)
+  const x = (at.x - car.x) * c - (at.z - car.z) * s,
+    z = (at.x - car.x) * s + (at.z - car.z) * c
+  const end = panel === 'front' ? -1 : panel === 'rear' ? 1 : 0,
+    flank = panel === 'left' ? -1 : panel === 'right' ? 1 : 0
+  return {
+    x: flank ? (flank * car.w) / 2 : clamp(x, -car.w / 2, car.w / 2),
+    y: 0.62,
+    z: end ? (end * car.d) / 2 : clamp(z, -car.d / 2, car.d / 2),
+    dx: -flank,
+    dz: -end,
+    crush: Math.min(0.14, 0.3 * severity),
+    radius: 0.3,
+    scrape: 0,
+  }
+}
 type Stowed = { pose: Pose; integrity: number; damage: Damage }
 function readDamage(raw: Damage | undefined, hp: number) {
   const damage = panels()
-  for (const zone of Object.keys(damage) as (keyof Damage)[]) {
+  for (const zone of ['front', 'rear', 'left', 'right'] as const) {
     const value = raw?.[zone]
     damage[zone] = typeof value === 'number' && Number.isFinite(value) ? clamp(value, 0, 1) : (100 - hp) / 100
   }
+  const hits = unpackHits(raw?.hits)
+  if (hits) damage.hits = hits
   return damage
 }
 const fresh = () => ({
@@ -1448,14 +1472,43 @@ export class Simulation {
   damageVehicle(vehicle: Actor, at: Point, severity: number) {
     const before = vehicle.hp
     const panel = vehicle.dent(at, severity)
-    if (vehicle === this.car) {
-      this.plan.damage(before - vehicle.hp)
-      this.state.integrity = vehicle.hp
-      if (!vehicle.hp) this.notice('Engine stalled  /  Hold T to repair', 4.5)
-      else if (severity > 0.15)
-        this.notice(panel + ' panel hit   /   ' + Math.ceil(vehicle.hp) + '% integrity', 1.8)
-    }
+    if (severity > 0.03) remember(vehicle.damage, dimple(vehicle, at, panel, severity), vehicle.w, vehicle.d)
+    this.assess(vehicle, before, panel, severity > 0.15)
     return panel
+  }
+  /** Steel that gave way in a crash. The panel totals, the integrity and the
+   * remembered dents all come from the same energy. */
+  private crushed({ actor, side, hit, lost }: Wound, rub: boolean) {
+    const before = actor.hp
+    remember(actor.damage, hit, actor.w, actor.d)
+    actor.damage[side] = clamp(actor.damage[side] + share(lost), 0, 1)
+    actor.hp = clamp(before - lost, 0, 100)
+    this.assess(actor, before, side, !rub && lost > 7)
+  }
+  private assess(vehicle: Actor, before: number, panel: string, tell: boolean) {
+    if (vehicle !== this.car) return
+    this.plan.damage(before - vehicle.hp)
+    this.state.integrity = vehicle.hp
+    if (!vehicle.hp && before) this.notice('Engine stalled  /  Hold T to repair', 4.5)
+    else if (tell && vehicle.hp)
+      this.notice(panel + ' panel hit   /   ' + Math.ceil(vehicle.hp) + '% integrity', 1.8)
+  }
+  private announce(blow: Blow, at: Point, normal: Point, own: boolean) {
+    const { energy, closing, sliding, struck } = blow
+    const y = blow.wounds[0]?.hit.y ?? 0.55
+    this.events.push({
+      type: 'crash',
+      x: at.x,
+      y,
+      z: at.z,
+      nx: normal.x,
+      nz: normal.z,
+      energy,
+      closing,
+      sliding,
+      struck,
+      own,
+    })
   }
   damageProp(a: Actor, speed: number) {
     if (!a.active) return
@@ -1507,8 +1560,13 @@ export class Simulation {
     this.snapped(base, part, at)
     if (!this.state.upstairs && !this.state.stars && (part.kind === 'signal' || part.kind === 'pole')) this.heat(1)
   }
-  impact({ a, b, speed, at, broken }: Impact) {
+  impact({ a, b, speed, at, normal, broken, blow }: Impact) {
     if (a.dead || b.dead || this.hero.floor || distance(at, this.player) > 62) return
+    if (blow) this.announce(blow, at, normal, (a === this.car || b === this.car) && this.state.driving)
+    if (blow?.rub) {
+      for (const wound of blow.wounds) this.crushed(wound, true)
+      return
+    }
     if (a.kind === 'ball' || b.kind === 'ball') {
       this.life.beach.bounce(a.kind === 'ball' ? a : b, speed)
       return
@@ -1546,27 +1604,26 @@ export class Simulation {
       if (self.person || self.prop) self.reaction = Math.min(1, speed * 0.14)
       if (self.prop) this.damageProp(self, speed)
       if (!self.motor || speed < 2.8 || (hit.person && self.speed <= 2.25)) continue
-      const scale = broken
-        ? broken.resistance
-        : hit.prop
-          ? 0.065
-          : hit.person
-            ? hit.kind === 'bear'
-              ? 0.34
-              : 0.095
-            : hit.motor
-              ? clamp((hit.body.getMass() / (self.body.getMass() + hit.body.getMass())) * 1.37, 0.12, 1)
-              : hit.lamp !== undefined && !hit.active
-                ? 0.56
-                : 1
-      const severity = clamp(((speed - 2.7) / 29) ** 1.37 * scale * (vehicleFor(self).heavy ? 0.72 : 1), 0, 1.14)
-      if (self !== this.car && severity > 0.16) self.stunned = clamp(severity * 2, 0.35, 2.1)
+      const wound = blow?.wounds.find((w) => w.actor === self)
+      let lost = wound?.lost ?? 0
+      if (!wound) {
+        // Flesh, crates and cones mark the paint without folding any steel.
+        const scale = hit.prop ? 0.065 : hit.kind === 'bear' ? 0.34 : hit.person ? 0.095 : 0
+        const severity = ((speed - 2.7) / 29) ** 1.37 * scale * (vehicleFor(self).heavy ? 0.72 : 1)
+        lost = severity * 53
+        if (self !== this.car || !this.state.upstairs) this.damageVehicle(self, at, severity)
+      }
+      if (wound && self !== this.car) {
+        self.reel(clamp(0.35 + lost * 0.04, 0.4, 2.2))
+        if (lost > 6) self.stunned = clamp(lost / 26, 0.35, 2.1)
+      }
       if (self === this.car && this.state.upstairs) continue
-      this.damageVehicle(self, at, severity)
+      if (wound) this.crushed(wound, false)
       if (self === this.car) {
         this.shake = Math.max(this.shake, Math.min(0.23, speed * 0.009))
         if (
-          severity > 0.46 &&
+          speed > 19 &&
+          lost > 20 &&
           other.kind !== 'bear' &&
           this.state.driving &&
           this.state.stage !== 'evade' &&
@@ -1666,7 +1723,7 @@ export class Simulation {
     this.life.tick(dt)
     if (this.transfer) this.crossing(dt)
     else if (!s.driving) this.walk(keys, dt)
-    if (this.dacia !== this.car) this.dacia.seek(0, 0, 16, dt)
+    if (this.dacia !== this.car && !this.dacia.adrift) this.dacia.seek(0, 0, 16, dt)
     this.motor.step(
       this.car,
       this.transfer || this.life.sunday.waiting ? noInput : keys,

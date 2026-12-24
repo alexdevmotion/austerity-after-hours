@@ -27,7 +27,7 @@ export function lineProtection() {
         w: type === 'rail' ? 0.27 : 0.41,
         d: Math.hypot(dx, dz) + 0.11,
         height: type === 'rail' ? 0.92 : 1.16,
-        kind: type === 'rail' ? 'metal' : 'concrete',
+        kind: type === 'rail' ? 'rail' : 'concrete',
       })
     }
   }

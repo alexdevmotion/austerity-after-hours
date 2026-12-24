@@ -6,6 +6,7 @@ import { roadBlur } from './render/comfort.ts'
 import * as T from 'three'
 import { rainfall, tunnelCover } from './life/weather.ts'
 import { localLights } from './render/life/lamps.ts'
+import { lampsOf } from './models/vehicles/wreckage.ts'
 import { streetLights } from './render/poles.ts'
 import { fitment } from './render/fitment.ts'
 import { grainPixels, grainSize } from './render/pavement.ts'
@@ -283,7 +284,8 @@ export function createView(canvas: HTMLCanvasElement) {
     const tunnelLight = tunnelCover(g.player)
     const ambient = (0.18 + 0.82 * daylight.midday.value) * (1 - dusk.value)
     const roadBeam = Math.max(tunnelLight, (1 - ambient) ** 2 + 0.066 * ambient)
-    u.lamps.value = driving ? (1 - g.state.damage.front * 0.81) * roadBeam : 0
+    const [left, right] = lampsOf(g.car)
+    u.lamps.value.set(left, right).multiplyScalar(driving ? roadBeam : 0)
     u.wet.value = mode && !shelter && upland < 0.77 && deep < 0.98 ? 1 : 0
     const t = g.time
     fires.length = 0

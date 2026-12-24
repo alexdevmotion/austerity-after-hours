@@ -150,6 +150,8 @@ if(wheel>.5) {
   float under = 1.-ramp(.1,.52,local.y);
   gloom = 1.-under*(.3+.62*ramp(.1,.75,-skyward));
 }
+// The back of a painted panel looks into the cabin or a hollow sill.
+if(coat>6.4 && !gl_FrontFacing)gloom *= .42;
 diffuseColor.rgb *= gloom;
 `
 

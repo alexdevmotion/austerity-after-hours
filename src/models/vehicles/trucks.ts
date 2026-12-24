@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { glow } from '../forms.ts'
 import { Coach, clamp } from './fabrication.ts'
-import { clean, DamageRig, displace, type VehicleDamage } from './damage.ts'
+import { bendWheel, clean, displace, lampLeft, type VehicleDamage } from './damage.ts'
 import { makeEnamel, roadLight } from './enamel.ts'
 import { Ride } from './ride.ts'
 import { steeringWheel } from './runningGear.ts'
@@ -10,6 +10,8 @@ import { buildCab } from './truck-cab.ts'
 import { cargo } from './truck-cargo.ts'
 import { chassis, layout, Section, tyre, type Style, type Layout } from './truck-frame.ts'
 import { truckStencil } from './truck-decals.ts'
+import { haze } from './bodies/haze.ts'
+import { Outfit } from './bodies/outfit.ts'
 
 function fabricate(spec: Layout, detailed: boolean) {
   const f = new Section(detailed)
@@ -42,21 +44,26 @@ function lamps(parent: T.Group, l: Layout, s: number, atRear: boolean) {
     behind = new T.Vector3()
   let opacity = 0
   halo.onBeforeRender = (_renderer, _scene, camera) => {
-    eye.setFromMatrixPosition(halo.matrixWorld).sub(camera.position).normalize()
+    eye.setFromMatrixPosition(halo.matrixWorld).sub(camera.position)
+    const veil = haze(eye.length())
+    eye.normalize()
     behind.setFromMatrixColumn(parent.matrixWorld, 2)
-    halo.material.opacity = opacity * clamp((atRear ? -1 : 1) * eye.dot(behind) * 1.55)
+    halo.material.opacity = opacity * veil * clamp((atRear ? -1 : 1) * eye.dot(behind) * 1.55)
   }
-  return (value: number, d: VehicleDamage) => {
+  const home = new T.Vector3(x, y, z)
+  const shine = (value: number, d: VehicleDamage) => {
     opacity = value
-    displace(halo.position, x, y, z, d, 'van', l.size)
+    displace(halo.position, home.x, home.y, home.z, d, 'van', l.size)
   }
+  return Object.assign(shine, { home })
 }
 
 /** Traffic uses three batches plus a contact shadow. On takeover the glass,
  * opening doors and dual wheels articulate without changing the cab profile. */
-export function makeTruck(style: Style, detailed: boolean) {
+export function makeTruck(style: Style, detailed: boolean, model: number = style) {
   const spec = layout(style),
-    { size, hub } = spec
+    { size } = spec,
+    hub = { ...spec.hub }
   const root = new T.Group(),
     body = new T.Group()
   const key = style * 2 + Number(detailed)
@@ -64,7 +71,6 @@ export function makeTruck(style: Style, detailed: boolean) {
   const source = cache.get(key)!
   const finish = makeEnamel(0, true, hub)
   finish.lamps.set(spec.lampX, spec.lampY, 0.758, 0.77)
-  const rig = new DamageRig('van', size)
   root.name = size.name
   root.add(body)
   const panes: T.Mesh[] = []
@@ -75,23 +81,26 @@ export function makeTruck(style: Style, detailed: boolean) {
       m.castShadow = id === 'steel'
       m.receiveShadow = id !== 'glazing'
       if (id === 'glazing') panes.push(m)
-      rig.register(m)
       parent.add(m)
+      return m
     }
-    mount('steel', parts.steel, finish.mat)
-    mount('glazing', parts.glass, glazing.mat)
-    mount('transfers', parts.marks, truckStencil())
+    return {
+      parent,
+      steel: mount('steel', parts.steel, finish.mat),
+      glazing: mount('glazing', parts.glass, glazing.mat),
+      transfers: mount('transfers', parts.marks, truckStencil()),
+    }
   }
-  attach(body, root.name, source.body)
+  const hull = attach(body, root.name, source.body)
   const doors = source.doors.map(({ s, parts }) => {
     const hinge = new T.Group(),
       panel = new T.Group()
     hinge.position.set(s * spec.out, spec.floor, spec.hinge)
     panel.position.copy(hinge.position).negate()
-    attach(panel, s < 0 ? 'driver door' : 'passenger door', parts)
+    const leaf = attach(panel, s < 0 ? 'driver door' : 'passenger door', parts)
     hinge.add(panel)
     body.add(hinge)
-    return { s, hinge }
+    return { s, hinge, panel, leaf }
   })
   const wheels = source.wheels.map(({ s, z, geometry }) => {
     const m = new T.Mesh(geometry, finish.mat)
@@ -119,7 +128,25 @@ export function makeTruck(style: Style, detailed: boolean) {
       beams.push(lamps(body, spec, s, false))
     }
   } else roadLight(root, hub, size.w, size.d)
-  const ride = new Ride(body, finish, hub, 'freight', !detailed, style)
+  const ride = new Ride(body, finish, hub, 'freight', !detailed, model)
+  const outfit = new Outfit(
+    {
+      root,
+      body,
+      kind: 'van',
+      size,
+      finish,
+      hub,
+      hull,
+      doors,
+      wheels,
+      lights: beams,
+      brakes: stop,
+      glass: glazing.mat,
+    },
+    model,
+    detailed ? 'near' : 'street'
+  )
   function animate(
     time: number,
     speed: number,
@@ -129,7 +156,7 @@ export function makeTruck(style: Style, detailed: boolean) {
     occupied = false,
     door = 0
   ) {
-    rig.update(damage)
+    outfit.update(damage)
     ride.update(time, speed, steer, braking, occupied)
     finish.brake.value = braking ? 1 : 0
     finish.headlights.value = occupied || !detailed ? 1 : 0.16
@@ -137,20 +164,15 @@ export function makeTruck(style: Style, detailed: boolean) {
     helm.rotation.z = -ride.steer * 2.15
     for (const { hinge, s } of doors) hinge.rotation.y = 1.152 * s * clamp(door * s)
     for (const m of wheels) {
-      const s = Math.sign(m.position.x),
-        front = m.position.z < 0
-      const load = Math.max(s < 0 ? damage.left : damage.right, front ? damage.front : damage.rear)
-      const bent = s * clamp((load - 0.43) * 1.35)
       ride.wheel(m)
-      m.rotation.y += bent * 0.077
-      m.rotation.z = bent * (-0.119 + 0.026 * Math.sin(m.rotation.x))
+      bendWheel(m, damage, outfit.kind, outfit.size)
     }
     for (let i = 0; i < stop.length; i++) {
-      const offset = (i * 2 - 1) * 0.08
-      const light = 1 - clamp((damage.rear + offset - 0.19) * 4.52)
+      const s = i * 2 - 1
+      const light = lampLeft(damage, s, true, outfit.kind, outfit.size)
       patch!.setComponent(i, (braking ? 0.52 : occupied ? 0.13 : 0) * light)
       stop[i]((braking ? 0.92 : occupied ? 0.22 : 0.043) * light, damage)
-      beams[i]((occupied ? 0.589 : 0.04) * (1 - clamp((damage.front + offset - 0.19) * 4.52)), damage)
+      beams[i]((occupied ? 0.589 : 0.04) * lampLeft(damage, s, false, outfit.kind, outfit.size), damage)
     }
   }
   let inside: ReturnType<typeof truckCabin> | undefined
@@ -167,5 +189,5 @@ export function makeTruck(style: Style, detailed: boolean) {
     inside ??= truckCabin(style, spec, body, helm, panes, finish.cabin)
     inside(active, speed, steer, time, load, summer)
   }
-  return { root, body, helm, animate, cockpit }
+  return { root, body, helm, animate, cockpit, dressing: () => outfit.dressing }
 }

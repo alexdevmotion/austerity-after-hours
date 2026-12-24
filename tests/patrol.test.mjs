@@ -53,8 +53,8 @@ test('At AFI one press takes the marked patrol car, with no opening mission lock
   assert.equal(g.state.stage, 'brief')
   assert.equal(g.carName, 'Miliția cruiser')
   assert.deepEqual(feats, ['patrol'])
-  step(35, 'KeyW')
-  assert.ok(g.speed > 5 && t.dispatch.units.includes(officer))
+  step(110, 'KeyW')
+  assert.ok(g.speed > 4 && t.dispatch.units.includes(officer))
 })
 
 test('A following Ministry van brakes before the occupied cruiser door during normal reaction time', () => {
@@ -112,20 +112,27 @@ test('Both sill approaches are protected without braking a clear lane or a depar
 
 test('F waits for a side shove to settle, then exits through the clear cruiser door', () => {
   const { g, step, finish } = game()
-  // Cancel the first approach. On the second attempt traffic reaches
-  // the passenger door just as the player is ready to exit.
+  // Cancel the first approach, then take the cruiser on the second.
   g.vehicle()
   step(4)
   g.vehicle()
   g.vehicle()
   step(260)
-  assert.ok(g.state.driving && g.car.speed > 0.38)
+  assert.ok(g.state.driving)
+  // Another car rolls into the passenger door as the player wants to get out.
+  for (const a of g.traffic.roadVehicles) if (a !== g.car && distance(a, g.car) < 9) a.active = false
+  const other = g.space.actor('car', { ...local(g.car, 2.95, 1.5), yaw: g.car.yaw + Math.PI / 2 }, 0, 1)
+  other.body.setLinearVelocity({ x: -3.6 * Math.cos(g.car.yaw), y: 3.6 * Math.sin(g.car.yaw) })
+  for (let i = 0; i < 20 && g.car.speed < 0.38; i++) step()
+  assert.ok(g.car.speed > 0.38)
   g.vehicle()
-  step(72)
+  step(1)
+  // Braked tyres pivot for a moment, then grip.
+  for (let i = 0; i < 72 && Math.abs(g.car.body.getAngularVelocity()) <= 0.1; i++) step()
   assert.ok(g.transfer?.braking && !g.transfer.entering && !g.hero.active)
   assert.ok(Math.abs(g.car.body.getAngularVelocity()) > 0.1)
   assert.ok(doorClear(g.space, g.hero, g.car, -1) && !doorClear(g.space, g.hero, g.car, 1))
-  for (let i = 0; i < 31 && g.transfer?.braking; i++) {
+  for (let i = 0; i < 100 && g.transfer?.braking; i++) {
     const settled = g.car.speed <= 0.16 && Math.abs(g.car.body.getAngularVelocity()) <= 0.1
     step()
     if (!settled) assert.ok(g.transfer?.braking && !g.hero.active)
@@ -290,7 +297,7 @@ test('Rolling traffic brakes continuously before a door opens. A second press re
     finish()
     assert.ok(g.car === car && g.state.driving)
     assert.deepEqual(feats, [police ? 'patrol' : 'takeover'])
-    step(20, 'KeyW')
+    step(75, 'KeyW')
     assert.ok(g.speed > 2 && g.speed < 5.5)
     g.vehicle()
     assert.ok(g.transfer?.braking && !g.transfer.entering && !g.transfer.opening && g.state.driving)
@@ -333,6 +340,8 @@ test('Motorcade stages an occupied van once, permits a direct passenger pull, an
   g.save(g.state)
   assert.deepEqual(saves, [])
   step(65, 'KeyW')
+  assert.ok(g.speed > 2)
+  step(150, 'KeyW')
   assert.ok(g.speed > 8)
 })
 

@@ -276,7 +276,7 @@ export class Depot {
         const paint = source.clone()
         paint.map = source.map.clone()
         this.textures.add(paint.map)
-        this.transfers.set(source, paint)
+        this.transfers.set(source, paint).set(paint, paint)
         transfer = paint
       }
       part.material = transfer
@@ -324,7 +324,9 @@ export class Depot {
     const v = vehicles[this.model],
       car = this.models.get(this.model)!
     car.root.rotation.y = this.angle + this.offset
+    const waiting = car.dressing()
     car.animate(time * 0.001, 0, -0.076, false, this.dent ? scraped : clean, false, this.open)
+    if (waiting && !car.dressing()) this.prepareTransfers(car.root)
     const eye = this.eye,
       mirror = this.inverse
     const depth = Math.max((v.d * 0.97) / eye.aspect / 0.371, v.d * (v.heavy ? 1.765 : 1.6)) * this.zoom
@@ -341,6 +343,7 @@ export class Depot {
     renderer.setRenderTarget(null)
     this.floor.visible = true
     renderer.render(this.scene, eye)
-    if (Math.abs(this.offset) > 0.001 || Math.abs(this.open + (this.door ? 1 : 0)) > 0.001) this.request()
+    if (car.dressing() || Math.abs(this.offset) > 0.001 || Math.abs(this.open + (this.door ? 1 : 0)) > 0.001)
+      this.request()
   }
 }

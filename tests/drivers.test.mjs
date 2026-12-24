@@ -278,7 +278,7 @@ test('After release the driver stays out, even if an impact interrupts entry. Re
   frames(78)
   assert.ok(g.state.driving && g.car === car)
   assert.equal(g.events.filter((e) => e.kind === 'scuffle').length, 1)
-  frames(65, 'ArrowUp')
+  frames(190, 'ArrowUp')
   assert.ok(g.speed > 8)
   assert.ok(car.z < 30.2)
 })

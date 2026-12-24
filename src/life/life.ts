@@ -53,7 +53,7 @@ import { Home } from './home.ts'
 import { Concert, concertTitle } from './concert.ts'
 import { Convertible } from './convertible.ts'
 import { Directions } from './footpath.ts'
-import { snowCover } from './weather.ts'
+import { rainfall, snowCover } from './weather.ts'
 import { Metro } from '../metro/journey.ts'
 import { metroStops } from '../metro-stops.ts'
 import { Queue } from './queue.ts'
@@ -1507,6 +1507,7 @@ export class Life {
     }
   }
   tick(dt: number) {
+    this.g.motor.rain = rainfall(this.g)
     this.holiday.farewell()
     this.home.listening?.tick(dt)
     this.sunday.tick(dt)

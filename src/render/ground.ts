@@ -36,7 +36,7 @@ ${airShader}
 ${dryWell}
 ${passMask}
 uniform vec2 lights;
-uniform float lamps;
+uniform vec2 lamps;
 uniform vec4 fire[3],patrol,signal;
 float stripe(float d,float w){float f=min(.35,fwidth(d)*.55); return 1.-smoothstep(w-f,w+f+.005,abs(d));}
 float noise(vec2 p){return texture2D(grain,p/512.).g;}
@@ -336,7 +336,7 @@ void main(){
   }
   vec2 beam=mat2(cos(car.z),sin(car.z),-sin(car.z),cos(car.z))*(p-car.xy);
   float ahead=-beam.y-lights.y;
-  base+=vec3(1.,.77,.44)*lamps*smoothstep(-.6,.56,ahead)*exp(-max(0.,ahead)*.137)*exp(-square((abs(beam.x)-lights.x)/(.71+abs(ahead)*.24)))*(.47+fine)*1.24;
+  base+=vec3(1.,.77,.44)*mix(lamps.x,lamps.y,smoothstep(-.16,.16,beam.x))*smoothstep(-.6,.56,ahead)*exp(-max(0.,ahead)*.137)*exp(-square((abs(beam.x)-lights.x)/(.71+abs(ahead)*.24)))*(.47+fine)*1.24;
   for(int i=0;i<3;i++){
     base+=pool(p,fire[i].xy,fire[i].z,vec3(1.,.24,.033))*(.48+.38*wear);
   }
@@ -388,7 +388,7 @@ export function ground(
     wet: { value: 1 },
     rain: { value: 1 },
     car: { value: new T.Vector3() },
-    lamps: { value: 0 },
+    lamps: { value: new T.Vector2() },
     lampMask: { value: lampMask },
     terrain: { value: terrain },
     gardens: { value: gardens },

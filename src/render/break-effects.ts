@@ -1,19 +1,37 @@
 import * as T from 'three'
 import type { CueEvent } from '../action.ts'
 import type { Simulation } from '../simulation.ts'
-import { clamp, distance } from '../world.ts'
+import type { Crash, Struck } from '../dynamics/contract.ts'
+import { clamp, distance, local } from '../world.ts'
+import { groundY } from './carpati/grade.ts'
 
 type Hit = Extract<CueEvent, { type: 'impact' }>
 const styles = { CHIP: 0, GLASS: 1, LEAF: 2, MIST: 3, RING: 4, SPARK: 5, DROP: 6, FLASH: 7, JET: 8 }
 const { CHIP, GLASS, LEAF, MIST, RING, SPARK, DROP, FLASH, JET } = styles
-const capacity = 512
+const capacity = 768
+
+type Matter = { sparks: number; dust?: number; chips?: number[]; leaves?: boolean }
+const steel: Matter = { sparks: 1 }
+/** What the struck thing adds to the paint and glass of the car itself. */
+const matter: Partial<Record<Struck, Matter>> = {
+  car: steel,
+  truck: steel,
+  pole: steel,
+  rail: { sparks: 1.7 },
+  wall: { sparks: 0.7, dust: 0xb7aa9a, chips: [0x9a8f80, 0xcac1ab] },
+  rock: { sparks: 0.6, dust: 0x96938c, chips: [0x74716a, 0x55534e] },
+  tree: { sparks: 0, dust: 0x8d7a5e, chips: [0x5d4630, 0xb58a55], leaves: true },
+  kerb: { sparks: 0.5, dust: 0x9a948a },
+  prop: { sparks: 0.15 },
+}
+const lacquer = [0xc9c2b2, 0x6a4030, 0x8d867a, 0x3a2d26]
 
 // Launches stay in world space. Only the clock changes while particles fly.
 // Thin debris spins around two axes, with a second, shorter arc on landing.
 const vertex = /* glsl */ `
   uniform float seconds;
   attribute vec4 origin, flight, shape;
-  attribute vec3 pigment;
+  attribute vec4 pigment;
   varying vec2 tile;
   varying vec4 paint;
   varying vec3 detail;
@@ -24,7 +42,7 @@ const vertex = /* glsl */ `
     int style=int(shape.x);
     float size=shape.y, salt=shape.z, phase=6.28*salt;
     tile=position.xy*2.;
-    paint=vec4(pigment,shape.w);
+    paint=vec4(pigment.rgb,shape.w);
     detail=vec3(shape.x,salt,age);
     vec3 p=origin.xyz;
     vec2 shift=vec2(0.);
@@ -80,6 +98,7 @@ const vertex = /* glsl */ `
       shift=size*(vec2(dir.y,-dir.x)*tile.x+dir*tile.y*(1.+min(10.,len*.75)));
       paint.a*=smoothstep(.01,.08,p.y)*(1.-smoothstep(.58,1.,age));
     }
+    p.y+=pigment.w;
     vec4 eye=modelViewMatrix*vec4(p,1.);
     paint.a*=smoothstep(.28,1.3,-eye.z)*(1.-smoothstep(34.,50.,-eye.z));
     eye.xy+=shift;
@@ -145,7 +164,8 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
   const origin = field('origin'),
     flight = field('flight'),
     shape = field('shape'),
-    pigment = field('pigment', 3)
+    /** The last value is the height of the road under the burst. */
+    pigment = field('pigment')
   const seconds = { value: 0 }
   const mesh = new T.Mesh(
     geo,
@@ -172,6 +192,7 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
     tick = 0,
     foot = 0.99,
     seed = 89,
+    base = 0,
     dirty = false
   const color = new T.Color()
   const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
@@ -194,7 +215,7 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
     shape.setXYZW(index, mode, size, rnd(), alpha)
     color.setHex(tint)
     if (mode === SPARK || mode === FLASH) color.multiplyScalar(4.8)
-    pigment.setXYZ(index, color.r, color.g, color.b)
+    pigment.setXYZW(index, color.r, color.g, color.b, base)
     index = (index + 1) % capacity
     geo.instanceCount = Math.min(capacity, geo.instanceCount + 1)
     until = Math.max(until, t + life)
@@ -349,6 +370,169 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
     }
   }
 
+  /** Toughened glass falls out in cubes that glint on the road for a while. */
+  function glass(x: number, y: number, z: number, vx: number, vz: number, n: number) {
+    base = groundY({ x, z })
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4,
+        power = 0.5 + rnd() * 2.6
+      add(
+        GLASS,
+        seconds.value + rnd() * 0.05,
+        x + (rnd() - 0.5) * 0.3,
+        y + (rnd() - 0.5) * 0.24,
+        z + (rnd() - 0.5) * 0.3,
+        vx * (0.35 + 0.5 * rnd()) + Math.sin(a) * power,
+        rnd() * 2.4,
+        vz * (0.35 + 0.5 * rnd()) + Math.cos(a) * power,
+        3.5 + rnd() * 6,
+        0.011 + rnd() * 0.021,
+        i % 5 ? 0x8fb0b4 : 0xd3e6e4,
+        0.9
+      )
+    }
+  }
+  /** Metal dragged over stone. The sparks keep most of its speed. */
+  function sparks(x: number, y: number, z: number, vx: number, vz: number, n: number, strength: number) {
+    base = groundY({ x, z })
+    for (let i = 0; i < n; i++) {
+      const carry = 0.3 + 0.75 * rnd(),
+        spread = 0.7 + strength * 1.6
+      add(
+        SPARK,
+        seconds.value + rnd() * 0.05,
+        x,
+        y + 0.03,
+        z,
+        vx * carry + (rnd() - 0.5) * spread,
+        0.5 + rnd() * (1 + 2.6 * strength),
+        vz * carry + (rnd() - 0.5) * spread,
+        0.14 + rnd() * 0.42,
+        0.005 + rnd() * 0.008,
+        rnd() < 0.3 ? 0xffd28a : 0xff9f36
+      )
+    }
+  }
+
+  /** Everything is thrown off the struck surface, along the slide and with
+   * whatever speed the car has kept. */
+  function crash(ev: Crash, g: Simulation) {
+    if (ev.struck === 'person') return
+    const t = g.time,
+      { x, z } = ev,
+      car = ev.own ? g.car : undefined,
+      m = matter[ev.struck] ?? steel
+    base = groundY(ev)
+    let { nx, nz } = ev
+    if (car && (car.x - x) * nx + (car.z - z) * nz < 0) {
+      nx = -nx
+      nz = -nz
+    }
+    const vx = car?.velocity.x ?? 0,
+      vz = car?.velocity.y ?? 0
+    const along = Math.abs(ev.sliding) * (Math.sign(car ? vz * nx - vx * nz : ev.sliding) || 1)
+    const sx = -nz * along,
+      sz = nx * along
+    // One at 145 kJ: about 60 km/h against a wall.
+    const rubbing = ev.closing < 1.5
+    const force = rubbing ? 0 : Math.min(1.25, Math.sqrt(Math.max(0, ev.energy)) / 380)
+    const rub = clamp(Math.abs(along) / 16, 0, 1)
+    const n = m.sparks * (rub * 9 + (force > 0.12 ? 8 + 34 * force : 0))
+    for (let i = 0; i < n; i++) {
+      const a = i * 2.4,
+        power = (1 + rnd() * 6.5) * (0.25 + force)
+      const carry = 0.35 + 0.7 * rnd()
+      add(
+        SPARK,
+        t + rnd() * 0.07,
+        x + nx * 0.03,
+        ev.y + (rnd() - 0.5) * 0.24,
+        z + nz * 0.03,
+        sx * carry + nx * rnd() * 2.2 + Math.sin(a) * power,
+        rnd() * (1.4 + 3.6 * force),
+        sz * carry + nz * rnd() * 2.2 + Math.cos(a) * power,
+        0.16 + rnd() * 0.5,
+        0.005 + rnd() * 0.011,
+        i % 4 ? 0xff9f36 : 0xffd28a
+      )
+    }
+    // Rubbing goes on for many frames, so each one only adds a wisp.
+    if (force < 0.12) {
+      if (rub > 0.2 && m.dust !== undefined)
+        add(MIST, t, x, ev.y, z, sx * 0.3 + nx, 0.4, sz * 0.3 + nz, 0.7, 0.3, m.dust, 0.24)
+      return
+    }
+    const flakes = 7 + 26 * force
+    for (let i = 0; i < flakes; i++) {
+      const a = i * 2.4,
+        power = (0.6 + rnd() * 3.4) * (0.4 + force)
+      const stone = m.chips && i % 2 ? m.chips : lacquer
+      add(
+        CHIP,
+        t + rnd() * 0.04,
+        x + (rnd() - 0.5) * 0.5,
+        ev.y + (rnd() - 0.4) * 0.5,
+        z + (rnd() - 0.5) * 0.5,
+        vx * 0.4 + nx * 1.7 * force + Math.sin(a) * power,
+        0.7 + rnd() * 4.2 * (0.4 + force),
+        vz * 0.4 + nz * 1.7 * force + Math.cos(a) * power,
+        3 + rnd() * 5,
+        stone === lacquer ? 0.018 + rnd() * 0.05 : 0.03 + rnd() * 0.1 * force,
+        stone[i % stone.length]
+      )
+    }
+    for (let i = 0; i < 2 + 5 * force; i++)
+      add(
+        MIST,
+        t,
+        x + nx * 0.2,
+        ev.y + rnd() * 0.3,
+        z + nz * 0.2,
+        nx * (0.5 + rnd()) + sx * 0.12 + (rnd() - 0.5) * 2 * force,
+        0.4 + rnd() * 1.3,
+        nz * (0.5 + rnd()) + sz * 0.12 + (rnd() - 0.5) * 2 * force,
+        0.8 + rnd() * 0.9,
+        (m.dust === undefined ? 0.45 : 0.85) * (0.5 + force),
+        m.dust ?? 0xa59d90,
+        m.dust === undefined ? 0.26 : 0.5
+      )
+    if (m.leaves)
+      for (let i = 0; i < 14 + 22 * force; i++)
+        add(
+          LEAF,
+          t + rnd() * 0.5,
+          x + (rnd() - 0.5) * 3.4,
+          2.4 + rnd() * 3.2,
+          z + (rnd() - 0.5) * 3.4,
+          rnd() - 0.5,
+          rnd() * 0.4,
+          rnd() - 0.5,
+          3.6 + rnd() * 2,
+          0.04 + rnd() * 0.07,
+          [0xc78e3a, 0x90522c, 0x937639][i % 3]
+        )
+    // A winter's worth of road dirt drops out of all four arches at once.
+    if (car)
+      for (let i = 0; i < 24 * Math.min(1, force * 1.6); i++) {
+        const p = local(car, (i % 2 ? 0.42 : -0.42) * car.w, (i % 4 < 2 ? -0.3 : 0.29) * car.d)
+        const kept = 0.3 + 0.4 * rnd()
+        add(
+          i % 6 ? CHIP : MIST,
+          t + rnd() * 0.06,
+          p.x + (rnd() - 0.5) * 0.4,
+          0.3 + rnd() * 0.2,
+          p.z + (rnd() - 0.5) * 0.4,
+          vx * kept + (rnd() - 0.5) * 1.6,
+          rnd() * 0.9,
+          vz * kept + (rnd() - 0.5) * 1.6,
+          i % 6 ? 4 + rnd() * 5 : 0.9,
+          i % 6 ? 0.02 + rnd() * 0.055 : 0.5,
+          i % 6 ? (i % 3 ? 0x2b2119 : 0x41342a) : 0x6b5a48,
+          i % 6 ? 1 : 0.34
+        )
+      }
+  }
+
   // A pair of bow waves follows the actual velocity even while sliding.
   // Emit at a fixed cadence so the wake has the same density at 30 and 60 Hz.
   function wake(g: Simulation, frame: number) {
@@ -444,7 +628,7 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
     }
   }
 
-  return (g: Simulation) => {
+  const step = (g: Simulation) => {
     const first = !state
     const frame = Math.floor(g.time * 20)
     const floor = g.state.upstairs ? 5.1 : 0
@@ -459,12 +643,17 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
       mesh.position.y = floor
     }
     seconds.value = g.time
-    dirty = false
     for (const ev of g.events) {
+      if (ev.type === 'crash') {
+        if (!floor && distance(g.player, ev) < 48) crash(ev, g)
+        continue
+      }
       if (ev.type !== 'impact' || (!ev.broken && (ev.kind !== 'water' || floor))) continue
       const range = distance(g.player, ev.at)
+      base = floor ? 0 : groundY(ev.at)
       if (range < 48 && (ev.part?.floor ?? floor) === floor) strike(ev, g.time, !g.state.driving && range < 2)
     }
+    base = 0
     if (!floor && g.wading > 0 && !g.life.aquatics.active && frame > tick) wake(g, frame)
     if (!g.wading) foot = 0.99
     tick = frame
@@ -478,5 +667,7 @@ export function breakEffects(scene: T.Scene, grain: T.Texture) {
     }
     mesh.visible = first || g.time < until
     if (dirty) for (const attr of [origin, flight, shape, pigment]) attr.needsUpdate = true
+    dirty = false
   }
+  return Object.assign(step, { glass, sparks })
 }

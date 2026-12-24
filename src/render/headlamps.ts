@@ -1,7 +1,8 @@
-import { MathUtils, Matrix3, Vector4, type PerspectiveCamera } from 'three'
+import { MathUtils, Matrix3, Vector2, Vector4, type PerspectiveCamera } from 'three'
 import type { Simulation } from '../simulation.ts'
 import type { Actor } from '../physics.ts'
 import { fitment } from './fitment.ts'
+import { lampsOf } from '../models/vehicles/wreckage.ts'
 
 const maxLights = 4
 const length = 25
@@ -39,7 +40,9 @@ export function reach(g: Simulation, car: Actor, limits: Vector4) {
 export function headlamps() {
   const source = rows(),
     axis = rows(),
-    limits = rows()
+    limits = rows(),
+    /** Share of the light from the left and the right lamp. */
+    pair = { value: Array.from({ length: maxLights }, () => new Vector2(1, 1)) }
   const beams = { value: 0 },
     eyes = { value: new Matrix3() },
     mist = { value: 0 }
@@ -106,14 +109,13 @@ export function headlamps() {
       const a = occupants[i]
       if (!a) continue
       if (winners.includes(a)) power[i] = Math.min(1, power[i] + Math.max(0, delta) * 6)
+      const [left, right] = lampsOf(a),
+        best = Math.max(left, right)
       const v = fitment[a.style],
         dx = -Math.sin(a.yaw),
         dz = -Math.cos(a.yaw)
       const intensity =
-        level *
-        power[i] *
-        (1 - 0.81 * a.damage.front) *
-        (1 - MathUtils.smoothstep(Math.hypot(a.x - p.x, a.z - p.z), 29, 45))
+        level * power[i] * best * (1 - MathUtils.smoothstep(Math.hypot(a.x - p.x, a.z - p.z), 29, 45))
       if (intensity <= 0.001) {
         source.value[i].w = 0
         continue
@@ -123,6 +125,7 @@ export function headlamps() {
         last[i] = g.time
       }
       source.value[i].set(a.x + v.nose * dx - p.x, v.lampY - p.y, a.z + v.nose * dz - p.z, intensity)
+      pair.value[i].set(left / best, right / best)
       axis.value[i].set(dx, dz, v.bulb, a === g.car ? -v.lampY : v.lampY)
       used = i + 1
     }
@@ -136,6 +139,7 @@ export function headlamps() {
       headCount: beams,
       headPosition: source,
       headAxis: axis,
+      headPair: pair,
       headRange: limits,
       eyeRotation: eyes,
       headMist: mist,
@@ -148,6 +152,7 @@ export function headlamps() {
 export const headlampShader = /* glsl */ `
   uniform int headCount;
   uniform vec4 headPosition[4],headAxis[4],headRange[4];
+  uniform vec2 headPair[4];
   uniform mat3 eyeRotation;
   uniform float headMist;
   float roadLight(vec3 point, vec3 n){
@@ -183,13 +188,14 @@ export const headlampShader = /* glsl */ `
         float power=axis.w<0.?1.-ground:1.;
         float specular=smoothstep(.67,.989,-forward);
         float strip=exp2(-offset*offset*4.9/(1.+.086*z));
-        light+=source.w*mask*power*(taper*(.29+1.88*incidence)+
+        float lit=mix(headPair[i].x,headPair[i].y,smoothstep(-.16,.16,x));
+        light+=lit*source.w*mask*power*(taper*(.29+1.88*incidence)+
           ground*specular*.37*strip*headMist*exp2(-.18*z));
       }
       float reach=min(7.5,max(limits.y,limits.z)*.49);
       if(reach<.45 || headMist<.06)continue;
       vec3 span=vec3(2.15,.84,1.)/reach;
-      vec3 centre=vec3(dot(source.xz,side),source.y-reach*.049,dot(source.xz,axis.xy)+reach);
+      vec3 centre=vec3(dot(source.xz,side)+(headPair[i].y-headPair[i].x)*axis.z*.8,source.y-reach*.049,dot(source.xz,axis.xy)+reach);
       vec3 ray=vec3(dot(sight.xz,side),sight.y,forward);
       span.y=1./(.31+.097*reach);
       vec3 d=ray*span;
@@ -199,7 +205,7 @@ export const headlampShader = /* glsl */ `
       if(thick>0.){
         float visibility=smoothstep(.0,1.77,nearest)*smoothstep(-.1,2.1,distanceToEye-nearest);
         float scatter=.102+.24*pow(max(0.,-forward),4.);
-        light+=visibility*source.w*headMist*thick*thick*scatter;
+        light+=(.5+.5*min(headPair[i].x,headPair[i].y))*visibility*source.w*headMist*thick*thick*scatter;
       }
     }
     return light;

@@ -7,12 +7,14 @@ import { cabinEye } from '../models/vehicles/cockpit.ts'
 import { truckEye } from '../models/vehicles/truck-cockpit.ts'
 import { driverHands } from '../models/driver.ts'
 import { Rearview } from './rearview.ts'
+import { steadyHead } from './comfort.ts'
 
 type Automobile = ReturnType<typeof makeCar>
 /** The eyes ride with the sprung cab, not with a separate dashboard overlay. */
 export class Driver {
   private gaze = new T.Euler(0, 0, 0, 'YXZ')
   private tilt = new T.Quaternion()
+  private level = new T.Quaternion()
   private pair?: ReturnType<typeof driverHands>
   rear?: Rearview
   hide() {
@@ -36,7 +38,11 @@ export class Driver {
       .set(v.x + lean - 0.029 * Math.sin(yaw), v.y + lift, v.z + 0.032 * (1 - Math.cos(yaw)))
       .applyMatrix4(body.matrixWorld)
     this.gaze.set(-pitch + impact * 0.071, yaw + heave * 0.056, lean * 0.71 + impact * 0.033)
-    cam.quaternion.setFromRotationMatrix(body.matrixWorld).multiply(this.tilt.setFromEuler(this.gaze))
+    // A neck takes out part of the dive and the lean, or all of it on request.
+    cam.quaternion
+      .setFromRotationMatrix(body.matrixWorld)
+      .slerp(body.parent!.getWorldQuaternion(this.level), steadyHead)
+      .multiply(this.tilt.setFromEuler(this.gaze))
     cam.near = 0.029
     cam.fov = v.fov + 4 * speed
     cam.updateProjectionMatrix()

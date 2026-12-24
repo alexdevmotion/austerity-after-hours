@@ -53,7 +53,7 @@ test('Only sustained pressure gives way, including at a seam between two contact
   }
   assert.equal(p.scenery.broken.size, 0)
   let releases = 0
-  for (let i = 0; i < 265; i++) {
+  for (let i = 0; i < 460; i++) {
     motor.step(car, push, dt, false)
     releases += p.step(dt).filter((e) => e.broken).length
     if (i === 20) assert.equal(releases, 0)

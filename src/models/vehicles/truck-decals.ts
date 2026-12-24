@@ -153,6 +153,13 @@ export function truckStencil() {
   return material
 }
 
+/** Where a label sits on the lorries' sheet. */
+export function truckLabelAt(label: string, u: number, v: number): [number, number] {
+  const cell = lettering.indexOf(label as Transfer)
+  if (cell < 0) throw Error('Missing lorry decal ' + label)
+  return [((cell % 2) + 0.012 + u * 0.976) / 2, 1 - (Math.floor(cell / 2) + 0.04 + (1 - v) * 0.92) / 8]
+}
+
 // Keep transfer vertices in the undeformed truck frame so the damage field
 // can crease plates, paint and adjacent panels together.
 export class TruckMarks {

@@ -2,6 +2,8 @@ import { Deux, Estafette, Maluch, Tourist, Tramp, vanStyle, vehicles } from '../
 import { Footfalls } from './footfalls.ts'
 import { Beat } from './beat.ts'
 import { Cabin } from './cabin.ts'
+import { WreckSound } from './crash.ts'
+import type { Condition } from '../models/vehicles/wreckage.ts'
 import { Dispatch } from './dispatch.ts'
 import { EngineMix } from './engine-mix.ts'
 import { dacia, engineFor, engineHz, engineReading, nextGear } from './engines.ts'
@@ -39,6 +41,8 @@ export type Surroundings = {
   /** The top is folded, so nothing stands between the street and the seats. */
   open?: boolean
   integrity?: number
+  /** What the crashes have done to the car being driven. */
+  wreck?: Condition
   indoors?: boolean
   snow?: boolean
   rain?: number
@@ -133,7 +137,7 @@ export class Foley {
   private tires: Loop
   private wetRoad = false
   private skid: Loop
-  private scrape: Loop
+  readonly wreck: WreckSound
   private passing: [PassingCar, PassingCar]
   private rotor?: Loop
   private rotorFilter?: BiquadFilterNode
@@ -172,7 +176,7 @@ export class Foley {
     this.passing = [new PassingCar(f), new PassingCar(f)]
     this.tires = f.loop('streetTires', this.cabin.engine)
     this.skid = f.loop('skid', this.cabin.engine)
-    this.scrape = f.loop('scrape', this.cabin.engine)
+    this.wreck = new WreckSound(f, this.cabin.engine)
   }
 
   get room() {
@@ -301,7 +305,7 @@ export class Foley {
       f.shot('bang', now, 0.16 * damage, -0.23, variation(0.18) * 0.39)
       this.knockAt = now + variation(0.48) * (0.44 - v * 0.004)
     }
-    this.scrape(driving ? damage * 0.058 * clamp(v / 16) : 0, 0.39 + 0.01 * v, -0.2)
+    this.wreck.update(driving, v, this.load, running, scene?.wreck)
     const water = scene?.surface?.water ?? 0.3
     const soil = scene?.surface?.loose ?? 0
     const dirt = clamp(soil / 0.34)

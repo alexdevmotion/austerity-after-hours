@@ -318,7 +318,7 @@ export class OrbitalTraffic {
         merge =
           !b.person &&
           b !== door &&
-          (priority.pullOver || ((b.reserved || !b.hp || b.speed < 1.46) && gap > 4.5 && gap < 22))
+          (priority.pullOver || ((b.reserved || b.disabled || b.speed < 1.46) && gap > 4.5 && gap < 22))
       }
       if (!c.delay && path.lane < 40 && merge) {
         const next = Math.sign(path.lane) * (Math.abs(path.lane) > 3.6 ? 2.03 : 5.68)

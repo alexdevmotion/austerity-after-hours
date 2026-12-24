@@ -5,7 +5,10 @@ import { signalEffects } from './signal.ts'
 import { inductionLight } from './induction.ts'
 import { fragments } from './fragments.ts'
 import { breakEffects } from './break-effects.ts'
+import { tornParts } from './torn.ts'
+import { wrecks } from './wrecks.ts'
 import { groundY } from './carpati/grade.ts'
+import { pace } from '../models/vehicles/damage.ts'
 
 type Piece = {
   p: T.Vector3
@@ -28,8 +31,11 @@ const colors = {
 const up = new T.Vector3(0, 1, 0)
 
 export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
+  pace.budget = 1.5
   const debris = fragments(scene)
   const scenery = breakEffects(scene, grain)
+  const wreckage = wrecks(scene, grain, scenery)
+  const torn = tornParts(scene)
   const capacity = 300
   const mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), capacity)
   mesh.count = 0
@@ -87,6 +93,8 @@ export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
     const dt = clamp(g.time - last, 0, 0.14)
     last = g.time
     debris(g, dt)
+    torn(g)
+    wreckage(g, dt)
     scenery(g)
     const floor = g.state.upstairs ? 5.1 : 0
     const round = g.traffic?.sidearms.shot
@@ -121,16 +129,19 @@ export function impacts(scene: T.Scene, emitter: T.Object3D, grain: T.Texture) {
         ev.kind === 'water' ||
         ev.speed < 2.8 ||
         ev.kind === 'person' ||
-        distance(g.player, ev.at) > 32
+        distance(g.player, ev.at) > 32 ||
+        // The crash model reports the same blow with its energy and direction.
+        g.events.some((c) => c.type === 'crash' && Math.hypot(c.x - ev.at.x, c.z - ev.at.z) < 2.5)
       )
         continue
       const { x, z } = ev.at,
+        y = groundY(ev.at),
         strength = clamp(ev.speed * 0.37, 1, 9)
       if (!['cone', 'crate', 'drum', 'fence', 'tree'].includes(ev.kind))
-        burst(x, 0.56, z, 0, Math.ceil(strength * 5.2), strength * 1.35, sparks, true)
-      if (ev.speed > 8) burst(x, 0.58, z, 0, Math.ceil(strength * 1.7), strength * 0.73, flakes, false)
+        burst(x, y + 0.56, z, y, Math.ceil(strength * 5.2), strength * 1.35, sparks, true)
+      if (ev.speed > 8) burst(x, y + 0.58, z, y, Math.ceil(strength * 1.7), strength * 0.73, flakes, false)
       if ((ev.speed > 13 && !['cone', 'crate', 'drum', 'fence', 'tree'].includes(ev.kind)) || ev.kind === 'glass')
-        burst(x, 1.13, z, 0, 15, strength, glass, false)
+        burst(x, y + 1.13, z, y, 15, strength, glass, false)
     }
     mesh.count = 0
     for (let i = bits.length - 1; i >= 0; i--) {

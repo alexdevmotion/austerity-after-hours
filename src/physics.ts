@@ -1,13 +1,16 @@
 import { AABB, Body, Box as Rect, Circle, Transform, Vec2, World, testOverlap, type Fixture } from 'planck'
-import { doorSpace, vehicles } from './fleet.ts'
+import { Collisions, impart, massOf, struck, type Blow } from './collisions.ts'
+import type { Wounds } from './dynamics/contract.ts'
+import { columns, outline, restitution, rubbing, scrub } from './dynamics/crash.ts'
+import { doorSpace, vehicleFor, vehicles } from './fleet.ts'
 import { shotProfile } from './models/vehicles/shot-profile.ts'
 import { type Fall, updateFall } from './streets/fall.ts'
 import { angle, clamp, forward, type Point, type Box, type Pose, type Scenery } from './world.ts'
 import { SceneryField, type Broken } from './scenery.ts'
 import { drySite, Water } from './water.ts'
 
-export const panels = () => ({ front: 0, rear: 0, left: 0, right: 0 })
-export type Damage = ReturnType<typeof panels>
+export const panels = (): Wounds => ({ front: 0, rear: 0, left: 0, right: 0 })
+export type Damage = Wounds
 export const chassis = {
   dacia: [1.76, 4.42, 1.46, 995],
   car: [1.78, 4.46, 1.5, 1160],
@@ -32,6 +35,10 @@ const shapeOf = (w: number, d: number, round: boolean) => (round ? new Circle(w 
 const plane = (p: Point) => new Vec2(p.x, p.z)
 const vec = (x: number, z: number) => new Vec2(x, z)
 const empty = () => ({ x: 0, z: 0, yaw: 0 })
+const wild = (a: { kind: string; material: string; scenery?: unknown }) =>
+  a.kind === 'wall' && !a.scenery && (a.material === 'tree' || a.material === 'rock')
+/** Dry road under tyres that are locked or dragged sideways, m/s². */
+const tread = 7.2
 
 /** Maps Three's horizontal (X,Z) plane onto Planck's (X,Y). Rotation signs are opposite. */
 export class Actor implements Pose {
@@ -66,6 +73,21 @@ export class Actor implements Pose {
   nextAttack = 0
   hp = 100
   damage = panels()
+  /** Seconds a driver needs before taking the wheel again. Until then the
+   * wheels are locked and the car slides where the blow sent it. */
+  adrift = 0
+  /** Beyond driving. Others may pass it, and it leaves once nobody looks. */
+  wreck = false
+  hazards = false
+  /** Nobody is going to drive it any further. */
+  get disabled() {
+    return !this.hp || this.wreck
+  }
+  /** The full footprint, whatever is left of the metal. */
+  readonly footprint: Rect | null
+  private crushed: Wounds['hits']
+  private folds: Fixture[] = []
+  private weight?: { mass: number; center: Vec2; I: number }
   material: string
   lamp?: number
   scenery?: Scenery
@@ -93,6 +115,7 @@ export class Actor implements Pose {
     this.x = p.x
     this.z = p.z
     this.yaw = p.yaw
+    this.footprint = this.motor ? new Rect(w / 2, d / 2) : null
     if (ground && kind === 'wall') {
       this.body = ground
       this.grouped = true
@@ -114,6 +137,10 @@ export class Actor implements Pose {
       friction: this.person ? 0.015 : this.prop ? 0.44 : 0.28,
       restitution: this.motor ? 0.18 : kind === 'ball' ? 0.72 : this.prop ? 0.24 : 0,
     })
+    if (this.motor) {
+      this.weight = { mass: 0, center: new Vec2(0, 0), I: 0 }
+      this.body.getMassData(this.weight)
+    }
   }
   private mount() {
     const shape = new Rect(this.w / 2, this.d / 2, this.body.getLocalPoint(plane(this)), -this.yaw)
@@ -133,6 +160,73 @@ export class Actor implements Pose {
       density: mass / (on ? this.w * this.d : (Math.PI * this.w * this.w) / 4),
       friction: 0.015,
     })
+  }
+  /** Fits the solid outline to the dents, so a folded nose rests against the
+   * wall that folded it. Mass and inertia stay those of the whole car. */
+  private reshape() {
+    this.crushed = this.damage.hits
+    const cut = outline(this.crushed, this.w, this.d)
+    if (!cut && !this.folds.length) return
+    const { body, w, d } = this
+    const friction = this.fixture.getFriction(),
+      restitution = this.fixture.getRestitution()
+    for (const f of this.folds) body.destroyFixture(f)
+    this.folds = []
+    body.destroyFixture(this.fixture)
+    const block = (x0: number, x1: number, z0: number, z1: number) =>
+      body.createFixture(new Rect((x1 - x0) / 2, (z1 - z0) / 2, vec((x0 + x1) / 2, (z0 + z1) / 2), 0), {
+        friction,
+        restitution,
+        density: 0,
+      })
+    const most = (list?: number[]) => (list ? Math.max(...list) : 0)
+    const left = -w / 2 + most(cut?.left),
+      right = w / 2 - most(cut?.right),
+      front = -d / 2 + most(cut?.front),
+      rear = d / 2 - most(cut?.rear)
+    this.fixture = block(left, right, front, rear)
+    // Whatever still stands in front of the deepest dent, in strips.
+    const strips = (
+      depths: number[],
+      from: number,
+      to: number,
+      put: (a: number, b: number, depth: number) => void
+    ) => {
+      const size = (to - from) / columns
+      for (let i = 0; i < columns;) {
+        let j = i + 1
+        while (j < columns && Math.abs(depths[j] - depths[i]) < 0.02) j++
+        put(from + i * size, from + j * size, depths[i])
+        i = j
+      }
+    }
+    const strip = (x0: number, x1: number, z0: number, z1: number) => {
+      if (x1 - x0 > 0.03 && z1 - z0 > 0.03) this.folds.push(block(x0, x1, z0, z1))
+    }
+    if (cut) {
+      strips(cut.front, -w / 2, w / 2, (a, b, t) => strip(a, b, -d / 2 + t, front))
+      strips(cut.rear, -w / 2, w / 2, (a, b, t) => strip(a, b, rear, d / 2 - t))
+      strips(cut.left, front, rear, (a, b, t) => strip(-w / 2 + t, left, a, b))
+      strips(cut.right, front, rear, (a, b, t) => strip(right, w / 2 - t, a, b))
+    }
+    this.weigh()
+  }
+  /** Changing any fixture makes the solver weigh the body again from its
+   * outline. A vehicle keeps the mass of the sound one. */
+  private weigh() {
+    if (this.weight) this.body.setMassData(this.weight)
+  }
+  /** Locked wheels over dry road, until the car stands still. */
+  skid(dt: number, grip = 1) {
+    const m = massOf(this)
+    if (!m.vx && !m.vz && !m.spin) return
+    const { wheelbase } = vehicleFor(this)
+    scrub(m, this.yaw, Math.min(wheelbase, this.d * 0.66), this.w * 0.84, tread * grip, dt)
+    impart(this, m)
+  }
+  /** A blow takes the wheel out of the driver's hands. */
+  reel(seconds: number) {
+    if (this.motor && this.kind !== 'tram') this.adrift = Math.max(this.adrift, seconds)
   }
   get active() {
     return this.grouped ? this.attached : this.body.isActive()
@@ -194,7 +288,10 @@ export class Actor implements Pose {
   // This light fixture belongs to the chassis, so pedestrians go around them
   // and a side impact can still push the whole car during the animation.
   protectDoor(side: number, pair = false) {
-    if (this.opening) this.body.destroyFixture(this.opening.fixture)
+    if (this.opening) {
+      this.body.destroyFixture(this.opening.fixture)
+      this.weigh()
+    }
     this.opening = null
     if (!side) return
     const b = doorSpace(this, pair)
@@ -228,7 +325,10 @@ export class Actor implements Pose {
       this.lift =
         0
     this.hp = 100
+    this.adrift = 0
+    this.wreck = this.hazards = false
     this.damage = panels()
+    if (this.motor) this.reshape()
   }
   sync() {
     const p = this.body.getPosition()
@@ -237,6 +337,14 @@ export class Actor implements Pose {
     if (!this.person) this.yaw = angle(-this.body.getAngle())
   }
   tick(dt: number) {
+    if (this.motor) {
+      if (this.damage.hits !== this.crushed) this.reshape()
+      // Nobody steers a car that is still spinning.
+      if (this.adrift) {
+        const moving = this.speed > 0.01 || Math.abs(this.body.getAngularVelocity()) > 0.01
+        this.adrift = Math.max(moving ? 0.05 : 0, this.adrift - dt)
+      }
+    }
     if (this.tumble) this.roll(dt)
     this.reaction = Math.max(0, this.reaction - 3.1 * dt)
     this.panic = Math.max(0, this.panic - dt)
@@ -326,7 +434,16 @@ export class Actor implements Pose {
     return panel
   }
 }
-export type Impact = { a: Actor; b: Actor; at: Point; speed: number; normal: Point; broken?: Broken }
+export type Impact = {
+  a: Actor
+  b: Actor
+  at: Point
+  speed: number
+  normal: Point
+  broken?: Broken
+  /** Set where metal gave way: what was absorbed, and the dents it left. */
+  blow?: Blow
+}
 export type Trace = { actor: Actor | null; x: number; z: number; y: number; t: number }
 const who = (f: Fixture) => (f.getUserData() ?? f.getBody().getUserData()) as Actor
 const onFloor = (actor: Actor, floor: number) => actor.floor === floor || actor.floor === -1
@@ -335,6 +452,7 @@ export class Physics {
   world = new World({ gravity: Vec2.zero(), allowSleep: true, continuousPhysics: true })
   readonly scenery = new SceneryField()
   readonly water = new Water()
+  readonly collisions = new Collisions()
   actors: Actor[] = []
   private pending: Impact[] = []
   private time = 0
@@ -377,6 +495,11 @@ export class Physics {
         contact.setEnabled(false)
         return
       }
+      // Bears know their forest. They weave between trunks they never touch.
+      if (a.kind === 'bear' ? wild(b) : b.kind === 'bear' && wild(a)) {
+        contact.setEnabled(false)
+        return
+      }
       // Only authored risers can be climbed. A car still hits the face
       // of the steps, and the cheek walls keep their full height.
       const step = a.person ? b : b.person ? a : undefined
@@ -387,6 +510,10 @@ export class Physics {
           contact.setEnabled(false)
           return
         }
+      }
+      if ((a.motor || b.motor) && this.collisions.holds(a, b)) {
+        contact.setEnabled(false)
+        return
       }
       const m = contact.getWorldManifold(null)
       if (!m || !m.pointCount) return
@@ -400,6 +527,10 @@ export class Physics {
       const v1 = a.body.getLinearVelocityFromWorldPoint(point),
         v2 = b.body.getLinearVelocityFromWorldPoint(point)
       const closing = (v1.x - v2.x) * normal.x + (v1.y - v2.y) * normal.y
+      if ((a.motor || b.motor) && !a.person && !b.person) {
+        contact.setRestitution(restitution(closing))
+        contact.setFriction(rubbing[struck(a.motor ? b : a)])
+      }
       const pressing = prop && (a.motor || b.motor)
       if (closing < (pressing ? 0.04 : a.person && b.person ? 1.7 : 0.9)) return
       const other = m.pointCount === 2 ? m.points[1] : point
@@ -408,6 +539,16 @@ export class Physics {
       if (pressing) {
         event.broken = this.scenery.contact(event, this.time)
         if (event.broken) {
+          const sign = a.motor ? 1 : -1
+          event.blow = this.collisions.single(
+            a.motor ? a : b,
+            a.motor ? b : a,
+            at,
+            normal.x * sign,
+            normal.y * sign,
+            event.broken.absorbed,
+            closing
+          )
           contact.setEnabled(false)
           this.pending.push(event)
           return
@@ -416,9 +557,16 @@ export class Physics {
       }
       const prior = this.lastContact.get(a)?.get(b)
       if (prior !== undefined && this.time - prior < 0.24) return
-      const pair = this.lastContact.get(a) ?? new WeakMap<Actor, number>()
-      pair.set(b, this.time)
-      this.lastContact.set(a, pair)
+      const far = m.pointCount === 2 ? m.points[1] : point
+      if (
+        closing > 2.4 &&
+        this.collisions.begin(a, b, { x: point.x, z: point.y }, { x: far.x, z: far.y }, normal.x, normal.y)
+      ) {
+        this.touched(a, b)
+        contact.setEnabled(false)
+        return
+      }
+      this.touched(a, b)
       // A facade is often assembled from several coplanar sections. Let the
       // solver handle all its contacts, but count a simultaneous strike once.
       if (a.kind === 'wall' || b.kind === 'wall') {
@@ -444,6 +592,23 @@ export class Physics {
       }
       this.pending.push(event)
     })
+    this.world.on('post-solve', (contact, impulse) => {
+      const a = who(contact.getFixtureA()),
+        b = who(contact.getFixtureB())
+      if (!a.motor && !b.motor) return
+      const rub = Math.abs(impulse.tangentImpulses[0] ?? 0) + Math.abs(impulse.tangentImpulses[1] ?? 0)
+      if (rub < 4) return
+      const m = contact.getWorldManifold(null)
+      if (!m || !m.pointCount) return
+      const p = m.points[0],
+        q = m.pointCount === 2 ? m.points[1] : p
+      this.collisions.scrape(a, b, { x: p.x, z: p.y }, { x: q.x, z: q.y }, m.normal.x, m.normal.y, rub, this.time)
+    })
+  }
+  private touched(a: Actor, b: Actor) {
+    const pair = this.lastContact.get(a) ?? new WeakMap<Actor, number>()
+    pair.set(b, this.time)
+    this.lastContact.set(a, pair)
   }
   wall(b: Box, ground?: Body) {
     const a = new Actor(
@@ -487,6 +652,8 @@ export class Physics {
   }
   step(dt: number, time = this.time + dt) {
     this.time = time
+    this.collisions.advance(dt)
+    for (const a of this.actors) if (a.adrift && a.active) a.skid(dt)
     this.world.step(dt, 10, 5)
     this.scenery.commit()
     this.water.events.length = 0
@@ -505,6 +672,7 @@ export class Physics {
       }
     const events = this.pending
     this.pending = []
+    for (const strike of this.collisions.report(time)) events.push(strike)
     return events
   }
   each(x1: number, z1: number, x2: number, z2: number, fn: (a: Actor, f: Fixture) => boolean) {
@@ -558,7 +726,7 @@ export class Physics {
     const r = p.w / 2
     this.each(p.x - r, p.z - r, p.x + r, p.z + r, (a, f) => {
       if (!a.motor || !onFloor(a, p.floor)) return true
-      if (!testOverlap(p.fixture.getShape(), 0, f.getShape(), 0, p.body.getTransform(), a.body.getTransform()))
+      if (!testOverlap(p.fixture.getShape(), 0, a.footprint!, 0, p.body.getTransform(), a.body.getTransform()))
         return true
       vehicle = a
       return false
@@ -579,7 +747,7 @@ export class Physics {
         testOverlap(
           hero.fixture.getShape(),
           0,
-          a.fixture.getShape(),
+          a.footprint ?? a.fixture.getShape(),
           0,
           hero.body.getTransform(),
           a.body.getTransform()
@@ -646,7 +814,8 @@ export class Physics {
             vz = dx * s + dz * c
           // The person leaves the solver while getting in. Keep oncoming
           // drivers braking for the door that now occupies the same space.
-          const door = fixture !== a.fixture && purpose === 'solid' ? a.openDoor : undefined
+          const open = purpose === 'solid' ? a.openDoor : null
+          const door = open?.fixture === fixture ? open : undefined
           const w = (door?.w ?? a.w) / 2 + pad,
             d = (door?.d ?? a.d) / 2 + pad
           if (!slab(x - (door?.x ?? 0), vx, -w, w) || !slab(z - (door?.z ?? 0), vz, -d, d)) return true

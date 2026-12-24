@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { glow } from '../forms.ts'
 import { Coach, clamp } from './fabrication.ts'
-import { clean, DamageRig, displace, type VehicleDamage } from './damage.ts'
+import { bendWheel, clean, displace, lampLeft, type VehicleDamage } from './damage.ts'
 import { makeEnamel, roadLight } from './enamel.ts'
 import { Ride } from './ride.ts'
 import { steeringWheel } from './runningGear.ts'
@@ -9,6 +9,8 @@ import { axle, forestryPaint, hinge, mounts, size, wide } from './aro-kit.ts'
 import { assemble } from './aro-body.ts'
 import { tyre } from './aro-running.ts'
 import { driverSeat } from './aro-cab.ts'
+import { haze } from './bodies/haze.ts'
+import { Outfit, type Leaf } from './bodies/outfit.ts'
 
 const factory = new Map<boolean, ReturnType<typeof assemble>>()
 const glass = makeEnamel(0.43, true)
@@ -30,30 +32,35 @@ function lamp(body: T.Group, s: number, back: boolean) {
     axis = new T.Vector3()
   let strength = 0
   bulb.onBeforeRender = (_renderer, _scene, camera) => {
-    pos.setFromMatrixPosition(bulb.matrixWorld).sub(camera.position).normalize()
+    pos.setFromMatrixPosition(bulb.matrixWorld).sub(camera.position)
+    const veil = haze(pos.length())
+    pos.normalize()
     axis.setFromMatrixColumn(body.matrixWorld, 2)
-    bulb.material.opacity = strength * clamp((back ? -1 : 1) * pos.dot(axis) * 1.61)
+    bulb.material.opacity = strength * veil * clamp((back ? -1 : 1) * pos.dot(axis) * 1.61)
   }
-  return (value: number, d: VehicleDamage) => {
+  const home = new T.Vector3(x, y, z)
+  const shine = (value: number, d: VehicleDamage) => {
     strength = value
-    displace(bulb.position, x, y, z, d, 'van', size)
+    displace(bulb.position, home.x, home.y, home.z, d, 'van', size)
   }
+  return Object.assign(shine, { home })
 }
 
 /** ARO 244. The tall greenhouse and quarter lights need the
  * high-cab deformation field. Physics and controls still use passenger-car mass. */
-export function makeAro(detailed: boolean) {
+export function makeAro(detailed: boolean, style = 15) {
   if (!factory.has(detailed)) factory.set(detailed, assemble(detailed))
   const source = factory.get(detailed)!
   const root = new T.Group(),
-    body = new T.Group(),
-    rig = new DamageRig('van', size)
+    body = new T.Group()
   root.name = detailed ? 'dacia' : 'traffic'
   root.add(body)
-  const finish = makeEnamel(0, true, axle),
+  const hub = { ...axle }
+  const finish = makeEnamel(0, true, hub),
     panes: T.Mesh[] = []
   finish.lamps.set(mounts(1, false)[0], mounts(1, false)[1], mounts(1, true)[0], mounts(1, true)[1])
   function attach(group: T.Group, label: string, shell: typeof source.shell) {
+    const leaf: Partial<Leaf> & Pick<Leaf, 'parent'> = { parent: group }
     for (const key of ['steel', 'glazing', 'transfers'] as const) {
       const skin = key === 'steel' ? finish.mat : key === 'glazing' ? glass.mat : forestryPaint()
       const mesh = new T.Mesh(shell[key], skin)
@@ -61,20 +68,21 @@ export function makeAro(detailed: boolean) {
       mesh.castShadow = key === 'steel'
       mesh.receiveShadow = key !== 'glazing'
       if (key === 'glazing') panes.push(mesh)
-      rig.register(mesh)
+      leaf[key] = mesh
       group.add(mesh)
     }
+    return leaf as Leaf
   }
-  attach(body, root.name, source.shell)
+  const hull = attach(body, root.name, source.shell)
   const doors = source.doors.map(({ s, shell }) => {
     const pivot = new T.Group(),
       panel = new T.Group()
     pivot.position.set(s * wide, 0.461, hinge)
     panel.position.copy(pivot.position).negate()
-    attach(panel, s < 0 ? 'driver door' : 'passenger door', shell)
+    const leaf = attach(panel, s < 0 ? 'driver door' : 'passenger door', shell)
     pivot.add(panel)
     body.add(pivot)
-    return { s, pivot }
+    return { s, hinge: pivot, panel, leaf }
   })
   const wheels: T.Mesh[] = [],
     lamps: ReturnType<typeof lamp>[] = []
@@ -99,7 +107,25 @@ export function makeAro(detailed: boolean) {
       lamps.push(lamp(body, s, false), lamp(body, s, true))
     }
   } else roadLight(root, axle, size.w, size.d)
-  const ride = new Ride(body, finish, axle, 'utility', !detailed, 15)
+  const ride = new Ride(body, finish, hub, 'utility', !detailed, style)
+  const outfit = new Outfit(
+    {
+      root,
+      body,
+      kind: 'van',
+      size,
+      finish,
+      hub,
+      hull,
+      doors,
+      wheels,
+      lights: lamps.filter((_, i) => i % 2 === 0),
+      brakes: lamps.filter((_, i) => i % 2 === 1),
+      glass: glass.mat,
+    },
+    style,
+    detailed ? 'near' : 'street'
+  )
   let damage = clean
   function animate(
     time: number,
@@ -110,28 +136,23 @@ export function makeAro(detailed: boolean) {
     occupied = false,
     door = 0
   ) {
-    rig.update(hit)
+    outfit.update(hit)
     damage = hit
     ride.update(time, speed, steer, braking, occupied)
     finish.brake.value = braking ? 1 : 0
     finish.headlights.value = occupied || !detailed ? 1 : 0.13
     if (!helm || !patch) return
     helm.rotation.z = -ride.steer * 1.86
-    for (const { s, pivot } of doors) pivot.rotation.y = s * 1.152 * clamp(s * door)
+    for (const { s, hinge } of doors) hinge.rotation.y = s * 1.152 * clamp(s * door)
     for (const w of wheels) {
-      const s = Math.sign(w.position.x),
-        front = w.position.z < 0
-      const load = Math.max(s < 0 ? hit.left : hit.right, front ? hit.front : hit.rear)
-      const bent = s * clamp((load - 0.37) * 1.5)
       ride.wheel(w)
-      w.rotation.y += bent * 0.095
-      w.rotation.z = bent * (-0.147 + 0.025 * Math.sin(w.rotation.x))
+      bendWheel(w, hit, outfit.kind, outfit.size)
     }
     for (let i = 0; i < 2; i++) {
-      const shift = (i * 2 - 1) * 0.071
-      const rear = 1 - clamp((hit.rear + shift - 0.18) * 5.5)
+      const s = i * 2 - 1
+      const rear = lampLeft(hit, s, true, outfit.kind, outfit.size)
       patch.setComponent(i, (braking ? 0.52 : occupied ? 0.13 : 0) * rear)
-      lamps[i * 2]((occupied ? 0.59 : 0.05) * (1 - clamp((hit.front + shift - 0.18) * 5.5)), hit)
+      lamps[i * 2]((occupied ? 0.59 : 0.05) * lampLeft(hit, s, false, outfit.kind, outfit.size), hit)
       lamps[i * 2 + 1]((braking ? 0.99 : occupied ? 0.29 : 0.043) * rear, hit)
     }
   }
@@ -149,5 +170,5 @@ export function makeAro(detailed: boolean) {
     cabin ??= driverSeat(body, helm, panes, finish.cabin)
     cabin(active, speed, steer, time, load, damage, summer)
   }
-  return { root, body, helm, animate, cockpit }
+  return { root, body, helm, animate, cockpit, dressing: () => outfit.dressing }
 }

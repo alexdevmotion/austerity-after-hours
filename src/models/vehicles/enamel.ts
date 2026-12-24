@@ -3,6 +3,7 @@ import { clamp, mix, smooth, tau } from './fabrication.ts'
 import { waterBeads } from './beading.ts'
 import { bladePose, bladeFilm } from './blades.ts'
 import { reflections } from './reflections.ts'
+import { scars } from './scars.ts'
 import { vehicleLight } from './surroundings.ts'
 import { inside, looks, lustre, outside, surfacing } from './lacquer.ts'
 import { optics } from './optics.ts'
@@ -102,6 +103,7 @@ varying vec3 panel;
 varying vec3 worldPanel;
 varying vec2 surface;
 varying vec3 paneNormal;
+varying float rubbed;
 varying vec4 running; // on a wheel: depth into it, height over the hub, radius, 1
 varying vec4 coating; // see looks in lacquer.ts
 `
@@ -124,7 +126,8 @@ vec3 wheelPose(vec3 v, float steer){
 `
 const mount = /* glsl */ `
 panel=position;
-surface=vec2(finish,strike);
+surface=vec2(finish,strike.x);
+rubbed=strike.y;
 paneNormal=normal;
 running=vec4(0.);
 if(finish< -1.5){
@@ -179,7 +182,14 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
     paint2 = { value: new T.Color(0xffffff) },
     flake = { value: 0 },
     years = { value: age },
-    turn = { value: new T.Vector3() }
+    turn = { value: new T.Vector3() },
+    hub = {
+      value: wheels
+        ? new T.Vector4(wheels.x, wheels.y, wheels.front, wheels.rear)
+        : van
+          ? new T.Vector4(0.982, 0.356, -1.591, 1.591)
+          : new T.Vector4(0.733, 0.31, -1.273, 1.245),
+    }
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, vehicleLight)
     shader.uniforms.beads = { value: waterBeads() }
@@ -204,15 +214,9 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
     shader.uniforms.bladeRotation = bladeRotation
     shader.uniforms.curve = curve
     shader.uniforms.bogie = { value: wheels?.rear2 ?? 100.0 }
-    shader.uniforms.hub = {
-      value: wheels
-        ? new T.Vector4(wheels.x, wheels.y, wheels.front, wheels.rear)
-        : van
-          ? new T.Vector4(0.982, 0.356, -1.591, 1.591)
-          : new T.Vector4(0.733, 0.31, -1.273, 1.245),
-    }
+    shader.uniforms.hub = hub
     shader.vertexShader =
-      'attribute float finish; attribute float strike;\n' +
+      'attribute float finish; attribute vec2 strike;\n' +
       varyings +
       axlePose +
       bladePose +
@@ -232,7 +236,7 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
       (clear
         ? shader.fragmentShader.replace('#include <opaque_fragment>', panes + '\n#include <opaque_fragment>')
         : shader.fragmentShader
-            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + surfacing)
+            .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + surfacing + scars)
             .replace('#include <opaque_fragment>', lustre + optics + '\n#include <opaque_fragment>'))
   }
   // Two programs, one for metal and one for glass, lighter on Performance.
@@ -258,6 +262,7 @@ export function makeEnamel(density = 0, van = false, wheels?: Axles, interior = 
     /** Left and right indicator and reversing lamp, 0 to 1. */
     turn: turn.value,
     axle: axle.value,
+    hub: hub.value,
     lamps: lens.value,
     unsprung: unsprung.value,
     signal: signal.value,

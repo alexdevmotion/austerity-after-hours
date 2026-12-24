@@ -3,6 +3,8 @@ import * as T from 'three'
 import {
   classicPlates,
   cruiserPlate,
+  eastWestPlates,
+  forestryPlate,
   holidayPlate,
   rallyPlate,
   periodPlates,
@@ -11,10 +13,11 @@ import {
   sportPlates,
   standardPlates,
   waitingPlates,
+  truckPlates,
   vanPlate,
 } from '../../plates.ts'
-import { vanStyle } from '../../fleet.ts'
-import { enamelPlate, outingTransfers, type Stamp, type Tile } from './period-plates.ts'
+import { vehicles } from '../../fleet.ts'
+import { enamelPlate, outingTransfers, paintPlate, type Stamp, type Tile } from './period-plates.ts'
 import type { P } from '../forms.ts'
 import type { Surface } from './fabrication.ts'
 
@@ -30,6 +33,9 @@ const numbers = [
   prizePlate,
   holidayPlate,
   rallyPlate,
+  ...truckPlates,
+  forestryPlate,
+  ...eastWestPlates,
 ]
 // Pigment and backing for signs painted directly at the workshop. A vertical
 // bar separates lines on the municipal door shields and the inspection card.
@@ -182,15 +188,6 @@ export function stencil() {
     dust.fillRect(rand() * wear.width, rand() * wear.height, rand() * 3, rand() * 3)
   }
   names.forEach((text, i) => {
-    const plate = i < numbers.length
-    const official =
-      text === periodPlates[3] ||
-      text === cruiserPlate ||
-      text === holidayPlate ||
-      text === rallyPlate ||
-      classicPlates.includes(text) ||
-      text === prizePlate ||
-      waitingPlates.includes(text)
     const inked = transfers[text]
     const index = i - numbers.length
     g.save()
@@ -200,6 +197,12 @@ export function stencil() {
     g.beginPath()
     g.rect(0, 0, width, height)
     g.clip()
+    if (i < numbers.length) {
+      // The CEC prize has never been driven.
+      paintPlate(g, text, text === prizePlate)
+      g.restore()
+      return
+    }
     const bg = [
       '#242827',
       '#e0dbc7',
@@ -228,47 +231,12 @@ export function stencil() {
       '#e2dfc2',
       '#ffa831',
     ]
-    const enamel =
-      text === prizePlate ? '#fffdf5' : text === cruiserPlate ? '#e1ac38' : official ? '#f0e2bf' : '#edece1'
     g.fillStyle =
       inked?.[1] ??
-      (plate
-        ? enamel
-        : (bg[index] ??
-          (index === 25 ? '#dca927' : index === 26 ? '#3e5164' : index === 27 ? '#f0e9ce' : '#222426')))
+      bg[index] ??
+      (index === 25 ? '#dca927' : index === 26 ? '#3e5164' : index === 27 ? '#f0e9ce' : '#222426')
     g.fillRect(0, 0, width, height)
-    if (official) {
-      g.strokeStyle = '#151c23'
-      g.lineWidth = 7
-      g.strokeRect(4, 4, width - 8, height - 8)
-      for (const x of [37, 475]) {
-        g.fillStyle = '#a39677'
-        g.beginPath()
-        g.arc(x, 64, 7, 0, Math.PI * 2)
-        g.fill()
-      }
-    } else if (plate) {
-      g.strokeStyle = '#161b1c'
-      g.lineWidth = 7
-      g.strokeRect(4, 4, width - 8, height - 8)
-      g.fillStyle = '#153888'
-      g.fillRect(6, 6, 56, height - 12)
-      g.fillStyle = '#fff'
-      g.textAlign = 'center'
-      g.font = '800 28px sans-serif'
-      g.fillText('RO', 34, 105)
-      g.fillStyle = '#e2bc50'
-      for (let j = 0; j < 12; j++) g.fillRect(32 + 16 * Math.cos(j * 0.524), 31 + 16 * Math.sin(j * 0.524), 4, 4)
-      for (const x of [70, 490])
-        for (const y of [15, 112]) {
-          g.fillStyle = '#625d50'
-          g.beginPath()
-          g.arc(x, y, 5, 0, Math.PI * 2)
-          g.fill()
-        }
-    }
-    g.fillStyle =
-      inked?.[0] ?? (plate ? '#151916' : (ink[index] ?? ([25, 27].includes(index) ? '#14191d' : '#ebeadf')))
+    g.fillStyle = inked?.[0] ?? ink[index] ?? ([25, 27].includes(index) ? '#14191d' : '#ebeadf')
     g.textAlign = 'center'
     g.textBaseline = 'middle'
     g.font = index === 2 || index === 11 ? '800 99px monospace' : '900 102px sans-serif'
@@ -322,7 +290,7 @@ export function stencil() {
         g.translate(-256, 0)
         g.font = 'italic 1000 133px sans-serif'
       }
-      g.fillText(text, plate && !official ? 283 : 256, 70, plate ? 416 : 475)
+      g.fillText(text, 256, 70, 475)
       g.restore()
     }
     if (text !== prizePlate) {
@@ -353,7 +321,7 @@ export function stencil() {
     return [x * width, y * height, width * scale, height * scale]
   }
   const prints: Stamp[] = []
-  for (let style = 0; style <= vanStyle; style++) {
+  for (let style = 0; style < vehicles.length; style++) {
     const plate = registration(style)
     const i = numbers.indexOf(plate)
     if (i >= 0 && plate !== registration(style, false, true)) prints.push(enamelPlate(style, tile(i)))
@@ -397,6 +365,14 @@ export function changePlate(labels: T.BufferGeometry, from: string, to: string) 
       uv.setXY(i, u + (next.x - old.x) / 4, v - (next.y - old.y) / rows)
   }
   return copy
+}
+
+/** Where a label sits on the shared sheet, for u and v from 0 to 1. */
+export function labelAt(label: string, u: number, v: number): [number, number] {
+  const i = names.indexOf(label)
+  if (i < 0) throw Error('Missing vehicle decal ' + label)
+  const { x, y, scale } = cells[i]
+  return [(x + (0.009 + u * 0.982) * scale) / 4, 1 - (y + (0.038 + (1 - v) * 0.924) * scale) / rows]
 }
 
 /** A single enamel transfer sheet is shared across the fleet. */

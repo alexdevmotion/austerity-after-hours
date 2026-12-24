@@ -304,7 +304,7 @@ export class AvenueTraffic {
       const leaving = (p.x - car.x) * Math.sin(car.yaw) + (p.z - car.z) * Math.cos(car.yaw) > 0
       if (
         !car.active ||
-        !car.hp ||
+        car.disabled ||
         car.reserved ||
         (car === a && before !== path) ||
         d > 29 ||
@@ -589,7 +589,7 @@ export class AvenueTraffic {
           !curve &&
           b !== door &&
           b.motor &&
-          (b.reserved || !b.hp) &&
+          (b.reserved || b.disabled) &&
           b.speed < 2 &&
           gap > 2 &&
           gap < 13

@@ -4,6 +4,7 @@ import { Physics } from '../src/physics.ts'
 import { scatterCargo } from '../src/obstacles.ts'
 import { Powertrain, Transfer } from '../src/motor.ts'
 import { distance } from '../src/world.ts'
+import { deepest } from '../src/dynamics/crash.ts'
 const pose = (x, z, yaw = 0) => ({ x, z, yaw })
 const dt = 1 / 60
 
@@ -36,7 +37,8 @@ test('Continuous contacts stop a speeding car at a thin pole and report one hard
   const collisions = []
   for (let i = 0; i < 24; i++) {
     collisions.push(...p.step(dt))
-    assert.ok(a.z > 2.18)
+    // The nose folds around the pole, but the pole never reaches the cabin.
+    assert.ok(a.z > 0.04 + a.d / 2 - deepest('front', a.w, a.d))
   }
   assert.equal(collisions.length, 1)
   assert.ok(collisions[0].speed >= 34)

@@ -1,5 +1,6 @@
 import { StreetFocus } from './combat/focus.ts'
 import { direction } from './controller/input.ts'
+import type { Crash } from './dynamics/contract.ts'
 import { hostile, type Actor } from './physics.ts'
 import type { Broken } from './scenery.ts'
 import { angle, clamp, distance, forward, type Point, type PropKind } from './world.ts'
@@ -74,6 +75,8 @@ export type CueEvent =
       dz?: number
       part?: Broken
     }
+  /** Once per blow, and about ten times a second while metal keeps rubbing. */
+  | ({ type: 'crash' } & Crash)
   | { type: 'debris'; kind: 'crate' | 'fence'; at: Point; yaw: number; vx: number; vz: number }
   | Beam
 export const cellSize = devices.pulse.cells

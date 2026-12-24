@@ -3,6 +3,7 @@ import type { P } from '../forms.ts'
 import { Coach, black, iron, chrome, parked, tau } from './fabrication.ts'
 import type { Profile } from './profiles.ts'
 import { DamageRig, type VehicleDamage } from './damage.ts'
+import { parts } from './parts.ts'
 
 export type MirrorProfile = Pick<
   Profile,
@@ -92,16 +93,46 @@ export function wingMirror(f: Coach, p: MirrorProfile, s: number) {
   )
 }
 
+/** Glass of a door mirror as the bake measured it. */
+export type MirrorFace = { s: -1 | 1; at: P; size: [number, number]; out: P }
+function measured({ s, at, size, out }: MirrorFace) {
+  const [w, h] = size,
+    n = new T.Vector3(...out),
+    across = new T.Vector3(0, 1, 0).cross(n).normalize(),
+    up = n.clone().cross(across)
+  // A rounded rectangle, a hair in front of the glass.
+  const shape = (u: number) => {
+    const power = (v: number) => Math.sign(v) * Math.abs(v) ** 0.45
+    return [power(Math.cos(u * tau)), power(Math.sin(u * tau))]
+  }
+  const project = (u: number, v: number, d: number): P => {
+    const p = new T.Vector3(...at)
+      .addScaledVector(across, u * w * 1.06)
+      .addScaledVector(up, v * h * 1.06)
+      .addScaledVector(n, d + 0.0065)
+    return [p.x, p.y, p.z]
+  }
+  return { s, shape, project, width: w, height: h }
+}
+
 /** The rear camera already covers both lanes. Sample its two outer fields
  * with a convex distortion, folded into one draw for both door mirrors. */
-export function wingGlass(p: MirrorProfile, body: T.Group, group: T.Group, highCab = false) {
+export function wingGlass(
+  p: MirrorProfile,
+  body: T.Group,
+  group: T.Group,
+  highCab = false,
+  faces?: readonly MirrorFace[]
+) {
   const position: number[] = [],
     uv: number[] = [],
+    side: number[] = [],
     indices: number[] = []
-  for (const s of [-1, 1]) {
-    const { shape, project, width, height } = mounting(p, s)
+  const frames = faces?.map(measured) ?? [-1, 1].map((s) => ({ s, ...mounting(p, s) }))
+  for (const { s, shape, project, width, height } of frames) {
     const start = position.length / 3
     function add(x: number, y: number) {
+      side.push(s < 0 ? parts.mirrorLeft : parts.mirrorRight)
       position.push(...project(x * 0.866, y * 0.866, -0.0026 + 0.002 * (1 - x * x - y * y)))
       uv.push(0.5 - s * 0.239 - (x * 0.41 * (width / height)) / 3.48, 0.5 + y * 0.41)
     }
@@ -115,6 +146,7 @@ export function wingGlass(p: MirrorProfile, body: T.Group, group: T.Group, highC
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(position, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setAttribute('part', new T.Float32BufferAttribute(side, 1))
   geo.setIndex(indices)
   const source = { value: null as T.Texture | null }
   const material = new T.ShaderMaterial({
@@ -147,6 +179,8 @@ export function wingGlass(p: MirrorProfile, body: T.Group, group: T.Group, highC
   }
   group.add(mirrors)
   const rig = new DamageRig(highCab ? 'van' : 'dacia', p.vintage ? undefined : p.size)
+  // The housing outside is what falls on the road.
+  rig.sheds = false
   rig.register(mirrors)
   return (damage: VehicleDamage) => rig.update(damage)
 }

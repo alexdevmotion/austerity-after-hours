@@ -51,11 +51,11 @@ test('Scara B to the dispatch office, including each checkpoint and a return to 
   assert.equal(s.driving, false)
   run(4)
   assert.equal(s.driving, true)
-  run(8.5, 'KeyW')
+  run(13.5, 'KeyW')
   assert.equal(s.stage, 'alex')
   g.vehicle()
   assert.ok(s.driving, 'cannot exit at full speed')
-  run(4, 'Space')
+  run(10, 'Space')
   g.vehicle()
   run(2)
   assert.equal(s.driving, false)
@@ -140,8 +140,9 @@ test('wall and car collision prevent skipping the barricade, a ram opens the gat
   s.stage = 'gate'
   g.syncStory()
   s.driving = true
-  at({ x: -296, z: 226, yaw: -Math.PI / 2 })
-  run(1.48, 'KeyW')
+  // The boom gives way at 25 km/h, which takes a run-up.
+  at({ x: -304, z: 226, yaw: -Math.PI / 2 })
+  run(4, 'KeyW')
   assert.equal(s.stage, 'lift')
   assert.ok(s.car.x < barrier.x)
   assert.equal(g.gate.active, false)

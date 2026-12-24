@@ -166,6 +166,9 @@ export class PassTraffic {
     }
   }
 
+  parked(a: Actor) {
+    return !!this.vehicles.get(a)?.bay
+  }
   drive(c: StreetCar, player: Actor, dt: number, door?: Actor, siren?: Actor, units?: readonly Actor[]) {
     const a = c.actor,
       v = this.vehicles.get(a),

@@ -1,0 +1,95 @@
+import type { EmblemName } from './index.ts'
+
+/** Where a body offers a badge: +Z out of the panel, +Y up along it.
+ * Left is the driver's side of a car seen from behind. */
+export type Mount =
+  | 'badge_front'
+  | 'badge_rear'
+  | 'script_rear_l'
+  | 'script_rear_r'
+  | 'script_side_l'
+  | 'script_side_r'
+  | 'hub_badge'
+export type Worn = { mount: Mount; name: EmblemName; shift?: [number, number] }
+
+type Set = {
+  front: EmblemName
+  rear: EmblemName
+  left?: EmblemName
+  right?: EmblemName
+  /** On both flanks. */
+  side?: EmblemName
+  hub?: EmblemName
+  /** Metres along the panel from a socket that sits in the middle, right and up. */
+  shift?: Partial<Record<Mount, [number, number]>>
+}
+
+/** What each style wore in its year. Lettering that names the model goes to
+ * the script sockets and is left out on a body that has none. */
+const sets: Record<number, Set> = {
+  0: { front: 'uap 1300', rear: 'DACIA 1300', shift: { badge_rear: [-0.46, 0] } },
+  1: { front: 'uap 1300', rear: 'DACIA 1300', right: 'BREAK' },
+  2: { front: 'oltcit', rear: 'OLTCIT', right: 'Club 11 R' },
+  3: { front: 'dacia 1990', rear: 'dacia 1990', left: 'NOVA', right: 'GTi' },
+  4: { front: 'daewoo', rear: 'daewoo', left: 'DAEWOO', right: 'Cielo' },
+  5: { front: 'dacia 1990', rear: 'DACIA 1325', right: 'LIBERTA' },
+  6: { front: 'uap 1310', rear: 'DACIA tailgate', right: 'no 1304' },
+  7: { front: 'daewoo', rear: 'DAEWOO', left: 'Tico' },
+  8: { front: 'uap 1300', rear: 'DACIA 1300', shift: { badge_rear: [-0.46, 0] } },
+  9: { front: 'dac', rear: 'dac' },
+  10: { front: 'roman', rear: 'roman', side: 'DIESEL' },
+  11: { front: 'lastun', rear: 'DACIA 500', right: 'LĂSTUN' },
+  12: { front: 'sachsenring', rear: 'trabant script', right: '601 S' },
+  13: { front: 'dacia 2004', rear: 'dacia 2004', left: 'DACIA', right: 'LOGAN' },
+  14: { front: 'gaz', rear: 'gaz', right: 'volga', side: 'ГАЗ-24' },
+  15: { front: 'aro', rear: 'aro', right: 'ARO 244', side: 'no 244' },
+  16: { front: 'uap 1310', rear: 'DACIA 1410', right: 'SPORT' },
+  17: { front: 'lada black', rear: 'LADA', right: 'VFTS' },
+  18: { front: 'renault', rear: 'RENAULT 5', right: 'turbo' },
+  19: { front: 'star mascot', rear: 'star', right: '500 E' },
+  20: { front: 'bmw', rear: 'bmw', right: 'm3' },
+  21: { front: 'porsche', rear: 'PORSCHE', right: 'turbo 930' },
+  22: { front: 'uap 1300', rear: 'DACIA 1100' },
+  23: { front: 'uap 1300', rear: 'DACIA D6' },
+  24: { front: 'aro', rear: 'aro', right: 'ARO 10', side: '4×4' },
+  25: { front: 'polski fiat', rear: 'polski fiat', right: '126p' },
+  26: { front: 'wartburg', rear: 'wartburg script', left: 'TOURIST', right: '353 W' },
+  27: { front: 'moskvich', rear: 'moskvich script', right: 'no 412' },
+  28: { front: 'skoda', rear: 'ŠKODA', right: '120 L' },
+  29: { front: 'uap 1310', rear: 'DACIA 1310', right: 'TX' },
+  30: { front: 'uap 1310', rear: 'DACIA 1310' },
+  31: { front: 'tv', rear: 'tv' },
+  32: { front: 'lada', rear: 'LADA 1200' },
+  33: { front: 'lada black', rear: 'LADA 2107' },
+  34: { front: 'lada black', rear: 'LADA', right: 'NIVA' },
+  35: { front: 'polski fiat', rear: 'polski fiat', right: '125p' },
+  36: { front: 'stag', rear: 'volga' },
+  37: { front: 'gaz', rear: 'gaz', right: 'volga', side: 'ГАЗ-24' },
+  38: { front: 'renault early', rear: 'RENAULT', right: '4 GTL' },
+  39: { front: 'citroen', rear: 'CITROËN', right: '2CV 6' },
+  40: { front: 'alfa', rear: 'ALFA ROMEO', right: 'Spider' },
+  41: { front: 'star 190', rear: 'star', right: '280 SL' },
+  42: { front: 'opel', rear: 'OPEL', right: 'KADETT' },
+  43: { front: 'ford', rear: 'ford', right: 'Capri' },
+  44: { front: 'УАЗ', rear: 'УАЗ-469' },
+  45: { front: 'man', rear: 'man', side: '19.280' },
+  46: { front: 'aro', rear: 'aro', right: 'ARO 240', side: 'no 240' },
+  47: { front: 'uap 1310', rear: 'DACIA 1410' },
+  48: { front: 'sachsenring', rear: 'trabant script', right: 'Tramp' },
+}
+
+export const styles = Object.keys(sets).map(Number)
+export function wornBy(style: number): Worn[] {
+  const set = sets[style]
+  if (!set) return []
+  const at = (mount: Mount, name?: EmblemName) => (name ? [{ mount, name, shift: set.shift?.[mount] }] : [])
+  return [
+    ...at('badge_front', set.front),
+    ...at('badge_rear', set.rear),
+    ...at('script_rear_l', set.left),
+    ...at('script_rear_r', set.right),
+    ...at('script_side_l', set.side),
+    ...at('script_side_r', set.side),
+    ...at('hub_badge', set.hub),
+  ]
+}

@@ -1,6 +1,7 @@
 import { verge } from './meadow.ts'
 import * as T from 'three'
 import type { Simulation } from '../../../simulation.ts'
+import { hazards } from '../../../carpati/planting.ts'
 import { lineProtection } from './safety.ts'
 import { enamel } from './enamel.ts'
 import { bridges } from './bridges.ts'
@@ -16,6 +17,7 @@ import { roadWorks, type Detail } from './road.ts'
 
 export function buildRange(scene: T.Scene, quality: number) {
   const { edges, solids, overhangs } = lineProtection()
+  solids.push(...hazards())
   const root = new T.Group()
   root.name = 'Transfăgărășan'
   scene.add(root)

@@ -64,6 +64,8 @@ export class Haptics {
       const drop = car && this.rolling ? this.integrity - g.state.integrity : this.hp - g.hero.hp
       if (feedback && feedback !== this.hit && feedback.result === 'Parry') punch(0.31, 0.89, 65)
       else if (drop > 1.3) punch(Math.min(0.89, 0.22 + drop * 0.029), 0.32, Math.min(154, 58 + drop * 3))
+      // Paint going a little at a time, along a wall or a rail.
+      else if (car && drop > 0.004 && now > this.until) punch(0.06, 0.27, 72)
       else if (feedback && feedback !== this.hit) {
         const hard = ['Heavy', 'Counter', 'Finish', 'Sweep', 'Guard break'].includes(feedback.result)
         if (feedback.result !== 'Dodge') punch(hard ? 0.71 : 0.24, a.wrench ? 0.73 : 0.45, hard ? 98 : 57)

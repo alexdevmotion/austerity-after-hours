@@ -1,7 +1,7 @@
 import { inBorgo } from '../borgo.ts'
 import { inPass } from '../carpati.ts'
 import { validCheckpoint, validPose } from '../checkpoint.ts'
-import { checkpointWriter } from '../checkpoint-writer.ts'
+import { checkpointWriter, written } from '../checkpoint-writer.ts'
 import { atSea } from '../litoral.ts'
 import { metroStops } from '../metro-stops.ts'
 import { isChallenge } from '../night/venues.ts'
@@ -164,7 +164,7 @@ export function locationOf(b: OutingSummary) {
 export function saveOuting(g: Simulation, cab: () => boolean, loaded?: Bookmark) {
   // Continue can spend several seconds loading the city. Compare against
   // the selected bookmark even if another tab saved while it was loading.
-  const previous = loaded ? JSON.stringify(loaded) : storage.getItem(outingKey)
+  const previous = loaded ? written(loaded) : storage.getItem(outingKey)
   const write = checkpointWriter(outingKey, previous, () =>
     g.notice('Outing saved in another tab   /   Here for this session only', 6)
   )

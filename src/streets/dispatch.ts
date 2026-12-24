@@ -146,7 +146,8 @@ export class Dispatch {
   dismiss(a: Actor, dt: number) {
     this.steering.delete(a)
     if (!a.hp || a.stunned) {
-      a.seek(0, 0, 9, dt)
+      if (a.hp) a.seek(0, 0, 9, dt)
+      else a.skid(dt)
       return
     }
     const road = courseAt(a)

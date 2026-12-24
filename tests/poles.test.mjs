@@ -6,6 +6,7 @@ import { PoleField, lean } from '../src/poles.ts'
 import { Physics } from '../src/physics.ts'
 import { streetLights } from '../src/render/poles.ts'
 import { Simulation } from '../src/simulation.ts'
+import { deepest } from '../src/dynamics/crash.ts'
 
 const pole = houseWalls.find((b) => b.lamp !== undefined && b.x === -7.94 && b.z > 15 && b.z < 17)
 const dt = 1 / 60
@@ -51,7 +52,7 @@ test('Walking, nudging a lamp and hitting unmarked metal all retain the solid ba
         contacts++
         assert.equal(field.hit(hit, i * dt), false)
       }
-      assert.ok(a.z > pole.z + a.d / 2)
+      assert.ok(a.z > pole.z + a.d / 2 - (a.motor ? deepest('front', a.w, a.d) : 0))
     }
     assert.ok(contacts > 0)
     assert.ok(base.active)

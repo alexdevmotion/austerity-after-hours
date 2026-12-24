@@ -1,103 +1,132 @@
 import { direction } from './controller/input.ts'
-import { mountainCamber } from './carpati/motoring.ts'
-import { HillDrive } from './carpati/motoring/drive.ts'
+import { mountainGrade } from './carpati/motoring.ts'
+import { strain } from './carpati/motoring/drive.ts'
+import type { ChassisState, Wounds } from './dynamics/contract.ts'
+import { Pilot } from './dynamics/pilot.ts'
+import { specFor } from './dynamics/specs.ts'
+import { Vehicle, type Controls, type Motion } from './dynamics/vehicle.ts'
 import { doorSpace, vehicleFor } from './fleet.ts'
-import { looseGround } from './fringe.ts'
 import { type Actor, type Physics } from './physics.ts'
 import { angle, clamp, distance, forward, local, type Point, type Pose } from './world.ts'
 
-const damp = (v: number, d: number) => Math.sign(v) * Math.max(0, Math.abs(v) - d)
-const blend = (v: number, to: number, rate: number, dt: number) => v + (to - v) * (1 - Math.exp(-rate * dt))
 export const pressed = (keys: Set<string>, ...codes: string[]) => codes.some((key) => keys.has(key))
 // A hail commits the driver to braking. The door itself stays shut until
 // the wheels have settled and a path to the *actual* resting place exists.
 export const hailSpeed = 13.9
 
-/** Maximum yaw rate at full lock. The compressed roads need some turning
- * authority even at motorway speed. Limit the wheel travel first so the
- * entire stick range still works, including while braking on a bend. */
-export function cornerRate(lock: number, speed: number, grip: number, brake: boolean, loose: number) {
-  const limit = (0.34 + (3 * grip) / Math.max(1, speed)) * (brake ? 0.9 : 1) * (1 - 0.35 * loose)
-  return Math.min(lock, limit)
-}
+/** The compressed climbs cost the engine as much as the full-length road.
+ * This is the share of that which the drawn gradient does not already ask. */
+const haul = 1.9
 
+/** The player's car. Reads the keys, runs the vehicle model and hands the new
+ * velocities to the contact solver, which stays the owner of the pose. */
 export class Powertrain {
-  private readonly hill = new HillDrive()
-  get gear() {
-    return this.hill.gear
+  private car?: Vehicle
+  private readonly pilot = new Pilot()
+  private readonly motion: Motion = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, turn: 0 }
+  private readonly controls: Controls = {
+    gas: 0,
+    brake: 0,
+    hand: false,
+    reverse: false,
+    steer: 0,
+    aid: 0,
+    power: 1,
+    rain: 0,
+    haul: 0,
   }
-  get grade() {
-    return this.hill.grade
-  }
+  /** Rain on the open road, 0 to 1. Set by the weather once a tick. */
+  rain = 0
+  gear = 0
+  /** Signed rise over run ahead of the car, in the mountains. */
+  grade = 0
   steer = 0
   braking = false
   skid = false
   slip = 0
   load = 0
-  step(car: Actor, keys: Set<string>, dt: number, parked: boolean) {
-    const vehicle = vehicleFor(car)
-    const v = car.velocity
-    const n = forward(car.yaw, 1)
-    const forwardSpeed = car.longitudinal,
-      lateral = v.y * n.x - v.x * n.z
-    const speed = Math.abs(forwardSpeed)
-    this.hill.engage(car, parked, forwardSpeed, dt)
-    const powered = car.hp > 0 && !parked
-    const input = direction(keys, true)
-    const throttle = powered ? input.z : 0
-    const turn = parked ? 0 : input.x
-    const handbrake = parked || keys.has('Space')
-    this.braking = handbrake || throttle * forwardSpeed < 0
-    // Let a tap make a small correction and a held key build to full
-    // lock. At speed the wheel has to unwind before the next switchback.
-    const fast = clamp((speed - 16) / 12, 0, 1)
-    this.steer = blend(this.steer, turn, turn ? 8 + fast : 11 + 10 * fast, dt)
-    this.load = blend(this.load, Math.abs(throttle), 9, dt)
-    const broken = car.damage
-    const torque = clamp(0.54 + car.hp * 0.0046 - broken.front * 0.31, 0.28, 1)
-    const top = vehicle.top * Math.sqrt(torque) * (1 - 0.63 * Math.min(0, this.grade))
-    const braking = throttle * forwardSpeed < 0
-    // On the two turbo cars a fraction of the available thrust arrives as
-    // revs build. Lifting for a bend costs boost until the throttle is loaded.
-    const tune = vehicle.tune
-    const boost = tune?.boost ? 1 - tune.boost * (1 - this.load * clamp((speed - 4) / 17, 0, 1)) : 1
-    const pullForward = tune && handbrake ? 0 : vehicle.torque * torque * boost
-    const drive =
-      throttle * (braking ? vehicle.brake : throttle > 0 ? pullForward : Math.min(8, vehicle.torque) * torque)
-    const drag = parked
-      ? 17
-      : handbrake
-        ? vehicle.heavy
-          ? 10
-          : 14
-        : throttle
-          ? 0.79 + (tune?.drag ?? 0.0062) * speed ** 2
-          : 2.6 + speed * 0.038
-    const loose = looseGround(car.x, car.z)
-    const force = this.hill.road ? this.hill.force(car, drive, braking, forwardSpeed, loose) : drive
-    let along = damp(forwardSpeed + force * dt, dt * (drag + loose * (0.48 + 0.092 * speed)))
-    // Keep an impact's momentum even when it pushes the vehicle past its engine limit.
-    if (along > top) along = Math.max(top, along - 9 * dt)
-    if (along < -11) along = Math.min(-11, along + 8 * dt)
-    const pull = (broken.left - broken.right) * clamp(speed / 14, 0, 1) * 0.064
-    const lock = (2.52 / vehicle.wheelbase) * Math.min(speed / 4.7, 1) * Math.max(0.94, 1.96 - 0.032 * speed)
-    const tyres = vehicle.grip - 1.6 * broken.rear
-    const available = handbrake
-      ? lock * (vehicle.heavy ? 1.23 : 1.64)
-      : cornerRate(lock, speed, tyres, braking, loose)
-    const rate = (this.steer + pull) * available * Math.sign(along)
-    const grip = parked ? 19 : handbrake ? (vehicle.heavy ? 2.45 : 1.55) : tyres * (1 + 0.12 * fast)
-    // Traversing a loose face, the whole car creeps down the fall line.
-    const sideways = loose && !parked ? mountainCamber(car) : 0
-    const slide = (9.81 * loose * sideways) / Math.hypot(1, sideways)
-    const cross = (lateral + slide * dt) * Math.exp(-dt * grip * (1 - 0.37 * loose))
-    this.slip = Math.atan2(-cross * Math.sign(along), Math.max(speed, 2))
-    this.skid = !parked && ((handbrake && speed > 5.8) || Math.abs(cross) > 4.8 || this.hill.spinning)
-    car.body.setLinearVelocity({ x: along * n.x - cross * n.z, y: along * n.z + cross * n.x })
-    car.body.setAngularVelocity(
-      blend(car.body.getAngularVelocity(), rate, parked ? 14 : (tune?.response ?? 8) + 5 * fast, dt)
-    )
+  /** Attitude and wheels, for the model, the marks, the spray and the ear.
+   * `wheels[i].flat` may be set from outside and lasts until a repair. */
+  get chassis(): ChassisState | undefined {
+    return this.car?.chassis
   }
+  /** Engine speed as a share of the rated one. */
+  get rev() {
+    return this.car?.rev ?? 0
+  }
+
+  step(actor: Actor, keys: Set<string>, dt: number, parked: boolean) {
+    const spec = specFor(actor.style)
+    if (this.car?.spec !== spec) {
+      this.car = new Vehicle(spec)
+      this.pilot.reset()
+    }
+    const { car, motion, controls, pilot } = this
+    const v = actor.velocity
+    const speed = actor.longitudinal
+    const input = direction(keys, true)
+    const powered = actor.hp > 0 && !parked
+    const wish = parked ? 0 : input.z
+    const stopping = wish * speed < 0 && Math.abs(speed) > 0.5
+    const handbrake = parked || keys.has('Space')
+    this.braking = handbrake || stopping
+    this.load += (Math.abs(powered ? wish : 0) - this.load) * (1 - Math.exp(-9 * dt))
+    this.grade = !parked && actor.hp > 0 ? mountainGrade(actor) : 0
+
+    motion.x = actor.x
+    motion.z = actor.z
+    motion.yaw = actor.yaw
+    motion.vx = v.x
+    motion.vz = v.y
+    motion.turn = actor.body.getAngularVelocity()
+
+    pilot.hands(parked ? 0 : input.x, car, motion.turn, dt, handbrake)
+    // Ilie keeps a foot on the pedal of a car that has come to rest.
+    const waiting = !wish && Math.abs(speed) < 0.7
+    pilot.feet(powered && !stopping ? Math.abs(wish) : 0, stopping ? Math.abs(wish) : 0, car, dt)
+    this.steer = pilot.stick
+    this.wound(car, actor.damage, speed)
+    controls.gas = powered && !stopping ? pilot.throttle : 0
+    controls.brake = parked ? 1 : waiting ? 0.7 : pilot.pressure
+    controls.hand = handbrake
+    controls.reverse = wish < 0 && !stopping
+    controls.steer = pilot.steer
+    controls.aid = pilot.aid
+    controls.power = powered ? clamp(0.54 + actor.hp * 0.0046 - actor.damage.front * 0.31, 0.28, 1) : 0
+    controls.rain = this.rain
+    controls.haul = haul * strain(this.grade * Math.sign(speed)) * Math.sign(speed)
+    car.step(motion, controls, dt)
+    this.gear = powered ? car.box.gear : 0
+    if (car.asleep && !v.x && !v.y) return
+
+    actor.body.setLinearVelocity({ x: motion.vx, y: motion.vz })
+    // The solver damps every turning body before it moves it.
+    actor.body.setAngularVelocity(motion.turn * (1 + dt * actor.body.getAngularDamping()))
+    const along = Math.max(Math.abs(car.u), 2) * (car.u < 0 ? -1 : 1)
+    this.slip = Math.atan2(-car.w * Math.sign(along), Math.abs(along))
+    this.skid =
+      !parked &&
+      car.chassis.wheels.some((p) => p.grounded && p.slip > 1.25 && Math.hypot(p.slideX, p.slideZ) > 1.7)
+  }
+
+  /** Bent wheels scrub, wander and drag the nose to their own side. */
+  private wound(car: Vehicle, hurt: Wounds, speed: number) {
+    const total = hurt.front + hurt.rear + hurt.left + hurt.right
+    const pull = (hurt.right - hurt.left) * clamp(Math.abs(speed) / 14, 0, 1) * 0.022
+    for (const p of car.wheels) {
+      const side = p.spec.right ? hurt.right : hurt.left
+      const end = p.spec.front ? hurt.front : hurt.rear
+      p.bent = total ? clamp((Math.max(side, end * 0.84) - 0.38) * 1.6, 0, 1) : 0
+      if (!total) p.state.flat = false
+      p.steer = p.spec.front ? this.pilot.steer * ackermann(car, p.spec.right, this.pilot.steer) + pull : 0
+      if (p.bent) p.steer += (p.spec.right ? 0.03 : -0.03) * p.bent
+    }
+  }
+}
+/** The inside wheel turns tighter, so both roll about one point. */
+function ackermann(car: Vehicle, right: boolean, steer: number) {
+  const inside = steer > 0 === right
+  return 1 + ((inside ? 1 : -1) * 0.5 * Math.abs(steer) * car.spec.track) / car.spec.wheelbase
 }
 
 type ChassisPose = Pose & { style?: number }

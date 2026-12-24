@@ -1,7 +1,15 @@
 import * as T from 'three'
 import { contact, glow } from './forms.ts'
 import { Coach, clamp, tau, vacantShell } from './vehicles/fabrication.ts'
-import { DamageRig, clean, displace, type Kind, type VehicleDamage } from './vehicles/damage.ts'
+import {
+  bendWheel,
+  DamageRig,
+  clean,
+  displace,
+  lampLeft,
+  type Kind,
+  type VehicleDamage,
+} from './vehicles/damage.ts'
 import { makeEnamel, roadLight } from './vehicles/enamel.ts'
 import { Ride } from './vehicles/ride.ts'
 import { Markings, stencil } from './vehicles/markings.ts'
@@ -29,6 +37,8 @@ import {
 } from '../fleet.ts'
 import { ministry, tramBody, vanMirrors } from './vehicles/service.ts'
 import { vanCabin } from './vehicles/van-cab.ts'
+import { haze } from './vehicles/bodies/haze.ts'
+import { Outfit } from './vehicles/bodies/outfit.ts'
 import type { pecoStyles } from '../peco-site.ts'
 
 const glazing = makeEnamel(0.44)
@@ -77,17 +87,21 @@ function flare(parent: T.Group, s: number, rear: boolean, p: Profile, van: boole
     ? glow(parent, 0xff290d, x, y, z, 0.962, 0.423, 0.31)
     : glow(parent, 0xffdb94, x, y, z, 1.253, 0.62, 0.48)
   const eye = new T.Vector3(),
-    ahead = new T.Vector3()
+    ahead = new T.Vector3(),
+    home = new T.Vector3(x, y, z)
   let strength = 0
   halo.onBeforeRender = (_renderer, _scene, camera) => {
-    eye.setFromMatrixPosition(halo.matrixWorld).sub(camera.position).normalize()
+    eye.setFromMatrixPosition(halo.matrixWorld).sub(camera.position)
+    const veil = haze(eye.length())
+    eye.normalize()
     ahead.setFromMatrixColumn(parent.matrixWorld, 2)
-    halo.material.opacity = strength * clamp((rear ? -1 : 1) * eye.dot(ahead) * 1.48)
+    halo.material.opacity = strength * veil * clamp((rear ? -1 : 1) * eye.dot(ahead) * 1.48)
   }
-  return (value: number, damage: VehicleDamage) => {
+  const shine = (value: number, damage: VehicleDamage) => {
     strength = value
-    displace(halo.position, x, y, z, damage, van ? 'van' : 'dacia', p.vintage ? undefined : p.size)
+    displace(halo.position, home.x, home.y, home.z, damage, van ? 'van' : 'dacia', p.vintage ? undefined : p.size)
   }
+  return Object.assign(shine, { home })
 }
 
 function runningGear(rim: Rim) {
@@ -116,10 +130,10 @@ export function makeCar(kind: Kind, seed = 0) {
   const registration = bodyOf(style)
   const car =
     registration === 9 || registration === 10
-      ? makeTruck(registration, drivable)
+      ? makeTruck(registration, drivable, style)
       : registration === 15
-        ? makeAro(drivable)
-        : roadVehicle(kind, registration)
+        ? makeAro(drivable, style)
+        : roadVehicle(kind, registration, undefined, style)
   if (registration !== style) {
     const { x, z } = bodyFit(style)
     car.root.scale.set(x, 1, z)
@@ -168,7 +182,8 @@ export function makeQueueCar(style: (typeof pecoStyles)[number], detailed = true
   return { ...car, move }
 }
 
-function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queue') {
+/** `registration` picks the body built in code, `style` the baked one that replaces it. */
+function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queue', style = registration) {
   const patrol = edition === 'patrol',
     prize = edition === 'prize',
     freshTX = registration === Dacia1310 || registration === DaciaRally,
@@ -183,8 +198,7 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
   if (!cache.has(key)) cache.set(key, fabricate(kind, p, shell))
   const source = cache.get(key)!
   const root = new T.Group(),
-    body = new T.Group(),
-    rig = new DamageRig(kind, p.vintage ? undefined : p.size)
+    body = new T.Group()
   root.name = kind
   root.add(body)
   // The protocol fleet lives under cover. The Lăstun lives on the kerb.
@@ -202,7 +216,7 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
             : registration === 12
               ? 0.53
               : 1))
-  const hub = van ? { x: 0.982, y: 0.356, front: -1.593, rear: 1.591 } : p.hub
+  const hub = van ? { x: 0.982, y: 0.356, front: -1.593, rear: 1.591 } : { ...p.hub }
   const finish = makeEnamel(0, van, hub, false, prize ? 0 : freshTX ? 0.102 : age)
   if (van) finish.lamps.set(0.627, 0.745, 0.848, 0.972)
   else {
@@ -223,35 +237,38 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
       mesh.castShadow = id === 'steel'
       mesh.receiveShadow = id !== 'glazing'
       parent.add(mesh)
-      rig.register(mesh)
+      return mesh
     }
-    mount(pieces.steel, finish.mat, 'steel')
-    if (pieces.glass)
+    const steel = mount(pieces.steel, finish.mat, 'steel')
+    const pane =
+      pieces.glass &&
       mount(
         pieces.glass,
         van ? patrolGlass.mat : drivable && (!registration || prize || freshTX) ? glazing.mat : tint.mat,
         'glazing'
       )
-    if (pieces.lettering) mount(pieces.lettering, stencil(), 'transfers')
+    const transfers = pieces.lettering && mount(pieces.lettering, stencil(), 'transfers')
+    return { parent, steel, glazing: pane, transfers }
   }
+  let upholstery: T.Mesh | undefined
+  const hull = assemble(body, kind, queue ? { ...source, steel: vacantShell(source.steel) } : source)
   if (queue) {
-    assemble(body, kind, { ...source, steel: vacantShell(source.steel) })
     const room = new Coach()
     seats(p, room)
-    const upholstery = new T.Mesh(p.press(room.finalize()), finish.mat)
+    upholstery = new T.Mesh(p.press(room.finalize()), finish.mat)
     upholstery.name = 'Seats'
     body.add(upholstery)
-  } else assemble(body, kind, source)
+  }
   const doors = source.doors.map((parts) => {
     const hinge = new T.Group(),
       panel = new T.Group()
     if (van) hinge.position.set(parts.s * 1.012, 0.827, vanMirrors.doorStart)
     else hinge.position.set(parts.s * p.hingeX, 0.38, p.doorStart)
     panel.position.copy(hinge.position).negate()
-    assemble(panel, parts.s < 0 ? 'driver door' : 'passenger door', parts)
+    const leaf = assemble(panel, parts.s < 0 ? 'driver door' : 'passenger door', parts)
     hinge.add(panel)
     body.add(hinge)
-    return { hinge, s: parts.s, at: hinge.position.clone() }
+    return { hinge, panel, leaf, s: parts.s, at: hinge.position.clone() }
   })
   const glowOnRoad =
     !drivable && !queue
@@ -322,11 +339,31 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
         ? 'sport'
         : 'saloon',
     !drivable,
-    van ? vanStyle : registration
+    van ? vanStyle : style
   )
   /** Door travel is signed (-1 fully open at the left, +1 at the right).
    * Damage zones are cumulative and normalized. Zero restores the original panels. */
   let panelDamage: VehicleDamage = clean
+  const outfit = new Outfit(
+    {
+      root,
+      body,
+      kind,
+      size: p.vintage ? undefined : p.size,
+      finish,
+      hub,
+      hull,
+      doors,
+      wheels,
+      lights,
+      brakes,
+      spare: [upholstery],
+      glass: tint.mat,
+    },
+    van || tram ? NaN : style,
+    drivable ? 'near' : queue ? 'queue' : 'street',
+    patrol || prize ? edition : undefined
+  )
   function animate(
     time: number,
     speed: number,
@@ -338,7 +375,7 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
     metres?: number
   ) {
     panelDamage = damage
-    rig.update(damage)
+    outfit.update(damage)
     if (tram) return
     ride.update(time, speed, steer, braking, occupied, metres)
     // Fraction of a spoke interval covered during a 1/100 s exposure.
@@ -357,23 +394,15 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
         } else hinge.rotation.y = 1.152 * s * open
       }
       for (const w of wheels) {
-        const s = Math.sign(w.position.x),
-          front = w.position.z < 0
-        const suspensionDamage = Math.max(
-          s < 0 ? damage.left : damage.right,
-          (front ? damage.front : damage.rear) * 0.84
-        )
-        const bent = clamp((suspensionDamage - 0.38) * 1.6)
         ride.wheel(w)
-        w.rotation.z = s * bent * (-0.163 + 0.032 * Math.sin(w.rotation.x))
-        w.rotation.y += s * bent * 0.12
+        bendWheel(w, damage, outfit.kind, outfit.size)
       }
       for (let i = 0; i < 2; i++) {
         const s = i * 2 - 1
-        const glow = 1 - clamp((damage.rear + s * 0.078 - 0.21) * 5.5)
+        const glow = lampLeft(damage, s, true, outfit.kind, outfit.size)
         glowOnRoad!.setComponent(i, (braking ? 0.42 : occupied ? 0.109 : 0) * glow)
         brakes[i]?.((braking ? 0.98 : occupied ? 0.31 : 0.04) * glow, damage)
-        lights[i]?.((occupied ? 0.56 : 0.06) * (1 - clamp((damage.front + s * 0.078 - 0.21) * 5.5)), damage)
+        lights[i]?.((occupied ? 0.56 : 0.06) * lampLeft(damage, s, false, outfit.kind, outfit.size), damage)
       }
     }
     if (van) {
@@ -388,7 +417,8 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
     }
   }
   const photograph = prize ? keepsake(body, dashboardTrim) : undefined
-  let cabin: ReturnType<typeof makeCabin> | undefined
+  let cabin: ReturnType<typeof makeCabin> | ReturnType<typeof vanCabin> | undefined
+  let measured: typeof outfit.card
   function cockpit(
     active: boolean,
     speed: number,
@@ -401,10 +431,15 @@ function roadVehicle(kind: Kind, registration: number, edition?: Edition | 'queu
   ) {
     photograph?.(active, portrait)
     if (!drivable || !helm || (!active && !cabin)) return
+    if (cabin && measured !== outfit.card) {
+      if ('strip' in cabin) cabin.strip()
+      cabin = undefined
+    }
+    measured = outfit.card
     cabin ??= van
       ? vanCabin(body, helm, glass, finish.cabin)
-      : makeCabin(p, body, helm, glass, finish.cabin, prize)
+      : makeCabin(p, body, helm, glass, finish.cabin, prize, measured)
     cabin(active, speed, steer, time, load, panelDamage, summer, stageSeconds)
   }
-  return { root, animate, body, helm, cockpit, signal: finish.signal }
+  return { root, animate, body, helm, cockpit, signal: finish.signal, dressing: () => outfit.dressing }
 }

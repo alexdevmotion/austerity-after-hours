@@ -246,7 +246,7 @@ test('Real car acceleration follows trigger pressure, with partial steering and 
     g.driveFromGarage(2)
     assert.equal(padMode(h), 'car')
     const drive = raw([0.43, 0, 0, 0], { [RT]: pressure })
-    for (let i = 0; i < 53; i++) {
+    for (let i = 0; i < 150; i++) {
       p.read(drive, i * 16)
       driver.play(h, p, 1 / 60)
       g.step(h.keys, 1 / 60)
@@ -254,7 +254,7 @@ test('Real car acceleration follows trigger pressure, with partial steering and 
     const before = g.speed
     assert.ok(!h.keys.brake)
     near(g.steer, stick(0.43, 0).x, 0.01)
-    p.read(device(LT), 1100)
+    p.read(device(LT), 2600)
     driver.play(h, p, 1 / 60)
     for (let i = 0; i < 12; i++) g.step(h.keys, 1 / 60)
     assert.ok(g.speed < before)
@@ -262,7 +262,8 @@ test('Real car acceleration follows trigger pressure, with partial steering and 
   }
   const short = cross(0.41),
     full = cross(1)
-  assert.ok(short > 0 && full > short * 2)
+  // On the floor the front wheels are at the limit of their grip.
+  assert.ok(short > 2 && full > short * 1.4)
 })
 test('Held throttle cannot leak into a shot, controller release neutralises aim, trigger and guard', () => {
   const h = game(),

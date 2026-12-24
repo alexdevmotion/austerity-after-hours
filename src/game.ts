@@ -41,6 +41,7 @@ import { makeCar, makePerson } from './models.ts'
 import { passingBy } from './models/bystander.ts'
 import { setCastQuality } from './models/people.ts'
 import { makeCruiser, makePatrolVan, makePrizeCar } from './models/vehicles.ts'
+import { followChassis } from './models/vehicles/ride.ts'
 import { holdDuration, newsTime, phoneTime, Simulation } from './simulation.ts'
 import { createStreets } from './streets.ts'
 import { angle, clamp, distance, forward, inLobby, sites } from './world.ts'
@@ -50,6 +51,8 @@ import type { Actor } from './physics.ts'
 import { bowInfo } from './combat/hunting.ts'
 import { arrows } from './render/arrows.ts'
 import { wildBears } from './render/carpati/bears.ts'
+import { Jolt } from './render/jolt.ts'
+import { wreckOf } from './models/vehicles/wreckage.ts'
 import { impacts } from './render/impacts.ts'
 import { fallingScenery } from './render/scenery.ts'
 import { paceCar } from './render/rally.ts'
@@ -126,6 +129,7 @@ export class Game {
   private driver = new Driver()
   private ride = this.dacia
   driverView = false
+  private jolt = new Jolt()
   private saloons = new Map<number, ReturnType<typeof makeCar>>()
   sim: Simulation
   private campaign?: { sim: Simulation; opening: number; nextSave: number; driverView: boolean }
@@ -727,6 +731,7 @@ export class Game {
       model.root.visible = distance(car, g.player) < 165 && !s.upstairs
       if (!model.root.visible) return
       sitOnRoad(model.root, car, -car.sink)
+      followChassis(model.root, selected ? g.motor.chassis : undefined)
       const door = car === g.doorCar ? (t ?? g.plan.cab.transfer) : null
       model.animate(
         g.time,
@@ -860,6 +865,7 @@ export class Game {
         searching: g.searching,
         pedestrians: g.space.actors,
         integrity: s.integrity,
+        wreck: s.driving ? wreckOf(g.car) : undefined,
         indoors: g.life.indoors || s.upstairs || inLobby(g.player),
         liberated: s.stage === 'free',
         stage: s.stage,
@@ -917,6 +923,11 @@ export class Game {
       if (calm.matches) g.shake = 0
       this.camera(dt)
       g.shake = shake
+      if (calm.matches) this.jolt.rest()
+      else {
+        this.jolt.update(g, dt)
+        this.jolt.apply(this.view.camera)
+      }
     }
     if (this.onFootView) this.hands ??= firstPersonHands(this.view.scene)
     this.hands?.update(g, this.view.camera, this.onFootView, dt, this.hero.gait)
@@ -1078,10 +1089,12 @@ export class Game {
     if (!this.photo)
       for (const ev of g.events) {
         if (ev.type === 'beam' || ev.type === 'debris') continue
-        const d = distance(ev.at, g.player)
+        const at = ev.type === 'crash' ? ev : ev.at
+        const d = distance(at, g.player)
         const right = forward(g.viewYaw - Math.PI / 2, 1)
-        const pan = ((ev.at.x - g.player.x) * right.x + (ev.at.z - g.player.z) * right.z) / Math.max(1, d)
-        if (ev.type === 'impact') this.audio.impact(ev.kind, ev.speed, pan, d, ev.broken)
+        const pan = ((at.x - g.player.x) * right.x + (at.z - g.player.z) * right.z) / Math.max(1, d)
+        if (ev.type === 'crash') this.audio.crash(ev, pan, d)
+        else if (ev.type === 'impact') this.audio.impact(ev.kind, ev.speed, pan, d, ev.broken)
         else this.audio.action(ev.kind, pan, d)
       }
     g.events.length = 0

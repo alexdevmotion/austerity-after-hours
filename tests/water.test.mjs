@@ -93,7 +93,7 @@ test('A quick reverse can drive out of the shallows before a tow starts', () => 
   drive(g, { x, z, yaw: 0 }, 13)
   let entry = -1,
     max = 0
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 420; i++) {
     g.step(entry >= 0 && i - entry > 8 ? reverse : idle, dt)
     max = Math.max(max, g.wading)
     for (const e of g.space.water.events) {
@@ -114,7 +114,7 @@ test('A reversing driver can follow the water prompt forward, while a sideways s
     forward = new Set(['ArrowUp'])
   drive(g, { x, z, yaw: Math.PI }, -10)
   let entry = -1
-  for (let i = 0; i < 180; i++) {
+  for (let i = 0; i < 330; i++) {
     g.step(entry >= 0 && i - entry > 8 ? forward : idle, dt)
     for (const ev of g.space.water.events) {
       assert.equal(ev.type, 'enter')
@@ -261,7 +261,7 @@ test('The dry fringe survives a save and reload. The same car coasts farther on 
   const speeds = []
   for (const p of [{ x: 33, z: 0, yaw: -Math.PI / 2 }, position]) {
     drive(g, p, 11)
-    for (let i = 0; i < 30; i++) g.step(idle, dt)
+    for (let i = 0; i < 60; i++) g.step(idle, dt)
     speeds.push(g.speed)
   }
   assert.ok(speeds[0] - speeds[1] > 0.6)
