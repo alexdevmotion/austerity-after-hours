@@ -40,7 +40,7 @@ The road draws on [a construction engineer’s account](https://agerpres.ro/soci
 
 ### Urșii
 
-![A bear charges on the road above Vidraru](progress/ursi/bow.jpg)
+![A bear charging above Vidraru](progress/ursi/charge.jpg)
 
 Bears live all along the pass and hunt in groups of up to seven. Paw prints on the radar mark the ones nearby. A red dot is hunting you. Watch for a trailing bear rearing up to roar while the leader keeps coming. Listen for a low snarl as a charging bear closes to about 13 m. It drops its head and pins its ears back before the swipe. They smell you from 56 m on foot. In a car they come within 32 m, but let you go once you pass about 43 km/h. If they knock you out, Salvamont picks you up on the spot, with no fine and no stars.
 

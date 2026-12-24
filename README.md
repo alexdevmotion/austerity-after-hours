@@ -135,7 +135,7 @@ Take an occupied patrol car to find the **signal pistol** and four flares. Once 
 
 On the road to Bâlea Lac, tap the arrows for a small correction or hold through a bend. Release to straighten and brake before the hairpins. A partial tilt of the left stick gives a partial turn. Gravel and damage reduce grip. Small engines labour on the climb, so carry speed into it.
 
-The pass is full of bears, and they attack on sight. Press **7** for the bow and hold the right mouse button for a full draw. One such arrow stops a bear. **8** is the spray, which stuns every bear in front of you for a second and a half. [More about the bears](docs/holiday.md#urșii).
+The pass is full of bears, and they attack on sight. A snarl tells you which side the next one is coming from. Press **7** for the bow and hold the right mouse button for a full draw. One such arrow stops a bear. **8** is the spray, which stuns every bear in front of you for a second and a half. [More about the bears](docs/holiday.md#urșii).
 
 ![Rain and the rearview mirror in the Scara B Dacia](docs/progress/blackout/47-driving.png)
 
