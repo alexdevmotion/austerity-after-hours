@@ -20,7 +20,7 @@ export function palette(scene: T.Scene) {
     sunDir: u?.solarDir ?? { value: new T.Vector3(0.2, 0.8, 0.5) },
     vehicle: u?.car ?? { value: new T.Vector3() },
     beams: u?.lights ?? { value: new T.Vector2() },
-    lampOn: u?.lamps ?? { value: 0 },
+    lampOn: u?.lamps ?? { value: new T.Vector2() },
   }
   const photo = (name: Natural, ...maps: ('diff' | 'nor' | 'arh')[]) =>
     Object.fromEntries(maps.map((map) => [name + '_' + map, { value: surface(name)[map] }]))
@@ -180,8 +180,8 @@ export type Palette = ReturnType<typeof palette>
 const shared = `
 uniform sampler2D grain;
 uniform vec3 air,sunDir,vehicle;
-uniform vec2 beams;
-uniform float night,rain,clock,lampOn;
+uniform vec2 beams,lampOn;
+uniform float night,rain,clock;
 float blot(vec2 p){return texture2D(grain,p/512.).g;}
 vec2 spin(vec2 p){return vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8);}
 // What a wet surface mirrors when nothing traces it: the dark wall of the
@@ -193,13 +193,13 @@ vec3 overhead(vec3 r){
  return mix(trunks,pale,gap);
 }
 vec3 headlamps(vec3 at,vec3 n){
- if(lampOn<=0.)return vec3(0.);
+ if(lampOn.x+lampOn.y<=0.)return vec3(0.);
  vec2 d=at.xz-vehicle.xy,ray=-vec2(sin(vehicle.z),cos(vehicle.z));
- float r=dot(d,ray),side=abs(dot(d,vec2(-ray.y,ray.x))),ahead=r-beams.y,depth=max(0.,ahead);
+ float r=dot(d,ray),right=dot(d,vec2(-ray.y,ray.x)),side=abs(right),ahead=r-beams.y,depth=max(0.,ahead);
  float across=(side-beams.x)/(.43+depth*.219);
  float cone=exp(-across*across)*smoothstep(-.23,1.56,ahead)*exp(-depth*.062);
  float pool=smoothstep(0.,4.,ahead)*exp(-depth*.055)*exp(-side*side/(2.7+.054*depth*depth));
- return vec3(1.7,1.3,.82)*(cone*1.3+pool*.8)*lampOn;
+ return vec3(1.7,1.3,.82)*(cone*1.3*(right<0.?lampOn.x:lampOn.y)+pool*.4*(lampOn.x+lampOn.y));
 }
 `
 const soil = `

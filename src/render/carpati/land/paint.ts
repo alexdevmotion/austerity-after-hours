@@ -25,7 +25,7 @@ export function palette(scene: T.Scene) {
     clock: u?.time ?? { value: 0 },
     vehicle: u?.car ?? { value: new T.Vector3() },
     beams: u?.lights ?? { value: new T.Vector2() },
-    lampOn: u?.lamps ?? { value: 0 },
+    lampOn: u?.lamps ?? { value: new T.Vector2() },
   }
   function paint(name: string, fragment: string, light = '', grain = false, mirror = '') {
     const m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: grain })
@@ -72,9 +72,9 @@ export type Palette = ReturnType<typeof palette>
 const fields = `
 ${passMask}
 uniform sampler2D rough,bed,relief,shade,schistMap,pathShade;
-uniform float haze,weather,clock,lampOn;
+uniform float haze,weather,clock;
 uniform vec3 vehicle;
-uniform vec2 beams;
+uniform vec2 beams,lampOn;
 // Gap between the two nearest plates of a cracked crust.
 float plates(vec2 p){
  vec2 i=floor(p),f=fract(p);float a=9.,b=9.;
@@ -346,12 +346,12 @@ const tarmac = `
 `
 const headlamps = `
  vec2 delta=vLand.xz-vehicle.xy;vec2 lightDir=-vec2(sin(vehicle.z),cos(vehicle.z));
- float r=dot(delta,lightDir),q0=abs(dot(delta,vec2(-lightDir.y,lightDir.x)));
+ float r=dot(delta,lightDir),right=dot(delta,vec2(-lightDir.y,lightDir.x)),q0=abs(right);
  float ahead=r-beams.y;
  float depth=max(.0,ahead);
  float lateral=(q0-beams.x)/(.43+depth*.219);
  float cone=exp(-lateral*lateral)*smoothstep(-.23,1.56,ahead)*exp(-depth*.103);
  float pool=smoothstep(.0,4.,ahead)*exp(-depth*.086)*exp(-q0*q0/(2.7+.054*depth*depth));
 
- outgoingLight+=vec3(.604,.453,.26)*(cone*.688+pool*.34)*(.63+.93*grit.r)*lampOn;
+ outgoingLight+=vec3(.604,.453,.26)*(cone*.688*(right<0.?lampOn.x:lampOn.y)+pool*.17*(lampOn.x+lampOn.y))*(.63+.93*grit.r);
 `
