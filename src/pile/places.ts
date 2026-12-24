@@ -7,7 +7,7 @@ const flat = (x: number, depth: number, turn = 0): Pose => ({
 })
 /** The only definition of the New Year's table at No. 16. `tableAt` is its
  * centre, `tableSpot` the clear floor where Ilie stands to put a dish down. */
-export const tableAt = flat(12.53, 22.79)
-export const tableSpot = flat(13.1, 23.7, Math.PI)
+export const tableAt = flat(4.95, 17.1)
+export const tableSpot = flat(4.95, 18.95, Math.PI)
 /** Goods are carried past the administrator's door at the foot of the stairs. */
 export const hallway = flat(20.6, 17.6)

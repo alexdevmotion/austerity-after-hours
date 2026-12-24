@@ -83,22 +83,24 @@ export function localLights() {
     bulb({ x: 1020.41, z: 780.3 }, 2.53, 0x1568ff, 21),
     bulb({ x: 1018, z: 783.76 }, 2.94, 0xffd5a5, 27),
   ]
+  // The rooms of No. 16 carry their own baked light. These fall on whoever
+  // walks about in them, so each hangs where its bulb or candle is drawn.
   const living = [
     bulb(place('alimentara', 21.2, 16.3), 2.93, 0xffc488, 21),
     bulb(place('alimentara', 20.5, 24.7), 2.82, 0xedc28c, 23),
-    bulb(place('alimentara', 12.23, 21.82), 2.68, 0xffc783, 37),
-    bulb(place('alimentara', 11.38, 25.44), 2.78, 0xffdca2, 17),
-    bulb(place('alimentara', 15.21, 23.89), 2.48, 0xff9f65, 14),
-    bulb(place('alimentara', 12.82, 17.4), 2.73, 0xffc695, 19),
-    bulb(place('alimentara', 5.49, 19.74), 2.96, 0xfedb9f, 22),
-    bulb(place('alimentara', 5.01, 25.34), 2.89, 0xffdaa4, 26),
-    bulb(place('alimentara', 2.52, 20.93), 2.11, 0x66c6ff, 9),
+    bulb(place('alimentara', 4.95, 17.1), 2.05, 0xffc27c, 12),
+    bulb(place('alimentara', 5, 24.4), 2.27, 0xffc27c, 13),
+    bulb(place('alimentara', 12.5, 21.5), 2.4, 0xffc27c, 17),
+    bulb(place('alimentara', 15.21, 23.89), 2.48, 0xff9f65, 7),
+    bulb(place('alimentara', 7.05, 16.3), 0.9, 0x86b4ff, 1.2, 0.12),
   ]
   const candles = [
     bulb(place('alimentara', 16.65, 24.601), 1.179, 0xff9d40, 3.2, 0.15),
-    bulb(place('alimentara', 6.26, 27.063), 1.451, 0xff9b54, 4.7, 0.11),
+    bulb(place('alimentara', 4.95, 17.1), 1.08, 0xff9a45, 4.6, 0.11),
+    bulb(place('alimentara', 7.42, 18.86), 1.27, 0xff9a45, 2.3, 0.13),
     bulb(place('alimentara', 13.99, 26.795), 1.108, 0xff973e, 2.08, 0.16),
     bulb(place('alimentara', 10.124, 26.772), 1.108, 0xff973e, 2.29, 0.21),
+    bulb(place('alimentara', 5.2, 27.3), 1.05, 0x7f9cff, 1.1, 0.05),
     bulb(place('alimentara', 20.474, 25.79), 1.186, 0x789fd8, 1.63),
     bulb(place('alimentara', 21.317, 14.124), 2.019, 0x8be4ff, 2.85),
   ]

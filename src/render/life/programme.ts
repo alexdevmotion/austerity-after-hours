@@ -234,6 +234,9 @@ function frame(c: Ink, g: Simulation, time: number) {
 
 /** The tube is a bowed surface in the bookcase. Tuning alters horizontal
  * sync and the sound together. The printed image only changes at 12 Hz. */
+/** The picture on the air, for every other set in the flat. */
+export const onAir: { picture?: T.Texture } = {}
+
 export function programmeSet(g: Craft): Update {
   const c = document.createElement('canvas').getContext('2d')!
   c.canvas.width = 640
@@ -242,6 +245,7 @@ export function programmeSet(g: Craft): Update {
   picture.colorSpace = T.SRGBColorSpace
   picture.minFilter = T.LinearFilter
   picture.generateMipmaps = false
+  onAir.picture = picture
   const geometry = new T.PlaneGeometry(0.868, 0.651, 32, 24)
   const p = geometry.getAttribute('position')
   for (let i = 0; i < p.count; i++) p.setZ(i, 0.034 - 0.051 * (p.getX(i) ** 2 + p.getY(i) ** 2))

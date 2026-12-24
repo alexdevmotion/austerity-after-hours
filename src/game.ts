@@ -78,6 +78,7 @@ import { bindControls } from './controls.ts'
 import { roadSound } from './render/pavement.ts'
 import { buildBorgo } from './render/borgo/index.ts'
 import { legendViews } from './render/legends/index.ts'
+import { masaView } from './render/pile/index.ts'
 import { broadcastLength, type Transmission } from './render/telecast.ts'
 import { Sharpness } from './render/sharpness.ts'
 
@@ -113,6 +114,7 @@ export class Game {
   private readonly cabins
   private readonly borgo
   private readonly legends
+  private readonly masa
   private detail = 1
   private readonly resort
   private readonly districts
@@ -180,6 +182,7 @@ export class Game {
     this.cabins = buildCabins(this.view.scene, quality, this.city.material, makePerson)
     this.borgo = buildBorgo(this.view.scene, quality)
     this.legends = legendViews({ scene: this.view.scene, city: this.city, quality })
+    this.masa = masaView(this.view.renderer, () => this.detail, this.hero)
     for (const area of [this.range, this.cabins, this.borgo, this.legends]) {
       for (const b of area.solids) this.city.solids.push(b)
       for (const b of area.overhangs) this.city.overhangs.push(b)
@@ -919,6 +922,17 @@ export class Game {
       this.arm.reset()
       this.drawHud()
       return this.view.interior(room, g.time + g.life.legends.time, g.hero.hp)
+    }
+    const table = this.masa.room(g, this.view.camera, posed ? 0 : dt)
+    if (table) {
+      this.onFootView = false
+      passingBy.value = 0
+      this.driver.hide()
+      this.eyes.reset()
+      this.arm.reset()
+      this.drawHud()
+      this.view.interior(table, g.life.pile.scene!.time, g.hero.hp)
+      return this.masa.capture(g, this.view.renderer.domElement)
     }
     const family = g.life.family
     if (family.active) {

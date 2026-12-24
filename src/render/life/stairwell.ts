@@ -233,53 +233,30 @@ function radiator(g: Craft, x: number, z: number, n: number) {
   }
 }
 
+/** The shell of number sixteen. What the rooms themselves show comes from
+ * `src/render/pile/apartment.ts`: these are the faces towards the hall and
+ * the shop, and everything a body can walk into. */
 function walls(g: Craft) {
   const millwork = 0x704430
   g.surface = surface.wallpaper
-  g.mass(9.546, -15.386, 15.731, 3.75, 0.141, 0xe5c490)
-  g.mass(17.396, -17.341, 0.208, 3.766, 3.893, 0xd2b483)
-  g.mass(17.396, -24.896, 0.208, 3.766, 5.911, 0xd2b483)
+  g.solid(9.546, -15.386, 15.731, 0.141, 3.75)
+  g.box(9.546, 1.875, -15.35, 15.731, 3.75, 0.07, 0xe5c490)
+  for (const [z, d] of [
+    [-17.341, 3.893],
+    [-24.896, 5.911],
+  ]) {
+    g.solid(17.396, z, 0.208, d, 3.766)
+    g.box(17.43, 1.883, z, 0.14, 3.766, d, 0xd2b483)
+  }
   g.mass(18.501, -14.554, 2.15, 3.593, 1.412, 0x907e68)
-  g.mass(8.044, -17.958, 0.221, 3.766, 5.079, 0xe6cc9a)
-  g.mass(8.044, -25.642, 0.221, 3.766, 4.453, 0xe6cc9a)
+  g.solid(8.044, -17.958, 0.221, 5.079, 3.766)
+  g.solid(8.044, -25.642, 0.221, 4.453, 3.766)
   g.station(8.044, -21.924, halfPi)
   jamb(g, 2.936, 2.737, millwork)
   g.reset()
-  g.surface = surface.wood
-  for (const y of [0.162, 3.177]) {
-    g.box(12.68, y, -15.469, 9.273, 0.143, 0.075, millwork)
-    for (const x of [8.17, 17.274]) {
-      g.box(x, y, -17.298, 0.062, 0.143, 3.771, millwork)
-      g.box(x, y, -25.581, 0.069, 0.143, 4.441, millwork)
-    }
-  }
   g.surface = enamel
   slab(g, 12.493, 4.111, -21.614, 21.93, 1.546, 12.744, 0xdcc89f)
   slab(g, 21.356, 4.147, -14.56, 4.211, 1.467, 1.801, 0xcfbfa1)
-  g.reset()
-  tiles(g, 4.837, -21.633, 6.239, 12.661, 10, 20, 0xb9a776, 0xd2c296)
-  g.station(1.827, -21.302, halfPi)
-  const blue = 0x536d78
-  g.box(0, 1.968, 0, 4.731, 1.824, 0.128, cream)
-  g.box(0, 1.964, 0.068, 4.532, 1.739, 0.052, blue)
-  g.box(0, 1.152, 0.221, 4.868, 0.128, 0.321, cream, true)
-  g.box(0, 3.102, 0.289, 5.996, 0.105, 0.173, millwork)
-  for (let j = 0; j < 6; j++) {
-    const u = (j - 2.5) * 0.753
-    g.panel(u, 1.949, 0.101, 0.688, 1.591, undefined, j % 2 ? 0x495e71 : 0x506273)
-    g.box(u - 0.337, 1.934, 0.128, 0.057, 1.674, 0.071, cream)
-    g.box(u, 2.384, 0.131, 0.693, 0.052, 0.054, cream)
-  }
-  for (const s of [-1, 1])
-    for (let i = 0; i < 9; i++) {
-      const u = s * (1.448 + i * 0.141)
-      g.surface = surface.textile
-      g.box(u, 2.046, 0.319 + 0.043 * (i % 2), 0.147, 2.037, 0.117, i % 2 ? 0xc6a778 : 0xebd2a4, true)
-      g.box(u, 1.199, 0.392, 0.148, 0.089, 0.092, 0x9e5834)
-    }
-  radiator(g, 0, 0.228, 24)
-  g.reset()
-  radiator(g, 15.92, -15.672, 13)
   g.station(22.842, -23.178, -halfPi)
   radiator(g, 0, 0, 15)
   g.reset()

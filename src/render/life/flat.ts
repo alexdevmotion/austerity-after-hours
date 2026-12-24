@@ -7,73 +7,11 @@ import { sittingRoom } from './sitting-room.ts'
 import { telephone } from './telephone.ts'
 import { vitrina } from './vitrina.ts'
 import { keepsakes } from '../legends/hagi/keepsakes.ts'
+import type { Simulation } from '../../simulation.ts'
+import { apartment } from '../pile/apartment.ts'
+import { dishes } from '../pile/dishes.ts'
+import { ordinary } from '../pile/levels.ts'
 
-function chandelier(g: Craft, lights: Batch, x: number, z: number) {
-  const brass = 0xb57e37
-  g.surface = enamel
-  tube(g, x, 2.721, z, 0.018, 0.664, brass, 8)
-  lathe(
-    g,
-    x,
-    2.688,
-    z,
-    [
-      [0.112, 0],
-      [0.083, 0.165],
-      [0.029, 0.362],
-    ],
-    0x68411f,
-    11
-  )
-  lathe(
-    g,
-    x,
-    3.206,
-    z,
-    [
-      [0.04, 0],
-      [0.129, 0.134],
-    ],
-    brass,
-    11
-  )
-  for (let i = 0; i < 5; i++) {
-    const a = (2 * Math.PI * i) / 5
-    const u = x + Math.sin(a) * 0.447,
-      v = z + Math.cos(a) * 0.447
-    g.strut([x, 2.736, z], [u, 2.652, v], 0.021, brass)
-    g.strut([u, 2.652, v], [u, 2.793, v], 0.014, brass)
-    lathe(
-      g,
-      u,
-      2.708,
-      v,
-      [
-        [0.061, 0],
-        [0.119, 0.053],
-        [0.073, 0.081],
-      ],
-      brass,
-      11
-    )
-    lathe(
-      lights,
-      u,
-      2.791,
-      v,
-      [
-        [0.072, 0],
-        [0.098, 0.097],
-        [0.148, 0.152],
-        [0.142, 0.177],
-        [0.116, 0.153],
-      ],
-      0xffdd94,
-      12
-    )
-    ellipsoid(lights, u, 2.943, v, 0.116, 0.127, 0.121, 0xfff6d2, 9, 5)
-  }
-}
 function clock(g: Craft): Update {
   const x = 16.253,
     y = 2.374,
@@ -114,14 +52,12 @@ function clock(g: Craft): Update {
   }
 }
 
+/** The hall has a bare bulb, and the phone and the wireless each a candle. */
 function bulbs(g: Craft) {
   const lit = new Batch()
-  chandelier(g, lit, 12.363, -21.824)
   for (const [x, z] of [
     [21.219, -16.2],
     [20.152, -24.101],
-    [5.53, -19.75],
-    [5.077, -25.34],
   ]) {
     lathe(
       g,
@@ -139,15 +75,13 @@ function bulbs(g: Craft) {
     ellipsoid(lit, x, 2.944, z, 0.443, 0.366, 0.461, 0xffe6af, 10, 6)
   }
   g.surface = enamel
-  // Candle saucer on the telephone table and a second one in the kitchen.
   const wax = new Batch()
   for (const [x, z] of [
     [16.684, -24.807],
-    [6.281, -27.487],
     [13.991, -26.994],
     [10.124, -27.03],
   ]) {
-    const y = x < 7 ? 1.088 : x > 16 ? 0.811 : 0.79
+    const y = x > 16 ? 0.811 : 0.79
     lathe(
       g,
       x,
@@ -172,6 +106,7 @@ function bulbs(g: Craft) {
     flame.visible = blackout
   }
 }
+
 export function residence(scene: T.Scene, city: Block, papers: ReturnType<typeof printStocks>): Update {
   const furniture = new Craft('alimentara', scene, city)
   furniture.root.name = 'Scara B  /  Apartamentul 16'
@@ -183,14 +118,33 @@ export function residence(scene: T.Scene, city: Block, papers: ReturnType<typeof
   const current = bulbs(furniture)
   const won = keepsakes(furniture)
   const inside = furniture.build(papers, 54)
+  const rooms = apartment(),
+    food = dishes()
+  furniture.local.add(rooms.root, food.root)
+  let asked = false
+  let held = 0
   return (sim) => {
     inside(sim)
     if (!furniture.root.visible) return
+    if (!asked) {
+      asked = true
+      Promise.all([rooms.load(), food.load()]).catch((error) => console.error(error))
+    }
     dial(sim)
     simmer(sim)
     current(sim.life.home.blackout)
     set(sim)
     time(sim)
     won(sim)
+    const { pile, home, panelTime } = sim.life
+    if (pile.scene) return
+    ordinary(sim, rooms.levels)
+    rooms.update(sim.time + panelTime, home.power)
+    if (pile.evenings !== held) {
+      held = pile.evenings
+      rooms.hang(pile.portrait)
+    }
+    food.serve(pile.table, pile.revision)
+    food.update(sim.time + panelTime, rooms.levels.brad, rooms.levels.lumanari)
   }
 }
