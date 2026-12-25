@@ -82,7 +82,7 @@ export const papers: Record<Job, { name: string; brief: string; start: string; s
   },
   rally: {
     name: 'Depășirea planului',
-    brief: 'Finish five gates for the file. Beat 57 s for a medal. Your quickest run becomes the next ghost.',
+    brief: 'Finish five gates for the file. Beat 76 s for a medal. Your quickest run becomes the next ghost.',
     start: 'Stop at the river checkpoint. Start facing east.',
     scrap:
       'ANEXA 5   /   Raliul avea un singur concurent înscris. Fiul ministrului. Pe spatele diplomei am găsit tabelul cu mașinile de protocol.',

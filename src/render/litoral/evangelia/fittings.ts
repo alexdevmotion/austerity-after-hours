@@ -620,24 +620,64 @@ function davits(y: Yard, x: number, s: number, full: boolean) {
   })
 }
 const tent: Maker = (y, p) => {
-  // Two poles and somebody's father's army canvas.
+  // Two poles and somebody's father's army canvas, sewn from three widths.
   const w = p.w / 2 + 0.35,
     d = p.d / 2,
     h = p.h
-  const sag = (u: number, v: number) => 0.09 * sin(PI * u) * sin(PI * v)
-  for (const s of [-1, 1])
-    y.paint(0x8d8152, 1, () =>
-      y.sheetOf('plain', 6, 6, (u, v) => {
-        const t = s > 0 ? 1 - u : u
-        const q: V = [p.x + s * w * (1 - v), p.y + h * v - sag(u, v), p.z + d * (2 * t - 1)]
-        return { p: q, n: [s * 0.76, 0.65, 0], t: [t, v] }
+  const cloth = (s: number, t: number, v: number, out = 0): V => {
+    // It hangs between the ridge and the pegs, and pulls into folds toward them.
+    const pull = abs(sin(t * PI * 3))
+    const fold = 0.028 * sin(t * 31 + s) * sin(PI * v) + 0.014 * sin(t * 67 - v * 5) * (1 - v)
+    const drop = 0.13 * sin(PI * t) * sin(PI * v) + 0.07 * sin(PI * t) * v * v - fold - out
+    const hem = 0.06 * pull * (1 - v) ** 4
+    return [p.x + s * (w * (1 - v) - 0.1 * pull * (1 - v) ** 3), p.y + h * v - drop + hem, p.z + d * (2 * t - 1)]
+  }
+  const sheet = (
+    s: number,
+    tint: number,
+    t0: number,
+    t1: number,
+    v0: number,
+    v1: number,
+    nu: number,
+    nv: number,
+    out = 0
+  ) =>
+    y.paint(tint, 1, () =>
+      y.sheetOf('plain', nu, nv, (u, k) => {
+        const t = t0 + (t1 - t0) * (s > 0 ? 1 - u : u),
+          v = v0 + (v1 - v0) * k
+        const q = cloth(s, t, v, out),
+          a = cloth(s, t + 0.01, v, out),
+          b = cloth(s, t, v + 0.01, out)
+        const e = [a[0] - q[0], a[1] - q[1], a[2] - q[2]],
+          f = [b[0] - q[0], b[1] - q[1], b[2] - q[2]]
+        const n = [f[1] * e[2] - f[2] * e[1], f[2] * e[0] - f[0] * e[2], f[0] * e[1] - f[1] * e[0]]
+        const l = s / Math.hypot(n[0], n[1], n[2])
+        return { p: q, n: [-n[0] * l, -n[1] * l, -n[2] * l] as V, t: [t, v] }
       })
     )
+  for (const s of [-1, 1]) {
+    ;[0x8d8152, 0x82774c, 0x958a5e].forEach((tint, i) => {
+      sheet(s, tint, i / 3, (i + 1) / 3, 0.13, 1, 8, 7)
+      // Rust and last night's rain have climbed the hem.
+      sheet(s, 0x5d4a30, i / 3, (i + 1) / 3, 0, 0.13, 8, 1)
+    })
+    for (const t of [1 / 3, 2 / 3]) sheet(s, 0x6a6040, t - 0.008, t + 0.008, 0, 1, 1, 7, 0.006)
+    sheet(s, 0x6a6040, 0, 1, 0.965, 1, 12, 1, 0.006)
+  }
+  // One patch, from another coat.
+  sheet(1, 0x5f6b58, 0.42, 0.56, 0.46, 0.66, 3, 2, 0.008)
   y.paint(hue.rope, 1, () => {
     for (const e of [-1, 1]) {
       y.pipe('wood', [p.x, p.y, p.z + e * (d - 0.03)], [p.x, p.y + h + 0.08, p.z + e * (d - 0.03)], 0.02)
       y.wire('plain', [p.x, p.y + h, p.z + e * d], [p.x + 0.1, p.y + 0.05, p.z + e * (d + 0.8)], 0.007, 0.02, 2)
     }
+    for (const s of [-1, 1])
+      for (const t of [0, 1 / 3, 2 / 3, 1]) {
+        const q = cloth(s, t, 0)
+        y.wire('plain', q, [q[0] + s * 0.26, p.y + 0.02, q[2]], 0.006, 0, 1)
+      }
   })
   y.paint(0x6f3a33, 1, () => y.box('plain', p.x, p.y + 0.01, p.z, 1.3, 0.05, 1.85, 0.02))
   y.paint(0x31506e, 1, () => y.box('plain', p.x - 0.2, p.y + 0.05, p.z - 0.62, 0.7, 0.12, 0.4, 0.05))

@@ -2,7 +2,7 @@
 
 **București, 20 decembrie 2039.** Ilie Bolojănescu stă la 16. Are un ibric, un prosop și o factură pentru 972 de metri cubi de apă caldă. Conform Ministerului Normei Digitale, la el în baie s-a realizat planul pe întregul sector.
 
-[Play offline](../play/Austerity.html) · [Controls](../README.md#controls) · [Controller](gamepad.md) · [Simulation replays](playthrough.md)
+[Play offline](../play/Grand-Theft-Austerity.zip) · [Controls](../README.md#controls) · [Controller](gamepad.md) · [Simulation replays](playthrough.md)
 
 ## A first run
 

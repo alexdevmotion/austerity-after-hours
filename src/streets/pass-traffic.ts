@@ -166,6 +166,9 @@ export class PassTraffic {
     }
   }
 
+  carries(a: Actor) {
+    return this.vehicles.has(a)
+  }
   parked(a: Actor) {
     return !!this.vehicles.get(a)?.bay
   }

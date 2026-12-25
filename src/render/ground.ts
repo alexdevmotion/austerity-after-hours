@@ -299,16 +299,21 @@ void main(){
   vec2 uv=proj.xy/max(proj.w,.001)*.5+.5;
   float spread=(.003+.013*(1.-puddle))*(1.-smoothstep(16.,110.,range));
   uv+=bump*vec2(.072,.24)*(.38+.62*road+lake*.88);
-  vec3 ref=texture2D(mirror,uv).rgb*.44;
-  ref+=texture2D(mirror,uv+vec2(.001,.002+spread)).rgb*.28;
-  ref+=texture2D(mirror,uv-vec2(.001,.002+spread)).rgb*.28;
+  vec3 ref;
+  if(wet>.5){
+    ref=texture2D(mirror,uv).rgb*.44;
+    ref+=texture2D(mirror,uv+vec2(.001,.002+spread)).rgb*.28;
+    ref+=texture2D(mirror,uv-vec2(.001,.002+spread)).rgb*.28;
+  }else{
+    // Without a street mirror the water shows the open sky between the blocks.
+    vec3 up=reflect(-eye,normal);
+    up.y=max(.03,up.y);
+    ref=airSky(up)*.58;
+  }
   float damp=airStreet.x;
   float shine=mix(.19,.62,road)*(.13+.3*damp+(.99-.18*damp)*puddle)*(.13+(.87+.32*damp)*fres);
   shine=mix(shine*(1.-summerAir*.82),.21+.49*fres,lake);
-  // Without a street mirror the water shows the open sky between the blocks.
-  vec3 up=reflect(-eye,normal);
-  up.y=max(.03,up.y);
-  base+=mix(airSky(up)*.58,ref,wet)*shine;
+  base+=ref*shine;
   float glint=pow(max(0.,dot(normal,normalize(eye+solarDir))),90.);
   base+=sunColor*.94*glint*(.16+puddle)*occlusion*(1.-.94*dusk);
   base+=vec3(1.,.945,.84)*powder*occlusion*(.74*glint+.34*smoothstep(.767,.93,flecks)*fres)*(1.-.8*dusk);

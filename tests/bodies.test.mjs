@@ -11,6 +11,8 @@ import { nearSuit, streetSuit } from '../src/models/vehicles/bodies/suits.ts'
 import { carRain } from '../src/models/vehicles/rain.ts'
 import { windscreen } from '../src/models/vehicles/blades.ts'
 import { clean } from '../src/models/vehicles/damage.ts'
+import { cabinEye } from '../src/models/vehicles/cockpit.ts'
+import { truckEye } from '../src/models/vehicles/truck-cockpit.ts'
 
 const folder = new URL('../src/models/vehicles/bodies/', import.meta.url)
 const file = (master, level) => new URL(master + (level === 'street' ? '.street' : '') + '.glb', folder)
@@ -188,5 +190,60 @@ test('Every civilian has a master and a colour of its own', () => {
     const look = lookOf(style)
     assert(look, vehicles[style].name)
     assert(new T.Color(look.paint).getHSL({ h: 0, s: 0, l: 0 }).l < 0.97)
+  }
+})
+
+/** Distance along -Z to the first face in front of each point, and whose it is. */
+function ahead(meshes, points) {
+  const found = points.map(() => ({ gap: Infinity, name: '' }))
+  const v = new T.Vector3(),
+    box = new T.Box3().setFromPoints(points)
+  for (const mesh of meshes) {
+    const { position } = mesh.geometry.attributes,
+      order = mesh.geometry.index.array
+    const at = new Float32Array(position.count * 3)
+    for (let i = 0; i < position.count; i++)
+      v.fromBufferAttribute(position, i)
+        .applyMatrix4(mesh.matrixWorld)
+        .toArray(at, i * 3)
+    for (let t = 0; t < order.length; t += 3) {
+      const [a, b, c] = [order[t] * 3, order[t + 1] * 3, order[t + 2] * 3]
+      if (Math.min(at[a], at[b], at[c]) > box.max.x || Math.max(at[a], at[b], at[c]) < box.min.x) continue
+      if (Math.min(at[a + 1], at[b + 1], at[c + 1]) > box.max.y) continue
+      if (Math.max(at[a + 1], at[b + 1], at[c + 1]) < box.min.y) continue
+      const d = (at[b + 1] - at[c + 1]) * (at[a] - at[c]) + (at[c] - at[b]) * (at[a + 1] - at[c + 1])
+      if (Math.abs(d) < 1e-12) continue
+      points.forEach((p, i) => {
+        const u = ((at[b + 1] - at[c + 1]) * (p.x - at[c]) + (at[c] - at[b]) * (p.y - at[c + 1])) / d,
+          w = ((at[c + 1] - at[a + 1]) * (p.x - at[c]) + (at[a] - at[c]) * (p.y - at[c + 1])) / d
+        if (u < 0 || w < 0 || u + w > 1) return
+        const gap = p.z - (u * at[a + 2] + w * at[b + 2] + (1 - u - w) * at[c + 2])
+        if (gap > 0 && gap < found[i].gap) found[i] = { gap, name: mesh.name }
+      })
+    }
+  }
+  return found
+}
+
+test('The steering wheel stays in the cab and the driver looks out through the glass', () => {
+  for (const style of baked) {
+    const car = makeCar('dacia', style),
+      { name, heavy } = vehicles[style]
+    run(car)
+    car.root.updateMatrixWorld(true)
+    const shell = drawn(car).filter((m) => / (steel|glazing)$/.test(m.name))
+    const { position } = car.helm.geometry.attributes,
+      rim = Array.from({ length: 24 }, (_, i) =>
+        new T.Vector3()
+          .fromBufferAttribute(position, Math.floor((i * position.count) / 24))
+          .applyMatrix4(car.helm.matrixWorld)
+      )
+    const seat = heavy ? truckEye(style) : cabinEye(style)
+    const eye = car.body.localToWorld(new T.Vector3(seat.x, seat.y, seat.z))
+    const [view, ...walls] = ahead(shell, [eye, ...rim])
+    // One ray may slip between the glass and the cowl.
+    assert(walls.filter((w) => w.gap === Infinity).length < 2, name + ' wheel stands outside')
+    assert(/glazing/.test(view.name), `${name} looks into ${view.name || 'nothing'}`)
+    assert(view.gap > 0.3 && view.gap < 1.4, `${name} glass at ${view.gap.toFixed(2)}`)
   }
 })

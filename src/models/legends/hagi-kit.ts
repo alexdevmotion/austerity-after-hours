@@ -127,6 +127,8 @@ function jersey(p: Pattern, s: Strip) {
       f.rod(col, point(a, collar(a) + lift, 0.002), point(b, collar(b) + lift, 0.002), r, 5, 0.05)
   }
   if (s.number) {
+    // Clear of the shirt between its own coarser vertices.
+    const felt = 0.0075
     const wide = s.number.length > 1 ? 0.098 : 0
     for (const [size, x0, y0, side] of [
       [0.225, 0, 0.235, back],
@@ -135,7 +137,9 @@ function jersey(p: Pattern, s: Strip) {
       const turn = side === back ? -1 : 1
       for (let i = 0; i < s.number.length; i++) {
         const step = (i - (s.number.length - 1) / 2) * wide * 1.62 * (size / 0.225)
-        numeral(p, s.number[i], size, s.ink ?? white, (u, v) => side(x0 + turn * (step + u * size), y0 - v * size))
+        numeral(p, s.number[i], size, s.ink ?? white, (u, v) =>
+          side(x0 + turn * (step + u * size), y0 - v * size, felt)
+        )
       }
     }
   }
@@ -263,14 +267,14 @@ function numeral(p: Pattern, digit: string, size: number, ink: number, at: (u: n
         ny = ((bx - ax) / d) * half
       const ux = ((bx - ax) / d) * half * 0.8,
         uy = ((by - ay) / d) * half * 0.8
-      const n = Math.max(1, Math.round((d * size) / 0.035))
+      const n = Math.max(1, Math.round((d * size) / 0.018))
       p.f.patch(
         ink,
         n,
-        1,
+        2,
         (k, j) => {
           const t = k / n,
-            s = j * 2 - 1
+            s = j - 1
           return at(lerp(ax - ux, bx + ux, t) + nx * s, lerp(ay - uy, by + uy, t) + ny * s)
         },
         0.09

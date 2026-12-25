@@ -93,7 +93,7 @@ export const seats: Record<number, Record<string, Seat>> = {
     script_rear_r: { near: [0.00384, 0.00184, 0.42726, 0.00443, 0.06139, 0.09648], street: 0.00384 },
   },
   18: {
-    badge_front: { near: [0.01965], street: 0.01965 },
+    badge_front: { near: [0.01965], street: 0.0169 },
     badge_rear: { near: [0.00003, 0.00114, 0.02867, -0.09194, -0.00333, -0.0055], street: 0.00003 },
     script_rear_r: { near: [0.01335], street: 0.01335 },
   },
@@ -104,13 +104,13 @@ export const seats: Record<number, Record<string, Seat>> = {
   },
   20: {
     badge_front: { near: [0.00098, -0.00851, 0.06545], street: 0.00042 },
-    badge_rear: { near: [0.00109, -0.00002, 0.00021], street: 0.00016 },
-    script_rear_r: { near: [0.00003, -0.00837, -0.01228], street: -0.00002 },
+    badge_rear: { near: [0.00109, -0.00002, 0.00021], street: -0.0006 },
+    script_rear_r: { near: [0.00003, -0.00837, -0.01228], street: -0.00105 },
   },
   21: {
-    badge_front: { near: [-0.00017, 0.00195, 0.00205], street: -0.00354 },
+    badge_front: { near: [-0.00024, 0.00253, 0.00526], street: -0.00519 },
     badge_rear: { near: [0.00021, -0.00681, -0.01068, -0.06882, 0.02956, -0.00561], street: 0.00021 },
-    script_rear_r: { near: [0.00008, 0.02115, 0.02482, -0.05062, -0.18291, -0.003], street: 0.00008 },
+    script_rear_r: { near: [0.00008, 0.02113, 0.02488, -0.05036, -0.18236, -0.00312], street: 0.00008 },
   },
   22: {
     badge_front: { near: [-0.00035, 0, 0.00158], street: -0.0003 },
@@ -186,7 +186,7 @@ export const seats: Record<number, Record<string, Seat>> = {
   38: {
     badge_front: { near: [0.0082], street: 0.01195 },
     badge_rear: { near: [-0.00011, 0.00547, 0.00104, -0.53206, 0.12614, -0.00156], street: -0.00011 },
-    script_rear_r: { near: [-0.00107, 0.02202, -0.00918], street: -0.00498 },
+    script_rear_r: { near: [-0.00107, 0.02202, -0.00918], street: -0.00739 },
   },
   39: {
     badge_front: { near: [-0.00864], street: -0.02749 },
@@ -200,7 +200,7 @@ export const seats: Record<number, Record<string, Seat>> = {
   },
   41: {
     badge_front: { near: [-0.00014], street: -0.00376 },
-    badge_rear: { near: [-0.00411, 0.00099, -0.02453], street: -0.00623 },
+    badge_rear: { near: [-0.00411, 0.00099, -0.02453], street: -0.00648 },
     script_rear_r: { near: [-0.01592, -0.03732, -0.11738, 0.00695, -0.88557, 0.02841], street: -0.01592 },
   },
   42: {

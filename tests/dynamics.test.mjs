@@ -243,6 +243,28 @@ test('A car left on the steepest bend stays where it is, on the springs and in t
     }
 })
 
+test('Nobody holds a car back by leaning on its bumper, though a crowd makes it labour', () => {
+  const away = (style, men) => {
+    const space = new Physics()
+    const motor = new Powertrain(space)
+    const car = space.actor('car', { x: 2, z: 300, yaw: 0 }, 0, style)
+    const crowd = Array.from({ length: men }, (_, i) =>
+      space.actor('inspector', { x: 2 + (i - (men - 1) / 2) * 0.6, z: 300 - car.d / 2 - 0.45, yaw: Math.PI })
+    )
+    for (let i = 0; i < 180; i++) {
+      motor.step(car, new Set(['ArrowUp']), dt, false)
+      for (const a of crowd) a.walk(Math.PI, 3, dt)
+      space.step(dt)
+    }
+    return car.longitudinal
+  }
+  for (const style of [dacia, roman]) {
+    const free = away(style, 0)
+    assert.ok(away(style, 1) > 0.75 * free, 'one man, style ' + style)
+    assert.ok(away(style, 3) > 0.35 * free, 'three men, style ' + style)
+  }
+})
+
 test('The nose dives under the brakes, squats under power, and a kerb works one corner of the car', () => {
   const run = proving(dacia)
   run.drive(0, 1, 0.8)

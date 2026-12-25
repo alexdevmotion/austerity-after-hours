@@ -69,6 +69,23 @@ export function slippers(p: Pattern, side: string, a: number, color = 0xe9e2d0) 
     0.86,
     0.02
   )
+  // A short white sock, from inside the slipper to well up the trouser leg:
+  // the hem ends above the ankle and rides higher when the foot points.
+  f.loft(
+    0xf1ece1,
+    0,
+    [
+      s(0.05, 0.0315, 0.052, -0.004, 0.62),
+      s(0.071, 0.0305, 0.047, -0.007, 0.84),
+      s(0.09, 0.0305, 0.0425, -0.009),
+      s(0.113, 0.032, 0.041, -0.01, 0.97),
+      s(0.138, 0.0335, 0.041, -0.009, 0.86),
+      s(0.172, 0.0355, 0.042, -0.006, 0.6),
+    ],
+    18,
+    0.95,
+    knit
+  )
   // Elastic over the instep.
   f.path(
     0xd8cfb9,

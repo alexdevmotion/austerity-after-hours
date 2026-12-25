@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { houseWalls } from '../../src/obstacles.ts'
 import { Simulation } from '../../src/simulation.ts'
 import { distance } from '../../src/world.ts'
+import { backOut } from './driver.mjs'
 
 // Use the ordinary campaign and two garage launches. All movement, including
 // the pursuing vehicles' approach and braking, is left to the simulation.
@@ -90,10 +91,14 @@ for (const mode of ['AFI', 'Motorcade', 'Pursuit / cruiser', 'Pursuit / van']) {
     g.vehicle()
     step(70)
     assert.ok(g.hero.active && !g.state.driving)
-    const keys = van ? ['KeyA'] : ['KeyS', 'ShiftLeft']
-    for (let i = 0; i < 180; i++) {
-      if (g.availableCar && traffic.patrolType(g.availableCar)) break
-      step(1, ...keys)
+    for (let i = 0; i < 300; i++) {
+      if (g.availableCar && traffic.patrolType(g.availableCar) === type) break
+      if (van) {
+        // Stroll over to the east kerb. The cruisers stop where Ilie was, and
+        // the vans roll up beside him.
+        g.viewYaw = -2.27
+        step(1, 'KeyW')
+      } else step(1, 'KeyS', 'ShiftLeft')
     }
     assert.ok(g.availableCar?.speed > 1, mode + ' did not acquire a moving patrol')
     assert.equal(g.state.stars, 5)
@@ -123,7 +128,10 @@ for (const mode of ['AFI', 'Motorcade', 'Pursuit / cruiser', 'Pursuit / van']) {
     ['patrol']
   )
   const start = { x: g.car.x, z: g.car.z }
-  step(80, 'KeyW')
+  // The others box a stopped van in. Back off the bumper ahead and try again.
+  const free = backOut(g)
+  for (let i = 0; i < 25 || (i < 100 && (g.speed < 5 || distance(start, g.car) < 3)); i++)
+    step(6, ...free(new Set(['KeyW', 'ArrowUp'])))
   assert.ok(g.speed > 5 && distance(start, g.car) > 3 && g.pursuers.length, mode)
   assert.ok(!traffic.dispatch.units.includes(g.car))
   assert.ok(g.state.stars >= (pursuit ? 5 : 3))

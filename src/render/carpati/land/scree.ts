@@ -43,7 +43,8 @@ const midpoint = (a: Vec, b: Vec): Vec => {
 }
 
 /** A block about two units across that stands waist-deep in the ground.
- * Its sides darken towards the soil, so it never seems to float. */
+ * Its sides darken towards the soil, and its foot goes straight down, so it
+ * never floats where the slope falls away under its lower side. */
 export function shard(near: boolean) {
   const rock = new Facets()
   const light = ([, y]: Vec) => 0.6 + 0.54 * smooth(-0.4, 0.52, y)
@@ -72,13 +73,15 @@ export function shard(near: boolean) {
       return p
     })
   const levels = [ring(-0.34, 1.02, 3), ring(0.27, 0.97, 17), ring(0.7, 0.66, 29)]
-  const root: Vec = [0, -1.34, 0],
+  const sole = ring(-2.1, 0.94, 3)
+  const root: Vec = [0, -2.4, 0],
     crest: Vec = [0.05, 0.83, -0.04]
   for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides
     const tint = tints[(i * 3) % tints.length]
-    face(root, levels[0][j], levels[0][i], tint)
+    face(root, sole[j], sole[i], tint)
     for (const [low, high] of [
+      [sole, levels[0]],
       [levels[0], levels[1]],
       [levels[1], levels[2]],
     ]) {

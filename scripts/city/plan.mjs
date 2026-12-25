@@ -9,6 +9,7 @@ import { copies, offices, rally, routes, stops } from '../../src/plan/districts.
 import { rallySplits } from '../../src/plan/pace.ts'
 import { Simulation } from '../../src/simulation.ts'
 import { angle, clamp, distance, forward, pos } from '../../src/world.ts'
+import { overtake, sidestep } from './driver.mjs'
 
 // node --experimental-transform-types scripts/city/plan.mjs solids.json [--trace] [--record=directory]
 const [path, ...args] = process.argv.slice(2)
@@ -45,7 +46,13 @@ const circuit = (speed, finish) => [
   [west, pos(-400, rally[3].z), finish],
 ]
 
-function driver(g, legs, corner) {
+// Twice the braking a driver can plan with on real tyres, in m/s².
+const stop = 11
+
+// `lead` is where the wheel goes over, in metres before the junction. It sets
+// the radius of the bend, and with it the speed the tyres will hold.
+function driver(g, legs, lead) {
+  const corner = Math.sqrt(6 * (lead - 2))
   let index = 0
   return () => {
     const { car, speed, plan } = g
@@ -55,9 +62,9 @@ function driver(g, legs, corner) {
     const [yaw, at, cap, bay] = legs[index]
     const axis = forward(yaw, 1)
     const gap = (at.x - car.x) * axis.x + (at.z - car.z) * axis.z
-    // Begin a corner one second before the junction. At a stop, wait for
-    // both people to clear the door before pulling into the next leg.
-    if (bay === undefined ? gap <= corner : bay < plan.ride.index) {
+    // At a stop, wait for both people to clear the door before pulling into
+    // the next leg.
+    if (bay === undefined ? gap <= lead : bay < plan.ride.index) {
       index++
       return keys
     }
@@ -67,33 +74,41 @@ function driver(g, legs, corner) {
       return keys
     }
     const turn = Math.abs(angle(car.yaw - yaw)) > 0.32
-    // Work back from the target speed using v² = u² + 2as.
+    // Work back from the target speed using v² = u² + 2as, and be down to it
+    // a little before the wheel goes over.
     const approach =
       bay === undefined
-        ? Math.sqrt(corner ** 2 + (id === 'taxi' ? 21 : 31) * (gap - corner))
-        : Math.sqrt((gap - 0.6) * 19)
-    const limit = turn ? corner : Math.min(cap, approach)
+        ? Math.sqrt(corner ** 2 + stop * Math.max(0, gap - lead - 3))
+        : Math.sqrt((gap - 0.6) * stop)
+    let limit = turn ? corner : Math.min(cap, approach)
     let offset = (at.z - car.z) * axis.x - (at.x - car.x) * axis.z
     // Pass traffic before pulling in at the first bay. Stay right until the M3
     // clears the tram crossing, then take the centre of the boulevard.
     if (id === 'taxi' && !index && gap > 42) offset += -300 - a.z
     if (id === 'video' && !index && car.z >= 70) offset += offices.video.goal.x
-    const target = yaw - Math.atan2(offset, Math.max(6, speed * 0.66))
-    // At speed the wheel centres sooner. Allow less run-on and correct
-    // before the 100 ms key hold takes us across the opposing lane.
+    if (id !== 'taxi' && !turn) {
+      const way = (id === 'rally' ? overtake : sidestep)(g, -offset)
+      offset += way.shift
+      limit = Math.min(limit, way.limit)
+    }
+    // How far ahead to aim, and how much to allow for the swing and the wheel
+    // already under way. The rally changes lanes smoothly, a second ahead. The
+    // others correct before the 100 ms key hold takes them out of their lane.
     const fast = clamp((speed - 16) / 12, 0, 1)
-    const delta = angle(
-      target - car.yaw + car.body.getAngularVelocity() * (0.145 - 0.065 * fast) + g.steer * (0.135 - 0.085 * fast)
-    )
+    const [look, swing, wheel] =
+      id === 'rally'
+        ? [speed * 0.76 + 3, 0.145, 0.115]
+        : [speed * 0.66, 0.145 - 0.065 * fast, 0.135 - 0.085 * fast]
+    const target = yaw - Math.atan2(offset, Math.max(6, look))
+    const delta = angle(target - car.yaw + car.body.getAngularVelocity() * swing + g.steer * wheel)
     if (Math.abs(delta) > 0.025) keys.add(delta > 0 ? 'ArrowLeft' : 'ArrowRight')
     if (speed < limit - 0.2) keys.add('ArrowUp')
-    else if (speed > limit + 1.6) keys.add('ArrowDown')
-    else if (speed > limit + 0.55) keys.add('Space')
+    else if (speed > limit + 0.6) keys.add('ArrowDown')
     return keys
   }
 }
 
-function run(id, style, legs, corner) {
+function run(id, style, legs, lead) {
   let stored
   const archive = new Archive(null, (json) => {
     stored = json
@@ -111,7 +126,7 @@ function run(id, style, legs, corner) {
   g.car.place(start)
   const { plan } = g,
     data = { id, style, start, inputs: [], marks: [] }
-  const keysFor = driver(g, legs, corner)
+  const keysFor = driver(g, legs, lead)
   const dt = 1 / 60,
     launch = 90
   let tick = 0,

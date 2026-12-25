@@ -58,6 +58,7 @@ export class Powertrain {
       this.pilot.reset()
     }
     const { car, motion, controls, pilot } = this
+    shrug(actor, dt)
     const v = actor.velocity
     const speed = actor.longitudinal
     const input = direction(keys, true)
@@ -125,6 +126,24 @@ export class Powertrain {
       p.steer = p.spec.front ? this.pilot.steer * ackermann(car, p.spec.right, this.pilot.steer) + pull : 0
       if (p.bent) p.steer += (p.spec.right ? 0.03 : -0.03) * p.bent
     }
+  }
+}
+const legs = 300
+/** People here are driven with some 3000 N, enough for one of them to hold a
+ * Dacia by the bumper. The car takes back whatever the last solve gave them
+ * beyond what legs can push, in newtons. A blow is not a shove and stays. */
+function shrug(actor: Actor, dt: number) {
+  for (let edge = actor.body.getContactList(); edge; edge = edge.next) {
+    const { contact, other } = edge
+    const who = other?.getUserData() as Actor | undefined
+    if (!other || !who?.person || !contact?.isTouching()) continue
+    const impulse = contact.getManifold().points[0]?.normalImpulse ?? 0
+    const spare = impulse - legs * dt
+    const m = spare > 0 && impulse < 3 * other.getMass() && contact.getWorldManifold(null)
+    if (!m) continue
+    // The normal points from the first body to the second.
+    const k = contact.getFixtureA().getBody() === actor.body ? spare : -spare
+    actor.body.applyLinearImpulse({ x: m.normal.x * k, y: m.normal.y * k }, m.points[0], true)
   }
 }
 /** The inside wheel turns tighter, so both roll about one point. */

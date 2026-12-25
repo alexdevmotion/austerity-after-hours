@@ -3,6 +3,7 @@ import { helicopter } from './models/aircraft.ts'
 import { roadSpray } from './render/spray.ts'
 import { tireMarks } from './render/marks.ts'
 import { distance, inLobby, race } from './world.ts'
+import { seaAir } from './life/weather.ts'
 import type { Simulation } from './simulation.ts'
 
 function glowTexture() {
@@ -61,7 +62,13 @@ export function effects(scene: T.Scene, grain: T.Texture) {
   return (g: Simulation) => {
     spray(g)
     dust.material.uniforms.time.value = g.time
-    dust.visible = !g.state.upstairs && !g.life.indoors && g.life.winter < 0.3 && !inLobby(g.player)
+    // City smoke. Against the clear sky of the coast it would read as stars.
+    dust.visible =
+      !g.state.upstairs &&
+      !g.life.indoors &&
+      g.life.winter < 0.3 &&
+      seaAir(g.player.x, g.player.z) < 0.5 &&
+      !inLobby(g.player)
     tracks(g)
     patrol(g)
     const goal = g.goal

@@ -2,7 +2,7 @@
 
 **București, 20 decembrie 2039.** Pe scara B nu curge apă caldă de o lună. În aplicație, Ilie de la 16 a consumat 972 m³. La contestație a primit o poză cu robinetul deschis. Al lor.
 
-[**Play in a browser**](https://austerity-after-hours.pages.dev) · [Play offline](play/Grand-Theft-Austerity.zip) · [Single HTML file](play/Austerity.html) · [15-second teaser](social/teaser/Grand-Theft-Austerity-Doar-ma-uit.mp4) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
+[**Play in a browser**](https://austerity-after-hours.pages.dev) · [Play offline](play/Grand-Theft-Austerity.zip) · [15-second teaser](social/teaser/Grand-Theft-Austerity-Doar-ma-uit.mp4) · [Controls](#controls) · [Campaign and sources](docs/scara-b.md) · [Play checks](docs/verification.md)
 
 ![The main menu shows Ilie Bolojănescu holding the stolen meter as a yellow Dacia outruns the Miliția](docs/progress/scara-b/menu.webp)
 
@@ -162,7 +162,7 @@ Pick one of [48 vehicles](docs/fleet.md). Press **F** for the six fast cars, **C
 
 ### Mac and offline play
 
-Use a current desktop browser with WebGL 2. Unzip the [portable edition](play/Grand-Theft-Austerity.zip) and open **Austerity.html**. The [same file](play/Austerity.html) also works on its own, with the city, models, artwork, fonts and soundtrack included. Keep the same browser and file location to retain local saves. A hosted build and a local file have separate storage. If your browser blocks file storage, run the development server from this checkout.
+Use a current desktop browser with WebGL 2. Unzip the [portable edition](play/Grand-Theft-Austerity.zip) and open **Austerity.html**. The file also works on its own, with the city, models, artwork, fonts and soundtrack included. Keep the same browser and file location to retain local saves. A hosted build and a local file have separate storage. If your browser blocks file storage, run the development server from this checkout.
 
 The default **Balanced** preset limits the main render to 1.9 megapixels and refreshes wet-road reflections every other frame. **Cinema** raises the cap to 3.6 megapixels and updates reflections each frame. **Performance** limits the main render to 0.99 megapixels and turns street reflections off. Switch under **Settings → Graphics** at the title or pause screen. On Balanced and Performance the resolution drops by itself when the game slows down and recovers when it can.
 

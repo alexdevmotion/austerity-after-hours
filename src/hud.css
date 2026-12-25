@@ -1092,6 +1092,10 @@ html:not([data-pad]) #siren span:nth-child(2) {
   #hud:not(.inRing) #ringCue {
     bottom: 29%;
   }
+  /* Four lines of subtitle reach higher than the prompt on a low window. */
+  #hud:has(#dialogue:not([hidden])) :is(#prompt:not(.at-door), #repair) {
+    bottom: 34%;
+  }
   #hud:not(.wrist, .inRing) #belt {
     font-size: 0.82em;
   }

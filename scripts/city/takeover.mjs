@@ -58,7 +58,8 @@ for (const right of [false, true]) {
     g.events.filter((e) => e.type === 'action').map((e) => e.kind),
     ['doorOpen', 'doorShut', 'doorOpen', 'scuffle', 'land', 'doorShut']
   )
-  step(80, 'ArrowUp')
+  // A 40-hp Tico needs four seconds to 10 m/s.
+  step(260, 'ArrowUp')
   assert(g.speed > 10 && g.state.stars >= 2 && g.pursuers.length)
   console.log(
     right ? 'Passenger side /' : 'Driver side /',

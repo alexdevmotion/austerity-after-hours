@@ -1,5 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { passLane } from '../src/carpati/motoring/course.ts'
+import { nearestPass } from '../src/carpati/terrain.ts'
 import { Simulation } from '../src/simulation.ts'
 import { offCamera } from '../src/streets/visibility.ts'
 import { angle, distance, local } from '../src/world.ts'
@@ -56,6 +58,37 @@ test('A driver who sees a car coming at him brakes and steers to the free side',
   assert.ok(a.speed < speed * 0.75)
   const right = (a.x - from.x) * Math.cos(from.yaw) - (a.z - from.z) * Math.sin(from.yaw)
   assert.ok(right < -0.25, 'moved ' + right)
+})
+
+test('On a mountain bend an oncoming driver never swerves across the middle of the road', () => {
+  const { g, alone, drive, phase } = town()
+  g.driveFromGarage(0, 'Sunset', 'pass')
+  const { traffic } = g
+  // Close enough for the mountain to hand out its traffic.
+  g.car.place(passLane(1900, 1))
+  for (let i = 0; i < 40; i++) g.step(none, dt)
+  const c = traffic.cars.find(
+    (o) => o.actor.active && o.actor.speed > 5 && nearestPass(o.actor.x, o.actor.z).distance < 4
+  )
+  const a = c.actor
+  alone(a)
+  const dir = Math.cos(a.yaw - passLane(nearestPass(a.x, a.z).s, 1).yaw) > 0 ? 1 : -1
+  let swerves = 0
+  for (let s = 300; s < 9700; s += 50) {
+    traffic.aftermath.reset()
+    const it = passLane(s, dir),
+      me = passLane(s + 46 * dir, -dir, 1.07)
+    a.place(it)
+    a.body.setLinearVelocity({ x: -Math.sin(it.yaw) * 13.6, y: -Math.cos(it.yaw) * 13.6 })
+    // On the right side of the line, and cutting the corner a little.
+    drive({ ...me, yaw: me.yaw + 0.07 }, 27)
+    for (let i = 0; i < 20 && !phase(a); i++) traffic.aftermath.drive(c, g.car, g.car, dt)
+    if (phase(a) !== 'dodge') continue
+    swerves++
+    traffic.aftermath.drive(c, g.car, g.car, dt)
+    assert.ok(c.steer >= 0, 'towards the middle at metre ' + s)
+  }
+  assert.ok(swerves > 20, 'only ' + swerves + ' drivers reacted')
 })
 
 test('A struck driver slides, stops with the hazards on, and finds the lane again', () => {

@@ -145,6 +145,6 @@ export function residence(scene: T.Scene, city: Block, papers: ReturnType<typeof
       rooms.hang(pile.portrait)
     }
     food.serve(pile.table, pile.revision)
-    food.update(sim.time + panelTime, rooms.levels.brad, rooms.levels.lumanari)
+    food.update(sim.time + panelTime, rooms.levels.brad, rooms.levels.lumanari, rooms.levels.bec)
   }
 }

@@ -1,6 +1,6 @@
 # Planul cincinal
 
-[Play Grand Theft Austerity](../play/Austerity.html) · [Watch 40 seconds of gameplay](progress/plan/Planul-Cincinal.mp4) · [Hear Radio 89,9](progress/plan/Balcon-89-9.mp3)
+[Play Grand Theft Austerity](../play/Grand-Theft-Austerity.zip) · [Watch 40 seconds of gameplay](progress/plan/Planul-Cincinal.mp4) · [Hear Radio 89,9](progress/plan/Balcon-89-9.mp3)
 
 Mara found five missing annexes to the Party’s rationing plan. One was typed on a machine her father knew. One passed through a video club at the end of a dubbed film. The last one is on the back of a racing diploma, issued the day before the race.
 
@@ -16,7 +16,7 @@ In a story session, press **M** and pick one of the five numbered sites. Follow 
 | 02 · Lumină la bloc | The same electricity has been sold to three families. | At the electrical cabinet in Obor, turn the ceramic switches until the lift, kitchen and TV are all live. Click a switch or move with the arrows and press **Space**. Look up at the seventh floor. |
 | 03 · Caseta cu probă | Someone recorded the eviction order after a film. | At the video club, start in a vehicle facing north. Pass the tape through three copy points. Collisions damage it. Once the copies are safe, lose the patrols before time runs out. |
 | 04 · Ultima tură | The night bus has disappeared. Its fuel has been reassigned. | Start at Gara de Nord. Stop in each yellow bay and honk with **H**. Keep the passenger side clear. Three neighbours need a lift. Time and damage affect the fare. |
-| 05 · Depășirea planului | The minister's son gets a rolling start and twelve free metres. | Start by the river. Drive east through five gates. Finish for the file, beat 57 seconds for **Erou al volanului**, then race a recording of your best run. |
+| 05 · Depășirea planului | The minister's son gets a rolling start and twelve free metres. | Start by the river. Drive east through five gates. Finish for the file, beat 76 seconds for **Erou al volanului**, then race a recording of your best run. |
 
 01 pays 55 lei, 02 pays 80, 03 pays 110 and 05 pays 175. 04 pays whatever fare you earn. Repeating 01 or 02 pays 8 lei unless you beat your best.
 

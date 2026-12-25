@@ -6,7 +6,7 @@ import { stages } from '../../src/story.ts'
 import { distance, garage, pos, sites, start } from '../../src/world.ts'
 import { stations } from '../../src/life/places.ts'
 import { onFoot } from './on-foot.mjs'
-import { driver } from './driver.mjs'
+import { backOut, driver } from './driver.mjs'
 
 const path = process.argv[2]
 const verbose = process.argv.includes('--trace')
@@ -34,6 +34,7 @@ const idle = new Set(),
   sidestep = new Set(['KeyD']),
   sprint = new Set(['ShiftLeft', 'KeyW'])
 const drive = new Set(['ArrowUp']),
+  reverse = new Set(['ArrowDown']),
   brake = new Set(['Space'])
 let ticks = 0,
   shots = 0,
@@ -117,8 +118,10 @@ function interact(next) {
   phase(next)
 }
 function park() {
-  trace('handbrake')
-  until(() => g.car.speed < 0.8, 5, brake)
+  trace('brakes')
+  // Footbrake from town speed, then the handbrake to hold it.
+  until(() => g.car.speed < 2, 6, reverse)
+  until(() => g.car.speed < 0.8, 2, brake)
   // A rear impact can interrupt an exit. Stop again before retrying F.
   for (let i = 0; i < 4 * 60 && s.driving; i++) {
     if (i % 15 === 0 && !g.transfer && g.car.speed < 0.8) {
@@ -153,7 +156,8 @@ phase('alex')
 park()
 
 // Approach Alex beside the lamp post, then cross the city to Nicu.
-route([-300, 0], [-200, 0], [-200, -48], [-208.8, -48, 0.42])
+// The car stands on the crossing itself, so pass in front of its bonnet.
+route([-300, -7], [-200, -7], [-200, -48], [-208.8, -48, 0.42])
 walk(sites.alex, 2.7)
 interact('nicu')
 route([-200, -100], [100, -100], [100, -135])
@@ -174,10 +178,11 @@ for (let attempts = 0; attempts < 4 && !s.driving; attempts++) {
 assert(s.driving, status() + '  ' + g.prompt())
 // Pull clear of the patrol beside Nicu before merging. Correct for a
 // glancing hit by following the boulevard toward the first walking waypoint.
-const steer = driver(g, pos(104, -305))
+const steer = driver(g, pos(104, -305)),
+  free = backOut(g)
 let input = drive
-for (let i = 0; i < 9 * 60 && g.car.z > -251; i++) {
-  if (g.car.z < sites.nicu.z - 10 && i % 6 === 0) input = steer()
+for (let i = 0; i < 24 * 60 && g.car.z > -251; i++) {
+  if (i % 6 === 0) input = free(g.car.z < sites.nicu.z - 10 ? steer() : drive)
   tick(input)
 }
 assert(s.driving && g.car.z <= -251, 'Missed the escape turn  ' + status())

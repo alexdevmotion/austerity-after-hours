@@ -47,7 +47,7 @@ Chromium used software WebGL 2. Hardware frame rate, controller feel, physical v
 
 ## Earlier build · București ’89
 
-The local build used Node 24.21.0 and Chromium with WebGL 2 on Linux. TypeScript, 759 automated tests, 12 character rig checks, the production build and the standalone build passed. Vite reports two JavaScript chunks above its 500 kB advisory threshold. The [single HTML file](../play/Austerity.html) includes the artwork, geometry and audio and is about 56.4 MB.
+The local build used Node 24.21.0 and Chromium with WebGL 2 on Linux. TypeScript, 759 automated tests, 12 character rig checks, the production build and the standalone build passed. Vite reports two JavaScript chunks above its 500 kB advisory threshold. The single HTML file includes the artwork, geometry and audio and is about 56.4 MB.
 
 ### Playing through the city
 
@@ -113,7 +113,7 @@ The Marginea orașului checks used Node 24 and geometry exported by a local Chro
 - The river tests cover all nine dry decks, entering and reversing out of the shallows, resuming a save midstream and recovery with a blocked landing site. A separate browser check tracked the driver and vehicle through a splash, submersion and tow. The height of the driver's seat relative to the chassis stayed constant.
 - Navigation tests cover road and trail pins, the two river mouths, short routes around the bank and the Palace frontage. Player collision and the map use the same shoreline function.
 - A second sweep started each of the 22 vehicles from rest in the right lane on all 36 outbound roads with the surrounding scenery present. All 770 drives along the 35 open roads crossed the old boundary, entered water and returned to clear, dry ground. On the central northern approach, all 22 vehicles met the Palace staircase.
-- In the [standalone file](../play/Austerity.html) with the browser offline, an ARO 244 pinned the northwest trail. The distance fell from 710 to 704 metres under arrow input. The handbrake brought the car to a stop and right-click cleared the pin. The browser reported zero HTTP resources and no WebGL error.
+- In the standalone file with the browser offline, an ARO 244 pinned the northwest trail. The distance fell from 710 to 704 metres under arrow input. The handbrake brought the car to a stop and right-click cleared the pin. The browser reported zero HTTP resources and no WebGL error.
 
 ## Campaign and city
 
@@ -176,7 +176,7 @@ The checks below are historical observations from the earlier fleet and Canal 0 
 ### Browser checks
 
 - Clicking the world captured the pointer without punching. Moving the mouse changed both camera angles. Opening the map released the pointer and cleared held keys. Jumping lifted the hero off the pavement. Attacking while aiming spent Pulse charge.
-- The [standalone file](../play/Austerity.html) loaded from disk with no HTTP resource requests. The checks covered New game, Continue, the map, photo mode, pause, Garage, the ROMAN night drive, arrow controls and the cab camera. Continue, pointer lock and the map were also checked with the browser reporting offline. The standalone build exposes no development game object.
+- The standalone file loaded from disk with no HTTP resource requests. The checks covered New game, Continue, the map, photo mode, pause, Garage, the ROMAN night drive, arrow controls and the cab camera. Continue, pointer lock and the map were also checked with the browser reporting offline. The standalone build exposes no development game object.
 - The [sound demos](progress/blackout/) are in-engine stereo captures. Character dialogue is subtitled. Ministry loudspeaker lines use synthesized Romanian speech.
 - In a running campaign paused at 64 km/h during the opening escape, a ROMAN drive followed by a Papuc drive returned to the same physics world. The simulation clock, state, checkpoint bytes and camera choice matched the values captured before opening the Garage.
 - In a manual-frame browser replay the ARO 244 escaped in 21.53 s. Enter gave the player another intact ARO with a zeroed clock, five stars and a clear road ahead. A subsequent detention left the best time in the Garage and the campaign save unchanged.

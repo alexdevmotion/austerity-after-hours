@@ -293,6 +293,10 @@ export class Dispatch {
     move.regroup = Math.max(0, move.regroup - dt)
     if (urgent && direct?.motor && this.spotted) {
       const reach = (a.d + direct.d) * 0.5
+      // Nobody stops on the spot any more. Read the brake lights ahead and
+      // arrive with a nudge, not at full speed.
+      if (forwardDot(a, goal) > d * 0.64)
+        speed = Math.min(speed, direct.speed + 3 + Math.sqrt(16 * Math.max(0, d - reach)))
       // Pull out of a tail chase one car length before running under a
       // moving lorry. The flanking units can still intercept at the corner.
       const behindTruck = vehicleFor(direct).heavy && direct.speed > 10 && forwardDot(direct, a) < -d * 0.6
@@ -302,9 +306,9 @@ export class Dispatch {
         d < reach + (behindTruck ? 4 : 0.18) &&
         forwardDot(a, goal) > d * 0.64
       )
-        move.regroup = (behindTruck ? 4 : 2.45) + (slot % 3) * 0.42
+        move.regroup = (behindTruck ? 3.5 : 2.45) + (slot % 3) * 0.42
       if (move.regroup && direct.speed > 7) {
-        const drop = behindTruck ? 12 : cruiser ? 10 : 8
+        const drop = behindTruck ? 11 : cruiser ? 10 : 8
         speed = Math.min(speed, Math.max(5, direct.speed - drop))
       }
       if (direct.speed < 3.6 && d < reach + 1.5) speed = Math.min(speed, Math.max(0, d - reach - 0.15) * 3.2)
@@ -363,9 +367,9 @@ export class Dispatch {
       turn = move.turn * -1.09
     }
     a.body.setAngularVelocity(turn * clamp((a.speed + 0.45) / 3, 0, 1))
-    // Tuned engines and no mercy on the clutch, but no longer rockets: a clean
-    // line through the junctions still shakes them off.
-    const vel = forward(a.yaw, gather(a, speed, dt, 1.5, 2.5))
+    // Tuned engines, but no longer rockets: a clean line through the junctions
+    // still opens the gap that makes them give up.
+    const vel = forward(a.yaw, gather(a, speed, dt, 1.25, 1.1))
     const accel = urgent ? (speed < a.speed ? 17 : cruiser ? 13.4 : 10.7) : cruiser ? 12.4 : 10.5
     a.seek(vel.x, vel.z, accel, dt)
   }

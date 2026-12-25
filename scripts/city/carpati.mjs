@@ -196,13 +196,14 @@ function turn(dir) {
   }
   for (let i = 0; i < 720 && !open(); i++) tick(handbrake)
   assert(open(), 'Busy approach ' + summary())
-  for (let i = 0; i < 190; i++) {
+  // At 5 m/s and full lock the car comes round within the tarmac.
+  for (let i = 0; i < 270; i++) {
     const at = nearestPass(c.x, c.z)
     const gap = angle(at.yaw + (dir === 1 ? 0 : Math.PI) - c.yaw)
     if (i % 20 === 0) trace('U-turn', fix(gap))
     if (i > 10 && gap < 0.18 && gap > -0.47) return
     const keys = new Set(['ArrowLeft'])
-    if (c.speed < 7) keys.add('ArrowUp')
+    if (c.speed < 5) keys.add('ArrowUp')
     tick(keys)
   }
   assert.fail('Overran the turn ' + summary())

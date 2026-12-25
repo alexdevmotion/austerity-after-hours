@@ -117,7 +117,7 @@ export class FlyingSquad {
       this.through = null
       this.intercept = p
       this.deployed = true
-      this.expires = time + clamp(Math.abs((junction - along) / speed) + 3.5, 7.5, 16)
+      this.expires = time + clamp(Math.abs((junction - along) / speed) + 3.5, 7.5, 25)
       return true
     }
     return false

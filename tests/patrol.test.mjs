@@ -64,7 +64,7 @@ test('A following Ministry van brakes before the occupied cruiser door during no
     step(60)
     g.vehicle()
     step(70)
-    step(104, 'KeyS')
+    step(122, 'KeyS')
     assert.equal(g.prompt(), 'F|Take Miliția cruiser')
     const car = g.availableCar
     const sill = doorPoint(car, -1)

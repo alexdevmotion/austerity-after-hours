@@ -328,7 +328,7 @@ test('The state driver gets twelve free metres but crosses each official timing 
     assert(distance(paceAt(undefined, t + 0.05), dest) < 12)
   }
   let previous = paceAt(undefined, 0)
-  for (let tick = 1; tick <= 57 * 60; tick++) {
+  for (let tick = 1; tick <= 76 * 60; tick++) {
     const next = paceAt(undefined, tick / 60)
     assert(distance(previous, next) < 0.68)
     assert(Math.abs(angle(previous.yaw - next.yaw)) < 0.035)
@@ -375,9 +375,9 @@ test('A damaged ghost keeps the medal and uses the state pace car and its own ti
   begin('rally')
   p.ride.started = true
   p.ride.time = 40
-  assert.match(p.status.hint, /State ghost 57\.00 s/)
+  assert.match(p.status.hint, /State ghost 76\.00 s/)
   assert.deepEqual(p.pace, paceAt(undefined, 40))
-  p.ride.time = 59
+  p.ride.time = 79
   assert.equal(p.pace, null)
 })
 
@@ -387,7 +387,7 @@ test('Records compare time and fares in opposite directions and keep the first f
   assert(!g.canOrder && !g.order(19))
   for (const invalid of [-1, 0, Infinity, NaN]) assert(!archive.score('press', invalid))
   assert.equal(archive.count, 0)
-  for (const job of jobs) assert(archive.score(job, 60))
+  for (const job of jobs) assert(archive.score(job, job === 'rally' ? 80 : 60))
   assert(!archive.medal)
   assert(!archive.score('taxi', 55))
   assert(archive.score('taxi', 61))

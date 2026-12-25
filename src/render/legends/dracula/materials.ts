@@ -161,10 +161,7 @@ export function palette(quality: number) {
       m.emissiveIntensity = f.glow
     }
     if (f.mirror || f.pale) {
-      // Performance takes whatever shines below the horizon for damp ground and
-      // lays the sky on it. A varnished wall must not have a horizon.
-      const flat = '*smoothstep(.6,.95,dot(normalize(vNormal),viewMatrix[1].xyz))'
-      const wet = f.mirror ? (quality ? f.mirror : `(${f.mirror})` + flat) : '',
+      const wet = f.mirror ?? '',
         noisy = wet.includes('vMacro')
       m.onBeforeCompile = (s) => {
         if (f.pale)

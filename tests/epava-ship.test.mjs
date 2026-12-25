@@ -11,6 +11,7 @@ import { fitOut } from '../src/render/litoral/evangelia/fittings.ts'
 import { machinery } from '../src/render/litoral/evangelia/below.ts'
 import { quarters } from '../src/render/litoral/evangelia/cabins.ts'
 import { Ship } from '../src/render/litoral/evangelia/yard.ts'
+import { WakeTrail } from '../src/render/litoral/wake-motion.ts'
 
 globalThis.localStorage = { getItem: () => null, setItem() {} }
 
@@ -94,4 +95,40 @@ test('Rooms, ladders and discoveries agree with the plan', () => {
     assert.ok(at !== undefined, s.id + ' has nowhere to stand')
   }
   assert.ok(rooms.length >= 12 && ladders.length >= 5)
+})
+
+test('Water is stirred by wading and by a fall, never by a walk on deck', () => {
+  const g = new Simulation(
+    [],
+    () => {},
+    () => assert.fail('The wreck never touches the story'),
+    true,
+    undefined,
+    new Pocket()
+  )
+  g.driveFromGarage(13, 'Sunset', 'sea')
+  g.step(new Set(), 1 / 60)
+  const water = g.life.aquatics,
+    { ship } = water
+  const trail = new WakeTrail()
+  const live = (pool) => pool.filter((p) => water.time >= p.born && water.time - p.born < p.life).length
+  const walk = (frames, keys) => {
+    for (let i = 0; i < frames; i++) {
+      g.step(new Set(keys), 1 / 60)
+      trail.step(g)
+    }
+  }
+  ship.enter(34, 6.7, 5.2, -1.5)
+  walk(60, ['KeyW'])
+  assert.equal(live(trail.foam) + live(trail.spray), 0, 'dry deck')
+  ship.enter(20, -0.5, 3, 1.57)
+  assert.ok(ship.walker.wading > 0.08, 'in the flood')
+  walk(60, ['KeyW'])
+  assert.ok(live(trail.foam) > 10, 'wading')
+  ship.enter(62.5, 8.9, 3, Math.PI)
+  for (let i = 0; i < 400 && ship.aboard; i++)
+    walk(1, ['KeyW', 'ShiftLeft', ...(ship.walker.z > 5.7 ? ['Space'] : [])])
+  assert.ok(!ship.aboard && water.plunge, 'jumped')
+  walk(16, [])
+  assert.ok(live(trail.spray) > 60, 'a splash of ' + live(trail.spray))
 })

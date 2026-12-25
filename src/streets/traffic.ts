@@ -136,7 +136,11 @@ export class Traffic {
       new PassTraffic(passCourse, space, this.orbital, passExits),
       new PassTraffic(borgoCourse, space, this.orbital, borgoExits),
     ]
-    this.aftermath = new Aftermath(space, (a) => this.highways.some((road) => road.parked(a)))
+    this.aftermath = new Aftermath(
+      space,
+      (a) => this.highways.some((road) => road.parked(a)),
+      (a) => this.highways.some((road) => road.carries(a))
+    )
     this.cars = Array.from({ length: CARS }, (_, i) => ({
       actor: space.actor('car', undefined, 0, registration(i)),
       path: lanePose(),

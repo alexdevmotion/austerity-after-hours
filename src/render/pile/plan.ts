@@ -79,12 +79,12 @@ const paper = (kind: string, x: number, z: number, y: number, yaw: number, w: nu
   h,
 })
 export const papers: Paper[] = [
-  paper('nunta', 7.914, -16.86, 1.72, -PI / 2, 0.24, 0.32),
-  paper('mama', 6.42, -15.475, 1.75, PI, 0.2, 0.26),
+  paper('nunta', 7.909, -16.86, 1.72, -PI / 2, 0.24, 0.32),
+  paper('mama', 6.42, -15.482, 1.75, PI, 0.2, 0.26),
   paper('calendar', 6.98, -15.467, 1.62, PI, 0.3, 0.43),
-  paper('unu', 12.4, -15.475, 1.7, PI, 0.34, 0.26),
-  paper('doi', 13, -15.475, 1.85, PI, 0.2, 0.28),
-  paper('trei', 13.45, -15.475, 1.62, PI, 0.26, 0.2),
+  paper('unu', 12.4, -15.482, 1.7, PI, 0.34, 0.26),
+  paper('doi', 13, -15.482, 1.85, PI, 0.2, 0.28),
+  paper('trei', 13.45, -15.482, 1.62, PI, 0.26, 0.2),
 ]
 
 export type Spot = { x: number; y: number; z: number; yaw: number }

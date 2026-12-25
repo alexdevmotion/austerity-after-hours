@@ -70,7 +70,7 @@ export class Archive {
     return this.count === jobs.length
   }
   get medal() {
-    return (this.best.rally ?? Infinity) < 57
+    return (this.best.rally ?? Infinity) < 76
   }
   private better(id: Job, n: number) {
     const old = this.best[id]

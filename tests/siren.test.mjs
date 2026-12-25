@@ -147,21 +147,22 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
       const v = forward(g.car.yaw, launch ? speed * 0.8 : 0)
       g.car.body.setLinearVelocity({ x: v.x, y: v.z })
       const start = { x: g.car.x, z: g.car.z }
-      let room = Infinity
-      for (let i = 0; i < frames; i++) {
-        g.step(g.car.speed < speed ? power : idle, dt)
-        if (i < 160) continue
-        for (const c of g.traffic.cars) if (c.actor.active) room = Math.min(room, distance(c.actor, g.car))
+      // A cruiser on the player's tail may ram the car, and does. Nothing else may touch it.
+      const strike = g.impact.bind(g)
+      let dents = 0
+      g.impact = (hit) => {
+        const hp = g.car.hp
+        strike(hit)
+        if (!g.traffic.patrols.includes(hit.a === g.car ? hit.b : hit.a)) dents += hp - g.car.hp
       }
+      for (let i = 0; i < frames; i++) g.step(g.car.speed < speed ? power : idle, dt)
       assert.equal(g.siren, sound && 'cruiser', name)
-      if (sound) assert.equal(g.car.hp, 100, name)
-      return { gone: distance(start, g.car), room }
+      if (sound) assert.equal(dents, 0, name)
+      return distance(start, g.car)
     }
-    const loud = drive(true),
-      silent = drive(false)
     // The same launch without the siren meets a car on the crossing and loses
-    // its way there: with it, the cruiser goes through without a scratch.
-    assert.ok(loud.gone > silent.gone + 6, name)
+    // its way there.
+    assert.ok(drive(true) > drive(false) + 6, name)
   }
 })
 

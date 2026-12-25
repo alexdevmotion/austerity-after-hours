@@ -96,6 +96,22 @@ test('A walker clears the nose of a stopped Dacia on the turn into the coastal c
   assert.ok(distance(actor, car) > 6, 'pedestrian still pacing at the bumper')
 })
 
+test('A driver turns left around the nose of a car waiting over the line', () => {
+  const space = new Physics()
+  const street = new OrbitalTraffic(space)
+  const waiting = space.actor('car', { x: 981.7, z: 977.3, yaw: -3.08 }, 0, Dacia1310)
+  waiting.reserved = true
+  const a = space.actor('car', { x: 976, z: 986.3, yaw: -1.5 }, 0, 8)
+  const car = { actor: a, cruise: 10, steer: 0, delay: 0, blocked: 0, braking: false }
+  street.routes.set(a, { loop: capitalLoop({ x: 970, z: 970 }), direction: 1, lane: 2.5, offset: 0 })
+  for (let frame = 0; frame < 8 * 60; frame++) {
+    street.begin(waiting)
+    street.drive(car, waiting, 0, dt)
+    assert.equal(space.step(dt).length, 0)
+  }
+  assert.ok(a.z < 965 && Math.abs(a.x - 986.5) < 0.6, 'still waiting for each other')
+})
+
 test('A driver leaving the beach junction brakes through the full diagonal sprint from Ring to the lake', () => {
   const space = new Physics()
   const street = new OrbitalTraffic(space)

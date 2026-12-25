@@ -398,7 +398,8 @@ export class WakeTrail {
   step(g: Simulation) {
     const a = g.hero,
       w = g.life.aquatics
-    if (!w.active || w.ship.aboard) {
+    // Aboard, only somebody wading in the hold stirs the water.
+    if (!w.active || (w.ship.aboard && w.ship.walker.wading < 0.08)) {
       this.clear()
       return
     }

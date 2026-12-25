@@ -17,7 +17,7 @@ import {
   sectorPoint,
   type CapitalLoop,
 } from '../outer-capital.ts'
-import type { Actor, Physics } from '../physics.ts'
+import type { Actor, Physics, Trace } from '../physics.ts'
 import { angle, clamp, distance, forward, local, type Point } from '../world.ts'
 import type { StreetCar } from './traffic.ts'
 import { firstVisitor, nearbySquare, startStroll, type Stroll } from './squares.ts'
@@ -570,19 +570,35 @@ export class AvenueTraffic {
     else if (curve || Math.abs(diff) > 0.35 || path.offset) speed = Math.min(speed, heavy ? 4.8 : 6.25)
     if (speed > 0) {
       const span = a.d * 0.5 + Math.max(10, a.speed * 1.52)
-      const end = capitalRoad(loop, s + direction * span, lane + path.offset)
-      const hit = this.space.trace(
-        { x: a.x, y: 0.63, z: a.z },
-        { ...end, y: 0.63 },
-        0,
-        (b) => b === a || b.prop,
-        a.w * 0.52
-      )
-      if (hit.actor) {
+      const open = speed
+      let edge = false
+      // Follow the bend in short legs. A straight look across the corner takes
+      // a car waiting at the line for an obstacle, and both then wait for ever.
+      let from: Point = a,
+        travelled = 0,
+        hit: Trace | null = null
+      for (const reach of curve ? [0.25, 0.5, 0.75, 1] : [1]) {
+        const to = capitalRoad(loop, s + direction * span * reach, lane + path.offset)
+        const ray = this.space.trace(
+          { x: from.x, y: 0.63, z: from.z },
+          { x: to.x, y: 0.63, z: to.z },
+          0,
+          (b) => b === a || b.prop,
+          a.w * 0.52
+        )
+        travelled += ray.t * distance(from, to)
+        from = to
+        if (!ray.actor) continue
+        hit = ray
+        break
+      }
+      if (hit?.actor) {
         const b = hit.actor
         const follow = b.motor ? Math.max(0, b.longitudinal * Math.cos(b.yaw - a.yaw)) : 0
-        const gap = hit.t * distance(a, end) - a.d * 0.5 - 1.42
+        const gap = travelled - a.d * 0.5 - 1.42
         speed = Math.min(speed, Math.sqrt(Math.max(0, follow * follow + gap * 11.4)))
+        const across = Math.cos(b.yaw - a.yaw) < 0.8
+        edge = curve && across && b.motor && b.speed < 0.4 && speed < 1.6 && open > 1.6
         // A stopped car can be passed at the kerb. A door being opened
         // for either passenger is a moving obstruction, so queue behind.
         if (
@@ -597,6 +613,11 @@ export class AvenueTraffic {
         )
           this.passingSpace(car, path, s)
       }
+      // Somebody waits with the nose in the junction. After a moment, edge
+      // round it at walking pace as long as the bumper stays clear.
+      car.blocked = edge ? car.blocked + dt : 0
+      if (car.blocked > 1.8 && this.space.fits(local(a, 0, -a.d * 0.5 - 0.4), a.w + 0.1, 0.8, a.yaw, false, 0, a))
+        speed = 1.6
     }
     car.braking = speed < a.speed - 0.48 || speed < 0.5 || priority.speed < a.speed - dt
     car.steer = clamp(-diff * 2.6, -1, 1)

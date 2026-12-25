@@ -107,7 +107,7 @@ export const medals = {
   },
   rally: {
     title: 'Gold standard',
-    goal: 'Beat the 57-second state rally record.',
+    goal: 'Beat the 76-second state rally record.',
     hint: 'Choose the fifth assignment in Street jobs.',
   },
   circuit: {

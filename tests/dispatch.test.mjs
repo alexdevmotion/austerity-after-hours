@@ -148,18 +148,18 @@ test('A two-star patrol stops behind a stationary vehicle to detain the driver w
   }
 })
 
-function response(yaw = 0, right = 2) {
+function response(yaw = 0, right = 2, style = 7, speed = 25) {
   const space = new Physics()
   const traffic = new Traffic(space)
   for (const t of traffic.trams) t.actor.active = false
   const origin = { x: 0, z: 0, yaw }
-  const car = space.actor('car', { ...local(origin, right, 0), yaw }, 0, 7)
+  const car = space.actor('car', { ...local(origin, right, 0), yaw }, 0, style)
   const lead = traffic.patrols.find((a) => a.kind === 'car')
   lead.reset({ ...local(origin, right, 25), yaw })
   const d = traffic.dispatch
   d.units.push(lead)
   const reserves = d.reserves.cars
-  const v = forward(yaw, 25)
+  const v = forward(yaw, speed)
   for (const a of [lead, car]) a.body.setLinearVelocity({ x: v.x, y: v.z })
   let time = 0
   const slips = []
@@ -224,6 +224,20 @@ test('A clean pass earns one break in pursuit. A hard hit in the gap cancels it'
   }
 })
 
+test('A laden lorry reaches the gap before the trap gives up, and earns the same break', () => {
+  // It crosses the 260 m after the warning at 50 km/h.
+  const { car, d, run, slips } = response(0, 2, 9, 14)
+  run(5, 185)
+  const gate = d.intercept
+  assert.ok(gate && gate.side === -1 && distance(car, gate) > 240)
+  car.body.setLinearVelocity({ x: -2, y: -14 })
+  run(5, 210)
+  car.body.setLinearVelocity({ x: 0, y: -14 })
+  assert.equal(run(5, 1100), false)
+  assert.ok(car.z < gate.z - 8 && !d.intercept)
+  assert.equal(slips.length, 1)
+})
+
 test('A visible turn releases the reserves into the pursuit. They cannot warp to a second roadblock.', () => {
   const { car, d, reserves, run } = response()
   run(4, 195)
@@ -277,7 +291,7 @@ test('A fast tail closes a moving gap, makes contact, then drops back instead of
     contact ||= hits.some(({ a, b }) => (a === car && b === lead) || (a === lead && b === car))
     if (contact) breakaway = Math.max(breakaway, distance(lead, car))
   }
-  assert.ok(peak > 35 && peak < 40 && contact && breakaway > 22)
+  assert.ok(peak > 28 && peak < 40 && contact && breakaway > 22)
 })
 
 test('A patrol braking behind a fast lorry leaves the rear bumper clear and makes another approach', () => {

@@ -98,6 +98,9 @@ function cover(shadeAt: (x: number, z: number) => number) {
   }
 }
 
+/** How far a block lies down on its slope. Flat on it, it would lean out over the drop. */
+const settled = 0.45
+
 /** Plants a few rows at a time. The last step returns the update. */
 export function* woodland(root: T.Group, palette: Palette) {
   const size = 768,
@@ -135,7 +138,10 @@ export function* woodland(root: T.Group, palette: Palette) {
       pose.rotation.set(0.39 * hash(j, 3), entries[j + 6], 0.39 * hash(j, 4), 'YXZ')
       const nx = entries[j + 8],
         nz = entries[j + 9]
-      if (nx || nz) pose.quaternion.premultiply(lean.setFromUnitVectors(up, normal.set(nx, 1, nz).normalize()))
+      if (nx || nz)
+        pose.quaternion.premultiply(
+          lean.setFromUnitVectors(up, normal.set(nx * settled, 1, nz * settled).normalize())
+        )
       pose.updateMatrix()
       const k = entries[j + 7]
       mesh.setMatrixAt(j / stride, pose.matrix)

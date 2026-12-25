@@ -15,7 +15,7 @@ import type { Paint } from './skin.ts'
 import { Yard } from './yard.ts'
 
 const { sin, cos, PI, abs, exp, atan2, max } = Math
-const spots = { bogdan: { x: 57.35, z: -1.35 }, carmen: { x: 55.35, z: -1.3 } } as const
+const spots = { bogdan: { x: 57.35, z: -1.35 }, carmen: { x: 56.33, z: 0.92 } } as const
 /** Where the jury leans out to see the water. */
 const rail = { x: 60.4, z: 4.05 } as const
 

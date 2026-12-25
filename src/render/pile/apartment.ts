@@ -65,6 +65,7 @@ export class Apartment {
   private readonly sky: T.MeshBasicMaterial
   private readonly windows: T.MeshBasicMaterial
   private readonly frost: T.MeshBasicMaterial
+  private readonly ribbed: T.MeshBasicMaterial
   private readonly tube: T.MeshBasicMaterial
   private readonly tint = new T.Color()
   private readonly bulbs: T.Object3D
@@ -117,17 +118,20 @@ export class Apartment {
       depthWrite: false,
       fog: false,
     })
-    const clear = new T.MeshStandardMaterial({
-      color: 0xffffff,
-      roughness: 0.18,
-      metalness: 0,
+    // Ribbed glass between two rooms is as bright as the rooms, whatever the sky does.
+    this.ribbed = new T.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.11,
       depthWrite: false,
       side: T.DoubleSide,
       fog: false,
     })
-    buna.add(far, across, panes(frosted, this.frost, 'Flori de gheață'), panes(ornament, clear, 'Geam riflat'))
+    buna.add(
+      far,
+      across,
+      panes(frosted, this.frost, 'Flori de gheață'),
+      panes(ornament, this.ribbed, 'Geam riflat')
+    )
     this.tube = new T.MeshBasicMaterial({ fog: false, map: onAir.picture ?? null })
     const screen = new T.Mesh(new T.PlaneGeometry(0.372, 0.29), this.tube)
     screen.name = 'Ecranul'
@@ -220,6 +224,12 @@ export class Apartment {
       0.05 + 0.95 * day + 0.12 * levels.bec,
       0.07 + 1.08 * day + 0.09 * levels.bec,
       0.1 + 1.25 * day + 0.06 * levels.bec
+    )
+    const { bec, lumanari } = levels
+    this.ribbed.color.setRGB(
+      0.01 + 0.7 * bec + 0.8 * day + 0.24 * lumanari,
+      0.012 + 0.47 * bec + 0.86 * day + 0.12 * lumanari,
+      0.016 + 0.24 * bec + 0.94 * day + 0.04 * lumanari
     )
     this.tube.color.setScalar(picture && this.tube.map && levels.tv > 0.02 ? 1.35 * levels.tv : 0.012)
     if (!this.tube.map && onAir.picture) {

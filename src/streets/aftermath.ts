@@ -38,7 +38,9 @@ export class Aftermath {
   constructor(
     private readonly space: Physics,
     /** A car left in a lay-by has nobody inside to drive it back. */
-    private readonly parked: (a: Actor) => boolean
+    private readonly parked: (a: Actor) => boolean,
+    /** A mountain road has one lane each way and bends all the time. */
+    private readonly mountain: (a: Actor) => boolean
   ) {}
   reset() {
     for (const a of this.cars.keys()) a.wreck = a.hazards = false
@@ -142,6 +144,9 @@ export class Aftermath {
     this.alarm.set(a, seen)
     if (seen < reaction) return 0
     this.alarm.delete(a)
+    // Two cars in a bend are not going where they point, so the side on which
+    // they would pass is a guess. Up there everybody keeps right.
+    if (this.mountain(a) && Math.cos(a.yaw - player.yaw) < 0) return 1
     // Away from the side on which the other car is going to pass.
     return mx * cos - mz * sin > 0 ? -1 : 1
   }

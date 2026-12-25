@@ -106,7 +106,9 @@ if(type>21.5&&type<22.5){
     float metres=1./(27.*length(du));
     soft=soft*vec2(metres,.01875)+1e-4;
     // Far away a window is a few texels, and the drawn tile filters them.
-    float distant=smoothstep(.3,.62,max(soft.x,soft.y));
+    // Performance changes over as soon as the tile is as sharp as the screen.
+    vec2 swap=street.x>.5?vec2(.3,.62):vec2(.05,.09);
+    float distant=smoothstep(swap.x,swap.y,max(soft.x,soft.y));
     albedo*=.8;
     if(distant<1.){
       Front near=front(coord,sheet,metres,facing,stain,tint,metresAway,night,soft);

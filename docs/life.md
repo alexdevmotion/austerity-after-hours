@@ -1,6 +1,6 @@
 # A few days in București ’89
 
-[Play offline](../play/Austerity.html) · [See the neighbourhoods](progress/bucuresti-89/) · [Controller guide](gamepad.md) · [All street controls](../README.md#controls)
+[Play offline](../play/Grand-Theft-Austerity.zip) · [See the neighbourhoods](progress/bucuresti-89/) · [Controller guide](gamepad.md) · [All street controls](../README.md#controls)
 
 Ilie starts with 75 lei. His neighbours need food, the factory needs another pair of hands, and there is something tucked behind the telephone in his father’s flat.
 

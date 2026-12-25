@@ -2,6 +2,103 @@ import { strict as assert } from 'node:assert'
 import { angle, clamp, distance } from '../../src/world.ts'
 import { navigation } from '../../src/trails.ts'
 
+// Where to go for whoever will be in this lane by the time the car gets there:
+// straight on, to the right or to the left, and how fast if every line is
+// taken. `off` is how far right of its lane the car is now. Patrols are left
+// to the caller.
+const lines = [0, 3.5, -3.5]
+export function sidestep(g, off) {
+  const { car, speed } = g
+  const free = lines.map(() => Infinity)
+  for (const b of g.traffic.roadVehicles) {
+    if (!b.active || b === car || g.traffic.patrols.includes(b)) continue
+    const ahead = (car.x - b.x) * Math.sin(car.yaw) + (car.z - b.z) * Math.cos(car.yaw)
+    if (ahead < 3 || ahead > 14 + speed * 3.2) continue
+    const t = ahead / Math.max(8, speed)
+    const x = b.x + b.velocity.x * t - car.x,
+      z = b.z + b.velocity.y * t - car.z
+    const across = off + x * Math.cos(car.yaw) - z * Math.sin(car.yaw)
+    const turn = b.yaw - car.yaw
+    const room = 0.5 * (car.w + b.w * Math.abs(Math.cos(turn)) + b.d * Math.abs(Math.sin(turn))) + 0.4
+    lines.forEach((line, i) => {
+      if (Math.abs(across - line) < room) free[i] = Math.min(free[i], ahead)
+    })
+  }
+  const best = free.indexOf(Math.max(...free))
+  return { shift: lines[best], limit: Math.sqrt(10 * Math.max(0, free[best] - 9)) }
+}
+
+// Which line past the others lets the car go fastest, and how fast: between the
+// two directions, where it is told to be, or any lane or gap between lanes to
+// either side. `off` is how far right of its line the car is now. Patrols are
+// left to the caller.
+const files = [0, 2, 4, 6, -2, -4]
+export function overtake(g, off) {
+  const { car, speed } = g
+  const free = files.map(() => 40)
+  // Measure along the street, not along a car that is changing lanes.
+  const yaw = (Math.round((car.yaw / Math.PI) * 2) * Math.PI) / 2
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw)
+  const inWay = []
+  let care = Infinity
+  for (const b of g.traffic.roadVehicles) {
+    if (!b.active || b === car || g.traffic.patrols.includes(b)) continue
+    const dx = b.x - car.x,
+      dz = b.z - car.z
+    const ahead = -dx * s - dz * c
+    const along = -b.velocity.x * s - b.velocity.y * c
+    // Passing takes four seconds. Look far enough for whoever comes the other way.
+    if (ahead < 1 || ahead > 14 + speed * 3.2 + Math.max(0, -along) * 5) continue
+    const t = ahead / Math.max(8, speed - Math.min(0, along))
+    const here = off + dx * c - dz * s
+    const across = here + t * (b.velocity.x * c - b.velocity.y * s)
+    // A car in the middle of a turn may end up in any lane it can reach.
+    const now = Math.abs(b.body.getAngularVelocity()) > 0.2 ? here : across
+    const turn = b.yaw - yaw
+    const room = 0.5 * (car.w + b.w * Math.abs(Math.cos(turn)) + b.d * Math.abs(Math.sin(turn)))
+    // Follow a slower car, and be stopped before meeting one head on.
+    const meet = along < -3 ? ahead * (speed / (speed - along)) - 30 : ahead
+    const pace = Math.sqrt(Math.max(0, along) ** 2 + 10 * Math.max(0, meet - 9))
+    // Going round a queue, expect somebody behind it.
+    if (Math.abs(across) < room + 0.3 && b.speed < 3)
+      care = Math.min(care, Math.sqrt(16 ** 2 + 10 * Math.max(0, ahead - 9)))
+    if (Math.abs(across - off) < room + 0.12) inWay.push([ahead / Math.max(0.1, speed - along), pace])
+    files.forEach((line, i) => {
+      const gap = Math.min(Math.abs(across - line), Math.abs(now - line)) - room
+      if (gap < 0.12) free[i] = Math.min(free[i], pace)
+      else if (gap < 0.5) free[i] = Math.min(free[i], Math.max(pace, along + 16))
+    })
+  }
+  // Every metre across has to be worth it.
+  const worth = free.map((pace, i) => pace - 0.7 * Math.abs(files[i]) - 0.7 * Math.abs(files[i] - off))
+  const best = worth.indexOf(Math.max(...worth))
+  // Until the car has moved over it is still behind whoever it is passing.
+  const move = 0.8 + Math.abs(files[best] - off) / 3
+  const now = Math.min(...inWay.map(([t, pace]) => (t < move ? pace : Infinity)))
+  return { shift: files[best], limit: Math.min(care, free[best], now) }
+}
+
+// Pushed against a kerb or another car: back out for a second on the opposite
+// lock, then try again. Feed it every decision, ten a second.
+export function backOut(g) {
+  let still = 0,
+    back = 0,
+    lock = 'ArrowLeft'
+  return (keys) => {
+    if (back) {
+      back--
+      return new Set(['ArrowDown', lock])
+    }
+    still = keys.has('ArrowUp') && g.car.speed < 1 ? still + 1 : 0
+    if (still < 9) return keys
+    still = 0
+    back = 11
+    lock = keys.has('ArrowLeft') ? 'ArrowRight' : 'ArrowLeft'
+    return keys
+  }
+}
+
 // Follow the line drawn on the actual map, offset into the near lane.
 // Feed only arrow keys and the handbrake. Another car ahead can slow us.
 export function driver(g, goal, { cornerSpeed = 8.8 } = {}) {
@@ -62,7 +159,7 @@ export function driver(g, goal, { cornerSpeed = 8.8 } = {}) {
       const off = (c.x - a.x) * Math.cos(c.yaw) - (c.z - a.z) * Math.sin(c.yaw)
       if (Math.abs(off) > 2.23 || d < 0) continue
       const v = Math.max(0, Math.cos(a.yaw - c.yaw) * a.speed)
-      limit = Math.min(limit, Math.sqrt(Math.max(0, v * v + (d - 9) * 15)))
+      limit = Math.min(limit, Math.sqrt(Math.max(0, v * v + (d - 9) * 11)))
     }
     // A long errand can reach this crossing at any point in a walker's
     // stride. Check the lane around a curve, including the time to stop.

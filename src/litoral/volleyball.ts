@@ -299,7 +299,10 @@ export class Volleyball {
       this.left > 0 &&
       this.left < cycle(f.move) * VOLLEY_HIT
     ) {
-      this.pose(i, f.move, VOLLEY_HIT - this.left / cycle(f.move))
+      // Meet the ball on time from wherever the arms are now. A late key plays
+      // the same wind-up faster and never starts in the middle of a jump.
+      const from = a.action === f.move && a.phase < VOLLEY_HIT ? a.phase : 0
+      this.pose(i, f.move, from + ((VOLLEY_HIT - from) * dt) / (this.left + dt))
     } else this.finishStroke(i, dt)
   }
   private finishStroke(i: number, dt: number) {

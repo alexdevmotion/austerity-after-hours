@@ -12,8 +12,8 @@ export { layer, loadSwatches, repeat, swatches, type Layer } from './swatches.ts
  * - `vec3 emboss(vec3 normal, vec2 slope, Chart c)`: the relief as a normal.
  * - `vec3 winterSkin(vec3 colour)`: the one correction every bare arm and
  *   face goes through, so a neck matches the hands.
- * - globals to set before the lights: `gFlesh` (0 to 1, light bleeding past
- *   the terminator), `gThin` (0 to 1, light through an ear or a finger),
+ * - globals to set before the lights: `gFlesh` (0 to 1, how warm the light
+ *   turns toward the shade), `gThin` (0 to 1, light through an ear or a finger),
  *   `gNap` (0 to 1, fibres that catch the sky at the edge of wool) and
  *   `gOpen` (0 to 1, share of the sky that reaches a crease). Hair sets
  *   `gStrand`, the direction of the fibre in view space, and `gHair` to 1.
@@ -102,9 +102,10 @@ const bleeding = T.ShaderChunk.lights_physical_pars_fragment
     `
   if(gFlesh>0.) {
     float facing=dot(geometryNormal,directLight.direction);
-    // A short reach. Past it the shadow map leaks and would draw red outlines.
-    vec3 reach=vec3(.24,.1,.05)*gFlesh;
-    irradiance=directLight.color*saturate((facing+reach)/((1.+reach)*(1.+reach)));
+    // Red travels furthest under the skin, so it fades last toward the shade.
+    // Nothing goes past the terminator: the shadow map cuts it off there, and
+    // what leaked by its bias drew a red line across the cheek.
+    irradiance=directLight.color*pow(vec3(saturate(facing)),mix(vec3(1.),vec3(.76,1.,1.08),gFlesh));
     irradiance+=directLight.color*vec3(.62,.13,.055)*gThin*saturate(.35-facing*.9);
   }
   reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseContribution );`

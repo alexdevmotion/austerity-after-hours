@@ -61,7 +61,8 @@ function driver(g, limit) {
       passes++
       changed = g.time
     }
-    return Math.sqrt(Math.max(0, now.follow ** 2 + 20 * (now.front - 7)))
+    // Twice the braking a driver can plan with on real tyres and still steer.
+    return Math.sqrt(Math.max(0, now.follow ** 2 + 11 * (now.front - 7)))
   }
 
   return {
@@ -74,12 +75,17 @@ function driver(g, limit) {
       const s = orbitalProgress(a)
       const keys = new Set()
       let max = Math.min(limit, follow(s, speed))
-      // Lift before the entry to a bend. A full-throttle lane change at
-      // motorway speed otherwise carries the rear wheels over the kerb.
-      if (max > 36 && Math.abs(angle(orbitalRoad(s + 52).yaw - orbitalRoad(s).yaw)) > 0.04) max = 36
+      // Be down to the speed of the bend before it starts: half a g sideways
+      // leaves room for a lane change.
+      for (let d = 0; d < 90; d += 10) {
+        const bend = Math.abs(angle(orbitalRoad(s + d + 10).yaw - orbitalRoad(s + d).yaw)) / 10
+        max = Math.min(max, Math.sqrt(5 / Math.max(bend, 1e-4) + 11 * Math.max(0, d - 5)))
+      }
       const p = orbitalRoad(s + clamp(speed * 0.76 + 3, 7, 33), lane)
       const yaw = Math.atan2(a.x - p.x, a.z - p.z)
-      const turn = angle(yaw - a.yaw + a.body.getAngularVelocity() * 0.139 + g.steer * 0.115)
+      // Hold the wheel into the bend. Only a yaw beyond the road's own is damped.
+      const sweep = (angle(orbitalRoad(s + 10).yaw - orbitalRoad(s).yaw) / 10) * speed
+      const turn = angle(yaw - a.yaw + (a.body.getAngularVelocity() + sweep) * 0.139 + g.steer * 0.115)
       if (Math.abs(turn) > 0.035) keys.add(turn > 0 ? 'ArrowLeft' : 'ArrowRight')
       if (Math.abs(turn) > 0.55) max = Math.min(11, max)
       if (speed < max - 0.18) keys.add('ArrowUp')

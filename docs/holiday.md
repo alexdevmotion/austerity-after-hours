@@ -1,6 +1,6 @@
 # Munte și mare
 
-[Play offline](../play/Austerity.html) · [See the game](progress/bucuresti-89/) · [Life in București](life.md) · [Controller](gamepad.md)
+[Play offline](../play/Grand-Theft-Austerity.zip) · [See the game](progress/bucuresti-89/) · [Life in București](life.md) · [Controller](gamepad.md)
 
 Choose **București ’89**. Press **5** for the coast or **6** for the mountains. If you have an outing in progress, **Continue** takes you back to it. Within the game you can drive the connecting roads or press **B** for the bus. The two summer trips and December in the capital share a household ledger. Locations, dates, fares, prizes and travel times are compressed for play.
 

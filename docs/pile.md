@@ -1,6 +1,6 @@
 # Pile, cunoștințe, relații
 
-[Play offline](../play/Austerity.html) · [A few days in București ’89](life.md) · [Mountains and sea](holiday.md) · [Controller guide](gamepad.md)
+[Play offline](../play/Grand-Theft-Austerity.zip) · [A few days in București ’89](life.md) · [Mountains and sea](holiday.md) · [Controller guide](gamepad.md)
 
 Mama wants a dinner for New Year, not a rally. Every shop is out of everything, and every person you know has one thing left. That is the whole idea. The queue, the press, the castle, the beam and the beach stay exactly as they were. Now each one can put a dish on the table in apartment 16.
 
