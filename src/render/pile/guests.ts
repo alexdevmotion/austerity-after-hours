@@ -258,7 +258,7 @@ export class Sitter {
     const m = hand.matrixWorld
     this.palm.setFromMatrixPosition(m)
     this.palm.addScaledVector(local.setFromMatrixColumn(m, 1).normalize(), 0.085)
-    this.palm.addScaledVector(local.setFromMatrixColumn(m, 0).normalize(), -0.035)
+    this.palm.addScaledVector(local.setFromMatrixColumn(m, 0).normalize(), -0.043)
     this.root.parent.worldToLocal(this.palm)
   }
   private height(joint: string) {

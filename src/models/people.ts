@@ -1733,6 +1733,8 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
   const actor = clone(asset.scene)
   const near = actor.children.find((o) => o instanceof T.SkinnedMesh && o.name !== 'Distant') as T.SkinnedMesh
   const visage = extra && !guest && !profile?.elder && !tudor ? visageOf(key, seed) : undefined
+  // Rails and train controls close the fingers from the open hand.
+  const open = near.geometry
   if (visage) {
     if (beardless(key)) visage.stubble = 0
     // These outfits close the hand round a bag, a book or a hose.
@@ -1921,7 +1923,7 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
     const holidayWear = beach || (hero && action.wardrobe === 'vacanta' && !arena)
     const soles = holidayWear ? (courtSoles ??= fitSoles(holiday(near), near.skeleton)) : streetSoles
     if (!arena) kit?.(false)
-    if (passenger || (extra && rail)) packed ??= commuterClothes(key, near, far, layer, profile, dirt, standing)
+    if (passenger || (extra && rail)) packed ??= commuterClothes(key, near, far, layer, profile, dirt, open)
     if (packed) {
       packed(
         passenger ? (action.operator ? 'operator' : 'bench') : rail ? (rail.x > 0 ? 'right' : 'left') : undefined

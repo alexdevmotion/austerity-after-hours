@@ -231,6 +231,29 @@ function offGround(m: MeshData, verts: number[]) {
   }
 }
 
+/** The seam between the legs follows both thighs. A single vertex that stays
+ * with the pelvis goes through the bench when the wearer sits down. */
+function gusset(c: Character, verts: number[]) {
+  const { positions, joints, weights } = c.mesh
+  const [hip, ...thighs] = ['Hips', 'LeftUpLeg', 'RightUpLeg'].map((name) =>
+    c.rig!.bones.findIndex((b) => b.name === name)
+  )
+  const middle = verts.filter((i) => Math.abs(positions[i * 3]) < 0.011 && joints![i * 4] === hip)
+  const low = Math.min(...middle.map((i) => positions[i * 3 + 1]))
+  for (const i of middle) {
+    let pelvis = 0
+    for (let k = i * 4; k < i * 4 + 4; k++) if (joints![k] === hip) pelvis += weights![k]
+    if (positions[i * 3 + 1] > low + 0.018 || pelvis < 0.62) continue
+    joints!.set([hip, ...thighs, 0], i * 4)
+    weights!.set([0.5, 0.25, 0.25, 0], i * 4)
+  }
+  // Slack cloth behind the thighs is sat on. Press it in a little.
+  for (const i of new Set(verts)) {
+    const y = Math.abs(positions[i * 3 + 1] - low - 0.05)
+    positions[i * 3 + 2] += 0.004 * (1 - smooth(y, 0.03, 0.07)) * smooth(-positions[i * 3 + 2], 0.12, 0.15)
+  }
+}
+
 export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Follow> {
   const m = c.mesh
   const cloth = new Set<number>()
@@ -348,10 +371,9 @@ export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Fol
     }
   }
   await rm(dir, { recursive: true })
-  offGround(
-    m,
-    sheets.filter((s) => !upper(s)).flatMap((s) => s.verts)
-  )
+  const legs = sheets.filter((s) => !upper(s)).flatMap((s) => s.verts)
+  offGround(m, legs)
+  gusset(c, legs)
   const moved = [...new Set(sheets.flatMap((s) => s.verts))]
   const follow = follower(before, m.positions, moved)
   const free = new Set(moved)

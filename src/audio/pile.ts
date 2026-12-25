@@ -2,7 +2,7 @@ import { midnight, revelionBeats as beats, type Scene } from '../pile/scenes.ts'
 import type { Simulation } from '../simulation.ts'
 import type { Field, Loop } from './field.ts'
 import type { LegendAudio } from './legends/index.ts'
-import { launches } from '../render/pile/plan.ts'
+import { launches } from '../pile/rockets.ts'
 
 const { sin, PI, random, min, max } = Math
 const pitch = (key: number) => 440 * 2 ** ((key - 69) / 12)

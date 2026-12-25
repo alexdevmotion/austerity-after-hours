@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from '../../city/atlas.ts'
-import { launches, type Launch } from './plan.ts'
+import { launches, type Launch } from '../../pile/rockets.ts'
 
 const { sin, cos, PI, exp, max } = Math
 const { smoothstep: smooth } = T.MathUtils

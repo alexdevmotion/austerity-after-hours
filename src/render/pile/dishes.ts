@@ -29,13 +29,15 @@ class Glasses {
     roughness: 0.05,
     envMapIntensity: 1.2,
   })
+  /** Colour and strength of the light that a rim of glass catches. */
+  readonly rim = { value: new T.Color() }
   private readonly o = new T.Object3D()
   private readonly slot: [kind: number, index: number][] = []
-  /** Radius, height of the wine and its foot, per kind. */
+  /** Radius, height of the wine and its foot, and where fingers close, per kind. */
   private readonly fill = [
-    [0.031, 0.045, 0.072],
-    [0.03, 0.05, 0.006],
-    [0.034, 0.032, 0.06],
+    [0.031, 0.045, 0.072, 0.052],
+    [0.03, 0.05, 0.006, 0.03],
+    [0.034, 0.032, 0.06, 0.044],
   ]
   constructor() {
     const clear = new T.MeshStandardMaterial({
@@ -49,6 +51,20 @@ class Glasses {
       side: T.DoubleSide,
       envMapIntensity: 2.4,
     })
+    // Seen on edge, glass is neither clear nor dark: it holds the whole room.
+    clear.onBeforeCompile = (shader) => {
+      shader.uniforms.rim = this.rim
+      shader.fragmentShader = shader.fragmentShader
+        .replace('void main() {', 'uniform vec3 rim;\nvoid main() {')
+        .replace(
+          '#include <opaque_fragment>',
+          `float edge = pow(1. - min(1., abs(dot(normalize(vViewPosition), normal))), 2.5);
+          outgoingLight += rim * edge;
+          diffuseColor.a = mix(diffuseColor.a, .78, edge);
+          #include <opaque_fragment>`
+        )
+    }
+    clear.customProgramCacheKey = () => 'Pahare'
     const shapes = [
       // A stemmed glass, a tumbler with a heavy foot and a champagne saucer.
       lathe([
@@ -113,12 +129,13 @@ class Glasses {
     const s = chairs[i]
     const [x, z] = glassAt(s, i)
     const [kind, at] = this.slot[i]
+    const [r, h, foot, grip] = this.fill[kind]
     if (hand) {
       // Fingers meet round the stem or the waist of the tumbler.
       o.position.copy(hand)
       o.rotation.set(0, s.yaw, 0)
       o.rotateX(tip)
-      o.translateY(-0.06)
+      o.translateY(-grip)
     } else {
       o.position.set(x, top, z)
       o.rotation.set(0, i * 1.7, 0)
@@ -127,7 +144,6 @@ class Glasses {
     o.updateMatrix()
     this.kinds[kind].setMatrixAt(at, o.matrix)
     this.kinds[kind].instanceMatrix.needsUpdate = true
-    const [r, h, foot] = this.fill[kind]
     o.translateY(foot)
     o.scale.set(r, h * full, r).multiplyScalar(shown && full > 0.02 ? 1 : 0)
     o.updateMatrix()
@@ -450,6 +466,7 @@ export class Dishes {
     this.lights?.update(time, glow)
     const through = 0.05 * bulb + 0.075 * candle
     this.glasses.red.emissive.setRGB(through, 0.07 * through, 0.1 * through)
+    this.glasses.rim.value.setRGB(1, 0.72, 0.42).multiplyScalar(0.05 + 0.3 * bulb + 0.24 * candle)
     this.sticks.wax.emissive.setRGB(0.3 * candle, 0.13 * candle, 0.03 * candle)
   }
 }
