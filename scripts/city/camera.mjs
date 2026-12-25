@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { Box3, Vector3 } from 'three'
-import { vehicles } from '../../src/fleet.ts'
+import { isCivilian, vehicles } from '../../src/fleet.ts'
 import { houseWalls } from '../../src/obstacles.ts'
 import { CameraArm } from '../../src/render/camera-arm.ts'
 import { Simulation } from '../../src/simulation.ts'
@@ -28,7 +28,8 @@ let frames = 0,
 
 // Both cameras watch the same physics tick. One retracts on obstruction at
 // the driver's current pitch. The other can also rise above an obstruction.
-for (const [style, body] of vehicles.entries()) {
+const garage = [...vehicles.entries()].filter(([style]) => isCivilian(style))
+for (const [style, body] of garage) {
   for (const launch of [30, 110]) {
     const g = new Simulation(
       solids,
@@ -70,7 +71,7 @@ for (const [style, body] of vehicles.entries()) {
   }
 }
 console.log({
-  runs: vehicles.length * 2,
+  runs: garage.length * 2,
   overhangs: covers.length,
   frames,
   fixedClose,

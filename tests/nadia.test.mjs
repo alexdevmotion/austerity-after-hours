@@ -12,6 +12,8 @@ import { Routine } from '../src/legends/nadia/routine.ts'
 import { barCount, notes } from '../src/legends/nadia/waltz.ts'
 import { inEnglish } from '../src/audio/english.ts'
 import { Buttons, RT } from '../src/controller/pad.ts'
+import { plans } from '../src/models/legends/nadia-moves.ts'
+import { ch, channels, compile, sample } from '../src/models/legends/nadia-pose.ts'
 
 const dt = 1 / 60
 /** Plays by the card alone. `late` shifts every press, `steady` keeps him upright. */
@@ -91,6 +93,26 @@ test('Each routine stays on the beam, lands past its end and counts in bars', ()
     showpiece.reduce((n, [, v]) => n + v, 0),
     4000
   )
+})
+
+test('Every dismount is one throw: she rises, falls at 9.81 and never hangs over the beam', () => {
+  for (const id of ['drept', 'rondat', 'salto', 'saltoAlone']) {
+    const track = compile(plans[id], 60 / 104, 1)
+    const from = track.times[plans[id].keys.findLastIndex((k) => k.fly)],
+      to = track.times.at(-1)
+    const body = new Float32Array(channels),
+      h = 0.02
+    const at = (t) => (sample(track, t, body), [body[ch.f], body[ch.y]])
+    const [, start] = at(from)
+    let top = start
+    for (let t = from + h; t <= to - h; t += h) {
+      const [a, b, c] = [at(t - h), at(t), at(t + h)]
+      assert.ok(Math.abs((a[1] - 2 * b[1] + c[1]) / (h * h) + 9.81) < 0.2, `${id} at ${t.toFixed(2)}`)
+      assert.ok(Math.abs(c[0] - 2 * b[0] + a[0]) < 1e-4, `${id} drifts unevenly`)
+      top = Math.max(top, b[1])
+    }
+    assert.ok(top > start + 0.2 && top < start + 0.6, `${id} rises ${top - start}`)
+  }
 })
 
 test('A player who never misses a beat gets exactly ten in the final, and the board says 1.00', () => {

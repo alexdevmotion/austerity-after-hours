@@ -1,3 +1,4 @@
+import { pull } from '../dynamics/pull.ts'
 import { concealed } from '../streets/courses.ts'
 import type { Actor, Trace } from '../physics.ts'
 import type { Simulation } from '../simulation.ts'
@@ -12,6 +13,8 @@ type Aim = {
   duration: number
   elapsed: number
   committed: boolean
+  /** The target's speed when the pistol came up. */
+  pace: number
 }
 
 type Shot = {
@@ -82,8 +85,10 @@ export class PatrolFire {
 
     if (g.time < this.ready) return
     // A car accelerating away can break the lock before the first shot.
-    // Stalling or slowing for a roadblock leaves it exposed.
-    const range = 17 + stars * 2.4 - (driving ? Math.min(10, target.speed * 0.9) : 0)
+    // Stalling or slowing for a roadblock leaves it exposed. What counts is a
+    // flat pedal, so each second of it is worth 10 m/s whatever the engine.
+    const flee = this.aim && driving ? Math.max(0, target.speed - this.aim.pace) / pull(target.style, 0) : 0
+    const range = 17 + stars * 2.4 - (driving ? Math.min(10, (target.speed + flee * 10) * 0.9) : 0)
     const visible = (a: Actor, mark: Position) =>
       !concealed(a, mark) && g.space.trace(shoulder(a), mark, 0, (o) => o === a, 0.025, 'shot').actor === target
 
@@ -110,6 +115,7 @@ export class PatrolFire {
         duration: 1.31 - (stars - 2) * 0.145,
         elapsed: 0,
         committed: false,
+        pace: target.speed,
       }
       g.sound('patrolAim', shooter)
     } else {

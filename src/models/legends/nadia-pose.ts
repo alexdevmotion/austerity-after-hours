@@ -57,7 +57,8 @@ export type When = number | readonly [seconds: number, beats: number]
 export interface Key {
   at: When
   to: Change
-  /** The body is thrown from this key to the next: gravity draws the arc. */
+  /** The body is thrown from this key to the next one that places it: gravity
+   * draws the arc, and poses struck in the air ride along. */
   fly?: boolean
 }
 
@@ -209,12 +210,14 @@ export function compile({ keys, from = stance, about }: Plan, beat: number, size
   let pose = from
   const times: number[] = [],
     values: Float32Array[] = [],
-    thrown: boolean[] = []
+    thrown: boolean[] = [],
+    placed: boolean[] = []
   for (const k of keys) {
     pose = change(pose, k.to)
     times.push(typeof k.at === 'number' ? k.at : k.at[0] + k.at[1] * beat)
     values.push(flatten(pose, size))
     thrown.push(!!k.fly)
+    placed.push(k.to.f !== undefined || k.to.u !== undefined || k.to.g !== undefined)
   }
   // A limb on its way to the beam already knows its mark.
   for (const limb of [...ch.arm, ...ch.leg])
@@ -231,6 +234,7 @@ export function compile({ keys, from = stance, about }: Plan, beat: number, size
       for (const h of headings) back[h] -= 2 * Math.PI * Math.round((back[h] - before[h]) / (2 * Math.PI))
       values.push(back)
       thrown.push(false)
+      placed.push(true)
     }
   const n = values.length
   for (let i = 1; i < n; i++) {
@@ -255,14 +259,21 @@ export function compile({ keys, from = stance, about }: Plan, beat: number, size
   }
   thrown.forEach((fly, i) => {
     if (!fly || i + 1 >= n) return
-    const span = times[i + 1] - times[i]
-    const drift = (values[i + 1][ch.f] - values[i][ch.f]) / span
-    const rise = (values[i + 1][ch.y] - values[i][ch.y]) / span
-    slopes[i].in[ch.f] = slopes[i].out[ch.f] = slopes[i + 1].in[ch.f] = drift
-    slopes[i + 1].out[ch.f] = drift * 0.7
-    slopes[i].in[ch.y] = slopes[i].out[ch.y] = rise + (gravity * span) / 2
-    slopes[i + 1].in[ch.y] = rise - (gravity * span) / 2
-    slopes[i + 1].out[ch.y] = (rise - (gravity * span) / 2) * 0.7
+    const to = Math.max(i + 1, placed.indexOf(true, i + 1))
+    const span = times[to] - times[i]
+    const drift = (values[to][ch.f] - values[i][ch.f]) / span
+    const push = (values[to][ch.y] - values[i][ch.y]) / span + (gravity * span) / 2
+    for (let k = i; k <= to; k++) {
+      const t = times[k] - times[i]
+      if (k > i && k < to) {
+        values[k][ch.f] = values[i][ch.f] + drift * t
+        values[k][ch.y] = values[i][ch.y] + (push - (gravity * t) / 2) * t
+      }
+      slopes[k].in[ch.f] = slopes[k].out[ch.f] = drift
+      slopes[k].in[ch.y] = slopes[k].out[ch.y] = push - gravity * t
+    }
+    slopes[to].out[ch.f] *= 0.7
+    slopes[to].out[ch.y] *= 0.7
   })
   return { times, values, slopes }
 }

@@ -1,5 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { passLane } from '../src/carpati/motoring/course.ts'
+import { coast } from '../src/litoral.ts'
+import { orbitalRoad } from '../src/outer.ts'
+import { landmarks } from '../src/outer-capital.ts'
 import { Physics } from '../src/physics.ts'
 import { Dispatch } from '../src/streets/dispatch.ts'
 import { OFFICERS, Traffic } from '../src/streets/traffic.ts'
@@ -370,5 +374,36 @@ test('Cruisers reverse away from a jam and can steer past a stopped car without 
     assert.ok(distance(unit, car) < 7)
     if (jammed) assert.ok(reverse)
     else assert.ok(distance(obstacle, { x: 2.35, z: 6 }) < 0.04)
+  }
+})
+
+test('A police car never arrives inside the stopping distance of a moving car', () => {
+  for (const [name, p] of Object.entries({
+    city: { x: 202, z: 40, yaw: 0 },
+    ring: orbitalRoad(72, 5.68),
+    avenue: { yaw: 0, ...landmarks.arch },
+    coast: { yaw: 0, ...coast.radio },
+    pass: passLane(4300, 1),
+  })) {
+    const space = new Physics()
+    const t = new Traffic(space)
+    const unit = t.patrols[OFFICERS]
+    const deploy = () => {
+      unit.active = false
+      t.deploy(unit, 5, p, p)
+      assert.ok(unit.active, name + ' / no police car')
+      return { x: unit.x, z: unit.z, yaw: unit.yaw }
+    }
+    const spot = deploy()
+    const pose = { ...local(spot, 0, 12.5), yaw: spot.yaw }
+    const car = space.actor('car', pose, 0, 8)
+    assert.ok(distance(deploy(), spot) < 0.1, name + ' / a standing car is no danger')
+    const v = forward(spot.yaw, 17)
+    car.body.setLinearVelocity({ x: v.x, y: v.z })
+    assert.ok(distance(deploy(), spot) > 4, name + ' / in front of a moving car')
+    // The same car in the opposite lane, or already past, changes nothing.
+    car.place({ ...local(spot, -5, 12.5), yaw: spot.yaw })
+    car.body.setLinearVelocity({ x: v.x, y: v.z })
+    assert.ok(distance(deploy(), spot) < 0.1, name + ' / a car in another lane')
   }
 })

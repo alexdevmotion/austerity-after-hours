@@ -14,6 +14,7 @@ import {
   type AvenuePath,
   type AvenueSpan,
 } from './capital.ts'
+import { runDown } from './arrival.ts'
 import { deployAvenue, searchAvenue } from './capital-patrol.ts'
 import { firstVisitor, stroll } from './squares.ts'
 import { offCamera } from './visibility.ts'
@@ -137,6 +138,7 @@ export function deployOuter(space: Physics, a: Actor, index: number, p: Pose, ca
     if (!offCamera(camera, spawn, motor)) continue
     if (!motor) spawn.yaw = Math.atan2(spawn.x - p.x, spawn.z - p.z)
     if (!space.fits(spawn, a.w + 0.18, a.d + (motor ? 13 : 0.55), spawn.yaw, a.round, 0, a)) continue
+    if (motor && runDown(space, a, spawn)) continue
     a.reset(spawn)
     return
   }

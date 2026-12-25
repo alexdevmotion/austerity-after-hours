@@ -2,11 +2,13 @@ import type { Course } from '../carpati/motoring/course.ts'
 import type { Nearest } from '../carpati/terrain.ts'
 import type { Actor, Physics } from '../physics.ts'
 import { clamp, distance, forward, type Point, type Pose } from '../world.ts'
+import { runDown } from './arrival.ts'
 import { avenuePursuit } from './capital-patrol.ts'
 import { followPass, passObstacle } from './pass-drive.ts'
 import { courseAt } from './courses.ts'
 import { offCamera } from './visibility.ts'
 
+const rollIn = 8.35
 /** Road units enter already rolling and looking down the carriageway.
  * Officers arrive on the shoulder, never on a cliff or in the reservoir. */
 export function deployPass(road: Course, space: Physics, a: Actor, index: number, p: Pose, camera: Pose) {
@@ -23,9 +25,10 @@ export function deployPass(road: Course, space: Physics, a: Actor, index: number
     const b = road.lane(s, dir, lane)
     if (distance(b, p) < (a.motor ? 26 : 13) || !offCamera(camera, b, a.motor)) continue
     if (!space.fits(b, a.w + 0.32, a.d + (a.motor ? 14 : 0.52), b.yaw, a.round, 0, a)) continue
+    if (a.motor && runDown(space, a, b, rollIn)) continue
     a.reset(b)
     if (a.motor) {
-      const v = forward(a.yaw, 8.35)
+      const v = forward(a.yaw, rollIn)
       a.body.setLinearVelocity({ x: v.x, y: v.z })
     }
     return

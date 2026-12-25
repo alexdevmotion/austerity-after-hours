@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import { pull } from '../src/dynamics/pull.ts'
 import { Simulation } from '../src/simulation.ts'
 import { dutyPose, servicePistol } from '../src/models/militia/sidearm.ts'
 
@@ -225,6 +226,25 @@ test('A clean getaway at speed breaks a distant lock, slowing at a roadblock is 
   target.body.setLinearVelocity({ x: 0, y: 0 })
   tick(60)
   assert.equal(target.hp, 92)
+})
+
+test('A flat pedal from a standstill breaks a distant five-star lock, a crawl at the same speed does not', () => {
+  for (const crawl of [false, true]) {
+    const { fire, target, officer, tick, cue } = street(5, true)
+    let gap = 22,
+      speed = crawl ? 2.6 : 0
+    for (let i = 0; i < 60; i++) {
+      if (!crawl) speed += pull(target.style, speed) * dt
+      gap += speed * dt
+      target.place({ x: officer.x, z: officer.z - gap })
+      target.body.setLinearVelocity({ x: 0, y: -speed })
+      tick()
+      if (!i) assert.ok(fire.aim)
+    }
+    assert.ok(speed < 4 && gap < 26)
+    assert.equal(cue('patrolFire').length, Number(crawl))
+    assert.equal(target.hp, crawl ? 92 : 100)
+  }
 })
 
 test('Sidearms share geometry, have independent flashes and stay hidden during a knockdown', () => {

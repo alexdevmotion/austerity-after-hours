@@ -4,6 +4,7 @@ import { CITY, outingBerth, Roster } from './roster.ts'
 import { doorPoint, type Transfer } from '../motor.ts'
 import { Takeover } from '../takeover.ts'
 import { PatrolFire } from '../combat/patrol-fire.ts'
+import { runDown } from './arrival.ts'
 import { offCamera } from './visibility.ts'
 import { gather } from '../dynamics/pull.ts'
 import { inCapital } from '../outer-capital.ts'
@@ -659,6 +660,7 @@ export class Traffic {
       pose.yaw = Math.atan2(pose.x - p.x, pose.z - p.z)
       if (reinforcement && !offCamera(camera, pose, false)) continue
       if (Math.max(Math.abs(pose.x), Math.abs(pose.z)) > 406 || !this.space.canSpawn(a, pose)) continue
+      if (a.motor && runDown(this.space, a, pose)) continue
       a.reset(pose)
       return
     }

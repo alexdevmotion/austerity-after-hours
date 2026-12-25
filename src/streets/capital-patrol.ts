@@ -14,6 +14,7 @@ import {
 import type { Actor, Physics } from '../physics.ts'
 import { waterDepth } from '../water.ts'
 import { angle, clamp, distance, forward, local, type Point, type Pose } from '../world.ts'
+import { runDown } from './arrival.ts'
 import { causeway, tangent } from './capital.ts'
 import { offCamera } from './visibility.ts'
 
@@ -117,6 +118,7 @@ export function deployAvenue(space: Physics, a: Actor, index: number, p: Pose, c
       const pose = spanPose(span, -range, dir, a.motor)
       if (!offCamera(camera, pose, a.motor)) continue
       if (!space.fits(pose, a.w + 0.32, a.d + (a.motor ? 13 : 0.7), pose.yaw, a.round, 0, a)) continue
+      if (a.motor && runDown(space, a, pose)) continue
       a.reset(pose)
       return
     }
@@ -150,6 +152,7 @@ export function deployAvenue(space: Physics, a: Actor, index: number, p: Pose, c
         )
       )
         continue
+      if (motor && runDown(space, a, pose)) continue
       a.reset(pose)
       return
     }
