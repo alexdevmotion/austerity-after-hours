@@ -47,6 +47,16 @@ const ambient = /*glsl*/ `
  }
  #endif
  }`
+/** Wet things below mirror the room, so where the picture holds no
+ * reflection they fall back to the dark of it and never to open sky. */
+const damped = ambient.replace(
+  'indirectSpecular*=around',
+  'indirectSpecular*=mix(.8*sky,1.6,smoothstep(.4,1.,sky))'
+)
+/** The height of the rust scan fills a tenth of its channel. */
+const tall = /*glsl*/ `
+float tall(vec4 t){return clamp((t.b-.475)*11.,0.,1.);}
+`
 const pars = /*glsl*/ `
 varying vec4 vSkin;
 varying vec3 vTone,vShip,vFace;
@@ -255,7 +265,7 @@ export function paints(quality: number) {
           .replace('#include <normal_fragment_maps>', grains)
       else if (f.water)
         body = body
-          .replace('#include <common>', '#include <common>\nuniform sampler2D rustA;float scum;')
+          .replace('#include <common>', '#include <common>\nuniform sampler2D rustA;float scum;' + tall)
           .replace('#include <map_fragment>', stagnant)
           .replace('#include <normal_fragment_maps>', ripple)
       else
@@ -271,7 +281,7 @@ export function paints(quality: number) {
             'float roughnessFactor=vShine<.2?.86:vShine<.5?.34:vShine<.8?.38:.1;'
           )
           .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vShine>.5&&vShine<.8?.75:0.;')
-      body = body.replace('#include <lights_fragment_end>', ambient)
+      body = body.replace('#include <lights_fragment_end>', f.steel || f.sand || f.water ? damped : ambient)
       if (f.mirror)
         body = body.replace('#include <opaque_fragment>', '#include <opaque_fragment>' + gloss(f.mirror))
       s.fragmentShader = body
@@ -304,6 +314,7 @@ const weathered = /*glsl*/ `
  * The bars stand on edge: seen from the side they close up. */
 const barPars = /*glsl*/ `
 uniform sampler2D rustA;
+${tall}
 vec2 crossed(vec2 x,vec2 w,vec2 p,vec2 h){
  vec2 a=(x-w*.5)/p,b=(x+w*.5)/p;
  return clamp((floor(b)*h+clamp(fract(b)*p,vec2(0.),h)-floor(a)*h-clamp(fract(a)*p,vec2(0.),h))/w,0.,1.);}
@@ -316,18 +327,18 @@ const bars = /*glsl*/ `
  float c=abs(dot(flat3,normalize(vViewPosition)));
  float side=min(.9,.42*sqrt(1.-c*c)/max(c,.04));
  diffuseColor.a=top+(1.-top)*side;
- float worn=smoothstep(.38,.68,texture2D(rustA,vPlate*.23).b*.6+texture2D(rustA,vPlate*1.3).b*.4);
+ float worn=smoothstep(.3,.75,tall(texture2D(rustA,vPlate*.23))*.6+tall(texture2D(rustA,vPlate*1.3))*.4);
  diffuseColor.rgb*=mix(vec3(.62),vec3(.62,.36,.22),worn)*mix(.34,1.,top/max(diffuseColor.a,.001));}`
 const sandPars = /*glsl*/ `
 uniform sampler2D rustA;float soak;
+${tall}
 `
 /** Beach sand with rust in it, darker where the hold's water reaches. */
 const drifted = /*glsl*/ `
- {float a=texture2D(rustA,vPlate*.19).b,b=texture2D(rustA,vPlate*.83+.3).b,c=texture2D(rustA,vPlate*5.3).b;
+ {float a=tall(texture2D(rustA,vPlate*.19)),b=tall(texture2D(rustA,vPlate*.83+.3)),c=tall(texture2D(rustA,vPlate*4.7));
  float above=vShip.y-vShip.z*${list.toFixed(3)}-.24;
- a=smoothstep(.3,.7,a);b=smoothstep(.3,.7,b);c=smoothstep(.25,.75,c);
- soak=1.-smoothstep(.04,.3,above+(a-.5)*.22+(b-.5)*.1);
- vec3 dry=vTone*(.66+.4*b)*(.72+.5*c);
+ soak=1.-smoothstep(.04,.3,above+(a-.5)*.3+(b-.5)*.14);
+ vec3 dry=vTone*(.62+.5*b)*(.7+.6*c);
  dry=mix(dry,dry*vec3(.82,.56,.4),smoothstep(.45,.95,a*.65+b*.35)*.7);
  diffuseColor.rgb=dry*mix(1.,.42,soak);}`
 const grains = /*glsl*/ `
@@ -338,8 +349,8 @@ const grains = /*glsl*/ `
 /** Black water with rust dust gathered in the corners. */
 const stagnant = /*glsl*/ `
  vec2 drift=vPlate+vec2(sin(tide*.11+vPlate.y*.4),cos(tide*.09+vPlate.x*.3))*.35;
- float dust=texture2D(rustA,drift*.21).b*.6+texture2D(rustA,drift*.57).b*.4;
- scum=smoothstep(.52,.72,dust)*.75;
+ float dust=tall(texture2D(rustA,drift*.21))*.6+tall(texture2D(rustA,drift*.57))*.4;
+ scum=smoothstep(.5,.85,dust)*.7;
  diffuseColor.rgb=mix(vec3(.007,.016,.013),vec3(.075,.045,.022)*(.6+dust),scum);`
 const ripple = /*glsl*/ `
  {vec2 p=vPlate;

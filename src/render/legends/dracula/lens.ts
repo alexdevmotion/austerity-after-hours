@@ -146,7 +146,8 @@ const shots: Partial<Record<SceneName, readonly Cut[]>> = {
       fov2: 29,
       focus: -1,
     },
-    { at: 17.6, eye: [12.75, 1.78, 4.95], look: [7.4, 1.4, 2.35], fov: 38, eye2: [12.6, 1.76, 4.88], fov2: 35 },
+    // Over Ilie's shoulder, and over the samovar.
+    { at: 17.6, eye: [13.15, 2.1, 5.45], look: [7.4, 1.4, 2.2], fov: 35, eye2: [13, 2.1, 5.4], fov2: 32 },
   ],
 }
 

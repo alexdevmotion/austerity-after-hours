@@ -1,6 +1,7 @@
 import { groundY } from './carpati/grade.ts'
 import type * as T from 'three'
 import { boardRise } from './footing.ts'
+import { headBob } from './comfort.ts'
 import { angle, clamp } from '../world.ts'
 import type { Simulation } from '../simulation.ts'
 import { footPhase, type Footwork } from '../models/footwork.ts'
@@ -55,7 +56,7 @@ export class PedestrianCamera {
     this.last = g.time
     this.world = g
     const stride = footPhase(gait) * 2 * Math.PI
-    const planted = a.airborne || a.dodge ? 0 : gait.move * (1 - 0.91 * a.aim)
+    const planted = a.airborne || a.dodge ? 0 : gait.move * (1 - 0.91 * a.aim) * headBob
     const sway = Math.sin(stride) * (0.011 + gait.run * 0.007) * planted
     const drop = Math.sin(a.dodge * Math.PI)
     const y =
@@ -67,7 +68,7 @@ export class PedestrianCamera {
       0.13 * a.kick -
       0.048 * a.guard -
       Math.cos(2 * stride) * planted * (0.009 + 0.009 * gait.run) +
-      Math.sin(g.time * 1.94) * 0.0021 * (1 - a.aim)
+      Math.sin(g.time * 1.94) * 0.0021 * (1 - a.aim) * headBob
     const across = sway + 0.025 * strafe
     const x = h.x + 0.052 * -sin + cos * across,
       z = h.z + 0.052 * -cos - sin * across

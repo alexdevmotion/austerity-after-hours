@@ -146,9 +146,10 @@ ${lawn}${beam}`
   grain=normalize(mix(grain,vec3(0.,0.,1.),max(smoothstep(.1,.6,pool)*.97,smoothstep(14.,70.,far)*.8)));
   float ao=mix(rs.r,ra.r,soft);
   diffuseColor.rgb=base*mix(.6,1.,ao);
-  // Rain on the blades and in the puddles. Blades only shine at a glance.
+  // Rain on the blades and in the puddles. Blades only shine at a glance, and
+  // far too roughly to show whose shirt it is.
   float glance=pow(1.-clamp(toEye.y,0.,1.),4.);
-  mirror=mix(.05+.34*glance*soft,.86,pool)*(1.-line*.6);
+  mirror=mix(.05+.1*glance*soft,.86,pool)*(1.-line*.6);
   // The lamps are aimed at the field. The track and the corners get the rest.
   diffuseColor.rgb*=mix(1.,beam(at),lit);
 `

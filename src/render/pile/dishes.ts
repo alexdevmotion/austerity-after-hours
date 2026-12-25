@@ -8,7 +8,7 @@ import { random } from '../../city/atlas.ts'
 import { unpack } from './pack.ts'
 import { candlesAt, chairs, cloth as top, glassAt, places, type Spot } from './plan.ts'
 import { fir, garland, type Fir } from './fir.ts'
-import { settled, sheet } from './surfaces.ts'
+import { dim, settled, sheet } from './surfaces.ts'
 
 const { sin, cos, PI, min } = Math
 const lathe = (points: [number, number][], n = 20) =>
@@ -61,7 +61,7 @@ class Glasses {
           `float edge = pow(1. - min(1., abs(dot(normalize(vViewPosition), normal))), 2.5);
           outgoingLight += rim * edge;
           diffuseColor.a = mix(diffuseColor.a, .78, edge);
-          #include <opaque_fragment>`
+          ${dim}#include <opaque_fragment>`
         )
     }
     clear.customProgramCacheKey = () => 'Pahare'

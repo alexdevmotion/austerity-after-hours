@@ -99,7 +99,9 @@ export function dishShots(id: DishId, voice: P): Shot[] {
   a.set(...voice).sub(h)
   const far = a.length()
   a.normalize()
-  // Back from the dish, on the line to the face behind it, a little aside.
+  // Back from the dish, on the line to the face behind it, a little aside:
+  // on the side where no glass stands in the way.
+  const side = id === 'boeuf' ? 0 : 0.22
   b.copy(h).addScaledVector(a, -0.62)
   c.copy(h).lerp(new T.Vector3(...voice), Math.min(0.5, 0.42 / far + 0.12))
   return [
@@ -112,16 +114,28 @@ export function dishShots(id: DishId, voice: P): Shot[] {
       fov: 44,
       focus: [x, y, z],
     },
-    {
-      since: 1.7,
-      until: 9,
-      eye: [b.x, y + 0.24, b.z + 0.22],
-      to: [b.x + 0.05, y + 0.2, b.z + 0.2],
-      at: [c.x, y + 0.1, c.z],
-      fov: 42,
-      focus: [x, y, z],
-      rack: voice,
-    },
+    // The bread stands behind the second bottle from there, so it is seen from the day bed.
+    id === 'paine'
+      ? {
+          since: 1.7,
+          until: 9,
+          eye: [4.1, 1.12, -16.66],
+          to: [4.13, 1.07, -16.7],
+          at: [5, 0.87, -17.12],
+          fov: 42,
+          focus: [x, y, z],
+          rack: voice,
+        }
+      : {
+          since: 1.7,
+          until: 9,
+          eye: [b.x, y + 0.24, b.z + side],
+          to: [b.x + 0.05, y + 0.2, b.z + side * 0.9],
+          at: [c.x, y + 0.1, c.z],
+          fov: 42,
+          focus: [x, y, z],
+          rack: voice,
+        },
   ]
 }
 

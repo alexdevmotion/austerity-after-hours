@@ -35,11 +35,12 @@ const puffVertex = /* glsl */ `
       p.xz+=.13*t*vec2(sin(salt*40.+t*2.1),cos(salt*31.+t*1.7));
       size*=.42+1.75*pow(age,.62);
       // Steam thins out in the air. Smoke from the oil stays dark and hangs on.
-      float grey=look.y<.5?.93:look.y<1.5?.42:.085;
+      float grey=look.y<.5?.93:look.y<1.5?.42:.15;
       tone=vec4(vec3(grey),look.w*smoothstep(0.,.07,age)*(1.-smoothstep(look.y<.5?.16:.34,1.,age)));
     }else tone=vec4(1.,.38,.035,look.w);
     vec3 sight=normalize(p-cameraPosition);
-    shine=(airTint.rgb+airCool.rgb)*1.15+airGlow.rgb*(.3+1.5*airPhase(dot(sight,airSun.xyz)));
+    // After dark it hangs in the light of street lamps and passing cars.
+    shine=(airTint.rgb+airCool.rgb)*1.15+airGlow.rgb*(.3+1.5*airPhase(dot(sight,airSun.xyz)))+airCool.w*vec3(.4,.325,.24);
     vec4 eye=viewMatrix*vec4(p,1.);
     tone.a*=smoothstep(.35,1.7,-eye.z)*(1.-smoothstep(50.,68.,-eye.z));
     eye.xy+=position.xy*2.*size;

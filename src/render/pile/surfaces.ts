@@ -43,6 +43,8 @@ export function sheet(name: string, kind: 'colour' | 'data' = 'colour', tile = t
 }
 function chart() {
   const t = sheet('lumina', 'data', false)
+  // The bake is grey: one byte a texel is the whole of it.
+  t.format = T.RedFormat
   t.generateMipmaps = false
   t.minFilter = T.LinearFilter
   return t
@@ -102,6 +104,9 @@ reflectedLight.indirectSpecular *= reached;
 #include <aomap_fragment>
 `
 
+/** The brightest a highlight may be. Goes right before `opaque_fragment`. */
+export const dim = 'outgoingLight = min(outgoingLight, vec3(3.5));\n'
+
 type Look = T.MeshStandardMaterialParameters & {
   /** 0 to 1: how much of the room a floor or a table top mirrors. */
   mirror?: number
@@ -133,11 +138,11 @@ function lamplit(look: Look, charted: boolean) {
         '#include <color_fragment>\ndiffuseColor.rgb *= pow(vTint, vec3(2.2));'
       )
       .replace('#include <aomap_fragment>', lit)
-    if (mirror)
-      s.fragmentShader = s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        '#include <opaque_fragment>' + gloss(mirror.toFixed(2))
-      )
+    // A pinpoint brighter than the flame it reflects turns into confetti when the lens blurs it.
+    s.fragmentShader = s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `${dim}#include <opaque_fragment>` + (mirror ? gloss(mirror.toFixed(2)) : '')
+    )
   }
   m.customProgramCacheKey = () => 'lamplit' + (charted ? 'c' : 'v') + mirror
   return m

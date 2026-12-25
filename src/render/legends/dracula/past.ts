@@ -700,6 +700,7 @@ export function past(quality: number, look: Palette) {
       for (const root of [field, yard, heaven.mesh, fire.mesh])
         root.traverse((o) => {
           if (o instanceof T.InstancedMesh) o.dispose()
+          if (o instanceof T.SkinnedMesh) o.skeleton.dispose()
           const { geometry, material } = o as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
           geometry?.dispose()
           if (!material || lent.has(material)) return

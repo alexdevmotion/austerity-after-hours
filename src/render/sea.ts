@@ -91,7 +91,7 @@ bool hold(vec2 p){
   p-=vec2(${coast.wreck.x}.,${coast.wreck.z}.);
   vec2 q=vec2(p.x*${Math.cos(wreckHull.yaw).toFixed(6)}-p.y*${Math.sin(wreckHull.yaw).toFixed(6)},
     p.x*${Math.sin(wreckHull.yaw).toFixed(6)}+p.y*${Math.cos(wreckHull.yaw).toFixed(6)});
-  return q.x>-17.&&q.x<30.&&abs(q.y)<8.36;
+  return q.x>-17.&&q.x<30.&&abs(q.y)<8.41;
 }`
 
 const seaFragment = /*glsl*/ `

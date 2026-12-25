@@ -66,7 +66,7 @@ export const seats: Record<number, Record<string, Seat>> = {
   },
   13: {
     badge_front: { near: [-0.00064, 0, 0.00097], street: -0.00055 },
-    badge_rear: { near: [-0.00075, 0.0005, 0.00186], street: -0.00714 },
+    badge_rear: { near: [-0.00075, 0.0005, 0.00186], street: -0.0083 },
     script_rear_l: { near: [-0.00036, 0.00168, 0.01394, -0.25448, 0.01211, -0.09811], street: -0.00036 },
     script_rear_r: { near: [-0.00037, -0.00445, 0.01397, -0.27917, 0.04644, -0.02644], street: -0.00037 },
   },
@@ -98,9 +98,9 @@ export const seats: Record<number, Record<string, Seat>> = {
     script_rear_r: { near: [0.01335], street: 0.01335 },
   },
   19: {
-    badge_front: { near: [0.00252], street: -0.00673 },
-    badge_rear: { near: [-0.00015, -0.0018, 0.01523], street: -0.00287 },
-    script_rear_r: { near: [-0.00024, -0.00193, 0.0142, -0.29821, 0.06384, -0.28619], street: -0.00024 },
+    badge_front: { near: [0.00248], street: -0.00679 },
+    badge_rear: { near: [-0.00007, 0.00011, 0.01983], street: -0.0047 },
+    script_rear_r: { near: [-0.00015, -0.00132, 0.01587, -0.30228, -0.00951, -0.30072], street: -0.00015 },
   },
   20: {
     badge_front: { near: [0.00098, -0.00851, 0.06545], street: 0.00042 },
@@ -108,12 +108,12 @@ export const seats: Record<number, Record<string, Seat>> = {
     script_rear_r: { near: [0.00003, -0.00837, -0.01228], street: -0.00002 },
   },
   21: {
-    badge_front: { near: [-0.00034, -0.00066, 0.01128], street: -0.00713 },
-    badge_rear: { near: [-0.00004, -0.00352, -0.21067, -0.07134, 0.09816, -0.00168], street: -0.00004 },
-    script_rear_r: { near: [0.00005, 0.02085, -0.16751, -0.00055, 0.00129, 0.0035], street: 0.00005 },
+    badge_front: { near: [-0.00017, 0.00195, 0.00205], street: -0.00354 },
+    badge_rear: { near: [0.00021, -0.00681, -0.01068, -0.06882, 0.02956, -0.00561], street: 0.00021 },
+    script_rear_r: { near: [0.00008, 0.02115, 0.02482, -0.05062, -0.18291, -0.003], street: 0.00008 },
   },
   22: {
-    badge_front: { near: [-0.00035, 0, 0.00146], street: -0.0003 },
+    badge_front: { near: [-0.00035, 0, 0.00158], street: -0.0003 },
     badge_rear: { near: [-0.00121, 0.00029, 0.00536, -0.26005, 0.02772, -0.00719], street: -0.00121 },
   },
   23: {
@@ -169,12 +169,12 @@ export const seats: Record<number, Record<string, Seat>> = {
     script_rear_r: { near: [-0.00128, 0.00267, 0.01079], street: -0.00045 },
   },
   35: {
-    badge_front: { near: [-0.00052, 0, -0.01581], street: -0.00019 },
-    badge_rear: { near: [-0.00623, 0.00676, -0.2048], street: -0.00692 },
-    script_rear_r: { near: [-0.00703, 0.00471, -0.26424], street: -0.00666 },
+    badge_front: { near: [-0.00052, 0, -0.01581], street: -0.00026 },
+    badge_rear: { near: [-0.00618, 0.00526, -0.2089], street: -0.00692 },
+    script_rear_r: { near: [-0.00616, 0.00091, -0.26689], street: -0.00666 },
   },
   36: {
-    badge_front: { near: [-0.00273, -0.00151, -0.18547, -1.28925, -0.72847, -2.06913], street: -0.00986 },
+    badge_front: { near: [-0.00273, -0.00151, -0.18547, -1.28925, -0.72847, -2.06913], street: -0.00594 },
     badge_rear: { near: [-0.00111, 0.00061, -0.17938, -0.07797, 0.00563, -0.14226], street: -0.00111 },
   },
   37: {

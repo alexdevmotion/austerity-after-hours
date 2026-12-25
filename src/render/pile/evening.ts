@@ -87,10 +87,11 @@ export class Company {
     const him = ilie.who
     const shelf = id === 'muzica',
       tree = id === 'brad' || id === 'lumina'
+    // Beside the shelf and beside the fir, never between them and the lens.
     const spot = shelf
-      ? { x: at.x - 0.55, z: at.z, yaw: -PI / 2 }
+      ? { x: at.x - 0.51, z: at.z - 0.38, yaw: -2.21 }
       : tree
-        ? { x: at.x + 0.62, z: at.z + 0.36, yaw: PI / 2 - 0.5 }
+        ? { x: at.x + 0.55, z: at.z - 0.35, yaw: 2.14 }
         : {
             x: lean(at.x),
             z: -17.88,
@@ -113,7 +114,7 @@ export class Company {
     } as Partial<Record<string, number>>
     const apart = wide[id] ?? 0.14
     // From his chest to the cloth, on a short arc.
-    const forward = shelf ? [1, 0] : tree ? [-0.8, -0.6] : [0, 1]
+    const forward = shelf ? [0.8, 0.6] : tree ? [-0.84, 0.54] : [0, 1]
     const held = new T.Vector3(spot.x + forward[0] * 0.36, 1.13, spot.z + forward[1] * 0.36)
     const lift = new T.Vector3().lerpVectors(held, at, down)
     lift.y += 0.07 * sin(PI * down)

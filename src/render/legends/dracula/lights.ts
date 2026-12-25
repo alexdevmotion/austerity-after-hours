@@ -358,6 +358,16 @@ export function lighting(scene: T.Scene, quality: number) {
           torch.position.set(count.x + 1.9, f + 1.95, count.z + 0.75)
           torch.target.position.set(count.x, f + 1.5, count.z)
         }
+        if (n.scene?.name === 'finale') {
+          // The sun finds him while he turns back, and he stays where he is.
+          const { count } = n
+          const risen = 1 - count.turn
+          soft.intensity *= 1 + risen
+          torch.color.setHex(airs.dawn.ray)
+          torch.intensity = 150 * risen
+          torch.position.set(count.x + 9.8, 4.6, count.z - 9.8 * sunSlope)
+          torch.target.position.set(count.x, 1.2, count.z)
+        }
         carried.room = hero.room.id
         const wick = held?.flame ?? torch.position
         carried.x = wick.x

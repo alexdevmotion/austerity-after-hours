@@ -4,6 +4,7 @@ import { toShip, toWorld } from '../../../litoral/epava/frame.ts'
 import { body } from '../../../litoral/epava/walker.ts'
 import type { Simulation } from '../../../simulation.ts'
 import { clamp, forward } from '../../../world.ts'
+import { headBob } from '../../comfort.ts'
 
 const { cos, sin, exp, hypot, min, max, PI } = Math
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -61,14 +62,14 @@ export class ShipLens {
     const w = g.life.aquatics.ship.walker
     const { x, z } = g.hero
     const look = forward(g.viewYaw, 1)
-    const walking = w.grounded ? min(1, w.speed / 2.4) : 0
+    const walking = w.grounded ? min(1, w.speed / 2.4) * headBob : 0
     const beat = (this.stride / 1.5) * PI * 2
     const sway = sin(beat) * 0.012 * walking
     const [, y] = toWorld(w.x, w.foot, w.z)
     const lean = w.ladder ? -0.04 : 0.05
     cam.position.set(
       x + look.x * lean + cos(g.viewYaw) * sway,
-      y + this.high - 0.125 - cos(beat * 2) * 0.012 * walking + sin(g.time * 1.9) * 0.002,
+      y + this.high - 0.125 - cos(beat * 2) * 0.012 * walking + sin(g.time * 1.9) * 0.002 * headBob,
       z + look.z * lean - sin(g.viewYaw) * sway
     )
     cam.rotation.set(-g.pitch, g.viewYaw, 0, 'YXZ')
