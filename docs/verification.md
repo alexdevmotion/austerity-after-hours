@@ -1,6 +1,30 @@
 # Build and play checks
 
-## Grand Theft Austerity · S-a dat apă!
+## Legends and realism
+
+The build of 25 December 2026 passed TypeScript, 1,165 automated tests, 12 character rig checks and the production build. The [playthroughs](playthrough.md) use the city exported from the running game: 19,701 city solids and 906 further fixtures.
+
+| Check | Result |
+| --- | --- |
+| [Both endings](scara-b.md) | Each run played from the bill to the street in 330.6 s and restored 18 checkpoints in fresh worlds, with the new driving. |
+| Nine starts | Every start in **București ’89** was opened in Chromium on Performance, Balanced and Cinema and played for a moment. No WebGL error and no black picture. |
+| Hagi, Nadia, the castle | Scripted players can win and lose each piece, leave it halfway and come back. A careful script beats Hagi in 14 of 40 rounds, scores a median of 9.0 to 9.6 on the beam and gets out of the castle on 11 of 12 first tries. |
+| [Aboard the wreck](epava.md) | Scripted walks reach every deck and all eight finds. A gamepad can jump. |
+| [Driving](driving.md) | Acceleration, braking and cornering are tested against the figures in the driving guide, dry and wet, for cars and lorries. |
+| Impacts | Two bodies share a crash by their mass. Panels, glass, lamps, wheels and steering take damage where they were hit, and a wreck stays drivable or stops for the reason you can see. |
+| Household and coast | The milk queue to the family portrait with the prize Dacia at 100%, both factory shifts, the concert, Ignat, the circus and the empties for a loaf. The seaside stay ends in Satul Nou with five stamps, 378 lei and an undamaged car. |
+| Mountains | The rally Dacia crosses the whole pass in 6:17.73 against 33 oncoming vehicles and takes gold at 100% condition. The cable car, the rescue and the postcard end with 429 lei. |
+| Street jobs | The taxi run takes 86.85 s and the video run 42.20 s with five police vehicles behind. The Dacia 1300 wins the five gates 5.50 s ahead of the state car, the Porsche 24.50 s ahead. |
+| Night drives | The M3 rounds the outer circuit in 3:32.65, the Dacia 1100 in 4:08.02 and the Estafette in 4:21.25, all without a scratch. |
+| Five-star chases | The Tico, ARO, DAC and Porsche each clear the roadblock and escape in 44 to 81 s. With the handbrake held, all four are caught. |
+| Chase camera | No close-camera failures in 71,768 frames across 96 runs with the 48 civilian vehicles. |
+| Routes | 115,909 lane probes, 240 direct starts and 192 passenger stops are clear. |
+
+The offline file is 109 MiB, too large for GitHub, so the repository carries only the [zip](../play/Grand-Theft-Austerity.zip). Unpacked and opened from disk in Chromium with the network off, it reached the gymnasium in under a minute with no page error and no network request.
+
+All pictures and films of this build were rendered in Chromium with software WebGL 2. Frame rate on a real graphics card, the feel of a gamepad, touch screens, sound by ear and native Mac or Windows playback remain unmeasured.
+
+## Launch build · S-a dat apă!
 
 The build of 24 December 2026 passed TypeScript, 896 unit tests, the audio and vehicle checks, 12 character rig checks, the production build and the single-file build. Vite flagged large JavaScript chunks. The [playthroughs](playthrough.md) use the city exported from the running game, with 12,753 city solids, 906 further fixtures and 1,818 camera obstacles.
 

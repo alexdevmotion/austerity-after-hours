@@ -2,3 +2,5 @@ node_modules/
 dist/
 .DS_Store
 *.local
+# Built by scripts/portable.mjs, over the size GitHub accepts. The zip is committed.
+play/Austerity.html
