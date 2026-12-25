@@ -24,6 +24,7 @@ const swatches: Record<Coat, [number, number]> = {
 
 const bodies = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
 const sleeveless = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
+const buttoned = new WeakMap<T.BufferGeometry, T.BufferGeometry>()
 const jackets = new Map<Coat, ReturnType<typeof jacket>>()
 let workCoat: T.BufferGeometry | undefined
 const dyes = new Map<Coat, T.MeshStandardMaterial>()
@@ -198,22 +199,29 @@ function recut(original: T.BufferGeometry) {
   return g
 }
 
-/** Both outer shells supply their own continuous sleeves. */
-function undercoat(body: T.BufferGeometry) {
-  const found = sleeveless.get(body)
+/** Both outer shells supply their own continuous sleeves. A long coat also
+ * stays shut above `waist`, where nobody sees the top of the trousers. */
+function undercoat(body: T.BufferGeometry, waist = Infinity) {
+  const cache = waist < Infinity ? buttoned : sleeveless
+  const found = cache.get(body)
   if (found) return found
   const g = new T.BufferGeometry()
   for (const [name, attr] of Object.entries(body.attributes)) g.setAttribute(name, attr)
   g.morphAttributes = body.morphAttributes
   g.morphTargetsRelative = body.morphTargetsRelative
-  const uv = body.attributes.uv1
+  const { uv1, position } = body.attributes
+  const index = body.index!.array
+  const seen = (i: number) => uv1.getY(i) !== 1 && !(uv1.getY(i) === 2 && position.getY(i) > waist)
   g.setIndex(
     new T.BufferAttribute(
-      body.index!.array.filter((i) => uv.getY(i) !== 1),
+      index.filter((_, i) => {
+        const t = i - (i % 3)
+        return seen(index[t]) || seen(index[t + 1]) || seen(index[t + 2])
+      }),
       1
     )
   )
-  sleeveless.set(body, g)
+  cache.set(body, g)
   return g
 }
 
@@ -358,7 +366,8 @@ export function fittingRoom(
         body.material = base
       } else {
         body.geometry = recut(original)
-        if (id === 'palton' || id === 'munte') body.geometry = undercoat(body.geometry)
+        if (id === 'palton' || id === 'munte')
+          body.geometry = undercoat(body.geometry, id === 'palton' ? 0.143 : undefined)
         if (id === 'munte') body.geometry = highBoots(body.geometry)
         if (id === 'palton' && !uncovered) body.geometry = underCap(body)
         body.material = dye(base, id)

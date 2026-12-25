@@ -10,7 +10,7 @@ import {
   type Kind,
   type VehicleDamage,
 } from './vehicles/damage.ts'
-import { makeEnamel, roadLight } from './vehicles/enamel.ts'
+import { makeEnamel, roadLight, turnSignals } from './vehicles/enamel.ts'
 import './vehicles/emblems/wear.ts'
 import { Ride } from './vehicles/ride.ts'
 import { Markings, stencil } from './vehicles/markings.ts'
@@ -359,6 +359,7 @@ function roadVehicle(
   /** Door travel is signed (-1 fully open at the left, +1 at the right).
    * Damage zones are cumulative and normalized. Zero restores the original panels. */
   let panelDamage: VehicleDamage = clean
+  let signalled = { side: 0, until: 0 }
   const outfit = new Outfit(
     {
       root,
@@ -394,6 +395,13 @@ function roadVehicle(
     outfit.update(damage)
     if (tram) return
     ride.update(time, speed, steer, braking, occupied, metres)
+    if (!drivable && !van) {
+      // Traffic indicates through a corner and for a moment past it.
+      const side = Math.abs(steer) > 0.3 ? Math.sign(steer) : 0
+      if (side) signalled = { side, until: time + 0.8 }
+      const live = time < signalled.until && time > signalled.until - 2
+      turnSignals(finish.turn, time, live ? signalled.side : 0)
+    }
     // Fraction of a spoke interval covered during a 1/100 s exposure.
     // Dampen the high frequencies before they alias into backwards motion.
     if (shutter) finish.rotor.w = 1 - Math.exp(-2.25 * (shutter * speed) ** 2)

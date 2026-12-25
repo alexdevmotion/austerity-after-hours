@@ -8,6 +8,9 @@ export type Flat = readonly [number, number]
 const { hypot, max, min, abs, ceil, sin, cos, PI, round } = Math
 /** Small bright things share one material, and carry how they shine. */
 const shines: Record<string, number> = { plain: 0, enamel: 0.33, brass: 0.66, glass: 1 }
+/** Rails and wires tell the shader their radius through the length of the
+ * normal, so it can keep them a pixel wide from afar. */
+export const thin = { most: 0.06, length: 0.55, scale: 0.25 } as const
 export const rgb = (hex: number): V => {
   // Vertex colours are linear, and the palette is written in sRGB.
   const c = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -34,6 +37,8 @@ export class Yard extends Mason {
   /** Fixed daylight, for things that hang between rooms. */
   sky?: number
   play = 0
+  /** Radius of the thin bar being drawn. */
+  private bar = 0
 
   protected override put(
     s: Sheet,
@@ -51,7 +56,7 @@ export class Yard extends Mason {
     if (!skin) this.skins.set(s, (skin = []))
     const j = i * 3
     const sky = this.sky ?? skyAt(s.p[j], s.p[j + 1], s.p[j + 2], s.n[j], s.n[j + 1], s.n[j + 2], this.room)
-    skin.push(this.cover, sky, this.laps, this.play, this.shine)
+    skin.push(this.cover, sky, this.laps, this.play, this.shine, this.bar)
     return i
   }
   private finish(mat: string) {
@@ -90,6 +95,7 @@ export class Yard extends Mason {
     const up = abs(d.y) > 0.9 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 1, 0)
     const p = new T.Vector3().crossVectors(d, up).normalize(),
       q = new T.Vector3().crossVectors(p, d)
+    this.bar = r < thin.most ? r : 0
     this.sheetOf(mat, sides, 1, (u, v) => {
       const t = u * PI * 2,
         c = cos(t),
@@ -98,6 +104,7 @@ export class Yard extends Mason {
       const e = v ? b : a
       return { p: [e[0] + n[0] * r, e[1] + n[1] * r, e[2] + n[2] * r], n, t: [u * PI * 2 * r, v * len] }
     })
+    this.bar = 0
   }
   /** A pipe through several points. */
   run(mat: string, pts: readonly V[], r: number, sides = 6) {
@@ -162,13 +169,15 @@ export class Yard extends Mason {
         normal = new Int8Array(n * 4)
       const byte = (v: number) => max(0, min(255, round(v * 255)))
       for (let i = 0; i < n; i++) {
+        const bar = skin[i * 6 + 5]
+        const long = bar ? thin.length + bar / thin.scale : 1
         for (let j = 0; j < 3; j++) {
           colour[i * 4 + j] = byte(Math.sqrt(s.c[i * 3 + j]))
-          normal[i * 4 + j] = round(s.n[i * 3 + j] * 127)
+          normal[i * 4 + j] = round(s.n[i * 3 + j] * 127 * long)
         }
         if (hypot(s.n[i * 3], s.n[i * 3 + 1], s.n[i * 3 + 2]) < 0.5) normal[i * 4 + 1] = 127
-        colour[i * 4 + 3] = byte(skin[i * 5 + 4])
-        for (let j = 0; j < 4; j++) coat[i * 4 + j] = byte(skin[i * 5 + j])
+        colour[i * 4 + 3] = byte(skin[i * 6 + 4])
+        for (let j = 0; j < 4; j++) coat[i * 4 + j] = byte(skin[i * 6 + j])
       }
       const g = new T.BufferGeometry()
       g.setAttribute('position', new T.Float32BufferAttribute(s.p, 3))

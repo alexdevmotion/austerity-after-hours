@@ -11,7 +11,7 @@ import { company } from './crew.ts'
 import { fitOut } from './fittings.ts'
 import { shafts } from './shafts.ts'
 import { decks, partitions, rails, shell } from './shell.ts'
-import { paints, tide } from './skin.ts'
+import { lines, paints, tide } from './skin.ts'
 import { Ship } from './yard.ts'
 
 /** Rooms that show through the doors and hatches of each other. */
@@ -91,6 +91,7 @@ export function wreckScene(scene: T.Scene, city: Block) {
   function* launch() {
     const ship = new Ship()
     yield* construct(ship)
+    const measure = (r: T.WebGLRenderer) => void (lines.value = r.getRenderTarget()?.height ?? r.domElement.height)
     const black = new T.MeshBasicMaterial({ color: 0x120e0b, side: T.DoubleSide })
     for (const [zone, yard] of ship.zones) {
       const group = new T.Group()
@@ -101,6 +102,7 @@ export function wreckScene(scene: T.Scene, city: Block) {
         mesh.userData.finish = name
         mesh.castShadow = name !== 'picture' && name !== 'grate'
         mesh.receiveShadow = true
+        mesh.onBeforeRender = measure
         if (name === 'picture') mesh.renderOrder = 1
         if (name === 'bilge') mesh.castShadow = false
         group.add(mesh)

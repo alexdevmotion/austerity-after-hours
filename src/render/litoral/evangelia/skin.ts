@@ -3,10 +3,14 @@ import { list } from '../../../city/litoral/hulls.ts'
 import { gloss } from '../../gloss.ts'
 import { surface } from '../../natural.ts'
 import { atlas } from './atlas.ts'
+import { thin } from './yard.ts'
 
 /** Time for the light the water throws on the plates. */
 export const tide = { value: 0 }
+/** Lines of the picture being drawn, for bars thinner than one of them. */
+export const lines = { value: 1080 }
 const vertex = /*glsl*/ `
+uniform float lines;
 attribute vec4 skin,tone;
 varying vec4 vSkin;
 varying vec3 vTone,vShip,vFace;
@@ -14,7 +18,11 @@ varying vec2 vPlate;
 varying float vShine;
 `
 const carry = /*glsl*/ `
- vSkin=skin;vTone=tone.rgb*tone.rgb;vShip=position;vFace=normal;vPlate=uv;vShine=tone.w;
+ float unit=length(normal);
+ vSkin=skin;vTone=tone.rgb*tone.rgb;vShip=position;vFace=normal/unit;vPlate=uv;vShine=tone.w;
+ if(unit<.85){
+  float away=-(modelViewMatrix*vec4(position,1.)).z;
+  transformed+=vFace*max(0.,1.2*away/(projectionMatrix[1][1]*lines)-(unit-${thin.length.toFixed(2)})*${thin.scale.toFixed(2)});}
 `
 /** Daylight indoors falls with the view of the openings and warms on its
  * way round the rust. */
@@ -189,7 +197,7 @@ export function paints(quality: number) {
       m.depthWrite = false
       m.forceSinglePass = true
     }
-    const own: Record<string, T.IUniform> = { tide }
+    const own: Record<string, T.IUniform> = { tide, lines }
     if (f.steel) {
       const rust = surface('rust'),
         flakes = surface('flakes')

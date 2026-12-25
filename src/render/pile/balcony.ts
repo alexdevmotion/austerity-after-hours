@@ -264,7 +264,7 @@ function render(rng: () => number) {
   })
 }
 const flagVertex = /* glsl */ `
-uniform float time; varying vec2 vuv; varying vec3 n; varying vec3 w; attribute vec4 gust;
+uniform float time; varying vec2 vuv; varying vec3 n; varying vec3 w; varying vec3 along; attribute vec4 gust;
 vec3 wave(vec2 q) {
   float t = time * gust.y + gust.x, k = q.x * gust.z;
   float z = k * (.105 * sin(q.x * 4.6 - t * 5.1 + q.y * .9) + .045 * sin(q.x * 9.7 - t * 8.3 - q.y * 2.1) + .05 * sin(q.y * 3. + t * 2.));
@@ -273,18 +273,24 @@ vec3 wave(vec2 q) {
 void main() {
   vuv = uv; vec2 q = position.xy; vec3 p = wave(q);
   vec3 dx = wave(q + vec2(.02, 0.)) - p, dy = wave(q + vec2(0., .02)) - p;
-  mat4 m = modelMatrix * instanceMatrix; n = normalize(mat3(m) * cross(dx, dy));
+  mat4 m = modelMatrix * instanceMatrix; n = normalize(mat3(m) * cross(dx, dy)); along = mat3(m) * dx;
   vec4 at = m * vec4(p, 1.); w = at.xyz; gl_Position = projectionMatrix * viewMatrix * at;
 }`
 const flagFragment = /* glsl */ `
-uniform sampler2D cloth; uniform vec3 flare, source, room, haze; varying vec2 vuv; varying vec3 n; varying vec3 w;
+uniform sampler2D cloth; uniform float time; uniform vec3 flare, source, room, haze; varying vec2 vuv; varying vec3 n; varying vec3 w; varying vec3 along;
 void main() {
   vec4 c = texture2D(cloth, vuv); if (c.a < .5) discard;
+  // Creases too small for the mesh: they run down from the pole and shake.
+  float bend = vuv.x * 21. + 3.2 * sin(vuv.y * 4.3 + time * 1.1) - time * 4.4, slack = .25 + .75 * vuv.x;
+  float crease = slack * (.62 * cos(bend) + .38 * cos(bend * 2.3 + vuv.y * 9. + 1.7));
   vec3 to = normalize(source - w), eye = normalize(cameraPosition - w), m = dot(n, eye) < 0. ? -n : n;
+  m = normalize(m + .42 * crease * normalize(along) + .1 * crease * vec3(0., 1., 0.));
   float front = max(0., dot(m, to)), through = max(0., -dot(m, to));
-  vec3 l = vec3(.012, .017, .03) + flare * (front * 1.2 + through * .7 + .1) + room * (.35 + .65 * max(0., m.z)) * exp(-max(0., 1. - w.z) * .0);
-  float far = 1. - exp(-length(w - cameraPosition) * .0052);
-  gl_FragColor = vec4(mix(c.rgb * c.rgb * l * 1.6 + c.rgb * l * .25, haze, far), 1.);
+  vec3 l = vec3(.012, .017, .03) + flare * (front * 1.1 + through * .6 + .06) + room * (.3 + .7 * max(0., m.z));
+  l *= .84 + .16 * crease;
+  l /= 1. + .5 * dot(l, vec3(.34));
+  float far = 1. - exp(-length(w - cameraPosition) * .0052), sheen = pow(1. - abs(dot(m, eye)), 3.);
+  gl_FragColor = vec4(mix(c.rgb * c.rgb * l * 1.05 + c.rgb * l * .16 + l * .05 * sheen, haze, far), 1.);
 }`
 
 /** The night of 31 December from the balcony, in the metres of the plot. The
