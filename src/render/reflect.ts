@@ -1,5 +1,9 @@
 import { airShader } from './air.ts'
 
+/** 1 while the lens is below the decks of a ship: a ray that finds nothing
+ * brings nothing back, though the day outside goes on. */
+export const roofed = { value: 0 }
+
 /** Reflections on wet and polished surfaces, traced in the finished picture.
  * Materials say how strongly they mirror through the alpha of the scene
  * target, see gloss.ts. Colour comes out premultiplied, alpha is the share of
@@ -8,7 +12,7 @@ export const reflectShader = /* glsl */ `
   varying vec2 uv0;
   uniform sampler2D image,zBuffer,grain;
   uniform vec2 pixel,scale,clipDepth;
-  uniform float details,indoors;
+  uniform float details,indoors,roofed;
   uniform mat3 eyeRotation;
   uniform vec3 eyeAt;
   ${airShader}
@@ -107,7 +111,7 @@ export const reflectShader = /* glsl */ `
       if(sure>0.)found=mix(far,radiance(there,pixel.y*(1.+18.*rough)),sure);
     }
     float share=mirror*fresnel*exp(-airMass(world.y-eyeAt.y,length(p)));
-    share*=(1.-smoothstep(180.,260.,z))*mix(1.,sure,indoors);
+    share*=(1.-smoothstep(180.,260.,z))*mix(1.,sure,max(indoors,roofed));
     gl_FragColor=vec4(found*share,share);
   }
 `
@@ -116,8 +120,9 @@ export const reflectShader = /* glsl */ `
  * above the horizon it points at, with nothing standing in it. */
 export const sheenShader = /* glsl */ `
   uniform mat3 eyeRotation;
+  uniform float roofed;
   vec3 sheen(vec3 c,float dull,vec2 uv,float d){
-    if(dull>.985)return c;
+    if(dull>.985||roofed>.5)return c;
     vec3 ray=normalize(eyeRotation*vec3((uv-.5)*inverseLens,-1.));
     if(ray.y>-.004)return c;
     float share=(1.-dull)*(.045+.955*pow(1.+ray.y,4.))*exp(-airMass(ray.y*d,d));

@@ -124,10 +124,13 @@ test('Priority is rotation invariant and holds cross traffic without pulling an 
 test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a capital avenue', () => {
   const idle = new Set(),
     power = new Set(['ArrowUp'])
-  for (const [name, launch, frames, speed] of [
-    ['AFI', null, 600, 36],
-    ['beltway', orbitalRoad(72, 5.68), 500, 24],
-    ['avenue', capitalRoad(capitalLoops[0][6], 24, 2.5), 400, 16],
+  // Eastbound through the crossing at AFI. After this wait one car turns and
+  // another crosses in front of a cruiser that runs without the siren.
+  const afi = { x: -362, z: 202, yaw: -Math.PI / 2 }
+  for (const [name, launch, wait, frames, speed] of [
+    ['AFI', afi, 1072, 480, 16],
+    ['beltway', orbitalRoad(72, 5.68), 0, 500, 24],
+    ['avenue', capitalRoad(capitalLoops[0][6], 24, 2.5), 0, 400, 16],
   ]) {
     const drive = (sound) => {
       const g = new Simulation(
@@ -136,15 +139,14 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
         () => {}
       )
       g.load(null)
-      // Wait at AFI for a car to approach on green. For the other two
-      // drives, resume the stolen car on a straight with fresh traffic.
-      if (!launch) for (let i = 0; i < 80; i++) g.step(idle, dt)
       g.vehicle()
       for (let i = 0; i < 320 && g.transfer; i++) g.step(idle, dt)
-      if (launch) g.load(JSON.stringify({ ...g.state, stars: 0, car: launch }))
+      // Resume the stolen car on a straight with fresh traffic.
+      g.load(JSON.stringify({ ...g.state, stars: 0, car: launch }))
+      for (let i = 0; i < wait; i++) g.step(idle, dt)
       if (sound) g.toggleSiren()
-      // Join the open road at its pace: only the crossing is about a launch.
-      const v = forward(g.car.yaw, launch ? speed * 0.8 : 0)
+      // Join the open road at its pace.
+      const v = forward(g.car.yaw, speed * 0.8)
       g.car.body.setLinearVelocity({ x: v.x, y: v.z })
       const start = { x: g.car.x, z: g.car.z }
       // A cruiser on the player's tail may ram the car, and does. Nothing else may touch it.
@@ -158,10 +160,10 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
       for (let i = 0; i < frames; i++) g.step(g.car.speed < speed ? power : idle, dt)
       assert.equal(g.siren, sound && 'cruiser', name)
       if (sound) assert.equal(dents, 0, name)
+      else if (wait) assert.ok(dents > 5, name + ' / nobody was in the way')
       return distance(start, g.car)
     }
-    // The same launch without the siren meets a car on the crossing and loses
-    // its way there.
+    // The same drive without the siren loses its way in the traffic.
     assert.ok(drive(true) > drive(false) + 6, name)
   }
 })

@@ -42,6 +42,7 @@ import { effects } from './effects.ts'
 import { Hud } from './hud.ts'
 import { makeCar, makePerson } from './models.ts'
 import { passingBy } from './models/bystander.ts'
+import { roofed } from './render/reflect.ts'
 import { setCastQuality } from './models/people.ts'
 import { makeCruiser, makePatrolVan, makePrizeCar } from './models/vehicles.ts'
 import { followChassis } from './models/vehicles/ride.ts'
@@ -424,6 +425,7 @@ export class Game {
       cam = this.view.camera
     cam.focus = 0
     passingBy.value = 0
+    roofed.value = Number(g.life.aquatics.ship.sheltered)
     const lift = g.life.mountain.ride
     if (lift) {
       this.driver.hide()

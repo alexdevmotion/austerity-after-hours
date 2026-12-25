@@ -137,6 +137,38 @@ test('A driver leaving the beach junction brakes through the full diagonal sprin
   assert.ok(a.speed > 5, 'traffic resumes once the runner is clear')
 })
 
+test('A lorry held by a walker lets the next driver through the beach junction, then waits for the car', () => {
+  const space = new Physics()
+  const street = new OrbitalTraffic(space)
+  const corner = { x: 984, z: 838 }
+  const join = (pose, style) => {
+    const actor = space.actor('car', pose, 0, style)
+    street.routes.set(actor, { loop: capitalLoop(actor), direction: 1, lane: 2.5, offset: 0 })
+    return { actor, cruise: 8, steer: 0, delay: 0, blocked: 0, braking: false }
+  }
+  const lorry = join({ x: 986.5, z: 852.5, yaw: 0 }, 9)
+  const car = join({ x: 958, z: 840.5, yaw: -Math.PI / 2 }, 11)
+  const walker = space.actor('hero', { x: 986.5, z: 845.6, yaw: Math.PI / 2 })
+  let inside = 0,
+    clear = 0,
+    left = 0
+  for (let frame = 0; frame < 30 * 60 && !left; frame++) {
+    // The walker moves off while the car is still on the crossing.
+    walker.walk(walker.yaw, inside ? 3 : 0, dt)
+    street.begin(walker)
+    street.drive(lorry, walker, 0, dt)
+    street.drive(car, walker, 1, dt)
+    assert.equal(space.step(dt).length, 0, 'contact on the crossing')
+    const gap = distance(car.actor, corner)
+    if (!inside && gap < 9) inside = frame
+    if (inside && !clear && gap > 13) clear = frame
+    if (!clear) assert.ok(distance(lorry.actor, corner) - lorry.actor.d * 0.5 > 7, 'the lorry cut in')
+    if (distance(lorry.actor, corner) < 7) left = frame
+  }
+  assert.ok(inside && inside < 10 * 60, 'the car waited behind a lorry that could not go')
+  assert.ok(clear && left > clear, 'the lorry never got its turn')
+})
+
 test('Both coast bridges carry two-way traffic with walkers outside the lanes', () => {
   for (const where of bridges) {
     const signs = new Set()

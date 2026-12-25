@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { houseWalls } from '../../src/obstacles.ts'
 import { Simulation } from '../../src/simulation.ts'
 import { lightPhase, stopDistance } from '../../src/streets/roads.ts'
+import { CITY } from '../../src/streets/roster.ts'
 import { distance, garage } from '../../src/world.ts'
 
 // node --experimental-transform-types scripts/city/traffic.mjs solids.json [seconds] [--tram] [--trace]
@@ -28,18 +29,23 @@ if (boulevard) {
   assert(g.space.canSpawn(g.hero, corner))
   g.hero.place(corner)
 }
-// The nine period cars circulate in the boroughs and on the two causeways.
-// In the old city the same 21 drivers must still be in service.
-const { cars: fleet, trams } = g.traffic
-const cars = fleet.slice(0, 21)
-const classics = fleet.slice(21)
-assert.equal(cars.length, 21)
-assert.deepEqual(
-  classics.map(({ actor }) => actor.style),
-  [22, 23, 24, 25, 26, 27, 28, 29, 30]
-)
+// The city streets hold the first CITY places of the roster. Which car is on
+// duty in a place may change, out of sight, whenever its driver leaves town.
+// The other places belong to the boroughs and the two causeways.
+const { roster, trams } = g.traffic
+const cars = roster.street.slice(0, CITY)
+assert.equal(cars.length, CITY)
 const idle = new Set()
-const progress = cars.map(() => ({ x: 0, z: 0, anchorX: 0, anchorZ: 0, last: 0, distance: 0, stopped: false }))
+const progress = cars.map(() => ({
+  actor: null,
+  x: 0,
+  z: 0,
+  anchorX: 0,
+  anchorZ: 0,
+  last: 0,
+  distance: 0,
+  stopped: false,
+}))
 const tramFrames = trams.map(() => 0)
 const collisions = { obstacles: 0, pedestrians: 0, traffic: 0, props: 0 }
 const impact = g.impact.bind(g)
@@ -59,18 +65,21 @@ let movingFrames = 0,
   stops = 0,
   redEntries = 0,
   moving = 0
-for (const { actor } of classics) assert(!actor.active, 'A borough car entered the central grid')
 for (let frame = 1; frame <= seconds * 60; frame++) {
   g.step(idle, 1 / 60)
   g.events.length = 0
   moving = 0
+  const onDuty = new Set(roster.street.slice(0, CITY))
+  assert.equal(onDuty.size, CITY, 'Two places share a car')
+  for (const c of g.traffic.cars)
+    assert(onDuty.has(c) || !c.actor.active, 'A car without a city place entered the central grid')
   for (const [i, { actor }] of trams.entries()) {
     if (actor.active && actor.speed > 2) tramFrames[i]++
   }
-  for (const [i, { actor, path: route }] of cars.entries()) {
+  for (const [i, { actor, path: route }] of [...onDuty].entries()) {
     const last = progress[i]
     assert(actor.active && Number.isFinite(actor.speed), 'Invalid traffic slot ' + i)
-    const recycled = frame === 1 || distance(last, actor) > 1
+    const recycled = frame === 1 || last.actor !== actor || distance(last, actor) > 1
     if (recycled && frame > 1) {
       // The pool only recycles outside the simulation radius. A visible
       // reposition must never count as a driver getting out of a queue.
@@ -99,6 +108,7 @@ for (let frame = 1; frame <= seconds * 60; frame++) {
     }
     last.stopped = stopped
     last.distance = route.distance
+    last.actor = actor
     last.x = actor.x
     last.z = actor.z
   }

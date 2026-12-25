@@ -5,7 +5,7 @@ import { drivingShutter, shutterShader } from './shutter.ts'
 import { preferences } from '../preferences.ts'
 import { airShader } from './air.ts'
 import { shaftResolve, shaftShader } from './air-shafts.ts'
-import { reflectShader, sheenShader } from './reflect.ts'
+import { reflectShader, roofed, sheenShader } from './reflect.ts'
 
 export type FilmSettings = { exposure: number; aperture: number; stock: number }
 
@@ -220,6 +220,7 @@ export function film(renderer: T.WebGLRenderer, grain: T.Texture) {
       pixel: indirect.uniforms.pixel,
       details: indirect.uniforms.details,
       indoors: enclosed,
+      roofed,
       scale,
       clipDepth,
       eyeRotation,
@@ -281,6 +282,7 @@ export function film(renderer: T.WebGLRenderer, grain: T.Texture) {
       alert: { value: 0 },
       hit: { value: 0 },
       indoors: enclosed,
+      roofed,
       tape: { value: 0 },
       details: { value: 1 },
       clipDepth,

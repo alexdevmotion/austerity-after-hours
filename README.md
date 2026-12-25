@@ -46,6 +46,14 @@ On your next visit, open **București ’89 → Continue outing** to pick up whe
 
 [Coast, mountains and photography](docs/holiday.md) · [Household guide and historical sources](docs/life.md) · [Districts and landmarks](docs/expansion.md) · [The metro](docs/metro.md) · [Radio Plan and the cast](docs/audio.md) · [Artwork](docs/bucuresti-art.md)
 
+### Three legends
+
+| Hagi, floodlit | Nadia, on the beam | The night porter |
+| --- | --- | --- |
+| ![Hagi over a free kick in front of the wall and the terrace](docs/progress/legends/hagi.webp) | ![Nadia Comăneci in a split leap in front of the tall windows of the gymnasium](docs/progress/legends/nadia.webp) | ![Vlad Țepeș raises the gold cup in the hall of the castle](docs/progress/legends/vlad.webp) |
+
+**Hagi** sets five free kicks, each further out than the last, then three balls by the left touchline for the lob. Aim, hold to charge and bend the ball. It dips, swerves and slows in the air, the wall jumps and the keeper reads your eyes. **Nadia** teaches the beam at three levels, set to a waltz: keep the balance, time the elements, stick the dismount. The board was bought with three digits, so a perfect ten reads 1.00. In **Pasul Bârgăului** the night porter is Vlad Țepeș himself. Touch the founder’s portrait for a night in 1462, then be there at midnight, when his oath breaks and Dracula walks out of the smoke. Everything the three of them say is a written caption. No real voice is imitated.
+
 ### The New Year’s table
 
 Mama wants a dinner, not a rally. Eleven dishes, every one held by somebody you already know or can meet: Doina in the milk queue, Hagi’s groundsman, Nadia, the Count. Press **I**, then **1** for the notebook. Do the favour, then get the food home. The bus reads your bag, and eggs feel every pothole. Seven dishes are enough to invite everybody. [How the table works](docs/pile.md)

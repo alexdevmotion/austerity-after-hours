@@ -50,7 +50,13 @@ for (const p of [...Object.values(landmarks), ...Object.values(bonusSights)]) {
       if (ev.a.motor || ev.b.motor) contacts++
     }
     const active = traffic.cars.map((c) => c.actor).filter((a) => a.active)
-    if (!f) assert.equal(active.filter((a) => a.style >= Dacia1100).length, 7, p.name + ' / historic cars')
+    // The places of the historic cars, whichever period car fills them today.
+    if (!f)
+      assert.equal(
+        traffic.roster.street.slice(Dacia1100 - 1).filter((c) => c.actor.active).length,
+        7,
+        p.name + ' / historic cars'
+      )
     cars = Math.min(cars, active.length)
     people = Math.min(people, traffic.walkers.filter((p) => p.actor.active && p.period).length)
     if (square) {
@@ -125,14 +131,15 @@ for (let side = 0; side < 4; side++)
     ticks()
     const pick = police
       ? g.traffic.dispatch.units.find((a) => a.kind === 'car')
-      : g.traffic.cars[Dacia1100 - 1 + 2 * side].actor
+      : g.traffic.roster.street[Dacia1100 - 1 + 2 * side].actor
     const name = capitalName[side] + ' / ' + (police ? 'Miliția' : vehicles[pick.style].name)
     assert.ok(pick?.active, name + ' / missing target')
     const approach = { ...local(pick, 0, -12.1), yaw: pick.yaw + Math.PI }
     assert.ok(g.space.fitsPerson(approach, 0, g.hero), name + ' / approach clearance')
     g.hero.place(approach)
     g.viewYaw = approach.yaw
-    for (let f = 0; g.availableCar !== pick && f < 220; f++) ticks()
+    // A cruiser stops short of a suspect on foot. Walk up while it still rolls.
+    for (let f = 0; g.availableCar !== pick && f < 220; f++) ticks(1, police ? ['KeyW'] : [])
     assert.ok(g.availableCar === pick && pick.speed > 0.4, name + ' / approach')
     const speed = pick.speed
     g.vehicle()
@@ -143,7 +150,8 @@ for (let side = 0; side < 4; side++)
     assert.ok(g.state.driving && g.car === pick && g.policeCar === police, name + ' / ' + g.toast)
     assert.ok(pick.hp > 98 && pull.person.active && g.state.stars >= (police ? 3 : 2), name + ' / handoff')
     const from = { x: pick.x, z: pick.z }
-    ticks(54, ['KeyW'])
+    // The slowest of these to pull away needs 1.1 s.
+    ticks(75, ['KeyW'])
     assert.ok(distance(from, pick) > 1.45, name + ' / drive')
     g.save(g.state)
     const resumed = new Simulation(solids, noop, noop)

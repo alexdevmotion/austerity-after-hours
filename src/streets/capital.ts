@@ -37,7 +37,7 @@ export type AvenuePath = {
 }
 type Nearby = { loop: CapitalLoop; at: number; gap: number }
 type Crossing = { car: Actor; straight: boolean }
-type Turn = { car: Actor; path: AvenuePath; heading: number; exit: number }
+type Turn = { car: Actor; path: AvenuePath; heading: number; exit: number; held?: boolean; gave?: boolean }
 type Driver = Omit<StreetCar, 'path'>
 
 export const avenuePace = (a: Actor) => (8.25 + (a.style % 6) * 0.92) * (vehicleFor(a).heavy ? 0.78 : 1)
@@ -295,8 +295,10 @@ export class AvenueTraffic {
   /** Coastal blocks share a street with the next loop. All their turns
    * are quarter circles. Right turns are disjoint unless merging into the
    * same exit. Opposing left turns also clear each other. Give conflicting
-   * paths priority by arrival time, never by registration number. */
-  private yieldTurn(a: Actor, p: Point & { key: number }, path: AvenuePath) {
+   * paths priority by arrival time, never by registration number. A driver
+   * who stands for walkers before the crossing lets one other go first, who
+   * must be waiting at the line already. Nobody is passed over twice. */
+  private yieldTurn(a: Actor, p: Point & { key: number }, path: AvenuePath, onFoot: boolean) {
     let turns = this.turns.get(p.key)
     if (!turns) this.turns.set(p.key, (turns = []))
     for (let i = turns.length - 1; i >= 0; i--) {
@@ -319,6 +321,8 @@ export class AvenueTraffic {
       ours = { car: a, path, heading, exit: path.span ? heading : (heading + path.direction) & 3 }
       turns.push(ours)
     }
+    ours.held = onFoot && a.speed < 0.4 && distance(a, p) - a.d * 0.5 > 8
+    let ahead: Turn | undefined
     for (const earlier of turns) {
       if (earlier === ours) break
       // Following the very same curve is safe. When the lead driver
@@ -332,21 +336,31 @@ export class AvenueTraffic {
         earlier.heading === ours.heading ||
         earlier.exit === ours.exit ||
         (earlier.path.direction > 0 && path.direction > 0 && perpendicular)
-      )
-        return Math.sqrt(Math.max(0, distance(a, p) - 13 - a.d * 0.5) * 14)
+      ) {
+        const waiting = distance(a, p) - a.d * 0.5 < 14.5
+        if (!earlier.held || earlier.gave || ours.held || !waiting)
+          return Math.sqrt(Math.max(0, distance(a, p) - 13 - a.d * 0.5) * 14)
+        ahead ??= earlier
+      }
+    }
+    // Going first also means being waited for until the crossing is clear.
+    if (ahead) {
+      ahead.gave = true
+      turns.splice(turns.indexOf(ours), 1)
+      turns.splice(turns.indexOf(ahead), 0, ours)
     }
     return Infinity
   }
 
   /** Only one driver may commit to a blind turn at a time. This also
    * covers junctions shared by a turning loop and a straight one. */
-  private yieldAt(a: Actor, path: AvenuePath, at: number) {
+  private yieldAt(a: Actor, path: AvenuePath, at: number, onFoot: boolean) {
     const p = junction(a, path.loop.side, 29)
     if (!p) return Infinity
     const approach = (a: Actor) => (a.x - p.x) * Math.sin(a.yaw) + (a.z - p.z) * Math.cos(a.yaw)
     if (approach(a) < 1.6) return Infinity
     if (atSea(a) || (this.bridge && Math.min(p.x, p.z) === 400 && depth(p) === 984))
-      return this.yieldTurn(a, p, path)
+      return this.yieldTurn(a, p, path, onFoot)
     const entry = this.crossings.get(p.key)
     const holder = entry?.car
     if (holder === a) return Infinity
@@ -557,15 +571,10 @@ export class AvenueTraffic {
     const lead = clamp(a.speed * 0.48 + 1.6, 3.8, 7.8)
     const goal = capitalRoad(loop, s + direction * lead, lane + path.offset)
     const diff = angle(Math.atan2(a.x - goal.x, a.z - goal.z) - a.yaw)
+    const walkers = this.yieldToWalkers(a, path, s)
     // A runner can cross the entire lane between the two point samples
     // used for a bend. Respect the swept crossing interval as well.
-    let speed = Math.min(
-      car.cruise,
-      priority.speed,
-      crossingLimit,
-      this.yieldAt(a, path, s),
-      this.yieldToWalkers(a, path, s)
-    )
+    let speed = Math.min(car.cruise, priority.speed, crossingLimit, this.yieldAt(a, path, s, walkers < 1), walkers)
     if (a.stunned || !a.hp) speed = 0
     else if (curve || Math.abs(diff) > 0.35 || path.offset) speed = Math.min(speed, heavy ? 4.8 : 6.25)
     if (speed > 0) {

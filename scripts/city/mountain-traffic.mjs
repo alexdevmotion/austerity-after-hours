@@ -157,6 +157,8 @@ function drive({ style, dir = 1, ceiling, start, length, stars = 0, race, easy =
     patrol = 0,
     closest = Infinity
   const passed = new Set()
+  /** When each driver last had to avoid the player's car. */
+  const dodged = new Map()
   const clock = g.time
   for (let i = 0; i < 60 * (length / 7 + 40); i++) {
     const a = g.car,
@@ -179,9 +181,14 @@ function drive({ style, dir = 1, ceiling, start, length, stars = 0, race, easy =
         const q = nearestPass(b.x, b.z)
         // Traffic brakes for a bear in the road, like anyone would.
         const bear = g.bears.awake.some((o) => distance(o.actor, b) < 20)
+        // A driver who meets the player's car on the racing line gives way
+        // towards the kerb and has five seconds to settle back in the lane.
+        // The bodywork stays well inside its own half of the road throughout.
+        if (g.traffic.aftermath.phase(b) === 'dodge') dodged.set(b, g.time)
+        const dodging = g.time - (dodged.get(b) ?? -Infinity) < 5
         if (q.distance < 5.4)
           assert.ok(
-            (b.speed > 2 || bear) && Math.abs(q.distance - 2.4) < 0.5,
+            (b.speed > 2 || bear) && (dodging ? q.distance - b.w / 2 > 0.8 : Math.abs(q.distance - 2.4) < 0.5),
             'Civilian stalled or missed lane at ' + q.s
           )
         if (run && b.speed > 2) assert.ok(q.right < 0, 'Rally lane should remain open')

@@ -33,7 +33,12 @@ for (const right of [false, true]) {
     step(365, 'ShiftLeft', 'KeyW')
     step(23, 'ShiftLeft', 'KeyD')
     step(71, 'ArrowRight')
-  } else step(359, 'ShiftLeft', 'KeyW')
+  } else {
+    // Keep left of the lamp post and the concrete planter on the pavement.
+    step(100, 'ShiftLeft', 'KeyW')
+    step(20, 'ShiftLeft', 'KeyW', 'KeyA')
+    step(222, 'ShiftLeft', 'KeyW')
+  }
   const tico = g.availableCar
   assert(tico && tico.style === 7 && !tico.reserved && tico.speed < 0.1)
   assert.equal(g.prompt(), 'F|Take Daewoo Tico')

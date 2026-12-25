@@ -129,9 +129,9 @@ See [mountain driving and traffic](mountain-traffic.md) for the road test, inclu
 
 ## Behind the wheel
 
-The M3 launches harder than the Porsche. In the [60 Hz driving test](../tests/fleet.test.mjs), holding **↑** from rest gets the BMW to 72 km/h after a second, while the Porsche reaches 65. At two seconds the Porsche has built boost and leads 138 to 133. The Renault also gains power as it comes on boost. Try a standing start, then a short sprint between the tram stops.
+Every car gathers speed, stops and corners like the road tests of its own year. The 911 Turbo reaches 100 km/h in 5.7 s once the boost arrives, the M3 in 7.6 and the VFTS Lada in 7.2. The family Dacia 1300 needs 18, so look for the gap before you pull out. From 100 km/h it takes 52 m to stop on a dry road and 70 in the rain. [How the cars drive](driving.md) has the full table and what to feel for in each one.
 
-The classics have different strengths. After two seconds the postal D6 reaches 46 km/h, the loaded 1310 TX reaches 68 and the Škoda reaches 71. The little Fiat takes the tightest turn of the eight. Look for the first seven classics in traffic around Băneasa, Uzinele Roșii, Portul Liber and Luna Park. The [borough replay](../scripts/vehicles/boroughs.mjs) checks each moving car, the handoff and a checkpoint restore against [exported city geometry](city.md).
+The lorries and the postal vans are slower still, and need the most room to stop. Look for the older classics in traffic around Băneasa, Uzinele Roșii, Portul Liber and Luna Park. The [borough replay](../scripts/vehicles/boroughs.mjs) checks each moving car, the handoff and a checkpoint restore against [exported city geometry](city.md).
 
 On the ring road, slower traffic keeps to the kerb. Leave room to merge, then use the inside lane to pass. In **Outer circuit** the clock starts when you pull away. All 32 gates count. In **Motorcade** press **F** once at the steelworks, drive the Ministry van at least 650 m away and lose the patrols. It starts at four stars.
 

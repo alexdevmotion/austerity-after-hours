@@ -151,7 +151,8 @@ export function driver(g, goal, { cornerSpeed = 8.8 } = {}) {
     const turn = angle(bearing(target) - c.yaw + c.body.getAngularVelocity() * 0.139 + g.steer * 0.115)
     if (Math.abs(turn) > 0.047 && gap > 5) input.add(turn > 0 ? 'ArrowLeft' : 'ArrowRight')
     let limit = 22
-    const shift = Math.abs(angle(bearing(ahead(30)) - c.yaw))
+    // Look as far ahead as the brakes need, or the car sails past the bend.
+    const shift = Math.abs(angle(bearing(ahead(Math.max(30, speed * speed * 0.12))) - c.yaw))
     if (shift > 0.19 || Math.abs(turn) > 0.4) limit = Math.abs(turn) > 0.6 ? 5.7 : shift > 0.6 ? cornerSpeed : 8.8
     for (const a of g.traffic.roadVehicles) {
       if (a === c || !a.active || distance(c, a) > 35) continue
