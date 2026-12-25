@@ -264,10 +264,10 @@ function paperGoods(q: Press) {
   const { p, label, line, circle, rect, tile, rng, poly } = q
   tile(art.calendar, cream, (w, h) => {
     rect(ruby, 0, 0, w, 49)
-    label('IULIE  1989', w / 2, 25, w - 18, 29, cream)
+    label('OCTOMBRIE  1989', w / 2, 25, w - 18, 29, cream)
     for (let i = 0; i < 7; i++) label('LMMJVSD'[i], 18 + 26 * i, 71, 18, 16, i === 6 ? ruby : coal)
     for (let j = 0; j < 31; j++) {
-      const t = j + 5
+      const t = j + 6
       label(String(j + 1), 18 + (t % 7) * 26, 102 + Math.floor(t / 7) * 25, 21, 15, t % 7 === 6 ? ruby : coal)
     }
   })

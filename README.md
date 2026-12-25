@@ -26,7 +26,7 @@ For another way to get bread, collect the blue carriers between the shop doors a
 
 Ilie has a wool overcoat, a knitted scarf and a flat cap for the cold. The original courier jacket is in **I → Dulapul meu**.
 
-Six starting points lead into the same open city. You can take a bus for one leu, follow a lead on foot, ride Magistrala II or get behind the wheel of a Dacia. **I** opens your bag and ledger. **B** opens the bus map. **K** shows the 56 achievements.
+Nine starting points lead into the same open city. You can take a bus for one leu, follow a lead on foot, ride Magistrala II or get behind the wheel of a Dacia. **I** opens your bag and ledger. **B** opens the bus map. **K** shows the 56 achievements.
 
 | Start | A lead to follow |
 | --- | --- |
@@ -36,12 +36,23 @@ Six starting points lead into the same open city. You can take a bus for one leu
 | Ignat în sat | Meet Veta and the neighbours in Satul Nou. You can feed the pig and leave it in the pen, or explicitly choose the traditional Ignat sacrifice and share the meal. The scene cuts away for the slaughter. |
 | Costinești | Ask Nadia for the summer pass. Chat with a sunbather, share a Brifcor, kick a ball or use a portable radio to request a dedication. |
 | Transfăgărășan | Start a rally in the club Dacia, work the hydroelectric model or ride the cable car to find the missing hikers. |
+| Hagi | Take free kicks under the floodlights. He shows you one, talks you through the rest and then asks for a lob from forty metres. |
+| Nadia Comăneci | Learn a routine on the beam. Keep the balance, time the elements and stick the dismount. The scoreboard has only three digits. |
+| Castelul Dracula | Ask for a room at Hanul Coroana de Aur in Pasul Bârgăului. The hotel up the road is one pair of hands short for the night, and its porter has been there since 1462. |
 
 The non-linear outings share purchases, earnings, keepsakes and progress with the 2039 campaign. Ending an outing restores your story. **New story** resets that campaign, while the household ledger and achievement collection belong to this browser profile. Choices such as Ignat persist. Real sites, memories of the 1980s and encounters from different decades share a fictional map.
 
 On your next visit, open **București ’89 → Continue outing** to pick up where you left off. This remembers a place in line, the parts you inspected and the fuel in a delivery car. Choosing a new starting point replaces the outing checkpoint.
 
 [Coast, mountains and photography](docs/holiday.md) · [Household guide and historical sources](docs/life.md) · [Districts and landmarks](docs/expansion.md) · [The metro](docs/metro.md) · [Radio Plan and the cast](docs/audio.md) · [Artwork](docs/bucuresti-art.md)
+
+### The New Year’s table
+
+Mama wants a dinner, not a rally. Eleven dishes, every one held by somebody you already know or can meet: Doina in the milk queue, Hagi’s groundsman, Nadia, the Count. Press **I**, then **1** for the notebook. Do the favour, then get the food home. The bus reads your bag, and eggs feel every pothole. Seven dishes are enough to invite everybody. [How the table works](docs/pile.md)
+
+### Aboard the wreck
+
+The *E. Evangelia* lies off the beach at Costinești, and you can now climb her. Swim out or take a boat, then use the rope ladder at the stern or the breach at the waterline. Walk the flooded hold, the engine room, the cabins and the bridge, find eight things, ring the bell at sunrise and jump from the bow. [Aboard the E. Evangelia](docs/epava.md)
 
 ## After dark
 
@@ -132,6 +143,8 @@ You can take the occupied Miliția cruiser **from the opening street at AFI**. P
 In a fight, press **G** as the strike comes in. A timed guard opens a short counter. Follow the button shown above the belt. With an emitter drawn and the guard released, **J** still fires and **V** takes the counter. Each emitter has its own charge pack. The spanner costs 54 lei at Tehnometal, or you can earn one with a perfect factory shift.
 
 Take an occupied patrol car to find the **signal pistol** and four flares. Once on foot, press **6**. Each flare briefly dazzles nearby patrols with a clear view of the burst. A shot draws attention even on a quiet street. The pistol loads automatically between shots. Tehnometal sells refills.
+
+Every vehicle has its own weight, springs, tyres and gearbox. A Dacia pushes wide, a Lada slides, a 2CV leans, and a lorry needs about 60% more road to stop. Damage lands where you were hit: a bent wheel pulls, a holed radiator steams and a broken lamp stays dark until you repair it. [How the cars drive](docs/driving.md)
 
 On the road to Bâlea Lac, tap the arrows for a small correction or hold through a bend. Release to straighten and brake before the hairpins. A partial tilt of the left stick gives a partial turn. Gravel and damage reduce grip. Small engines labour on the climb, so carry speed into it.
 

@@ -126,7 +126,7 @@ export class Mountain {
                     ? 'Enter the rally here or take the road to Vidraru.'
                     : 'I   /   Carnet de drum · stops & stage times'
     return {
-      label: this.life.quick ? 'Munții Făgăraș   /   Iulie 1989' : 'Munții Făgăraș   /   Transfăgărășan',
+      label: this.life.quick ? 'Munții Făgăraș   /   Octombrie 1989' : 'Munții Făgăraș   /   Transfăgărășan',
       title: station ? signs[station][0] : name,
       hint,
     }

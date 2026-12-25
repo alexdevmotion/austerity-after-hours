@@ -119,7 +119,7 @@ function returning(b: Bookmark): Card {
     title: locationOf(b),
     area:
       chapter === 'pass'
-        ? 'Carpați  /  Iulie 1989'
+        ? 'Carpați  /  Octombrie 1989'
         : chapter === 'sea'
           ? 'Litoral  /  August 1989'
           : 'România  /  Decembrie 1989',

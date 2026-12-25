@@ -148,11 +148,9 @@ export function openCity(
       panel.querySelector('.season')!.textContent =
         shown === 'sea'
           ? 'August'
-          : shown === 'pass'
-            ? 'Iulie'
-            : shown === 'dracula' || shown === 'hagi' || shown === 'nadia'
-              ? 'Octombrie'
-              : 'Decembrie'
+          : shown === 'pass' || shown === 'dracula' || shown === 'hagi' || shown === 'nadia'
+            ? 'Octombrie'
+            : 'Decembrie'
       panel.querySelector('.origin')!.textContent =
         shown === 'sea'
           ? 'Costinești'

@@ -2,7 +2,7 @@ import { local, type Pose } from '../../world.ts'
 import { Batch, surface, type Vec } from '../batch.ts'
 import type { District } from '../beltway.ts'
 import { turned } from '../estuary.ts'
-import { random, grate, foliage } from '../atlas.ts'
+import { random, foliage } from '../atlas.ts'
 import { bench } from '../street.ts'
 import type { Clearance } from './placement.ts'
 import { face, site, ivory, bone, lettering } from './masonry.ts'
@@ -294,15 +294,15 @@ export function kerb(g: Batch, p: Pose) {
       g.quad([a, h, y], [b, h, y], [b, 0.001, y + 0.11 * sign], [a, 0.001, y + 0.11 * sign], colour)
       if (i % 8) continue
       const r = z - 0.5 * sign
+      // A gully: a worn cast frame, a dark pit and nine bars across it.
+      const slab = (x0: number, x1: number, half: number, y: number, colour: number) =>
+        g.quad([x0, y, r + half], [x1, y, r + half], [x1, y, r - half], [x0, y, r - half], colour)
+      g.surface = surface.metal
+      slab(a, a + 0.76, 0.28, 0.014, 0x77726a)
       g.surface = surface.canvas
-      g.quad(
-        [a, 0.016, r + 0.28],
-        [a + 0.758, 0.016, r + 0.28],
-        [a + 0.758, 0.016, r - 0.28],
-        [a, 0.016, r - 0.28],
-        0x887869,
-        grate
-      )
+      slab(a + 0.05, a + 0.71, 0.23, 0.017, 0x1f1d1b)
+      g.surface = surface.metal
+      for (let k = 0; k < 9; k++) slab(a + 0.068 + k * 0.073, a + 0.108 + k * 0.073, 0.23, 0.02, 0x8a847a)
       g.surface = surface.render
     }
   }
