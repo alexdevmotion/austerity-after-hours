@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Group, PerspectiveCamera, Scene, ShaderLib } from 'three'
-import { vehicles, vanStyle } from '../../src/fleet.ts'
+import { bodyOf, roadSlot, vehicles, vanStyle } from '../../src/fleet.ts'
 import { carAt, parity } from '../../src/life/sunday.ts'
 import { makeCar, makeCruiser, makePatrolVan, makePrizeCar, makeQueueCar } from '../../src/models/vehicles.ts'
 import { Markings } from '../../src/models/vehicles/markings.ts'
@@ -68,7 +68,7 @@ test('PECO reads the painted registration, including the three variants of style
 
 test('Queue shells share untouched street vertices, tyres and glass, removing just the driver and block seats', () => {
   for (const style of pecoStyles) {
-    const road = makeCar('traffic', style - 1),
+    const road = makeCar('traffic', roadSlot(style)),
       shell = steel(road.root).geometry
     const saved = shell.index.array.slice()
     const car = makeQueueCar(style),
@@ -122,7 +122,7 @@ test('A queue is lazy and culled, and each arriving car keeps its plate, driver 
   for (const [i, style] of pecoStyles.entries()) {
     const car = scene.getObjectByName(name(i))
     plates(labels(car), waitingPlates[i])
-    plates(labels(makeCar('traffic', style - 1).root), registration(style))
+    plates(labels(makeCar('traffic', roadSlot(style)).root), registration(style))
     assert.ok(car.children.length <= 2 && !car.getObjectByName('Șofer'))
   }
   camera.position.set(peco.pump.x + 6, 1.66, peco.pump.z + 4.1)
@@ -155,7 +155,7 @@ test('A queue is lazy and culled, and each arriving car keeps its plate, driver 
     if (frame === 133) decelerating = !!light.stopLight.value
   }
   assert.ok(decelerating)
-  near(light.axle.value.x, -6 / profile(pecoStyles[1]).radius)
+  near(light.axle.value.x, -6 / profile(bodyOf(pecoStyles[1])).radius)
   assert.equal(light.stopLight.value, 0)
   update(5.62, camera, [Infinity, 0, -6])
   assert.equal(scene.children.length, 2)
@@ -185,7 +185,7 @@ test('Batched wheels roll out of the forecourt, steer right through the tangent 
     near(car.position.z, p.z)
     near(car.rotation.y, p.yaw)
     axle ??= uniform(steel(car)).axle.value
-    near(axle.x, -m / profile(pecoStyles[0]).radius)
+    near(axle.x, -m / profile(bodyOf(pecoStyles[0])).radius)
     if (m > 24 && m < 29) assert.ok(axle.y < -0.3 && axle.y > -0.44)
     if (m > 35) near(axle.y, 0)
   }
@@ -201,7 +201,7 @@ test('Skipping a bay settles the suspension and preserves tyre phase through bot
     for (const [i, style] of pecoStyles.entries()) {
       const car = scene.getObjectByName(name(i))
       const { axle, ignition, stopLight } = uniform(steel(car))
-      near(axle.value.x, -(carAt(i, age) + i * 6) / profile(style).radius)
+      near(axle.value.x, -(carAt(i, age) + i * 6) / profile(bodyOf(style)).radius)
       if (i === 1 && age >= 5) {
         near(ignition.value, 0.13)
         near(stopLight.value, 0)

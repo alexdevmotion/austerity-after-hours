@@ -68,11 +68,14 @@ export function readScene(bytes) {
   return { meshes, empties }
 }
 
-/** Nodes hold { position, normal, kit, index }. Positions are 16 bit within
- * one shared cube, normals 11 bit octahedral, kit four plain bytes. */
+/** Quarter of a millimetre: finer steps only cost bytes. */
+const step = 0.00025
+
+/** Nodes hold { position, normal, kit, index }. Positions are whole steps,
+ * normals 10 bit octahedral, kit four plain bytes with light in 64 levels. */
 export async function writeCar(nodes, extras) {
   await MeshoptEncoder.ready
-  let reach = 0
+  let reach = step * 32767
   for (const { position } of nodes) for (const x of position) reach = Math.max(reach, Math.abs(x))
   const chunks = [],
     json = {
@@ -133,8 +136,9 @@ export async function writeCar(nodes, extras) {
         dir[to * 4 + k] = normal[from * 3 + k]
       }
       for (let k = 0; k < 4; k++) code[to * 4 + k] = kit[from * 4 + k]
+      code[to * 4 + 1] = Math.min(255, Math.round(code[to * 4 + 1] / 4) * 4)
     }
-    const oct = MeshoptEncoder.encodeFilterOct(dir, count, 8, 11)
+    const oct = MeshoptEncoder.encodeFilterOct(dir, count, 8, 10)
     const wide = count > 65535
     const indices = wide ? index : Uint16Array.from(index)
     const primitive = {

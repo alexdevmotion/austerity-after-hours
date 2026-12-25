@@ -41,4 +41,7 @@ const html = (await readFile('index.html', 'utf8'))
 if (/(?:src|href)="\//.test(html) || /url\(["']?\//.test(css)) throw Error('External asset in portable build')
 await mkdir('play', { recursive: true })
 await writeFile('play/Austerity.html', html)
-console.log('Portable game saved to play/Austerity.html')
+const size = Math.ceil(Buffer.byteLength(html) / 2 ** 20)
+console.log(`Portable game saved to play/Austerity.html, ${size} MiB`)
+// The zip is a quarter smaller, because it undoes the base64.
+if (size > 100) console.warn('GitHub refuses a push with a file over 100 MiB. Commit the zip, not this file.')

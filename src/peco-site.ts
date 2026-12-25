@@ -1,7 +1,7 @@
-import { Aro10, Dacia1100, Tourist } from './fleet.ts'
+import { Dacia1100, Lada1200, Tourist } from './fleet.ts'
 import type { Pose } from './world.ts'
 
-export const pecoStyles = [Aro10, Dacia1100, Tourist] as const
+export const pecoStyles = [Lada1200, Dacia1100, Tourist] as const
 
 const northbound = -704 + 2.36
 const turn = -696 - northbound

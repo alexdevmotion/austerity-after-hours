@@ -1,4 +1,3 @@
-import { groundY } from './carpati/grade.ts'
 import { coverTunnel } from '../life/weather.ts'
 import * as T from 'three'
 import { airShader } from './air.ts'
@@ -7,7 +6,7 @@ import { footImpressions, type Walker } from './life/footprints.ts'
 import { flurries } from './life/flurries.ts'
 import { type Simulation } from '../simulation.ts'
 import { type Fire } from '../atmosphere.ts'
-import { distance, inLobby, local } from '../world.ts'
+import { distance, inLobby } from '../world.ts'
 import { type Sound } from '../audio.ts'
 
 // The plume is made of separate rising, wind-drifted volumes. Advecting
@@ -125,13 +124,6 @@ function plume(scene: T.Scene, noise: T.Texture, smoke: boolean) {
     for (const f of sources) {
       if (distance(g.player, f) > 218) continue
       emit(f.x, f.size < 1 ? 0.86 : 0.31, f.z, f.size)
-    }
-    if (smoke) {
-      for (const a of [g.dacia, ...(g.traffic?.engines ?? [])]) {
-        if (!a.active || a.hp > 68 || distance(a, g.player) > 45) continue
-        const bonnet = local(a, 0, -a.d * (a.height > 2.6 ? 0.46 : 0.31))
-        emit(bonnet.x, groundY(bonnet) + a.height * 0.49, bonnet.z, 0.28 + (68 - a.hp) * 0.009)
-      }
     }
     mesh.instanceMatrix.needsUpdate = true
   }

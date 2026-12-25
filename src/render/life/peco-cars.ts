@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { Aro10, Tourist, vehicles } from '../../fleet.ts'
+import { bodyOf, Tourist, vehicles } from '../../fleet.ts'
 import type { makePerson } from '../../models/people.ts'
 import { makeQueueCar } from '../../models/vehicles.ts'
+import { cardOf } from '../../models/vehicles/bodies/roster.ts'
 import { makeEnamel } from '../../models/vehicles/enamel.ts'
 import { profile } from '../../models/vehicles/profiles.ts'
 import { waitingPlates } from '../../plates.ts'
@@ -34,9 +35,10 @@ function cabin({ style, seed, plate }: Customer, cast: typeof makePerson) {
   car.body.add(driver.root)
   const head = driver.root.getObjectByName('Head')
   const base = head?.quaternion.clone()
+  const [x, y, z] = cardOf(style)?.sockets.exhaust ?? [-0.374, 0.195, profile(bodyOf(style)).end]
   const steam = vapour(car.root, [
     {
-      source: [style === Aro10 ? 0.369 : -0.374, 0.195, profile(style).end + 0.097],
+      source: [x, y, z + 0.097],
       wind: [0.105, 0.31, 0.66],
       colour: style === Tourist ? 0xb5c4d1 : 0xe7dcca,
       alpha: style === Tourist ? 0.152 : 0.095,

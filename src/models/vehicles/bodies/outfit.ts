@@ -5,6 +5,7 @@ import { roadLight, type Axles, type makeEnamel } from '../enamel.ts'
 import type { Hinges } from '../parts.ts'
 import { carRain } from '../rain.ts'
 import { changePlate } from '../markings.ts'
+import { bodyOf } from '../../../fleet.ts'
 import { registration } from '../../../plates.ts'
 import { sizeOf, type Card } from './card.ts'
 import { cardOf } from './roster.ts'
@@ -98,9 +99,13 @@ export class Outfit {
     this.rig.update(damage)
   }
 
+  /** A borrowed body comes with the plates of its owner. */
   private renumber() {
-    const labels = this.car.hull.transfers
-    if (this.plate && labels) labels.geometry = changePlate(labels.geometry, registration(this.style), this.plate)
+    const labels = this.car.hull.transfers,
+      own = registration(this.style)
+    const from = this.card ? own : registration(bodyOf(this.style)),
+      to = this.plate ?? own
+    if (labels && from !== to) labels.geometry = changePlate(labels.geometry, from, to)
   }
 
   /** The rig remembers the shapes it was given, so new shapes need a new one. */

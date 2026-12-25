@@ -180,7 +180,7 @@ export function makePatrolVan() {
 /** PECO needs a real cabin, lamps and an animated driver, but can keep the
  * city's batched wheels and reuse the exterior already in graphics memory. */
 export function makeQueueCar(style: (typeof pecoStyles)[number], plate: string, detailed = true) {
-  const car = roadVehicle('traffic', style, detailed ? 'queue' : undefined, style, plate)
+  const car = roadVehicle('traffic', bodyOf(style), detailed ? 'queue' : undefined, style, plate)
   function move(time: number, speed: number, steer: number, brake: boolean, running: boolean, metres: number) {
     car.animate(time, speed, steer, brake, clean, running, 0, metres)
   }

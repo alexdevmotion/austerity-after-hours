@@ -220,6 +220,7 @@ export function outer(mesh) {
 
 /** Light a coarse mesh by its own faces wherever the old normals no longer fit. */
 export function relit(mesh) {
+  const seen = new Map()
   const out = {
     position: [...mesh.position],
     normal: [...mesh.normal],
@@ -231,10 +232,14 @@ export function relit(mesh) {
     for (let k = 0; k < 3; k++) {
       const i = mesh.index[t + k]
       if (n[0] * mesh.normal[i * 3] + n[1] * mesh.normal[i * 3 + 1] + n[2] * mesh.normal[i * 3 + 2] > 0.5) continue
-      out.index[t + k] = out.position.length / 3
-      out.position.push(...mesh.position.subarray(i * 3, i * 3 + 3))
-      out.normal.push(...n)
-      out.kit.push(...mesh.kit.subarray(i * 4, i * 4 + 4))
+      const key = i + '|' + n.map((x) => Math.round(x * 12))
+      if (!seen.has(key)) {
+        seen.set(key, out.position.length / 3)
+        out.position.push(...mesh.position.subarray(i * 3, i * 3 + 3))
+        out.normal.push(...n)
+        out.kit.push(...mesh.kit.subarray(i * 4, i * 4 + 4))
+      }
+      out.index[t + k] = seen.get(key)
     }
   }
   return {

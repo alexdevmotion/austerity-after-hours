@@ -30,6 +30,7 @@ import * as T from 'three'
 import { createView } from './atmosphere.ts'
 import type { Sound } from './audio.ts'
 import { createCity } from './city.ts'
+import { papered } from './city/walls.ts'
 import { createQueues } from './city/queues.ts'
 import { underground } from './city/underground.ts'
 import { obor } from './city/obor.ts'
@@ -203,6 +204,8 @@ export class Game {
     this.streets = createStreets(this.view.scene, this.sim.traffic!)
     this.audio.onNotice = (text, seconds, source) => this.hud.bulletin(text, seconds, this.sim, source)
   }
+  /** What still has to be unpacked for the first frame. */
+  settled = () => papered
   /** Show the real opening frame behind the card before starting any mission timers. */
   begin() {
     this.sim.life.tick(0)

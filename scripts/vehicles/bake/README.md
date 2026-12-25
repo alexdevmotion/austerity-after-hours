@@ -46,4 +46,4 @@ over the triangles round a corner, because corners lie buried under seals and ra
 - Lettering must not be modelled. Badges, scripts and plates go on the sockets.
 - Panels exported inside out are found by their shading and turned. A panel seen from both sides needs thickness.
 - Wheels of the street and far levels are not reduced. `turned.mjs` measures the detailed wheel from outside and turns a new one, with holes and spokes as shading.
-- An export that splits the normals of a smooth panel at every edge doubles the file. Above 1.3 vertices per triangle the bake merges the normals that differ by less than 26 degrees.
+- An export that splits the normals of a smooth panel at every edge doubles the file. Above 1.12 vertices per triangle the bake merges normals that differ by less than 26 degrees and lowers the triangle budget to 33,000.

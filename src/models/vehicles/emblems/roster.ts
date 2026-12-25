@@ -23,6 +23,8 @@ type Set = {
   hub?: EmblemName
   /** More badges on the nose, this far above the first one. */
   nose?: [EmblemName, number][]
+  /** More lettering on the boot, this far right of the rear badge's socket. */
+  boot?: [EmblemName, number][]
   /** Metres along the panel from a socket that sits in the middle, right and up. */
   shift?: Partial<Record<Mount, [number, number]>>
 }
@@ -47,12 +49,7 @@ const sets: Record<number, Set> = {
   14: { front: 'gaz', rear: 'volga', side: 'ГАЗ-24', shift: { badge_rear: [0.41, -0.128] } },
   // The spare wheel hides the door, so the crest sits on the corner beside it.
   15: { front: 'aro', rear: 'aro', side: 'no 244', shift: { badge_rear: [0.35, 0] } },
-  16: {
-    front: 'uap 1310',
-    rear: 'DACIA 1410',
-    right: 'SPORT',
-    shift: { badge_rear: [-0.46, 0], script_rear_r: [-0.04, 0.045] },
-  },
+  16: { front: 'uap 1310', rear: 'DACIA 1410', boot: [['SPORT', 0.45]], shift: { badge_rear: [-0.46, 0] } },
   17: { front: 'lada black', rear: 'LADA', right: 'VFTS' },
   18: { front: 'renault', rear: 'RENAULT 5', right: 'turbo' },
   19: { front: 'star mascot', rear: 'star', right: '500 E' },
@@ -78,7 +75,7 @@ const sets: Record<number, Set> = {
   32: { front: 'lada', rear: 'LADA 1200' },
   33: { front: 'lada black', rear: 'LADA 2107', shift: { badge_rear: [0.42, 0] } },
   34: { front: 'lada black', rear: 'LADA', right: 'NIVA' },
-  35: { front: 'polski fiat', rear: 'polski fiat', right: '125p' },
+  35: { front: 'polski fiat', rear: 'polski fiat', right: '125p', shift: { badge_rear: [-0.42, -0.008] } },
   36: { front: 'stag', rear: 'volga' },
   37: { front: 'gaz', rear: 'volga', side: 'ГАЗ-24', shift: { badge_rear: [0.41, -0.128] } },
   38: { front: 'renault early', rear: 'RENAULT', right: '4 GTL' },
@@ -120,6 +117,12 @@ export function wornBy(style: number): Worn[] {
       key: `nose${i + 1}`,
       name,
       shift: [0, up],
+    })),
+    ...(set.boot ?? []).map(([name, right], i): Worn => ({
+      mount: 'badge_rear',
+      key: `boot${i + 1}`,
+      name,
+      shift: [right, 0],
     })),
   ]
 }

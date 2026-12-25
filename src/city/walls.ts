@@ -10,6 +10,12 @@ export const layer = (name: Layer) => layers.indexOf(name) + '.'
  * and a second axis: warmth of the pigment, or roughness where it is polished.
  * `weather` holds a slow stain, chips, hanging streaks and rising damp. */
 export const walls = { value: null as T.DataArrayTexture | null }
+/** Settles once every photograph asked for is in its layer, or will not come.
+ * Unpacking one takes a frame, so wait for it before the player can move. */
+export let papered: Promise<void> = Promise.resolve()
+/** Texels along a layer at each preset. A picture of two million pixels shows
+ * all 768 only from closer than three metres. */
+const sides = [512, 768, 1024]
 let side = 0
 
 /** Unpack a grey sheet: luminance on the left, three half-size quarters on the right. */
@@ -37,10 +43,10 @@ function unpack(image: HTMLImageElement, size: number, out: Uint8Array, at: numb
   }
 }
 
-/** Performance keeps a quarter of the texels. Call before the first frame
- * and on every change of preset. Layers replace a plain wall as they arrive. */
+/** Call before the first frame and on every change of preset. Layers replace a
+ * plain wall as they arrive. */
 export function wallDetail(quality: number) {
-  const size = !drawn ? 1 : quality ? 1024 : 512
+  const size = drawn ? sides[quality] : 1
   if (size === side) return
   side = size
   const data = new Uint8Array(size * size * 4 * layers.length)
@@ -60,18 +66,25 @@ export function wallDetail(quality: number) {
   walls.value?.dispose()
   walls.value = map
   if (!drawn) return
-  layers.forEach((name, i) => {
+  const pictures = layers.map((name) => {
     const image = new Image()
     image.src = wallFile(name)
-    image
-      .decode()
-      .then(() => {
-        if (walls.value !== map) return
-        unpack(image, size, data, i * size * size * 4)
-        if (sent) map.addLayerUpdate(i)
-        map.needsUpdate = true
-      })
-      // A missing one leaves plain paint.
-      .catch(() => {})
+    // A missing one leaves plain paint.
+    return image.decode().then(
+      () => image,
+      () => undefined
+    )
   })
+  papered = (async () => {
+    for (const [i, picture] of pictures.entries()) {
+      const image = await picture
+      // Let a frame through between two sheets.
+      await new Promise((next) => setTimeout(next))
+      if (walls.value !== map) return
+      if (!image) continue
+      unpack(image, size, data, i * size * size * 4)
+      if (sent) map.addLayerUpdate(i)
+      map.needsUpdate = true
+    }
+  })()
 }

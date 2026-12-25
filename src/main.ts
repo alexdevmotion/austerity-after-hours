@@ -256,6 +256,7 @@ async function play(
       card.stage(2)
       await painted()
       if (city.establishing) await sound.opening()
+      await city.settled()
       city.begin()
       await painted()
       game = city
@@ -304,7 +305,7 @@ function prepareCrew() {
   // The launch itself reports a download that fails here.
   if (!game) void prepareCity().catch(() => {})
 }
-// Fetch the city while the player reads the menu. That is 13 MB, so leave out
+// Fetch the city while the player reads the menu. That is 18 MB, so leave out
 // tabs nobody has looked at yet, phones and connections set to save data.
 const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
 if (!touchOnly() && !connection?.saveData) {

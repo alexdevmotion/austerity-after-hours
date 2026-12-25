@@ -2,11 +2,26 @@ import * as T from 'three'
 import { glow } from '../models/forms.ts'
 import { makeCar } from '../models/vehicles.ts'
 import { clean } from '../models/vehicles/damage.ts'
+import { vehicleLight } from '../models/vehicles/surroundings.ts'
 import { vehicles } from '../fleet.ts'
 import slab from '../city/textures/cracked_concrete_wall.webp?url'
 import corrugated from '../city/textures/rusty_metal_sheet.webp?url'
 import concrete from '../materials/concrete_pavement_02_diff.webp?url'
 import normal from '../materials/concrete_pavement_02_nor_gl.webp?url'
+
+/** Cars share their weather with the paused game. It neither rains nor snows
+ * in here, and the street gets its own back after every picture. */
+const street = new T.Vector4()
+function indoors(draw: () => void) {
+  const { weather, rainfall } = vehicleLight,
+    rain = rainfall.value
+  street.copy(weather.value)
+  weather.value.set(street.x, 0, 0, 0)
+  rainfall.value = 0
+  draw()
+  weather.value.copy(street)
+  rainfall.value = rain
+}
 
 const scraped = { front: 0.91, right: 0.17, left: 0.76, rear: 0.28 }
 function sign(text: string, color: string) {
@@ -171,6 +186,7 @@ export class Depot {
   private floor: T.Mesh
   private pending = 0
   private last = 0
+  private now = 0
   private open = 0
   private offset = 0
   angle = -0.863
@@ -317,6 +333,11 @@ export class Depot {
   private draw = (time: number) => {
     this.pending = 0
     if (!this.active) return
+    this.now = time
+    indoors(this.picture)
+  }
+  private picture = () => {
+    const time = this.now
     const dt = Math.min(0.09, (time - this.last) / 1000)
     this.last = time
     this.open += ((this.door ? -1 : 0) - this.open) * Math.min(0.92, 1 - Math.exp(-dt * 9.5))
