@@ -56,7 +56,7 @@ const puffFragment = /* glsl */ `
     float r=dot(tile,tile);
     if(r>1.)discard;
     if(salt<0.){
-      float core=exp(-r*7.)*(1.-r);
+      float core=(exp(-r*46.)*1.5+exp(-r*6.)*.16)*(1.-r);
       gl_FragColor=vec4(tone.rgb*core*tone.a*2.6,0.);
     }else{
       vec2 st=tile*.0135+salt;

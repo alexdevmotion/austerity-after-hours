@@ -8,12 +8,12 @@ import peco from './peco-lines.json' with { type: 'json' }
 import nina from './nina-lines.json' with { type: 'json' }
 import { calls } from './mountain/lines.ts'
 import { nadiaEnglish } from '../legends/nadia/lines.ts'
-import { epavaEnglish } from '../litoral/epava/english.ts'
 import { paceLines } from '../carpati/notes.ts'
 import { queueEnglish } from './queue-lines.ts'
 import { summerEnglish } from './summer-lines.ts'
 import { draculaEnglish } from '../legends/dracula/script.ts'
 import { pileEnglish } from '../pile/lines.ts'
+import { wreckEnglish } from '../litoral/epava/lines.ts'
 
 /** English for everything said in Romanian. Recorded lines are listed by
  * clip, so the compiler reports a new recording without a subtitle. */
@@ -655,5 +655,5 @@ export const inEnglish = (line: string) =>
   summerEnglish(line) ??
   nadiaEnglish(words(line)) ??
   pileEnglish(words(line)) ??
-  epavaEnglish(words(line)) ??
+  wreckEnglish(words(line)) ??
   draculaEnglish(line)

@@ -210,8 +210,13 @@ test('Nadia hands out the page, the piece freezes the street and cancel gives it
   const { g, n, l } = visit()
   l.show('nadia')
   assert.equal(l.form.speaker, 'Nadia Comăneci')
-  // Whoever owes Ilie a favour adds a line of their own.
-  assert.equal(l.form.choices.filter((c) => !c.pile).length, 5)
+  // Her own five rows come first. The notebook may add the coffee she has kept.
+  const extra = l.form.choices.slice(5)
+  assert.ok(l.form.choices.slice(0, 5).every((c) => !c.pile))
+  assert.deepEqual(
+    extra.map((c) => [c.pile, c.title]),
+    [['ask', 'Cafea']]
+  )
   l.form.choices[2].select()
   assert.equal(n.active, true)
   assert.equal(l.panel, undefined)

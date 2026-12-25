@@ -42,6 +42,7 @@ export class Company {
       this.places.push({ who, id, seat, came: 0.4 + i * doorbell, path: way(seat) })
     })
     this.stage.borrow(this.ilie.root)
+    this.ilie.dressed = scene.kind === 'revelion'
     this.places.push({ who: this.ilie, id: 'ilie', seat: ilieSeat, came: 0, path: way(6) })
     this.before = -1
   }
@@ -280,12 +281,12 @@ export class Company {
       const eats = !!p && p.id !== 'contele' && m!.eat > 0.45 && up < 0.1 && t < beats.dark[0]
       this.dishes.fork(
         i,
-        eats ? p.who.wrist : undefined,
+        eats ? p.who.palm : undefined,
         eats ? p.who.root.rotation.y : 0,
-        eats ? smooth(p.who.wrist.y, 0.88, 1.1) : 0
+        eats ? smooth(p.who.palm.y, 0.88, 1.1) : 0
       )
       const lifted = up > 0.35 || (exposing && p?.id === 'contele')
-      glasses.put(i, lifted ? p!.who.wrist : undefined, full, m ? 0.9 * smooth(m.drink, 0.5, 1) : 0)
+      glasses.put(i, lifted ? p!.who.palm : undefined, full, m ? 0.9 * smooth(m.drink, 0.5, 1) : 0)
     }
   }
 }

@@ -548,9 +548,12 @@ function wall(ship: Ship, w: Wall) {
         if (abs(q[0][along ? 0 : 2] - q[1][along ? 0 : 2]) + abs(q[3][along ? 0 : 2] - q[2][along ? 0 : 2]) < 0.02)
           continue
         const m = point(a, y)
-        const { yard, room } = ship.facing(m[0], m[1], m[2], along ? 0 : s, 0, along ? s : 0)
+        const seen = ship.facing(m[0], m[1], m[2], along ? 0 : s, 0, along ? s : 0)
+        const { room } = seen
         if (hull && !room) continue
         const weather = w.out === s
+        // The promenade is a room, but its walls belong to the view from the sea.
+        const yard = weather ? ship.part('deck') : seen.yard
         const low = !weather && y < w.y0 + 1.15 && w.y0 > 6
         const machine = room?.zone === 'engine' || room?.zone === 'boilers'
         yard.room = weather ? undefined : room?.id

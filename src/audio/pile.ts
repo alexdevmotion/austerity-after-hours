@@ -2,6 +2,7 @@ import { midnight, revelionBeats as beats, type Scene } from '../pile/scenes.ts'
 import type { Simulation } from '../simulation.ts'
 import type { Field, Loop } from './field.ts'
 import type { LegendAudio } from './legends/index.ts'
+import { launches } from '../render/pile/plan.ts'
 
 const { sin, PI, random, min, max } = Math
 const pitch = (key: number) => 440 * 2 ** ((key - 69) / 12)
@@ -166,11 +167,9 @@ export class PileAudio implements LegendAudio {
         )
       for (let i = 0; i < 9; i++) this.bell(now + 0.9 + i * 2.3, i % 2 ? 233 : 262, 0.035)
     }
-    if (t >= midnight - 0.6 && t < beats.quiet[0]) {
-      const k = Math.floor((t - midnight + 0.6) / 1.02),
-        was = Math.floor((before - midnight + 0.6) / 1.02)
-      if (k !== was) this.rocket(now, sin(k * 7.1) * 0.8)
-    }
+    if (t < beats.quiet[0])
+      for (const l of launches)
+        if (hit(l.at)) this.rocket(now + max(0, -l.z - 60) / 340, max(-0.9, min(0.9, l.x / 45)))
     if (hit(beats.quiet[0] + 1.2)) this.sing(now, 0, 0.022, true)
     this.before = t
   }

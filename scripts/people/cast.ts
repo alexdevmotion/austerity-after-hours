@@ -42,7 +42,16 @@ export type Cut = {
   stiff: number
   keep?: number
 }
-const shirt: Cut = { box: 0.9, sleeve: 0.88, cuff: 0.72, leg: 0.9, hem: 0.78, ease: 0.055, slack: 0.05, stiff: 0.4 }
+const shirt: Cut = {
+  box: 0.9,
+  sleeve: 0.88,
+  cuff: 0.72,
+  leg: 0.9,
+  hem: 0.78,
+  ease: 0.055,
+  slack: 0.05,
+  stiff: 0.4,
+}
 const wool: Cut = { box: 0.93, sleeve: 0.92, cuff: 0.84, leg: 0.9, hem: 0.8, ease: 0.035, slack: 0.045, stiff: 3 }
 export const cuts: Record<string, Cut> = {
   Ilie: { ...shirt, box: 0, sleeve: 0.8, cuff: 0.6, stiff: 1.2, keep: 0.94 },

@@ -23,9 +23,9 @@ export function surface(shader: T.WebGLProgramParametersWithUniforms) {
   shader.uniforms.uSwatch = { value: swatches }
   shader.uniforms.uFine = fine
   shader.fragmentShader = shader.fragmentShader
-      .replace('varying vec3 vViewPosition;', 'varying vec3 vViewPosition;\n' + surfaceFunctions)
-      .replace('#include <lights_physical_pars_fragment>', bleeding)
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + skylight)
+    .replace('varying vec3 vViewPosition;', 'varying vec3 vViewPosition;\n' + surfaceFunctions)
+    .replace('#include <lights_physical_pars_fragment>', bleeding)
+    .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + skylight)
 }
 
 /** Performance skips the second fetch for creases, so a body costs no more
@@ -102,7 +102,8 @@ const bleeding = T.ShaderChunk.lights_physical_pars_fragment
     `
   if(gFlesh>0.) {
     float facing=dot(geometryNormal,directLight.direction);
-    vec3 reach=vec3(.42,.17,.09)*gFlesh;
+    // A short reach. Past it the shadow map leaks and would draw red outlines.
+    vec3 reach=vec3(.24,.1,.05)*gFlesh;
     irradiance=directLight.color*saturate((facing+reach)/((1.+reach)*(1.+reach)));
     irradiance+=directLight.color*vec3(.62,.13,.055)*gThin*saturate(.35-facing*.9);
   }

@@ -1,24 +1,15 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from '../../city/atlas.ts'
-import { midnight } from '../../pile/scenes.ts'
+import { launches, type Launch } from './plan.ts'
 
 const { sin, cos, PI, exp, max } = Math
 const { smoothstep: smooth } = T.MathUtils
 
-/** One signal rocket: when it leaves the ground, from where, and its paint. */
-type Rocket = { at: number; x: number; z: number; high: number; lean: number; paint: T.Color }
+/** One signal rocket, and its paint. */
+type Rocket = Launch & { paint: T.Color }
 const paints = [new T.Color(1, 0.13, 0.07), new T.Color(0.2, 1, 0.34), new T.Color(1, 0.86, 0.6)]
-export const rockets: Rocket[] = Array.from({ length: 16 }, (_, k) => ({
-  at: midnight - 0.6 + k * 1.02 + 0.35 * sin(k * 7.1),
-  x: [-4, 21, -26, 9, 34, -13, 3, -38, 16, 27, -7, -20, 12, -31, 40, 0][k],
-  z: [-88, -72, -98, -64, -105, -76, -118, -84, -92, -66, -70, -110, -82, -68, -96, -78][k],
-  high: 33 + ((k * 37) % 17),
-  lean: 3.4 * sin(k * 2.3),
-  paint: paints[[0, 1, 2, 0, 2, 1, 0, 2][k % 8]],
-}))
-// This one is for the hole in the flag.
-Object.assign(rockets[10], { at: 74.55, x: -6.5, z: -70, high: 45, lean: 0, paint: paints[2] })
+const rockets: Rocket[] = launches.map((l) => ({ ...l, paint: paints[l.shade] }))
 /** Where people stand. Ilie holds the middle, and there is a second row. */
 const stands: [number, number][] = [
   [-0.46, 0.36],
@@ -26,10 +17,10 @@ const stands: [number, number][] = [
   [0.66, 0.4],
   [-1.52, 0.4],
   [1.24, 0.46],
-  [-0.72, 0.98],
-  [0.42, 1.04],
-  [-1.3, 1.04],
-  [0.98, 1.06],
+  [-1.28, 0.98],
+  [1.62, 0.98],
+  [-1.82, 0.92],
+  [1.1, 1.02],
 ]
 export function rail(i: number, ilie: boolean) {
   const s = ilie ? [0.1, 0.38] : stands[i]
@@ -189,7 +180,7 @@ void main() {
   vec3 glow = vsnow > .5 ? vec3(0.) : texture2D(lit, vuv).rgb;
   vec3 to = source - w; float d = length(to); to /= d;
   float l = max(0., dot(n, to)) * .85 + .15;
-  vec3 sky = vec3(.010, .015, .027) * (1. + .8 * n.y);
+  vec3 sky = vec3(.0065, .0095, .017) * (1. + 1.6 * max(0., n.y));
   vec3 lamps = vec3(.05, .032, .014) * exp(-max(0., w.y - (${street.toFixed(1)})) * .16);
   vec3 c = base * (sky + lamps + flare * l * 1.35 * smoothstep(150., 15., d));
   c += glow * glow * 1.7 * (.94 + .06 * sin(time * 9. + floor(vuv.x * 8.) * 7. + floor(vuv.y * 8.) * 13.));
@@ -214,6 +205,7 @@ function flagPicture() {
     c.strokeRect(5, 5, 758, 502)
     // The coat of arms came out with kitchen scissors.
     c.globalCompositeOperation = 'destination-out'
+    c.fillStyle = '#000'
     c.beginPath()
     for (let i = 0; i <= 44; i++) {
       const a = (i / 44) * 2 * PI
@@ -239,6 +231,38 @@ function flagPicture() {
     }
   })
 }
+/** Painted concrete that has faced north since 1974. */
+function render(rng: () => number) {
+  return canvas(1024, 1024, (c) => {
+    c.fillStyle = '#918b7d'
+    c.fillRect(0, 0, 1024, 1024)
+    for (let i = 0; i < 260; i++) {
+      const [x, y, r] = [1024 * rng(), 1024 * rng(), 30 + 130 * rng()]
+      const g = c.createRadialGradient(x, y, 0, x, y, r)
+      const ink = rng() > 0.45 ? '54,50,44' : '196,190,174'
+      g.addColorStop(0, `rgba(${ink},${0.05 + 0.09 * rng()})`)
+      g.addColorStop(1, `rgba(${ink},0)`)
+      c.fillStyle = g
+      c.fillRect(x - r, y - r, 2 * r, 2 * r)
+    }
+    // Pebbledash.
+    for (let i = 0; i < 26000; i++) {
+      c.fillStyle =
+        rng() > 0.5 ? `rgba(24,22,20,${0.1 + 0.22 * rng()})` : `rgba(226,220,204,${0.06 + 0.16 * rng()})`
+      c.fillRect(1024 * rng(), 1024 * rng(), 1 + 2 * rng(), 1 + 2 * rng())
+    }
+    // What the rain carried down, and the joint between two panels.
+    for (let i = 0; i < 70; i++) {
+      c.fillStyle = `rgba(36,33,29,${0.03 + 0.07 * rng()})`
+      c.fillRect(1024 * rng(), 1024 * rng() * 0.6, 3 + 14 * rng(), 160 + 420 * rng())
+    }
+    c.fillStyle = 'rgba(30,28,26,.75)'
+    c.fillRect(0, 610, 1024, 5)
+    c.fillRect(742, 0, 5, 1024)
+    c.fillStyle = 'rgba(178,172,160,.5)'
+    c.fillRect(0, 616, 1024, 9)
+  })
+}
 const flagVertex = /* glsl */ `
 uniform float time; varying vec2 vuv; varying vec3 n; varying vec3 w; attribute vec4 gust;
 vec3 wave(vec2 q) {
@@ -258,7 +282,7 @@ void main() {
   vec4 c = texture2D(cloth, vuv); if (c.a < .5) discard;
   vec3 to = normalize(source - w), eye = normalize(cameraPosition - w), m = dot(n, eye) < 0. ? -n : n;
   float front = max(0., dot(m, to)), through = max(0., -dot(m, to));
-  vec3 l = vec3(.012, .017, .03) + flare * (front * 1.2 + through * .95 + .1) + room * (.35 + .65 * max(0., m.z)) * exp(-max(0., 1. - w.z) * .0);
+  vec3 l = vec3(.012, .017, .03) + flare * (front * 1.2 + through * .7 + .1) + room * (.35 + .65 * max(0., m.z)) * exp(-max(0., 1. - w.z) * .0);
   float far = 1. - exp(-length(w - cameraPosition) * .0052);
   gl_FragColor = vec4(mix(c.rgb * c.rgb * l * 1.6 + c.rgb * l * .25, haze, far), 1.);
 }`
@@ -478,17 +502,43 @@ export class Balcony {
       jar.setMatrixAt(i, o.matrix)
     }
     // The wall they came out of, and the room behind it by candlelight.
-    const panel = new T.MeshStandardMaterial({ name: 'Panou', color: 0x8b867c, roughness: 0.95 })
+    const panel = new T.MeshStandardMaterial({ name: 'Panou', map: render(rng), roughness: 0.95 })
+    const part = (w: number, h: number, x: number, y: number) => {
+      const g = new T.BoxGeometry(w, h, 0.12).translate(x, y, 1.42)
+      const p = g.getAttribute('position'),
+        uv = g.getAttribute('uv') as T.BufferAttribute
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, p.getX(i) / 6 + 0.5, p.getY(i) / 6)
+      return g
+    }
     const back = new T.Mesh(
       mergeGeometries([
-        new T.BoxGeometry(2.1, 2.9, 0.12).translate(-1.75, 1.35, 1.42),
-        new T.BoxGeometry(1.5, 2.9, 0.12).translate(1.7, 1.35, 1.42),
-        new T.BoxGeometry(1.7, 0.7, 0.12).translate(0.1, 2.45, 1.42),
+        part(1, 4.4, -2.7, 2.1),
+        part(0.5, 4.4, -1, 2.1),
+        part(0.95, 0.95, -1.725, 0.38),
+        part(0.95, 2.3, -1.725, 3.15),
+        part(2.6, 4.4, 2.25, 2.1),
+        part(1.7, 2.2, 0.1, 3.2),
       ]),
       panel
     )
+    // White paint on the door and the window, from a year when there was paint.
+    const frames: T.BufferGeometry[] = []
+    const bar = (w: number, h: number, x: number, y: number) =>
+      frames.push(new T.BoxGeometry(w, h, 0.09).translate(x, y, 1.39))
+    for (const x of [-0.72, 0.92]) bar(0.07, 2.12, x, 1.06)
+    bar(1.7, 0.07, 0.1, 2.12)
+    for (const x of [-2.17, -1.725, -1.28]) bar(0.055, 1.16, x, 1.43)
+    for (const y of [0.88, 1.98]) bar(0.95, 0.06, -1.725, y)
+    frames.push(new T.BoxGeometry(1.05, 0.035, 0.2).translate(-1.725, 0.84, 1.33))
+    const joinery = new T.Mesh(
+      mergeGeometries(frames),
+      new T.MeshStandardMaterial({ name: 'Tâmplărie', color: 0xc9c5b8, roughness: 0.6 })
+    )
     const inside = new T.Mesh(
-      new T.PlaneGeometry(1.7, 2.15).rotateY(PI).translate(0.1, 1.07, 1.5),
+      mergeGeometries([
+        new T.PlaneGeometry(1.7, 2.15).rotateY(PI).translate(0.1, 1.07, 1.5),
+        new T.PlaneGeometry(0.95, 1.16).rotateY(PI).translate(-1.725, 1.43, 1.46),
+      ]),
       new T.MeshBasicMaterial({
         map: canvas(128, 160, (c) => {
           const g = c.createRadialGradient(58, 104, 4, 58, 96, 110)
@@ -506,7 +556,7 @@ export class Balcony {
       })
     )
     root.add(inside)
-    for (const m of [rail, snow, jar, back]) {
+    for (const m of [rail, snow, jar, back, joinery]) {
       m.castShadow = m.receiveShadow = true
       root.add(m)
     }
@@ -554,7 +604,7 @@ export class Balcony {
     const { uniforms: u, o, c, trails } = this
     u.time.value = t
     skylight(t, this.colour, this.from)
-    u.flare.value.copy(this.colour).multiplyScalar(0.55)
+    u.flare.value.copy(this.colour).multiplyScalar(0.8)
     // The shaders work in the metres of the world.
     this.root.updateWorldMatrix(true, false)
     u.source.value.copy(this.from).applyMatrix4(this.root.matrixWorld)
@@ -569,16 +619,16 @@ export class Balcony {
         else {
           star(r, t - age, o.position)
           o.position.x += 0.25 * age * age * 3
-          o.scale.setScalar(k === 0 ? (t - r.at < climb ? 1.6 : 7.5) : 0.5 + 0.17 * k)
+          o.scale.setScalar(k === 0 ? (t - r.at < climb ? 2 : 15) : 0.7 + 0.3 * k)
         }
         o.quaternion.copy(turn)
         o.updateMatrix()
         trails.setMatrixAt(i, o.matrix)
-        if (k === 0) c.copy(r.paint).multiplyScalar(5.5 * b)
+        if (k === 0) c.copy(r.paint).multiplyScalar(7 * b)
         else
           c.copy(r.paint)
             .lerp(new T.Color(1, 0.8, 0.6), 0.25)
-            .multiplyScalar(0.24 * b * (1 - k / 15))
+            .multiplyScalar(0.55 * b * (1 - k / 15))
         trails.setColorAt(i, c)
       }
     trails.instanceMatrix.needsUpdate = true

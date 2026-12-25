@@ -2,6 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
+import { vehicles } from '../src/fleet.ts'
+import { makeCar } from '../src/models/vehicles.ts'
+import { supply } from '../src/models/vehicles/bodies/loader.ts'
+import { cardOf } from '../src/models/vehicles/bodies/roster.ts'
 import { DamageRig, clean, pace, shed } from '../src/models/vehicles/damage.ts'
 import { parts } from '../src/models/vehicles/parts.ts'
 import {
@@ -143,6 +147,50 @@ test('Metal folds without spikes: no edge of any panel is torn out of proportion
       assert.ok(to.getY(i) > -0.02, name + ' goes through the road')
     }
   }
+})
+
+test('Baked bodies fold without spikes, hang their bumpers above the road and heal exactly', async () => {
+  // A saloon, deep plastic bumpers, bumper lamps, a short bay and a lorry.
+  for (const style of [0, 4, 17, 24, 10]) {
+    const { master } = cardOf(style),
+      { name } = vehicles[style]
+    const file = new URL(`../src/models/vehicles/bodies/${master}.glb`, import.meta.url)
+    await supply(master, 'near', new Uint8Array(readFileSync(file)))
+    const car = makeCar('dacia', style)
+    const wear = (damage) => car.animate(1, 0, 0, false, damage, true, -0.6)
+    wear(clean)
+    const panels = []
+    car.body.traverse((o) => o.isMesh && o.geometry.index && o.geometry.hasAttribute('part') && panels.push(o))
+    assert.ok(panels.length > 2, name)
+    const rest = panels.map((o) => o.geometry),
+      before = rest.map((g) => g.attributes.position.array.slice())
+    for (const crash of ['wall', 'pole', 'rear', 'wreck']) {
+      wear(woundsOf(crashes[crash]))
+      for (const [k, { geometry, parent }] of panels.entries()) {
+        if (geometry === rest[k]) continue
+        const from = before[k],
+          to = geometry.attributes.position.array,
+          index = geometry.index.array
+        const length = (p, u, v) => Math.hypot(p[u] - p[v], p[u + 1] - p[v + 1], p[u + 2] - p[v + 2])
+        let stretch = 0,
+          low = 0
+        for (let i = 0; i < index.length; i++) {
+          const u = index[i] * 3,
+            v = index[i % 3 === 2 ? i - 2 : i + 1] * 3
+          stretch = Math.max(stretch, length(to, u, v) - 1.9 * length(from, u, v))
+          if (parent === car.body) low = Math.min(low, to[u + 1] - Math.min(0, from[u + 1]))
+        }
+        assert.ok(to.every(Number.isFinite) && stretch < 0.11, `${name}, ${crash}: ${stretch.toFixed(3)} m`)
+        assert.ok(low > -0.02, `${name}, ${crash}: ${low.toFixed(3)} m under the road`)
+      }
+    }
+    wear(clean)
+    for (const [k, { geometry }] of panels.entries()) {
+      assert.equal(geometry, rest[k], name)
+      assert.deepEqual(geometry.attributes.position.array, before[k], name)
+    }
+  }
+  shed.length = 0
 })
 
 test('Only a struck car owns geometry, and repair returns the very buffers it started with', () => {

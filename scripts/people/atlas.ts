@@ -88,13 +88,13 @@ function skinMask(c: Character, n: number, detail: boolean, file: string, crop: 
   return { bits, portrait }
 }
 
-type Slot = { x: number; y: number; u: number; v: number; w: number; h: number; n: number }
+type Slot = { x: number; y: number; u: number; v: number; w: number; h: number; n: number; margin: number }
 export async function makeAtlas(c: Character, lib: AssetLibrary) {
   const hero = c.params.name === 'Ilie',
     detail = hero || c.params.name === 'Mara'
   const width = detail ? 3072 : 2048
   const a = width / 8
-  const paint = Buffer.alloc(width * width * 4, 255),
+  const paint = Buffer.alloc(width * width * 4, Buffer.from([84, 78, 70, 255])),
     normal = Buffer.alloc(width * width * 3, 128)
   for (let i = 2; i < normal.length; i += 3) normal[i] = 255
   const m = c.mesh,
@@ -109,6 +109,7 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
       w,
       h,
       n: Math.round(units * a - 2 * margin),
+      margin,
     }
     slots.set(file, slot)
     return slot
@@ -281,6 +282,17 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
         for (let k = 0; k < 3; k++) paint[d + k] = max255(raw[4 * (j * slot.n + i) + k] * rough)
       }
   }
+  // Carry every patch into its margin, or the smaller mip levels draw the blank
+  // sheet as a pale line along the seams of dark cloth. Parts without a map
+  // read the white corner at the bottom left.
+  for (const { x, y, n, margin } of slots.values())
+    for (let py = -margin; py < n + margin; py++)
+      for (let px = -margin; px < n + margin; px++) {
+        if (px >= 0 && py >= 0 && px < n && py < n) continue
+        if (x + px < 4 && y + py >= width - 4) continue
+        const from = (y + Math.max(0, Math.min(n - 1, py))) * width + x + Math.max(0, Math.min(n - 1, px))
+        paint.copyWithin(((y + py) * width + x + px) * 4, from * 4, from * 4 + 4)
+      }
   const uv = (file: string | undefined, u: number, v: number): [number, number] => {
     const slot = file && slots.get(file)
     if (!slot) return [0.0004, 0.0004]
@@ -289,6 +301,7 @@ export async function makeAtlas(c: Character, lib: AssetLibrary) {
       1 - (slot.y + 1 + (slot.n - 2) * (1 - (v - slot.v) / slot.h)) / width,
     ]
   }
+  for (let y = width - 4; y < width; y++) paint.fill(255, y * width * 4, (y * width + 4) * 4)
   const pack = (map: Buffer, channels: 3 | 4) => sharp(map, { raw: { width, height: width, channels } })
   const result = await pack(paint, 4)
     .webp({ quality: detail ? 86 : 82, alphaQuality: 80 })

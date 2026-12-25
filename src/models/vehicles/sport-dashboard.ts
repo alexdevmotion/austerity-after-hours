@@ -12,7 +12,8 @@ const flashes = [0x2d98c5, 0x283e8d, red]
 
 /** Hands follow the same 326 mm rim and column across the fleet. Only the
  * metal spokes, thumb pads, horn push and wheel stitching are changed. */
-export function sportsWheel(f: Coach, style: number) {
+/** `crest`: the Dacia shield on the horn, which a borrowed cabin leaves blank. */
+export function sportsWheel(f: Coach, style: number, crest = true) {
   const rally = style <= R5,
     saloon = style === W124,
     flat = style === Turbo
@@ -69,14 +70,14 @@ export function sportsWheel(f: Coach, style: number) {
         f.rod(chrome, [0, 0, 0.039], rim(Math.PI / 2 + (j * tau) / 3, 0.021, 0.039), 0.0019, 6, 0.469, 0.001)
       for (const s of [-1, 1]) f.bezel(0x252326, s * 0.075, 0.003, 0.036, 0.028, 0.042, 0.004, 0.006, 0.061)
     } else {
-      const crest: P[] = [
+      const shield: P[] = [
         [-0.017, 0.013, 0.038],
         [0.017, 0.013, 0.038],
         [0.012, -0.012, 0.038],
         [0, -0.021, 0.038],
         [-0.012, -0.012, 0.038],
       ]
-      f.panel(brass, crest, 0.405)
+      f.panel(brass, shield, 0.405)
       for (const s of [-1, 1])
         for (let j = 0; j < 3; j++) f.box(red, s * 0.009, 0.008 - j * 0.006, 0.039, 0.009, 0.003, 0.001, 0.162)
     }
@@ -86,7 +87,7 @@ export function sportsWheel(f: Coach, style: number) {
   hub(iron, 0.051, 0.016)
   hub(black, 0.047, 0.02)
   hub(style === M3 ? chrome : marker, inner, 0.022)
-  hub(style === Sport ? 0x192f75 : cloth, inner - 0.003, 0.024)
+  hub(style === Sport && crest ? 0x192f75 : cloth, inner - 0.003, 0.024)
   if (style === M3) {
     for (let i = 0; i < 4; i++)
       f.grid(i % 2 ? 0x3371b2 : linen, 8, 1, (u, v) => rim(((i + u) * tau) / 4, 0.022 * v, 0.026), 0.241)
@@ -103,7 +104,7 @@ export function sportsWheel(f: Coach, style: number) {
   } else {
     for (let i = 0; i < 6; i++)
       f.rod(chrome, rim((i * tau) / 6, 0.039, 0.02), rim((i * tau) / 6, 0.039, 0.022), 0.0036, 6, 0.484)
-    if (style === Sport)
+    if (style === Sport && crest)
       f.panel(
         linen,
         [
@@ -115,7 +116,7 @@ export function sportsWheel(f: Coach, style: number) {
         ],
         0.271
       )
-    else f.box(red, 0, 0, 0.026, 0.031, 0.018, 0.004, 0.174)
+    else if (style !== Sport) f.box(red, 0, 0, 0.026, 0.031, 0.018, 0.004, 0.174)
   }
 }
 

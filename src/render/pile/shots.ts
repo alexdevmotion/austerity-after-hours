@@ -298,11 +298,11 @@ export function eveningShots(scene: Scene, seatOf: (who: string) => number | und
     {
       since: 72,
       until: 75.4,
-      eye: [0.5, 1.78, 2.35],
-      to: [0.34, 1.8, 1.75],
+      eye: [0.46, 1.84, 2.3],
+      to: [0.4, 1.9, 1.5],
       at: [-0.35, 2.15, -8],
       fov: 58,
-      focus: [0, 1.6, -4],
+      focus: [0, 1.6, -0.9],
       sway: 1,
     },
     {

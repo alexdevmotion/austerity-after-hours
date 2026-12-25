@@ -3,6 +3,8 @@ import { borgo } from '../../../borgo.ts'
 import { wellFor } from '../../../legends/dracula/night.ts'
 import { footing, house, roomAt, type Room } from '../../../legends/dracula/plan.ts'
 import { cup } from '../../../models/legends/vlad-things.ts'
+import { hostess } from '../../../models/legends/dracula-inn.ts'
+import { reception } from '../../borgo/inn.ts'
 import { groundY } from '../../carpati/grade.ts'
 import type { LegendView, Stage } from '../view.ts'
 import { added } from './air.ts'
@@ -204,10 +206,24 @@ export function draculaView(stage: Stage): LegendView {
   let lastly: T.PerspectiveCamera | undefined
   /** The field and the well of 1462, for as long as somebody remembers. */
   let field: Past | undefined
+  /** Hermina at the desk on the porch, for guests who are near enough to see her. */
+  let host: ReturnType<typeof hostess> | undefined
   return {
     solids: solids.map((b) => ({ ...b, x: b.x + castle.x, z: b.z + castle.z })),
     overhangs: overhangs.map((b) => b.translate(new T.Vector3(castle.x, castle.y, castle.z))),
     update(g, camera, _detail, dusk) {
+      const { x, y, z, yaw } = reception
+      const near = Math.hypot(camera.position.x - x, camera.position.z - z) < 70
+      if (near && !host) {
+        host = hostess()
+        host.root.position.set(x, y, z)
+        host.root.rotation.y = yaw
+        stage.scene.add(host.root)
+      }
+      if (host) {
+        host.root.visible = near
+        if (near) host.animate(g.time)
+      }
       return outside.update(camera, g.time, g.life.hour, dusk, g.life.legends.dracula.stage > 2)
     },
     room(g, camera, hero, dt) {

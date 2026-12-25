@@ -8,7 +8,8 @@ import { masterMaterials } from '../../../src/models/vehicles/coats.ts'
 import { parts } from '../../../src/models/vehicles/parts.ts'
 import { readScene, writeCar } from './glb.mjs'
 import { occlusion } from './occlusion.mjs'
-import { Soup, flags, join, pick, squeeze } from './mesh.mjs'
+import { Soup, compact, flags, join, outer, pick, reduce, relit, squeeze } from './mesh.mjs'
+import { turned } from './turned.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const workshop = process.env.WORKSHOP ?? '.vehicles'
@@ -368,6 +369,11 @@ function empty(matrix) {
     x = new Vector3(e[0], e[1], e[2]).normalize(),
     y = new Vector3(e[4], e[5], e[6]).normalize(),
     z = new Vector3(e[8], e[9], e[10]).normalize()
+  // A plate or badge on the centre line faces straight ahead or back.
+  if (Math.abs(e[12]) < 0.01 && Math.abs(z.x) < 0.2 && Math.abs(y.x) < 0.2) {
+    z.setX(0).normalize()
+    y.setX(0).normalize()
+  }
   return {
     at: [e[12], e[13], e[14]].map((v) => round(v)),
     out: z.toArray().map((v) => round(v, 3)),
@@ -487,6 +493,10 @@ async function bake(name) {
     for (const x of s.normal) whole.normal.push(x)
     for (const x of s.kit) whole.kit.push(x)
   }
+  // Some exports split the normals of a smooth panel at every edge, which doubles the file.
+  const total = (key) => meshes.reduce((n, m) => n + m[key].length / 3, 0)
+  const split = total('position') > 1.12 * total('index')
+  if (split) whole.calm()
   shareEdges(whole)
   let from = 0
   for (const [i, s] of [opaque, leaves.l, leaves.r].entries())
@@ -509,6 +519,7 @@ async function bake(name) {
     for (let i = 3; i < copy.kit.length; i += 4) copy.kit[i] |= flags.wheel
     return copy
   }
+  if (split) for (const s of [tyre, twin, clear, panes.l, panes.r]) s.calm()
   const single = tyre.weld(),
     dual = duals.length ? twin.weld() : single
   const axles = [[front, single], [rear, dual], ...(socket.axle_r2 ? [[socket.axle_r2.at, dual]] : [])]
@@ -532,18 +543,19 @@ async function bake(name) {
     if (near[key]) near[key] = squeeze(near[key], wheelBudget, { error: 0.0015, sharp: 0.2, loose: true })
   const skins = ['body', 'glass', 'door_l', 'door_r', 'pane_l', 'pane_r']
   const dense = skins.reduce((n, key) => n + near[key].index.length / 3, 0)
-  const keep = Math.min(1, (39000 - (4 + (socket.axle_r2 ? 2 : 0)) * wheelBudget) / dense)
+  const keep = Math.min(1, ((split ? 33000 : 39000) - (4 + (socket.axle_r2 ? 2 : 0)) * wheelBudget) / dense)
   for (const key of skins) near[key] = squeeze(near[key], Math.floor((near[key].index.length / 3) * keep), fine)
   const roofless = (mesh) => pick(mesh, (i) => !(mesh.kit[i * 4 + 3] & flags.hoodUp))
   const solid = join(roofless(near.body), near.door_l, near.door_r, ...mounted(single, dual))
   for (const key of ['body', 'glass', 'door_l', 'door_r', 'pane_l', 'pane_r'])
     if (near[key].index.length) {
       shadeSkin(near[key], solid)
-      const turned = turnOut(near[key], solid)
-      if (turned) notes.push(`${turned} triangles of ${key} were inside out`)
+      const inverted = turnOut(near[key], solid)
+      if (inverted) notes.push(`${inverted} triangles of ${key} were inside out`)
     }
   // A wheel turns, so only its own hollows may darken it.
-  for (const mesh of new Set([single, dual])) shade(mesh, mesh, { ground: 0, range: 0.25, rays: 48 })
+  for (const mesh of [near.wheel_f, near.wheel_r].filter(Boolean))
+    shade(mesh, mesh, { ground: 0, range: 0.25, rays: 48 })
 
   // --- street and far levels
   const kindOf = (mesh, i) => mesh.kit[i * 4 + 2]
@@ -552,22 +564,30 @@ async function bake(name) {
   const shell = pick(closed, (i) => !inner.includes(kindOf(closed, i)) && closed.kit[i * 4] !== coat('reflector'))
   const cabin = pick(closed, (i) => kindOf(closed, i) === parts.interior)
   const floor = pick(closed, (i) => kindOf(closed, i) === parts.under || kindOf(closed, i) === parts.bay)
+  const lathe = (mesh, triangles, more) => compact(turned(mesh, { triangles, ...more }))
   const small = (mesh, n) => squeeze(mesh, n, { error: 0.03, sharp: 0.03, loose: true })
   const street = join(
     squeeze(shell, 5200, { error: 0.03, sharp: 0.12 }),
     small(cabin, 520),
     small(floor, 260),
-    ...mounted(small(single, 330), duals.length ? small(dual, 420) : small(single, 330))
+    ...mounted(lathe(near.wheel_f, 380), duals.length ? lathe(near.wheel_r, 440) : lathe(near.wheel_f, 380))
   )
   const panesAll = join(near.glass, near.pane_l, near.pane_r)
   const streetGlass = squeeze(panesAll, 320, { error: 0.03, sharp: 0.1 })
+  // Holes show more than corners from afar, so keep the error small first.
+  const skin = outer(shell),
+    rough = reduce(skin, 760, { error: 0.12, sharp: 0.02, loose: true, prune: 0.2 })
   const far = join(
-    squeeze(shell, 760, { error: 0.2, sharp: 0.02, loose: true, prune: 0.05 }),
+    relit(
+      rough.index.length < 2200 * 3
+        ? rough
+        : reduce(skin, 760, { error: 0.2, sharp: 0.01, loose: true, prune: 0.3 })
+    ),
     squeeze(floor, 24, { error: 0.4, sharp: 0.01, loose: true, prune: 0.2 }),
     squeeze(panesAll, 90, { error: 0.2, sharp: 0.01, loose: true }),
     ...mounted(
-      squeeze(single, 64, { error: 0.1, sharp: 0.02, loose: true }),
-      squeeze(dual, 72, { error: 0.1, sharp: 0.02, loose: true })
+      lathe(near.wheel_f, 60, { segments: 10, coats: 2 }),
+      lathe(near.wheel_r ?? near.wheel_f, 60, { segments: 10, coats: 2 })
     )
   )
   const list = (set) =>
@@ -578,7 +598,7 @@ async function bake(name) {
         return { name, ...m, hood }
       })
   // The compressor reorders triangles, so a hood that changes becomes its own node.
-  const split = (set) =>
+  const parted = (set) =>
     list(set).flatMap(({ hood, ...m }) => {
       if (!hood.down && !hood.up) return [m]
       const bits = flags.hoodDown | flags.hoodUp
@@ -591,8 +611,8 @@ async function bake(name) {
         .filter((m) => m.index.length)
     })
   const files = {
-    [name + '.glb']: await writeCar(split(near)),
-    [name + '.street.glb']: await writeCar(split({ street, glass: streetGlass, far })),
+    [name + '.glb']: await writeCar(parted(near)),
+    [name + '.street.glb']: await writeCar(parted({ street, glass: streetGlass, far })),
   }
   let bytes = 0
   for (const [file, data] of Object.entries(files)) {

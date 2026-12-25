@@ -22,6 +22,30 @@ export class Soup {
   get triangles() {
     return this.position.length / 9
   }
+  /** Give corners that meet with nearly the same normal one normal, by area. */
+  calm(limit = 0.9) {
+    const groups = new Map(),
+      { position: p, normal: n, kit } = this
+    for (let i = 0; i < p.length / 3; i++) {
+      const key = [0, 1, 2].map((k) => Math.round(p[i * 3 + k] * 5e3)) + '|' + kit[i * 4] + '|' + kit[i * 4 + 2]
+      const at = (i - (i % 3)) * 3,
+        u = [0, 1, 2].map((k) => p[at + 3 + k] - p[at + k]),
+        v = [0, 1, 2].map((k) => p[at + 6 + k] - p[at + k])
+      const area = Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+      const own = [n[i * 3], n[i * 3 + 1], n[i * 3 + 2]]
+      if (!groups.has(key)) groups.set(key, [])
+      const list = groups.get(key)
+      let to = list.find(({ first }) => first[0] * own[0] + first[1] * own[1] + first[2] * own[2] > limit)
+      if (!to) list.push((to = { first: own, sum: [0, 0, 0], corners: [] }))
+      for (let k = 0; k < 3; k++) to.sum[k] += own[k] * (area + 1e-9)
+      to.corners.push(i)
+    }
+    for (const list of groups.values())
+      for (const { sum, corners } of list) {
+        const l = Math.hypot(...sum) || 1
+        for (const i of corners) for (let k = 0; k < 3; k++) n[i * 3 + k] = sum[k] / l
+      }
+  }
   /** Merge corners that agree in everything. */
   weld() {
     const seen = new Map(),
@@ -147,5 +171,123 @@ export function reduce(mesh, triangles, { error = 0.02, sharp = 0.5, loose = fal
       kinds
     )
   }
-  return compact({ ...mesh, index })
+  return compact(unmixed({ ...mesh, index }))
+}
+
+/** Wind every triangle the way its normals point. */
+export function faced(mesh) {
+  const { position: p, normal: n, index } = mesh
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3]
+    const u = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]],
+      v = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]]
+    const side =
+      (u[1] * v[2] - u[2] * v[1]) * (n[a] + n[b] + n[c]) +
+      (u[2] * v[0] - u[0] * v[2]) * (n[a + 1] + n[b + 1] + n[c + 1]) +
+      (u[0] * v[1] - u[1] * v[0]) * (n[a + 2] + n[b + 2] + n[c + 2])
+    if (side < 0) [index[t + 1], index[t + 2]] = [index[t + 2], index[t + 1]]
+  }
+  return mesh
+}
+
+function side(mesh, t) {
+  const { position: p, index } = mesh,
+    [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3]
+  const u = [p[b] - p[a], p[b + 1] - p[a + 1], p[b + 2] - p[a + 2]],
+    v = [p[c] - p[a], p[c + 1] - p[a + 1], p[c + 2] - p[a + 2]]
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+  const l = Math.hypot(...n) || 1
+  return { n: n.map((x) => x / l), at: [0, 1, 2].map((k) => (p[a + k] + p[b + k] + p[c + k]) / 3) }
+}
+
+/** The outer skin alone, for the far level. Bonnets, roofs and doors have a
+ * second skin a centimetre inside, and a coarse outer one would sink below it. */
+export function outer(mesh) {
+  const { kit, index } = mesh,
+    kept = []
+  let half = 0
+  for (let i = 0; i < mesh.position.length; i += 3) half = Math.max(half, Math.abs(mesh.position[i]))
+  for (let t = 0; t < index.length; t += 3) {
+    const light = Math.max(...[0, 1, 2].map((k) => kit[index[t + k] * 4 + 1]))
+    if (light < 24) continue
+    const { n, at } = side(mesh, t)
+    if (n[1] < -0.5 && at[1] > 0.55) continue
+    if (light < 130 && Math.abs(at[0]) > half * 0.6 && n[0] * Math.sign(at[0]) < -0.4) continue
+    kept.push(index[t], index[t + 1], index[t + 2])
+  }
+  return compact({ ...mesh, index: Uint32Array.from(kept) })
+}
+
+/** Light a coarse mesh by its own faces wherever the old normals no longer fit. */
+export function relit(mesh) {
+  const out = {
+    position: [...mesh.position],
+    normal: [...mesh.normal],
+    kit: [...mesh.kit],
+    index: [...mesh.index],
+  }
+  for (let t = 0; t < mesh.index.length; t += 3) {
+    const { n } = side(mesh, t)
+    for (let k = 0; k < 3; k++) {
+      const i = mesh.index[t + k]
+      if (n[0] * mesh.normal[i * 3] + n[1] * mesh.normal[i * 3 + 1] + n[2] * mesh.normal[i * 3 + 2] > 0.5) continue
+      out.index[t + k] = out.position.length / 3
+      out.position.push(...mesh.position.subarray(i * 3, i * 3 + 3))
+      out.normal.push(...n)
+      out.kit.push(...mesh.kit.subarray(i * 4, i * 4 + 4))
+    }
+  }
+  return {
+    position: Float32Array.from(out.position),
+    normal: Float32Array.from(out.normal),
+    kit: Uint8Array.from(out.kit),
+    index: Uint32Array.from(out.index),
+  }
+}
+
+/** A collapse can join corners of two coats. A triangle has to keep one coat
+ * and one part, or its finish would slide from the one to the other. */
+function unmixed(mesh) {
+  const { kit, index } = mesh,
+    kind = (i) => kit[i * 4] | (kit[i * 4 + 2] << 8) | (kit[i * 4 + 3] << 16)
+  const twins = new Map(),
+    extra = []
+  const n = mesh.position.length / 3
+  const out = index.slice()
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [kind(index[t]), kind(index[t + 1]), kind(index[t + 2])]
+    if (a === b && b === c) continue
+    const want = b === c ? b : a
+    for (let k = 0; k < 3; k++) {
+      const i = index[t + k]
+      if (kind(i) === want) continue
+      const key = i + '|' + want
+      if (!twins.has(key)) {
+        twins.set(key, n + extra.length)
+        extra.push([i, want])
+      }
+      out[t + k] = twins.get(key)
+    }
+  }
+  if (!extra.length) return mesh
+  const grow = (from, size) => {
+    const to = new from.constructor(from.length + extra.length * size)
+    to.set(from)
+    extra.forEach(([i], j) => to.set(from.subarray(i * size, (i + 1) * size), from.length + j * size))
+    return to
+  }
+  const next = {
+    ...mesh,
+    position: grow(mesh.position, 3),
+    normal: grow(mesh.normal, 3),
+    kit: grow(kit, 4),
+    index: out,
+  }
+  extra.forEach(([, want], j) => {
+    const at = (n + j) * 4
+    next.kit[at] = want & 255
+    next.kit[at + 2] = (want >> 8) & 255
+    next.kit[at + 3] = want >> 16
+  })
+  return next
 }

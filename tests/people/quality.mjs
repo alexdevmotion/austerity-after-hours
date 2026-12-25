@@ -27,8 +27,9 @@ export async function checkCastQuality() {
   })
   const maps = actors.flatMap((actor) => [material(actor).map, material(actor).normalMap])
   const originals = maps.map((texture) => texture.image)
-  const small = material(makePerson('citizen', 7, 'shopper')).map
-  const version = small.version
+  // Performance keeps the crowd on the 1024 maps it has always had.
+  const crowd = material(makePerson('citizen', 7, 'shopper')).map
+  const sharp = crowd.image
   const renderer = new WebGLRenderer()
   renderer.setSize(384, 240)
   const gl = renderer.getContext()
@@ -39,7 +40,7 @@ export async function checkCastQuality() {
     const changed = (q === 0) !== (maps[0].image !== originals[0])
     const old = maps.map(handle)
     setCastQuality(q)
-    check(small.version === version, 'small character atlas reuploaded')
+    check(q === 0 ? crowd.image.width === 1024 : crowd.image === sharp, 'wrong crowd atlas')
     for (const [i, map] of maps.entries()) {
       if (old[i]) check(gl.isTexture(old[i]) === !changed, 'wrong GL texture lifetime')
       const size = (i % 2 ? 1536 : 3072) / (q === 0 ? 2 : 1)

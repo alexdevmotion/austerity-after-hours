@@ -13,8 +13,8 @@ export function enamel(root: T.Group) {
   }
   const ctx = sheet?.getContext('2d')
   const shelves = new Map<string, Tile>()
-  function fill(label: string, fg: string, bg: string) {
-    const key = label + '|' + fg + '|' + bg
+  function fill(label: string, fg: string, bg: string, painted: boolean) {
+    const key = label + '|' + fg + '|' + bg + '|' + painted
     const old = shelves.get(key)
     if (old) return old
     const i = shelves.size,
@@ -25,16 +25,28 @@ export function enamel(root: T.Group) {
       ctx.fillStyle = bg
       ctx.fillRect(u, v, 512, 56)
       const km = /^\d+$/.test(label)
-      ctx.fillStyle = fg
-      ctx.font = 'bold 51px "DejaVu Sans Condensed", sans-serif'
-      const scale = Math.min(km ? 4.7 : 1.75, 474 / ctx.measureText(label).width)
+      if (painted) {
+        // Boards of an inn: a painted fillet round letters with a shaded side.
+        ctx.strokeStyle = fg
+        ctx.lineWidth = 1.6
+        ctx.strokeRect(u + 7, v + 7, 498, 42)
+        ctx.font = '900 47px "Barlow Condensed", "Arial Narrow", sans-serif'
+        ctx.letterSpacing = '3px'
+      } else ctx.font = 'bold 51px "DejaVu Sans Condensed", sans-serif'
+      const scale = Math.min(km ? 4.7 : 1.75, (painted ? 456 : 474) / ctx.measureText(label).width)
       ctx.save()
       ctx.translate(u + 256, v + 30)
-      ctx.scale(scale, 0.92)
+      ctx.scale(scale, painted ? 0.8 : 0.92)
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
+      if (painted) {
+        ctx.fillStyle = 'rgba(0,0,0,.62)'
+        ctx.fillText(label, 1.8 / scale, 3)
+      }
+      ctx.fillStyle = fg
       ctx.fillText(label, 0, 0)
       ctx.restore()
+      ctx.letterSpacing = '0px'
     }
     shelves.set(key, tile)
     return tile
@@ -49,10 +61,11 @@ export function enamel(root: T.Group) {
       h: number,
       text: string,
       ink = '#fff2ca',
-      base = '#224662'
+      base = '#224662',
+      painted = false
     ) {
       plates.frame(x, z, yaw)
-      plates.panel(0, y, 0, w, h, fill(text, ink, base))
+      plates.panel(0, y, 0, w, h, fill(text, ink, base, painted))
     },
     emit() {
       if (!sheet || !plates.count) return

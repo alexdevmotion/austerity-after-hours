@@ -41,11 +41,27 @@ const lights = {
   /** The winter street around noon under thin cloud. */
   day: { sky: 0xdbecff, ground: 0xa7a0a0, fill: 1.66, sun: 0xffe2bd, power: 2.6, from: [4, 6, 5], back: 0x9aa0a6 },
   /** The default hour of the game: low, warm sun through haze. */
-  dusk: { sky: 0xb9b6cc, ground: 0x8a7a74, fill: 1.15, sun: 0xffb271, power: 1.7, from: [-6, 2.6, 4], back: 0x8d7f7c },
+  dusk: {
+    sky: 0xb9b6cc,
+    ground: 0x8a7a74,
+    fill: 1.15,
+    sun: 0xffb271,
+    power: 1.7,
+    from: [-6, 2.6, 4],
+    back: 0x8d7f7c,
+  },
   /** Behind the head, to read ears, hair and the outline of a coat. */
   rim: { sky: 0xb4bccd, ground: 0x7d746c, fill: 0.9, sun: 0xffc795, power: 3, from: [4, 3.4, -6], back: 0x5e5b5e },
   /** One sodium lamp and a dark blue sky. */
-  night: { sky: 0x3b4766, ground: 0x2c2a33, fill: 0.55, sun: 0xffb066, power: 1.5, from: [2, 5, 2.4], back: 0x14161f },
+  night: {
+    sky: 0x3b4766,
+    ground: 0x2c2a33,
+    fill: 0.55,
+    sun: 0xffb066,
+    power: 1.5,
+    from: [2, 5, 2.4],
+    back: 0x14161f,
+  },
 }
 export type Mood = keyof typeof lights
 
@@ -78,7 +94,9 @@ const studio = {
       ilie.root.traverse((o) => o instanceof T.SkinnedMesh && o.visible && found.push(o))
       return found
     }
-    const body = worn('courier').find((m) => m.name === 'Ilie')!.geometry.clone()
+    const body = worn('courier')
+      .find((m) => m.name === 'Ilie')!
+      .geometry.clone()
     // He takes the rucksack off before he puts the coat on.
     const part = body.attributes.uv1
     body.setIndex(Array.from(body.index!.array).filter((i) => Math.abs(part.getX(i) - 0.95) > 0.02))
@@ -87,7 +105,10 @@ const studio = {
       Array.from({ length: a.count * n }, (_, i) =>
         n === 1 ? a.getX(i) : (a as T.BufferAttribute).getComponent(Math.floor(i / n), i % n)
       )
-    const pack = (g: T.BufferGeometry) => ({ p: list(g.attributes.position as T.BufferAttribute, 3), i: list(g.index!) })
+    const pack = (g: T.BufferGeometry) => ({
+      p: list(g.attributes.position as T.BufferAttribute, 3),
+      i: list(g.index!),
+    })
     return { shell: pack(shell), body: pack(body), loose: shell.userData.loose }
   },
   view(eye: P, at: P, fov = 30, mood: Mood = 'day') {

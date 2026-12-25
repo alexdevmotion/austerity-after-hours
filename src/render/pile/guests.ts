@@ -89,8 +89,10 @@ export class Sitter {
   readonly root: T.Group
   readonly now = manner()
   readonly want = manner()
-  /** Wrist of the right hand in the metres of the plot, for the glass. */
-  readonly wrist = new T.Vector3()
+  /** The hollow of the right hand in the metres of the plot. */
+  readonly palm = new T.Vector3()
+  /** Dressed for dinner: the rucksack stays in the hall. */
+  dressed = false
   held?: Held
   private yaw = 0
   private tilt = 0
@@ -103,6 +105,7 @@ export class Sitter {
    * where that puts the mouth: a fork has to find it. */
   private rise?: number
   private mouth = 1.13
+  private crown = 1.12
   private readonly pose: Choreography
   constructor(
     readonly id: GuestId | 'ilie',
@@ -187,11 +190,11 @@ export class Sitter {
       mix(r, aim, m.clap)
     }
     if (m.drink > 0.01) {
-      set(aim, 0.055, lerp(this.mouth, 1.5, up), -0.2, 0.9, -0.35, 0.2)
+      set(aim, 0.065, this.crown - 0.045, -0.23, 0.72, -0.75, 0.1)
       mix(r, aim, m.drink)
     }
     if (m.toast > 0.01) {
-      set(aim, 0.07, lerp(1.2, 1.43, up) + 0.012 * sin(t * 2.2), -0.5, 0.7, -0.7, 0.2)
+      set(aim, 0.07, this.crown - 0.16 + 0.012 * sin(t * 2.2), -0.47, 0.55, -0.85, 0.15)
       mix(r, aim, m.toast)
     }
     if (this.held) {
@@ -235,7 +238,8 @@ export class Sitter {
     const { x, y, z } = this.toBody(now.look)
     this.yaw = clamp(atan2(-x, -z), -1.15, 1.15)
     this.tilt = clamp(-atan2(y - eye, hypot(x, z)), -0.4, 0.5)
-    const act = () => this.body.animate(time, 0, false, false, 0, { choreography: this.pose, indoors: true })
+    const task = this.dressed ? 'serve' : undefined
+    const act = () => this.body.animate(time, 0, false, false, 0, { choreography: this.pose, indoors: true, task })
     act()
     if (this.rise === undefined && now.stand < 0.01) {
       this.rise = seated - this.height('Hips')
@@ -243,13 +247,19 @@ export class Sitter {
       this.mouth = this.height('Head') + 0.05
     }
     this.last = time
-    // The wrist again, in the metres of the plot.
-    const { right } = this
-    this.wrist.set(
-      this.root.position.x + cos(this.root.rotation.y) * right.x + sin(this.root.rotation.y) * right.z,
-      right.y,
-      this.root.position.z - sin(this.root.rotation.y) * right.x + cos(this.root.rotation.y) * right.z
-    )
+    this.crown = this.height('Head')
+    this.grasp()
+  }
+  /** A palm's length past the wrist, on the side the fingers close. */
+  protected grasp() {
+    const hand = this.root.getObjectByName('RightHand')
+    if (!hand || !this.root.parent) return
+    hand.updateWorldMatrix(true, false)
+    const m = hand.matrixWorld
+    this.palm.setFromMatrixPosition(m)
+    this.palm.addScaledVector(local.setFromMatrixColumn(m, 1).normalize(), 0.085)
+    this.palm.addScaledVector(local.setFromMatrixColumn(m, 0).normalize(), -0.035)
+    this.root.parent.worldToLocal(this.palm)
   }
   private height(joint: string) {
     const bone = this.root.getObjectByName(joint)
@@ -288,6 +298,7 @@ class Porter extends Sitter {
     state.bow = this.bowed < 0 ? 0 : this.bowed
     state.speed = 0
     this.count.animate(time)
+    this.grasp()
   }
   override walk(time: number, speed: number) {
     this.count.state.speed = speed

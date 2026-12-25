@@ -107,7 +107,7 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
       film(shots, t, stage!.plot, camera, calm.matches)
       flat.update(t, levels.tv > 0.02)
       food.hot = scene.kind === 'dish' ? scene.dish : t < 60 ? 'all' : undefined
-      food.update(t, levels.brad, levels.lumanari)
+      food.update(t, levels.brad, levels.lumanari, levels.bec)
       stage!.light(t, levels, flare)
       if (scene.shutter && !scene.captured) stage!.flash(camera)
       return stage!.scene

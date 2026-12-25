@@ -22,6 +22,13 @@ class Glasses {
   readonly root = new T.Group()
   private readonly kinds: T.InstancedMesh[]
   private readonly wine: T.InstancedMesh
+  /** Whatever burns nearby shines through it. */
+  readonly red = new T.MeshStandardMaterial({
+    name: 'Vin roșu',
+    color: 0x5a0a16,
+    roughness: 0.05,
+    envMapIntensity: 1.2,
+  })
   private readonly o = new T.Object3D()
   private readonly slot: [kind: number, index: number][] = []
   /** Radius, height of the wine and its foot, per kind. */
@@ -33,11 +40,11 @@ class Glasses {
   constructor() {
     const clear = new T.MeshStandardMaterial({
       name: 'Pahare',
-      color: 0x3c4746,
+      color: 0x8d9c9a,
       roughness: 0.03,
       metalness: 0,
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.3,
       depthWrite: false,
       side: T.DoubleSide,
       envMapIntensity: 2.4,
@@ -94,11 +101,7 @@ class Glasses {
       m.renderOrder = 5
       return m
     })
-    this.wine = new T.InstancedMesh(
-      new T.CylinderGeometry(1, 0.72, 1, 18).translate(0, 0.5, 0),
-      new T.MeshStandardMaterial({ name: 'Vin roșu', color: 0x3a0610, roughness: 0.05, envMapIntensity: 1.2 }),
-      10
-    )
+    this.wine = new T.InstancedMesh(new T.CylinderGeometry(1, 0.72, 1, 18).translate(0, 0.5, 0), this.red, 10)
     this.wine.name = 'Vin'
     this.wine.frustumCulled = false
     this.root.add(...this.kinds, this.wine)
@@ -111,13 +114,11 @@ class Glasses {
     const [x, z] = glassAt(s, i)
     const [kind, at] = this.slot[i]
     if (hand) {
-      // Fingers meet round the stem, a palm's length past the wrist.
-      o.position.set(hand.x, hand.y, hand.z)
+      // Fingers meet round the stem or the waist of the tumbler.
+      o.position.copy(hand)
       o.rotation.set(0, s.yaw, 0)
-      o.translateX(-0.03)
-      o.translateZ(-0.085)
-      o.translateY(-0.03)
       o.rotateX(tip)
+      o.translateY(-0.06)
     } else {
       o.position.set(x, top, z)
       o.rotation.set(0, i * 1.7, 0)
@@ -430,7 +431,7 @@ export class Dishes {
       this.lights.hang(have.has('brad'), have.get('lumina') ?? 12)
     }
   }
-  /** A fork past the wrist of a hand that is busy with supper. */
+  /** A fork in a hand that is busy with supper. */
   fork(i: number, hand: T.Vector3 | undefined, yaw = 0, lift = 0) {
     const { o } = this
     o.scale.setScalar(hand ? 1 : 0)
@@ -438,16 +439,17 @@ export class Dishes {
       this.forks.visible = true
       o.position.copy(hand)
       o.rotation.set(-0.5 + 0.8 * lift, yaw + 0.35, 0, 'YXZ')
-      o.translateZ(-0.12)
-      o.translateX(-0.02)
+      o.translateZ(-0.045)
     }
     o.updateMatrix()
     this.forks.setMatrixAt(i, o.matrix)
     this.forks.instanceMatrix.needsUpdate = true
   }
-  update(time: number, glow: number, candle: number) {
+  update(time: number, glow: number, candle: number, bulb = 0) {
     for (const puff of this.puffs) puff(time)
     this.lights?.update(time, glow)
+    const through = 0.05 * bulb + 0.075 * candle
+    this.glasses.red.emissive.setRGB(through, 0.07 * through, 0.1 * through)
     this.sticks.wax.emissive.setRGB(0.3 * candle, 0.13 * candle, 0.03 * candle)
   }
 }

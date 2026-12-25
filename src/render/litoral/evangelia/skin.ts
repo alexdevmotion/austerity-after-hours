@@ -117,8 +117,8 @@ const steelMap = /*glsl*/ `
  // the hollows on top of it.
  float grit=smoothstep(.42,.72,patchy*.6+(1.-fa.b)*.25+broad*.3)*below;
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.3,.245,.165)*(.55+.7*ra.b),grit*.8);
- pool=smoothstep(.565,.61,texture2D(flakeA,vPlate*.11+.63).b*.6+(1.-patchy)*.4)*deck*step(vShip.y,6.);
- diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.3,.29,.27),pool);
+ pool=smoothstep(.555,.64,texture2D(flakeA,vPlate*.11+.63).b*.6+(1.-patchy)*.4)*deck*step(vShip.y,6.)*(1.-smoothstep(.24,.4,vSkin.x));
+ diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.42,.4,.37),pool);
  damp=clamp(low+smoothstep(.62,.9,run)*.35,0.,1.);
  weed=1.-smoothstep(.02,.42,sea+(ra.b-.5)*.5+(patchy-.5)*.4);
  vec3 green=mix(vec3(.018,.028,.012),vec3(.07,.085,.03),fa.b)*(.5+1.1*ra.b);

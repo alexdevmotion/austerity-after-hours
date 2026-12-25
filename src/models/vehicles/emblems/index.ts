@@ -116,7 +116,7 @@ export const emblems = {
 
   'RENAULT 5': letters('RENAULT 5', 250, 26, { ink: silver, weight: 0.24 }),
   RENAULT: letters('RENAULT', 210, 26, { ink: silver, weight: 0.24 }),
-  turbo: letters('turbo', 190, 44, { ink: red, lean: 0.24, weight: 0.25 }),
+  turbo: letters('turbo', 190, 44, { lean: 0.24, weight: 0.25 }),
   '4 GTL': letters('4 GTL', 96, 22, { ink: silver, weight: 0.22 }),
   CITROËN: letters('CITROËN', 150, 18, { ink: silver, weight: 0.2 }),
   '2CV 6': letters('2CV 6', 94, 24, { ink: silver }),

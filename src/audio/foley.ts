@@ -256,9 +256,19 @@ export class Foley {
     const last = this.gear
     const selected = scene?.mountain?.gear
     const reading = engineReading(style, speed, this.load, selected && selected > 0 ? selected - 1 : last, running)
-    this.gear = reading.gear
+    // The box of the driven car decides. Flat out it holds a gear well past the
+    // easy shift, and the engine sings all the way up to it.
+    this.gear = running && selected && selected > 0 ? selected - 1 : reading.gear
+    const hz = reading.hz + v * (profile.gears[this.gear] - profile.gears[reading.gear])
     const boost = vehicles[style]?.tune?.boost || (profile.whistle ?? 0)
-    this.turbo.update(dt, running ? boost : 0, speed, reading.rpm, accel < -6 ? 0 : this.load, this.gear > last)
+    this.turbo.update(
+      dt,
+      running ? boost : 0,
+      speed,
+      (reading.rpm * hz) / reading.hz,
+      accel < -6 ? 0 : this.load,
+      this.gear > last
+    )
     if (this.gear > last) {
       this.shiftedAt = now
       if (profile.clutch) {
@@ -290,7 +300,7 @@ export class Foley {
         : style === 11
           ? 0.86 * clamp(1 - v / 4) * Math.sin(now * 5.8)
           : 0
-    const rpm = reading.hz + Math.sin(now * 10) * 0.32 + hunt - miss * 4
+    const rpm = hz + Math.sin(now * 10) * 0.32 + hunt - miss * 4
     const interval = profile.clutch ?? (truck ? 0.38 : small ? 0.16 : 0.24)
     const clutch = profile === dacia && !hill ? 1 : 0.25 + 0.75 * clamp((now - this.shiftedAt) / interval)
     // Meet the extra torque demand on a climb without pulling the engine

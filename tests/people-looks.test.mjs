@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Bone, BufferAttribute, BufferGeometry, Matrix4, Skeleton, SkinnedMesh } from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { layer, repeat } from '../src/models/surface/swatches.ts'
 import { visageOf, withFace } from '../src/models/visage.ts'
 
@@ -33,10 +34,22 @@ function sitter(points) {
   ]
   const g = new BufferGeometry()
   const fill = (size, pick) => new BufferAttribute(new Float32Array(points.flatMap(pick)), size)
-  g.setAttribute('position', fill(3, (p) => p.at))
-  g.setAttribute('normal', fill(3, () => [0, 0, 1]))
-  g.setAttribute('uv1', fill(2, (p) => [p.part, 0]))
-  g.setAttribute('skinIndex', fill(4, (p) => [p.bone, 0, 0, 0]))
+  g.setAttribute(
+    'position',
+    fill(3, (p) => p.at)
+  )
+  g.setAttribute(
+    'normal',
+    fill(3, () => [0, 0, 1])
+  )
+  g.setAttribute(
+    'uv1',
+    fill(2, (p) => [p.part, 0])
+  )
+  g.setAttribute(
+    'skinIndex',
+    fill(4, (p) => [p.bone, 0, 0, 0])
+  )
   g.setIndex([0, 1, 2])
   const mesh = new SkinnedMesh(g)
   mesh.bind(new Skeleton(bones, inverse), new Matrix4())
@@ -68,12 +81,18 @@ test('a new face leaves the eyes, the clothes and the shared body alone, and is 
 test('the swatch sheet has a true scale for each of its layers', () => {
   const rows = Object.keys(layer)
   assert.deepEqual(rows, Object.keys(repeat))
-  assert.deepEqual(Object.values(layer), rows.map((_, i) => i))
+  assert.deepEqual(
+    Object.values(layer),
+    rows.map((_, i) => i)
+  )
   for (const metres of Object.values(repeat)) assert.ok(metres > 0.02 && metres < 0.6)
   const webp = readFileSync(new URL('../src/models/people/surface/swatches.webp', import.meta.url))
   assert.equal(webp.toString('latin1', 8, 12), 'WEBP')
   const at = webp.indexOf('VP8 ') + 14
-  assert.deepEqual([webp.readUInt16LE(at) & 0x3fff, webp.readUInt16LE(at + 2) & 0x3fff], [512 * 3, 512 * rows.length])
+  assert.deepEqual(
+    [webp.readUInt16LE(at) & 0x3fff, webp.readUInt16LE(at + 2) & 0x3fff],
+    [512 * 3, 512 * rows.length]
+  )
 })
 
 test('the simulated folds stay within a hand of the pattern', () => {
@@ -83,5 +102,46 @@ test('the simulated folds stay within a hand of the pattern', () => {
   for (let i = 0; i < folds.length; i += 4) {
     assert.ok(Math.hypot(folds[i], folds[i + 1], folds[i + 2]) < 1e4)
     assert.ok(folds[i + 3] >= 5000 && folds[i + 3] <= 11400)
+  }
+})
+
+/** Read attributes of the near body straight from the shipped file. */
+async function shipped(name, keys) {
+  const data = readFileSync(new URL('../src/models/people/' + name + '.glb', import.meta.url))
+  const size = data.readUInt32LE(12)
+  const doc = JSON.parse(data.toString('utf8', 20, 20 + size))
+  const bin = data.subarray(28 + size)
+  await MeshoptDecoder.ready
+  const kinds = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5126: Float32Array }
+  const { attributes } = doc.meshes[0].primitives[0]
+  return keys
+    .map((key) => {
+      const a = doc.accessors[attributes[key]]
+      const packed = doc.bufferViews[a.bufferView].extensions.EXT_meshopt_compression
+      const out = new Uint8Array(packed.count * packed.byteStride)
+      const from = bin.subarray(packed.byteOffset ?? 0, (packed.byteOffset ?? 0) + packed.byteLength)
+      MeshoptDecoder.decodeGltfBuffer(out, packed.count, packed.byteStride, from, packed.mode, packed.filter)
+      const Kind = kinds[a.componentType]
+      const values = new Kind(out.buffer)
+      const step = packed.byteStride / Kind.BYTES_PER_ELEMENT
+      const most = !a.normalized ? 1 : { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 }[a.componentType]
+      return (i, d) => values[(a.byteOffset ?? 0) / Kind.BYTES_PER_ELEMENT + i * step + d] / most
+    })
+    .concat(doc.accessors[attributes.POSITION].count)
+}
+
+test('nobody stands on a trouser leg', async () => {
+  for (const name of [...bodies, 'ilie', 'mara', 'nicu', 'alex', 'inspector']) {
+    const [at, patch, count] = await shipped(name, ['POSITION', 'TEXCOORD_0'])
+    let sole = Infinity,
+      hem = Infinity
+    for (let i = 0; i < count; i++) {
+      const u = patch(i, 0),
+        v = patch(i, 1)
+      // The shoes own one square of the material atlas.
+      if (u >= 0.25 && u < 0.5 && v >= 0.5 && v < 0.75) sole = Math.min(sole, at(i, 1))
+      else hem = Math.min(hem, at(i, 1))
+    }
+    assert.ok(Number.isFinite(sole) && hem > sole, name + ' has a hem below the sole')
   }
 })

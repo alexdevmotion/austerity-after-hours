@@ -64,8 +64,7 @@ function ambientOcclusion(
   return out
 }
 
-const key3 = (p: ArrayLike<number>, i: number) =>
-  [0, 1, 2].map((d) => Math.round(p[i * 3 + d] * 1e4)).join()
+const key3 = (p: ArrayLike<number>, i: number) => [0, 1, 2].map((d) => Math.round(p[i * 3 + d] * 1e4)).join()
 
 async function dressed(c: Character, body: MeshData) {
   const name = c.params.name
@@ -80,7 +79,11 @@ async function dressed(c: Character, body: MeshData) {
   // A brow or a moustache is a few hundred loose cards, each smaller than
   // that error. A full beard has enough of them to lose some.
   for (const g of original.groups)
-    if (/^(Beard|Eyebrows)$/.test(original.materials[g.material].name) && g.indices.length < 3 * (hero ? 6000 : 3600)) lips.push(...g.indices)
+    if (
+      /^(Beard|Eyebrows)$/.test(original.materials[g.material].name) &&
+      g.indices.length < 3 * (hero ? 6000 : 3600)
+    )
+      lips.push(...g.indices)
   const atlas = await makeAtlas(c, lib)
   const parts = kit(c)
   const pos = Array.from(morphedPositions(original)),
@@ -369,9 +372,7 @@ async function dressed(c: Character, body: MeshData) {
       far ? 0.095 : 0.006,
       far ? ['Permissive', 'Prune'] : ['Prune']
     )[0]
-  const near = keep(
-    hero ? 42000 : detail ? 34000 : 25000
-  )
+  const near = keep(hero ? 42000 : detail ? 34000 : 25000)
   prim.getIndices()!.setArray(Uint32Array.from(near))
   let distant = 0
   if (!hero) {
@@ -418,7 +419,15 @@ for (const cfg of cast)
     const ch = await buildHuman(lib, cfg)
     const nude = await buildHuman(lib, {
       ...cfg,
-      ...{ outfit: 'none', top: 'none', jacket: 'none', bottom: 'none', hat: 'none', shoes: 'none', carry: 'none' },
+      ...{
+        outfit: 'none',
+        top: 'none',
+        jacket: 'none',
+        bottom: 'none',
+        hat: 'none',
+        shoes: 'none',
+        carry: 'none',
+      },
       ...{ hair: 'none', facialHair: 'none', accessories: [], faceShapes: false, underwear: false },
     })
     await dressed(ch, nude.mesh)

@@ -33,7 +33,7 @@ type Ride = {
   tape: number
   run: Run
 }
-export const limits = { taxi: 125, video: 75, rally: 180 }
+export const limits = { taxi: 145, video: 75, rally: 180 }
 const repeatFee = 8
 export const finishLine = (r: Ride) => r.id === 'video' && r.index === copies.length
 export function tips(r: Ride) {

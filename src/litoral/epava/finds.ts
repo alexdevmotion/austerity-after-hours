@@ -156,7 +156,7 @@ export const remarks: Partial<Record<RoomId, string>> = {
 export const campfire = { x: 56.35, z: -0.2, lit: (hour: number) => hour > 18.6 || hour < 7.2 } as const
 export const camp = {
   hello: [
-    'Bogdan|Bună seara, vecine! Hotelul e plin, dar pe teugă mai e loc.',
+    'Bogdan|Bine ați urcat, vecine! Hotelul e plin, dar pe teugă mai e loc.',
     'Carmen|Suntem de la Politehnică, facem practică. Verificăm dacă ruginește.',
     'Bogdan|Știu trei acorduri. Două sunt același.',
     'Carmen|Trambulina e după troliu. Vă strângeți în aer, vă întindeți la apă. Notăm cinstit.',

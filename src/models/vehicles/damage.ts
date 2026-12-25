@@ -480,7 +480,8 @@ export class DamageRig {
       else if (loose > 0) {
         const span = b.x1 - b.x0,
           y = (b.y0 + b.y1) / 2
-        const drop = Math.atan2(Math.max(0.05, y - 0.09), span * 0.9) * loose
+        // Low lamps and deep aprons come along, and their corner is what lands.
+        const drop = Math.asin(Math.min(0.5, Math.max(0.02, b.y0 - 0.05) / (span * 0.9))) * loose
         const at: [number, number, number] = [
           side < 0 ? b.x1 - span * 0.1 : b.x0 + span * 0.1,
           y,
@@ -572,7 +573,8 @@ export class DamageRig {
           const m = pose.matrix
           const { x: a, y: b, z: e } = bent
           bent.x = m[0] * a + m[1] * b + m[2] * e + m[3]
-          bent.y = m[4] * a + m[5] * b + m[6] * e + m[7]
+          // A hanging end folds under on the road.
+          bent.y = Math.max(Math.min(y, 0.015), m[4] * a + m[5] * b + m[6] * e + m[7])
           bent.z = m[8] * a + m[9] * b + m[10] * e + m[11]
           hit = true
         }

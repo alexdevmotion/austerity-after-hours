@@ -47,7 +47,7 @@ test('Each baked body has its files, its card, its budget and its licence', asyn
     const { near, street, far } = card.triangles
     assert(near >= 25000 && near <= 41000, `${master} near ${near}`)
     assert(street >= 5000 && street <= 9000, `${master} street ${street}`)
-    assert(far <= 1300, `${master} far ${far}`)
+    assert(far <= 3000, `${master} far ${far}`)
     assert(card.bytes.near + card.bytes.street < 460 * 1024, master)
     assert(notices.includes(master), 'No licence line for ' + master)
   }

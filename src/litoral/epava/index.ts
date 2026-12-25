@@ -301,7 +301,8 @@ export class Epava {
       speaker: 'Ilie',
       text:
         '«Άνεμος νότιος. Ορατότης καλή. Φώτα στην ξηρά. Ο πλοίαρχος λέγει ότι είναι η Κωνστάντζα. Δεν είναι η Κωνστάντζα.» ' +
-        '„Vânt de sud. Vin, bun. Lumini pe uscat. Comandantul zice că e Constanța.” Pauză. „Nu e Constanța.”',
+        '„Vânt de sud. Vin, bun. Lumini pe uscat. Comandantul zice că e Constanța.” Pauză. „Nu e Constanța.” ' +
+        'Ilie’s Greek stops at menus: “South wind. Wine, good. Lights ashore. The captain says it’s Constanța. It isn’t Constanța.”',
       stamp: '1968',
       choices: [
         {

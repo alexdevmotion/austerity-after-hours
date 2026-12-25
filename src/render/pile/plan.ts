@@ -1,5 +1,7 @@
 import { Vector3 } from 'three'
+import { random } from '../../city/atlas.ts'
 import type { DishId } from '../../pile/goods.ts'
+import { midnight } from '../../pile/scenes.ts'
 
 /** Apartment 16, in the metres of its own plot: x along the block, y up,
  * z negative into it. `src/pile/places.ts` holds the same table for the
@@ -129,3 +131,18 @@ export function glassAt(s: Seat, i: number): [number, number] {
     aside = i > 7 ? 0.17 : 0.2
   return [s.x + cos(s.yaw) * aside - sin(s.yaw) * ahead, s.z - sin(s.yaw) * aside - cos(s.yaw) * ahead]
 }
+
+/** Signal rockets over the blocks: when each leaves the ground, from where in
+ * the metres of the balcony, how high, and red, green or white. */
+export type Launch = { at: number; x: number; z: number; high: number; lean: number; shade: number }
+const salvo = random(1990)
+export const launches: Launch[] = Array.from({ length: 26 }, (_, k) => ({
+  at: midnight - 0.6 + k * 0.68 + 0.4 * salvo(),
+  x: (k % 2 ? 1 : -1) * (3 + 40 * salvo()),
+  z: -62 - 52 * salvo(),
+  high: 30 + 19 * salvo(),
+  lean: 5 * (salvo() - 0.5),
+  shade: (k + (k >> 2)) % 3,
+}))
+// This one is for the hole in the flag.
+Object.assign(launches[10], { at: 74.55, x: -6.8, z: -70, high: 44, lean: 0, shade: 2 })

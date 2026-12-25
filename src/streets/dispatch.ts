@@ -363,8 +363,9 @@ export class Dispatch {
       turn = move.turn * -1.09
     }
     a.body.setAngularVelocity(turn * clamp((a.speed + 0.45) / 3, 0, 1))
-    // Tuned engines and no mercy on the clutch, but no longer rockets.
-    const vel = forward(a.yaw, gather(a, speed, dt, 2, 3.5))
+    // Tuned engines and no mercy on the clutch, but no longer rockets: a clean
+    // line through the junctions still shakes them off.
+    const vel = forward(a.yaw, gather(a, speed, dt, 1.5, 2.5))
     const accel = urgent ? (speed < a.speed ? 17 : cruiser ? 13.4 : 10.7) : cruiser ? 12.4 : 10.5
     a.seek(vel.x, vel.z, accel, dt)
   }

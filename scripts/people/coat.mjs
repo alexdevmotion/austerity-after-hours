@@ -28,7 +28,9 @@ const sheets = [loose.slice(0, 2), [loose[2]], [loose[3]]].map((ranges, n) => {
     points = [],
     members = []
   const weld = (i) => {
-    const key = at(i).map((v) => Math.round(v * 5e3)).join()
+    const key = at(i)
+      .map((v) => Math.round(v * 5e3))
+      .join()
     if (!ids.has(key)) {
       ids.set(key, members.length)
       members.push([])
@@ -53,7 +55,10 @@ const sheets = [loose.slice(0, 2), [loose[2]], [loose[3]]].map((ranges, n) => {
   const hold = members.map((_, k) => {
     const [x, y, z] = points.slice(k * 3, k * 3 + 3)
     if (n === 0) {
-      const button = z > 0 && Math.abs(x) < 0.09 ? Math.max(...[0.136, 0.278, 0.42].map((h) => 1 - smooth(Math.abs(y - h), 0.01, 0.03))) : 0
+      const button =
+        z > 0 && Math.abs(x) < 0.09
+          ? Math.max(...[0.136, 0.278, 0.42].map((h) => 1 - smooth(Math.abs(y - h), 0.01, 0.03)))
+          : 0
       const belt = z < 0 && Math.abs(x) < 0.17 ? 0.6 * (1 - smooth(Math.abs(y - 0.224), 0.01, 0.03)) : 0
       return Math.max(smooth(y, 0.56, 0.62), 0.7 * button, belt)
     }
@@ -101,7 +106,8 @@ for (const [n, s] of sheets.entries()) {
     const ring = new Set([...near[i]].flatMap((j) => [...near[j]]))
     const l = Math.hypot(...normal.slice(i * 3, i * 3 + 3)) || 1
     let sum = 0
-    for (const j of ring) for (let k = 0; k < 3; k++) sum += ((to[j * 3 + k] - to[i * 3 + k]) * normal[i * 3 + k]) / l
+    for (const j of ring)
+      for (let k = 0; k < 3; k++) sum += ((to[j * 3 + k] - to[i * 3 + k]) * normal[i * 3 + k]) / l
     return sum / ring.size
   })
   // Heavy wool keeps the shape it was pressed with, and a stride needs the

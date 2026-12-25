@@ -30,7 +30,7 @@ Call `await preloadPeople()` before constructing a scene. `makePerson(role, seed
 | `down`                      | Progress through the fall. Hold at 1 for the resting pose.                               |
 | `seat`, `side`              | Seated blend weight. Use −1 at the left door and +1 at the right.                        |
 | `doorPhase`, `doorAngle`    | Transfer progress from 0 standing to 1 seated, and signed hinge yaw in radians.          |
-| `vehicle`                   | Fleet style ID for the door, seat and step dimensions. Defaults to the Scara B Dacia.   |
+| `vehicle`                   | Fleet style ID for the door, seat and step dimensions. Defaults to the Scara B Dacia.    |
 | `steer`                     | Signed input from −1 to 1. Both hands follow the steering wheel.                         |
 | `audience`, `clapping`      | Ilie sits in the front row and can applaud. Citizens sit on train seats.                 |
 | `operator`                  | With `audience`, place a seated citizen at the train controls.                           |

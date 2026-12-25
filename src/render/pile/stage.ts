@@ -23,6 +23,8 @@ export class Stage {
   private readonly third = new T.PointLight(0xffffff, 0, 8, 2)
   private readonly homes = new Map<T.Object3D, T.Object3D | null>()
   private env?: T.Texture
+  private beat = 0
+  private readonly drawn = new T.Vector3()
   constructor(
     private readonly renderer: T.WebGLRenderer,
     quality: number
@@ -38,6 +40,14 @@ export class Stage {
     key.shadow.normalBias = 0.012
     key.shadow.radius = 3
     this.plot.add(key, this.second, this.third)
+  }
+  /** Ten bodies on six faces of a cube is the dearest thing here, and nobody
+   * at a table moves fast: every other frame is enough, unless the lamp moved. */
+  private shade() {
+    const { key, drawn, renderer } = this
+    const moved = drawn.distanceToSquared(key.position) > 0.01
+    if (moved) drawn.copy(key.position)
+    renderer.shadowMap.needsUpdate = key.castShadow && (moved || ++this.beat % 2 === 0)
   }
   get dressed() {
     return this.homes.size > 0
@@ -94,6 +104,7 @@ export class Stage {
     this.key.intensity = 34
     this.scene.environmentIntensity = 0.5
     cast.value = 0.4
+    this.shade()
   }
   /** On the balcony: a warm door behind everyone and the sky in front. */
   open(t: number, colour: T.Color, from: T.Vector3) {
@@ -109,13 +120,14 @@ export class Stage {
       .multiplyScalar(5)
       .add(new T.Vector3(0, 1.2, 0))
     second.color.copy(colour)
-    second.intensity = 34
-    third.position.set(-2, 3, -3)
-    third.color.setRGB(0.1, 0.15, 0.28)
-    third.intensity = 1.6
+    second.intensity = 46
+    // Snow light and the candles down in the street.
+    third.position.set(-0.4, 0.7, -3.4)
+    third.color.setRGB(0.34 + 0.3 * colour.r, 0.3 + 0.3 * colour.g, 0.34 + 0.3 * colour.b)
+    third.intensity = 7
     cast.value = 0
     this.scene.environmentIntensity = 0.02
-    this.renderer.shadowMap.needsUpdate = key.castShadow
+    this.shade()
   }
   /** Follow the levels of the rooms with the lamps that light the people. */
   light(time: number, levels: Levels, flare: T.Color) {
@@ -160,7 +172,7 @@ export class Stage {
       1,
       0.012 + 0.92 * bec + 0.8 * geam + 0.42 * lumanari + 0.1 * levels.tv
     )
-    this.renderer.shadowMap.needsUpdate = key.castShadow
+    this.shade()
   }
 }
 export const props = () => [apartment().root, dishes().root]

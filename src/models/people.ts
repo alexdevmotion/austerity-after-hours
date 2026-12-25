@@ -285,7 +285,12 @@ function costume(mesh: T.SkinnedMesh, tone: number, profile?: Resident, boxer = 
   const tailored = !!profile
   let variants = wardrobe.get(source)
   if (!variants) wardrobe.set(source, (variants = new Map()))
-  const swatch = [tone, tailored, boxer, visage && Object.values(visage).map((v) => (typeof v === 'number' ? v : 0))].join()
+  const swatch = [
+    tone,
+    tailored,
+    boxer,
+    visage && Object.values(visage).map((v) => (typeof v === 'number' ? v : 0)),
+  ].join()
   const existing = variants.get(swatch)
   if (existing) return existing
   const mat = source.clone()

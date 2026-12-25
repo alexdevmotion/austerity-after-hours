@@ -138,7 +138,7 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
       g.load(null)
       // Wait at AFI for a car to approach on green. For the other two
       // drives, resume the stolen car on a straight with fresh traffic.
-      if (!launch) for (let i = 0; i < 110; i++) g.step(idle, dt)
+      if (!launch) for (let i = 0; i < 80; i++) g.step(idle, dt)
       g.vehicle()
       for (let i = 0; i < 320 && g.transfer; i++) g.step(idle, dt)
       if (launch) g.load(JSON.stringify({ ...g.state, stars: 0, car: launch }))
@@ -147,12 +147,21 @@ test('A cruiser clears the AFI crossing, beltway traffic and a slow pass on a ca
       const v = forward(g.car.yaw, launch ? speed * 0.8 : 0)
       g.car.body.setLinearVelocity({ x: v.x, y: v.z })
       const start = { x: g.car.x, z: g.car.z }
-      for (let i = 0; i < frames; i++) g.step(g.car.speed < speed ? power : idle, dt)
+      let room = Infinity
+      for (let i = 0; i < frames; i++) {
+        g.step(g.car.speed < speed ? power : idle, dt)
+        if (i < 160) continue
+        for (const c of g.traffic.cars) if (c.actor.active) room = Math.min(room, distance(c.actor, g.car))
+      }
       assert.equal(g.siren, sound && 'cruiser', name)
       if (sound) assert.equal(g.car.hp, 100, name)
-      return distance(start, g.car)
+      return { gone: distance(start, g.car), room }
     }
-    assert.ok(drive(true) > drive(false) + 6, name)
+    const loud = drive(true),
+      silent = drive(false)
+    // The same launch without the siren meets a car on the crossing and loses
+    // its way there: with it, the cruiser goes through without a scratch.
+    assert.ok(loud.gone > silent.gone + 6, name)
   }
 })
 

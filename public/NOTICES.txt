@@ -610,6 +610,14 @@ aro240: original work for this game
 
 aro244: original work for this game
 
+bmwm3: "BMW M3 E30" by Artem P, CC BY 4.0
+https://sketchfab.com/3d-models/bmw-m3-e30-6d67d12a2abe4e119842f65e46fa2f67
+Changes: badges, plates, racing wheels and inner skins removed; panels rescaled to the real wheelbase and reduced; BBS wheels, lamps, cabin, engine and underside modelled anew
+
+capri: "Ford capri" by 3DDomino, CC BY 4.0
+https://sketchfab.com/3d-models/ford-capri-3fa78b010a834ded8649bd591b87dfc8
+Changes: race flares, window net, wheels and badges removed; panels rescaled to the real wheelbase, doors cut, edges folded, reduced; wheels, lamps, cabin, engine and underside modelled anew
+
 cielo: "Daewoo - Nexia\Cielo" by sMoKi, CC BY 4.0
 https://sketchfab.com/3d-models/daewoo-nexiacielo-90006f59fd594d2b95f1469f651491f1
 Changes: Sections and outlines measured from this model; all surfaces, lamps, bumpers, cabin, engine bay and wheels modelled anew.
@@ -699,6 +707,10 @@ lastun: original work for this game
 
 man19280: original work for this game
 
+mercedes500e: "Mercedes-Benz E-class W124 (unfinished)" by OverLord, CC BY 4.0
+https://sketchfab.com/3d-models/mercedes-benz-e-class-w124-unfinished-4b468dbe4b6d4ca994bc7066b90781e2
+Changes: emblems and wheels removed; rescaled to the real wheelbase, rear screen and side windows reshaped from coupe to saloon, arches flared, four doors, bonnet and boot cut and folded; wheels, lamps, frames, cabin, engine and underside modelled anew
+
 moskvich412: "Moskvich 412" by Alexander Bakhtin, CC BY 4.0
 https://sketchfab.com/3d-models/moskvich-412-b6eb96e28f184cf5a8098f68570f2314
 Changes: outer skin extracted, refined and cut into panels with folded edges; new grille, lamps, seals, trim, wheels, cabin, engine bay and underbody; emblem and plates removed
@@ -706,6 +718,10 @@ Changes: outer skin extracted, refined and cut into panels with folded edges; ne
 niva: original work for this game
 
 oltcit: original work for this game
+
+porsche930: "FREE 1975 Porsche 911 (930) Turbo" by Lionsharp Studios, CC BY 4.0
+https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e
+Changes: badges, plates, stickers and hidden layers removed; panels rescaled to the real car and reduced; lamps, grilles, tyres, cabin, luggage bay, engine and underside modelled anew
 
 renault4: "Renault 4L" by Emm, CC BY 4.0
 https://sketchfab.com/3d-models/renault-4l-bf8dd7b8eae54f2c9c40d8dfedaf79bb

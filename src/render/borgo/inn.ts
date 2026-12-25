@@ -93,13 +93,13 @@ export function inn(site: Yard, labels: Enamel) {
   g.box(0, 2.62, P + 0.02, 6.2, 0.56, 0.08, dark)
   const at = (u: number, v: number, d: number): Vec => [wall - d, y + v, Z + u]
   const [a, b, c] = at(0, 2.62, P + 0.08)
-  labels.add(a, b, c, -Math.PI / 2, 5.9, 0.46, 'HANUL COROANA DE AUR', '#f2d489', '#2b1b12')
+  labels.add(a, b, c, -Math.PI / 2, 5.9, 0.46, 'HANUL COROANA DE AUR', '#f2d489', '#2b1b12', true)
   const [d, e, h] = at(0, 6.65, P + 0.96)
   labels.add(d, e, h, -Math.PI / 2, 3.6, 0.4, 'O.J.T. BISTRIȚA-NĂSĂUD ★★', '#f4efe0', '#1f4a3a')
   const [m, n, o] = at(-3.25, 1.98, 0.1)
-  labels.add(m, n, o, -Math.PI / 2, 2.1, 0.23, 'RESTAURANT · CAZARE', '#f2d489', '#2b1b12')
+  labels.add(m, n, o, -Math.PI / 2, 2.1, 0.23, 'RESTAURANT · CAZARE', '#f2d489', '#2b1b12', true)
   const [r, s, t] = at(3.35, 1.98, 0.1)
-  labels.add(r, s, t, -Math.PI / 2, 2.1, 0.23, 'CAFEA: DUPĂ AMIAZĂ', '#f4efe0', '#53241c')
+  labels.add(r, s, t, -Math.PI / 2, 2.1, 0.23, 'CAFEA: DUPĂ AMIAZĂ', '#f4efe0', '#53241c', true)
   g.altitude = f.altitude = 0
   g.frame()
   f.frame()
@@ -286,6 +286,9 @@ function windows(g: Batch, f: Batch) {
       pane(12.86, 4.35, d, 1, 1.25, s * d > 0, s)
     }
 }
+
+/** Where the innkeeper stands: behind the desk, watching the yard. */
+export const reception = { x: borgo.inn.x + 8 - 2.02, y: borgo.inn.y, z: borgo.inn.z, yaw: Math.PI / 2 }
 
 /** Reception stands on the porch until the hall is repainted, as it has
  * since 1983. The innkeeper has the wall behind and the yard in view. */

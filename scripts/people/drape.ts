@@ -215,6 +215,22 @@ function pressShape(out: Float32Array, ids: number[], tris: number[], from: Floa
   })
 }
 
+/** A hem rests on the shoe. The game stands people on their lowest point,
+ * so a trouser leg below the sole would lift the wearer off the ground. */
+function offGround(m: MeshData, verts: number[]) {
+  const soles = m.groups.filter((g) => /Shoes|Boots/.test(m.materials[g.material].name))
+  const height = (ids: ArrayLike<number>) => Array.from(ids, (i) => m.positions[i * 3 + 1])
+  const sole = Math.min(...soles.flatMap((g) => height(g.indices)))
+  const low = Math.min(...height(verts)),
+    rest = sole + 0.008,
+    top = sole + 0.07
+  if (!(low < rest)) return
+  for (const i of new Set(verts)) {
+    const y = m.positions[i * 3 + 1]
+    if (y < top) m.positions[i * 3 + 1] = rest + ((y - low) * (top - rest)) / (top - low)
+  }
+}
+
 export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Follow> {
   const m = c.mesh
   const cloth = new Set<number>()
@@ -280,8 +296,14 @@ export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Fol
     sheets.map(async (s, n) => {
       const ids = [...new Set(s.tris)]
       const local = new Map(ids.map((i, k) => [i, k]))
-      await writeFile(join(dir, n + '.p'), Float32Array.from(ids.flatMap((i) => [...m.positions.subarray(i * 3, i * 3 + 3)])))
-      await writeFile(join(dir, n + '.i'), Uint32Array.from(s.tris, (i) => local.get(i)!))
+      await writeFile(
+        join(dir, n + '.p'),
+        Float32Array.from(ids.flatMap((i) => [...m.positions.subarray(i * 3, i * 3 + 3)]))
+      )
+      await writeFile(
+        join(dir, n + '.i'),
+        Uint32Array.from(s.tris, (i) => local.get(i)!)
+      )
       return { ids, upper: upper(s) }
     })
   )
@@ -292,18 +314,26 @@ export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Fol
   }
   const lift = eyes(m) - eyes(body)
   const skin = body.groups.find((g) => body.materials[g.material].name === 'Skin')!
-  await writeFile(join(dir, 'body.p'), body.positions.map((v, i) => (i % 3 === 1 ? v + lift : v)))
+  await writeFile(
+    join(dir, 'body.p'),
+    body.positions.map((v, i) => (i % 3 === 1 ? v + lift : v))
+  )
   await writeFile(join(dir, 'body.i'), skin.indices)
   await writeFile(join(dir, 'job.json'), JSON.stringify({ sheets: jobs.map((j) => ({ upper: j.upper })), cut }))
   const python = process.env.BLENDER
   if (!python) throw new Error('Set BLENDER to a Python with bpy')
   const run = spawnSync(python, [join(import.meta.dirname, 'drape.py'), dir], { encoding: 'utf8' })
   if (run.status !== 0) throw new Error(run.stderr + run.stdout)
-  console.log(c.params.name, run.stdout.split('\n').filter((l) => l.startsWith('sheet')).join(' | '))
+  console.log(
+    c.params.name,
+    run.stdout
+      .split('\n')
+      .filter((l) => l.startsWith('sheet'))
+      .join(' | ')
+  )
   // Put the folds back on both sides of every UV seam.
   const place = new Map<string, number>()
-  const spot = (a: ArrayLike<number>, i: number) =>
-    [0, 1, 2].map((d) => Math.round(a[i * 3 + d] * 2e4)).join()
+  const spot = (a: ArrayLike<number>, i: number) => [0, 1, 2].map((d) => Math.round(a[i * 3 + d] * 2e4)).join()
   const cutPositions = Float32Array.from(m.positions)
   for (const [n, s] of sheets.entries()) {
     const file = await readFile(join(dir, n + '.o'))
@@ -318,12 +348,21 @@ export async function drape(c: Character, body: MeshData, cut: Cut): Promise<Fol
     }
   }
   await rm(dir, { recursive: true })
+  offGround(
+    m,
+    sheets.filter((s) => !upper(s)).flatMap((s) => s.verts)
+  )
   const moved = [...new Set(sheets.flatMap((s) => s.verts))]
   const follow = follower(before, m.positions, moved)
   const free = new Set(moved)
   m.groups.forEach((g) => {
     const name = m.materials[g.material].name
-    if (/Skin|Mouth|Eyes|Hair|Beard|Buzz|Eyebrows|Shoes|Teeth|Tongue|Gloves|Cap|hat|glasses|Aviators|Watch|watch|Gold/.test(name)) return
+    if (
+      /Skin|Mouth|Eyes|Hair|Beard|Buzz|Eyebrows|Shoes|Teeth|Tongue|Gloves|Cap|hat|glasses|Aviators|Watch|watch|Gold/.test(
+        name
+      )
+    )
+      return
     for (const i of new Set(g.indices)) {
       if (free.has(i)) continue
       free.add(i)
@@ -362,7 +401,9 @@ export function hems(m: MeshData) {
     const inward = new Map<string, number[]>()
     for (const { a, b, c } of open)
       for (const i of [a, b]) {
-        const d = [0, 1, 2].map((k) => m.positions[c * 3 + k] - (m.positions[a * 3 + k] + m.positions[b * 3 + k]) / 2)
+        const d = [0, 1, 2].map(
+          (k) => m.positions[c * 3 + k] - (m.positions[a * 3 + k] + m.positions[b * 3 + k]) / 2
+        )
         const l = Math.hypot(...d) || 1
         const s = inward.get(key(i)) ?? [0, 0, 0]
         inward.set(

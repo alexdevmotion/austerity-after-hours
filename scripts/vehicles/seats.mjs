@@ -69,6 +69,16 @@ function loose(geometry) {
     if (span(t, p.getX) > (max.x - min.x) * 0.4 && span(t, p.getY) > (max.y - min.y) * 0.4) return false
   return true
 }
+/** A stiff plate also has to clear a panel that bulges below its middle, and
+ * rests on grille bars too thin to pass below its corners. */
+function middle({ min, max }) {
+  const share = max.x - min.x > 2.5 * (max.y - min.y) ? 0.43 : 0.25,
+    [w, h] = [max.x - min.x, max.y - min.y]
+  return Array.from({ length: 119 }, (_, i) => [
+    (min.x + max.x) / 2 + ((i % 7) / 3 - 1) * share * w,
+    (min.y + max.y) / 2 + (Math.floor(i / 7) / 8 - 1) * share * h,
+  ])
+}
 function solve(rows, values, weights) {
   const n = rows[0].length
   const m = Array.from({ length: n }, (_, i) => [
@@ -91,7 +101,7 @@ function fit({ points, heights, bends }, curved) {
   const hits = points.map(([x, y], i) => ({ x, y, z: heights[i] })).filter((h) => h.z !== undefined)
   if (hits.length < 3) return
   const levels = hits.map((h) => h.z).sort((a, b) => b - a),
-    top = levels[Math.floor(hits.length * 0.06)]
+    top = levels[curved && bends ? Math.floor(hits.length * 0.06) : 0]
   // Across bars and ledges a badge lies flat on the outermost of them.
   const flat = [round(levels.find((z) => z < top + 0.015))]
   const metal = hits.filter((h) => Math.abs(h.z - top) < 0.013)
@@ -107,7 +117,10 @@ function fit({ points, heights, bends }, curved) {
     [0, 1e-3, 1e-2, 1e-2, 0.1, 0.1]
   )
   const seat = c.map((v, i) => round(v / size ** [0, 1, 1, 2, 2, 2][i]))
-  return metal.some((h) => bend(seat, h.x, h.y) < h.z - 0.0015) ? flat : seat
+  const deep = Math.max(...metal.map((h) => h.z - bend(seat, h.x, h.y)))
+  if (deep > (bends ? 0.0015 : 0.004)) return flat
+  if (!bends) seat[0] = round(seat[0] + Math.max(0, deep - 0.0003))
+  return seat
 }
 
 /** Largest distances, in metres, of the badge's foot above and below the metal. */
@@ -137,8 +150,10 @@ export function* measure() {
         const geometry = drawEmblem(badge.name, fine),
           points = foot(geometry, most)
         geometry.computeBoundingBox()
+        const bends = loose(geometry)
+        if (!bends) points.push(...middle(geometry.boundingBox))
         const metal = pieces.flatMap((p) => under(p, inverse, geometry.boundingBox))
-        return { points, heights: points.map(([x, y]) => height(metal, x, y)), bends: loose(geometry) }
+        return { points, heights: points.map(([x, y]) => height(metal, x, y)), bends }
       }
       yield {
         ...badge,

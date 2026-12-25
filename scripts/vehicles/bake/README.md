@@ -13,7 +13,7 @@ Each master gives, in `src/models/vehicles/bodies/`:
 | File              | Holds                                                                              | Used                                    |
 | ----------------- | ---------------------------------------------------------------------------------- | --------------------------------------- |
 | `NAME.glb`        | body, glass, both front doors, their panes and one or two wheels, 39,000 triangles | the player's car, the garage, the prize |
-| `NAME.street.glb` | one shell with wheels and glass (7,000 to 9,000) and a far shell (800 to 1,200)    | traffic, the parked and the queueing    |
+| `NAME.street.glb` | one shell with wheels and glass (7,000 to 9,000) and a far shell (900 to 1,800)    | traffic, the parked and the queueing    |
 | `manifest.ts`     | the card: size, axles, sockets, lamps, windscreen, mirrors, colours, bytes         | before the GLB has arrived              |
 
 It also writes the licence line of each source to `public/NOTICES.txt`, from
@@ -45,3 +45,5 @@ over the triangles round a corner, because corners lie buried under seals and ra
   is hidden in first person.
 - Lettering must not be modelled. Badges, scripts and plates go on the sockets.
 - Panels exported inside out are found by their shading and turned. A panel seen from both sides needs thickness.
+- Wheels of the street and far levels are not reduced. `turned.mjs` measures the detailed wheel from outside and turns a new one, with holes and spokes as shading.
+- An export that splits the normals of a smooth panel at every edge doubles the file. Above 1.3 vertices per triangle the bake merges the normals that differ by less than 26 degrees.

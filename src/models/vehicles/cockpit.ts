@@ -273,7 +273,7 @@ export function dashboardWheel(p: Dash) {
     p.style === Trabant || p.style === Volga ? 0.0118 : p.style === Lastun ? 0.0132 : p.vintage ? 0.0158 : 0.0178
   rim(p.style === Trabant || p.style === Volga ? 0x191917 : p.vintage ? 0x27221d : 0x28282a, 0, tau, thick, 72)
   if (p.style >= Lastun && p.style !== vanStyle) {
-    if (p.fit) sportsWheel(f, p.style)
+    if (p.fit) sportsWheel(f, p.style, !p.name || p.name.startsWith('DACIA'))
     else periodWheel(f, p.style)
     return f.finalize()
   }
@@ -347,17 +347,18 @@ export function dashboardWheel(p: Dash) {
       (u, v) => [(0.012 + v * 0.0018) * Math.cos(tau * u), (0.012 + v * 0.0018) * Math.sin(tau * u), face],
       0.46
     )
-    tube(
-      f,
-      alloy,
-      [
-        [-0.012, y, face],
-        [0, y + 0.006, face],
-        [0.012, y, face],
-      ],
-      0.0017,
-      0.46
-    )
+    if (!p.name)
+      tube(
+        f,
+        alloy,
+        [
+          [-0.012, y, face],
+          [0, y + 0.006, face],
+          [0.012, y, face],
+        ],
+        0.0017,
+        0.46
+      )
   } else {
     tube(
       f,
