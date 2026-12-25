@@ -53,7 +53,7 @@ A broken sightline sends the patrols to your last reported position. Leave the s
 
 ## Where progress goes
 
-Story checkpoints and the midnight circuit live in the campaign save. If a checkpoint is damaged, the story restarts from the same chapter. The five job records, ghost, tapes, rumours and screening reward live in a separate local profile. Garage pursuits have one best time for each starting car. These records stay in the current browser. The hosted game and standalone file have different storage. A run in progress starts over after a reload.
+Story checkpoints and the midnight circuit live in the campaign save. If a checkpoint is damaged, the story restarts from the same chapter. The five job records, ghost, tapes, rumours and screening reward live in a separate local profile. Garage pursuits have one best time for each starting car. These records stay in the current browser. Driving times set before the cars got their realistic physics are not carried over. Finished jobs and achievements are. The hosted game and standalone file have different storage. A run in progress starts over after a reload.
 
 ## What inspired the archive
 

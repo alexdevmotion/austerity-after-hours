@@ -2,6 +2,7 @@ import { filePrint, mailedPrint } from '../src/photo/album.ts'
 import { cardHome, cardFront } from '../src/carpati/papers.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { roadVersion } from '../src/storage.ts'
 import { Simulation } from '../src/simulation.ts'
 import { Pocket } from '../src/life/pocket.ts'
 import { routes, stations } from '../src/life/places.ts'
@@ -437,6 +438,7 @@ test('Old, sparse and malformed household ledgers cannot create negative fares, 
     salvage: 9,
     rescueReturn: true,
     crossings: -12,
+    road: roadVersion,
     rallyRecords: [[0, 1, 2], [5], [23, 23], [-1, 4, 9]],
   }
   const b = new Pocket(JSON.stringify(bad)).book

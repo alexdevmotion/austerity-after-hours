@@ -2,7 +2,7 @@
 
 ## Legends and realism
 
-The build of 25 December 2026 passed TypeScript, 1,166 automated tests, 12 character rig checks and the production build. The [playthroughs](playthrough.md) use the city exported from the running game: 19,701 city solids and 906 further fixtures.
+The build of 25 December 2026 passed TypeScript, 1,169 automated tests, 12 character rig checks and the production build. The [playthroughs](playthrough.md) use the city exported from the running game: 19,701 city solids and 906 further fixtures.
 
 | Check | Result |
 | --- | --- |

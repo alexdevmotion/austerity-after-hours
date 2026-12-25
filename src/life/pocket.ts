@@ -1,6 +1,6 @@
 import { sectorCount } from '../carpati/rally.ts'
 import { bottleSites } from './places.ts'
-import { storage } from '../storage.ts'
+import { roadVersion, storage } from '../storage.ts'
 import { emptyPile, readPile } from '../pile/state.ts'
 import { atHome, department, rack, radioPrice, enamelPrice } from './unirea.ts'
 import type { Wardrobe } from '../models/people.ts'
@@ -91,6 +91,7 @@ const init = () => ({
   // One strip of cumulative split stamps per A.C.R. stage. The last is
   // the finish time. Empty strips leave older household saves eligible.
   rallyRecords: Array.from({ length: 4 }, () => [] as number[]),
+  road: roadVersion,
   trailBook: 0,
   salvage: 0,
   rescueReturn: false,
@@ -175,7 +176,7 @@ function parse(raw: string | null) {
     clean.answered = clean.letter > 0 && data.answered === true
     clean.illustrated = clean.letter > 0 && data.illustrated === true
     for (const k of ['crossings', 'samplers', 'dispatches'] as const) if (valid(data[k])) clean[k] = data[k]
-    if (Array.isArray(data.rallyRecords))
+    if (data.road === roadVersion && Array.isArray(data.rallyRecords))
       clean.rallyRecords.forEach((_, i) => {
         const strip = data.rallyRecords[i]
         if (

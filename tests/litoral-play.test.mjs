@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { roadVersion } from '../src/storage.ts'
 import * as T from 'three'
 import { Simulation } from '../src/simulation.ts'
 import { Pocket } from '../src/life/pocket.ts'
@@ -77,9 +78,9 @@ test('Both drives meet the old avenues and all six coastal blocks share the same
       }
     }
 })
-test('Legacy Ministry slot 29 migrates without repainting a new seaside replay', () => {
+test('A van ghost follows a moved garage slot without repainting a new seaside replay', () => {
   const race = { style: Dacia1310, samples: Array(300).fill(0), splits: [1, 3, 5, 7, 10] }
-  const old = { done: ['rally'], best: { rally: 10 }, ghost: race }
+  const old = { done: ['rally'], best: { rally: 10 }, ghost: race, serviceStyle: Dacia1310, road: roadVersion }
   assert.equal(new Archive(JSON.stringify(old)).ghost.style, vanStyle)
   let raw
   new Archive(null, (v) => (raw = v)).score('rally', 10, race)

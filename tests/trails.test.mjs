@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { roadVersion } from '../src/storage.ts'
 import { passLimit } from '../src/carpati.ts'
 import { mapSpan, mapUnit, mapWaypoint, navigation } from '../src/trails.ts'
 import { shoreDepth, trackDistance, perimeterLimit } from '../src/fringe.ts'
@@ -64,6 +65,7 @@ test('Nearby trailheads with different street exits stay on the bank, both sides
 test('Rally recordings can take a shortcut outside the old grid and still reject off-map data', () => {
   const data = {
     done: ['rally'],
+    road: roadVersion,
     best: { rally: 1 },
     ghost: { style: 7, splits: [0.2, 0.4, 0.6, 0.8, 1], samples: Array(10).fill([44500, 200, 0]).flat() },
   }

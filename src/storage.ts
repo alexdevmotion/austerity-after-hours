@@ -47,9 +47,14 @@ export const storage = {
   },
 }
 
+/** Which driving model a time was set with. Raise it when the cars change so
+ * much that old times are out of reach. Every driving record carries it, and
+ * times from another version read as unset. Awards and finished jobs stay. */
+export const roadVersion = 2
+
 // Garage records belong to the vehicle at the start line. An escape on
 // foot or a change of car must not move the time to another registration.
-const pursuitKey = (style: number) => 'after-hours:pursuit:v1:' + style
+const pursuitKey = (style: number) => `after-hours:pursuit:v${roadVersion}:${style}`
 export function bestEscape(style: number) {
   const saved = Number(storage.getItem(pursuitKey(style)))
   return Number.isFinite(saved) && saved > 0 ? saved : 0

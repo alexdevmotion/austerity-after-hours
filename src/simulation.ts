@@ -31,6 +31,7 @@ import {
   type Stage,
   type WaterSupply,
 } from './story.ts'
+import { roadVersion } from './storage.ts'
 import type { Sound } from './audio.ts'
 import { Physics, panels, type Actor, type Impact, type Damage } from './physics.ts'
 import type { Blow, Wound } from './collisions.ts'
@@ -128,6 +129,7 @@ const fresh = () => ({
   hacked: [] as number[],
   file: 0 as Progress,
   best: 0,
+  road: roadVersion,
   health: 100,
   integrity: 100,
   signal: 0,
@@ -524,6 +526,8 @@ export class Simulation {
       if (validCheckpoint(s)) {
         state = s
         state.hacked = [...new Set(state.hacked)]
+        if (state.road !== roadVersion) state.best = 0
+        state.road = roadVersion
         if (state.stage === 'free') state.supply = state.supply === 'block' ? 'block' : 'city'
         else delete state.supply
         // A detention costs airtime, but it doesn't rewind the programme.
