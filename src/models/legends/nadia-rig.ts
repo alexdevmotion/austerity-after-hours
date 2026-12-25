@@ -22,6 +22,12 @@ export class Rig {
   spin = 0
   /** 0 is a clean line, 3 is a mess. */
   slack = 0
+  /** In the air, feet reaching for their marks cannot pull the hips. */
+  flying = false
+  /** 0 on the ground, 1 clear of it. */
+  aloft = 0
+  /** How far planted feet last pulled the hips. */
+  private readonly give = new T.Vector3()
   /** Where the feet and the body ended up, in stage space, for shadows. */
   readonly feet = [new T.Vector3(), new T.Vector3()]
   readonly centre = new T.Vector3()
@@ -101,7 +107,9 @@ export class Rig {
     }
     /** Stage to body and back. The body is `actor` before its own scale. */
     const inward = (v: T.Vector3) => v.sub(p).applyQuaternion(turn.copy(q).invert()).divide(scale).add(pivot)
-    for (let pass = 0; pass < 2; pass++)
+    if (this.flying) p.addScaledVector(this.give, 1 - this.aloft)
+    else this.give.copy(p).negate()
+    for (let pass = this.flying ? 2 : 0; pass < 2; pass++)
       for (let i = 0; i < 2; i++) {
         const w = c[ch.leg[i] + ch.lw]
         if (w < 0.5) continue
@@ -112,8 +120,9 @@ export class Rig {
         const most = (leg[1].position.length() + leg[2].position.length()) * scale.y - 0.0015
         delta.copy(goal).sub(start)
         const over = delta.length() - most
-        if (over > 0) p.addScaledVector(delta.normalize(), over * smooth(w, 0.5, 1))
+        if (over > 0) p.addScaledVector(delta.normalize(), over * smooth(w, 0.5, 1) * (1 - this.aloft))
       }
+    if (!this.flying) this.give.add(p)
     this.centre.copy(p)
 
     actor.quaternion.copy(half).multiply(q)

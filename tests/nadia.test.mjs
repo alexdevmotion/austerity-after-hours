@@ -1,5 +1,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { Simulation } from '../src/simulation.ts'
 import { Pocket } from '../src/life/pocket.ts'
 import { routes } from '../src/life/places.ts'
@@ -12,6 +16,7 @@ import { Routine } from '../src/legends/nadia/routine.ts'
 import { barCount, notes } from '../src/legends/nadia/waltz.ts'
 import { inEnglish } from '../src/audio/english.ts'
 import { Buttons, RT } from '../src/controller/pad.ts'
+import { Acrobat } from '../src/models/legends/nadia-acrobat.ts'
 import { plans } from '../src/models/legends/nadia-moves.ts'
 import { ch, channels, compile, sample } from '../src/models/legends/nadia-pose.ts'
 
@@ -112,6 +117,46 @@ test('Every dismount is one throw: she rises, falls at 9.81 and never hangs over
       top = Math.max(top, b[1])
     }
     assert.ok(top > start + 0.2 && top < start + 0.6, `${id} rises ${top - start}`)
+  }
+})
+
+test('In the air the hips of the real body stay on the arc, however far the feet reach for the mat', async () => {
+  const file = await readFile(new URL('../src/models/people/alex.glb', import.meta.url))
+  // Only the bones: node has no pictures.
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  loader.register(() => ({ name: 'bones-only', loadMaterial: async () => new T.MeshStandardMaterial() }))
+  const { scene: actor } = await loader.parseAsync(new Uint8Array(file).buffer, '')
+  const bone = (name) => actor.getObjectByName(name)
+  const limbs = ['Left', 'Right'].map((s) => ({
+    arm: ['Arm', 'ForeArm', 'Hand'].map((n) => bone(s + n)),
+    leg: ['UpLeg', 'Leg', 'Foot'].map((n) => bone(s + n)),
+  }))
+  const beat = 60 / 104,
+    h = 1 / 120
+  for (const [id, linked] of [
+    ['saritura', false],
+    ['drept', false],
+    ['rondat', false],
+    ['salto', true],
+    ['salto', false],
+  ]) {
+    const { times, flights } = compile(plans[id === 'salto' && !linked ? 'saltoAlone' : id], beat, 1)
+    const acrobat = new Acrobat(1),
+      { rig } = acrobat,
+      root = new T.Group()
+    const flight = flights.at(-1)
+    let before
+    for (let t = times[0]; t < flight[1]; t += h) {
+      const motion = { move: id, t, s0: 0, s1: 0, d0: 1, d1: 1, linked, slack: 0, beat, side: 1 }
+      acrobat.update(root, { motion, lean: 0, spin: 0, sat: false, next: 0, steps: 0 }, new T.Vector3(), h)
+      rig.choreography({ actor, limbs, bone, time: t })
+      const { y } = rig.centre
+      if (t > flight[0]) {
+        assert.ok(Math.abs(y - rig.pose[ch.y]) < 0.02, `${id} is ${y - rig.pose[ch.y]} off at ${t}`)
+        assert.ok(Math.abs(y - before) / h < 7.5, `${id} moves at ${(y - before) / h} m/s at ${t}`)
+      }
+      before = y
+    }
   }
 })
 

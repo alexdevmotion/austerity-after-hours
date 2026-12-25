@@ -96,6 +96,8 @@ export class Acrobat {
       sample(this.track!, time, c)
       if (this.mirrored) mirror(c)
     }
+    rig.flying = this.track!.flights.some(([from, to]) => time > from && time < to)
+    rig.aloft = Math.min(1, Math.max(0, rig.aloft + (rig.flying ? dt / 0.12 : -dt / 0.05)))
     this.left = Math.max(0, this.left - dt)
     if (this.left > 0) {
       const k = smooth(this.left / this.blend, 0, 1)
