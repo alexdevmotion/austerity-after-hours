@@ -6,7 +6,7 @@ Mama wants a dinner for New Year, not a rally. Every shop is out of everything, 
 
 ## How an evening goes
 
-1. **Want something.** Press **I** for the bag and **1** for the notebook. The front page names three people nearby, what they have and what they would like for it. *Toate cunoștințele* lists everybody.
+1. **Want something.** Press **I** for the bag and **1** for the notebook. The front page names three people nearby, what they have and what they would like for it. _Toate cunoștințele_ lists everybody.
 2. **Do the favour.** It is always something the game already had: one paid shift, a round against Hagi, a jar of honey, a lost key.
 3. **Get it home.** You can carry three things. This is where the trouble starts.
 4. **Put it down.** The table stands in front of the sofa at No. 16. Mama has an opinion on every dish. Radio Șanț has a rumour for tomorrow.
@@ -49,13 +49,13 @@ Sleep at home, or be out at 05:00, and the last rumour comes true: milk and brea
 
 ## What this opens
 
-Every page that ends a piece of play now ends with two places to go, with the person and the reason. **G** marks the first on the map (**X** on a controller). On the full map the gold pots show the same three suggestions as the notebook. *Continue outing* in the menu says how full the table is and what comes next. Each address in the menu lists the dishes you can still find there.
+Every page that ends a piece of play now ends with two places to go, with the person and the reason. **G** marks the first on the map (**X** on a controller). On the full map the gold pots show the same three suggestions as the notebook. _Continue outing_ in the menu says how full the table is and what comes next. Each address in the menu lists the dishes you can still find there.
 
 ## The evening
 
-Choose *Cheamă-i pe toți* at the table. It lasts a minute and a half: guests at the door, a line from each of them, the fuse, candles, midnight, the balcony, a photograph and the washing up. **Space** skips it and keeps everything. You can live it again whenever you like, with whoever has joined since. The city stays open afterwards.
+Choose _Cheamă-i pe toți_ at the table. It lasts a minute and a half: guests at the door, a line from each of them, the fuse, candles, midnight, the balcony, a photograph and the washing up. **Space** skips it and keeps everything. You can live it again whenever you like, with whoever has joined since. The city stays open afterwards.
 
-Four medals wait in the *Revelion* row of the cabinet: the first favour, ten eggs out of ten, the evening, and all eleven dishes.
+Four medals wait in the _Revelion_ row of the cabinet: the first favour, ten eggs out of ten, the evening, and all eleven dishes.
 
 <details>
 <summary>For whoever works on this next</summary>
@@ -65,6 +65,10 @@ Four medals wait in the *Revelion* row of the cabinet: the first favour, ten egg
 - `advice.ts` decides what comes next. The notebook, the map, the menu and the result pages all ask it, so they can never disagree.
 - `cargo.ts` turns a change of speed into broken eggs. Anything that knows about a crash can call `life.pile.jolt(metresPerSecond)`.
 - `scenes.ts` keeps the clock and the captions of a scene at the table. The renderer reads it and owns the picture.
+- `src/render/pile/` draws No. 16. `plan.ts` holds every measurement: chairs, plates, candles, the bulb, the rockets. `shots.ts` is the camera script, `evening.ts` says who does what, and `src/audio/pile.ts` follows the same clock.
+- The rooms are lit in advance. `apartament.bin` and `lumina.webp` store how much of six sources (bulb, window, television, candles, gas, fir) reaches each surface, and `levels.ts` mixes them. A new source needs a new bake. A new mood does not.
+- A scene borrows the flat and the table for a stage of its own and carries them back. The first render of that stage has to fill the lamp's shadow map (`Stage.mirror`), or WebGL drops every surface that could receive a shadow.
+- The photograph in the album is the frame on the canvas at 85 s, printed in black and white by `darkroom.ts`.
 - `counter()` in `src/life/counters.ts` passes every page through `Pile.extend`. Naming a page in a lead is all it takes to have somebody hand something over there.
 - `tests/pile-journey.test.mjs` walks from an empty profile to all eleven dishes by doing only what the notebook says. It is the quickest way to find a hint that leads nowhere.
 

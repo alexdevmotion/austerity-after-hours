@@ -21,6 +21,7 @@ import { draculaStart, draculaStations } from '../src/legends/dracula/places.ts'
 import { Buttons } from '../src/controller/pad.ts'
 import { PlayerKeys } from '../src/controller/input.ts'
 import { Pocket } from '../src/life/pocket.ts'
+import { preferences } from '../src/preferences.ts'
 import { careful, noisy } from './dracula/players.mjs'
 
 const dt = 1 / 60
@@ -311,6 +312,7 @@ test('Keyboard and controller reach every action', () => {
   const keys = new PlayerKeys(),
     { yaw } = night
   guest.pad(pad, keys)
+  guest.tick(new Set(), dt)
   assert.ok(keys.has('KeyW') && night.yaw !== yaw)
   for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'Space', 'ArrowLeft']) assert.ok(guest.holds(k))
   for (const k of ['KeyE', 'KeyF', 'KeyG', 'KeyC']) assert.ok(!guest.holds(k))
@@ -318,6 +320,39 @@ test('Keyboard and controller reach every action', () => {
   const before = night.yaw
   run(night, 0.5, new Set(['ArrowLeft']))
   assert.ok(Math.sin(night.yaw - before) > 0.5)
+})
+test('The right stick turns by time, look speed and inversion, whatever the screen', () => {
+  const chosen = { ...preferences }
+  const turned = (polls, more = {}, seconds = 0.5) => {
+    Object.assign(preferences, chosen, more)
+    const { guest } = street()
+    guest.start(1, false)
+    run(guest.night, 1)
+    const pad = new Buttons(),
+      { yaw, pitch } = guest.night
+    pad.look = { x: 0.4, y: 0.4 }
+    for (let i = 0; i < seconds * 60; i++) {
+      for (let k = 0; k < polls; k++) guest.pad(pad, new PlayerKeys())
+      guest.tick(new Set(), dt)
+    }
+    const at = [guest.night.yaw - yaw, guest.night.pitch - pitch]
+    // The pad is put down for the keyboard: nobody polls it any more.
+    for (let i = 0; i < 60; i++) guest.tick(new Set(), dt)
+    return [...at, guest.night.yaw - yaw]
+  }
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `${a} vs ${b}`)
+  try {
+    const [yaw, pitch, later] = turned(1)
+    assert.ok(yaw < -0.4 && pitch > 0.25)
+    assert.ok(yaw - later < 0.15, 'a pad nobody holds lets go')
+    const screen = turned(4)
+    near(screen[0], yaw)
+    near(screen[1], pitch)
+    near(turned(1, { lookSpeed: 0.5 })[0], yaw / 2)
+    near(turned(1, { invertLook: true })[1], -pitch)
+  } finally {
+    Object.assign(preferences, chosen)
+  }
 })
 test('A thumb on the glass walks him like a stick', () => {
   const { guest } = street()

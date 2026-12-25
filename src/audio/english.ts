@@ -7,6 +7,7 @@ import metro from './metro-lines.json' with { type: 'json' }
 import peco from './peco-lines.json' with { type: 'json' }
 import nina from './nina-lines.json' with { type: 'json' }
 import { calls } from './mountain/lines.ts'
+import { hagiEnglish } from '../legends/hagi/lines.ts'
 import { nadiaEnglish } from '../legends/nadia/lines.ts'
 import { paceLines } from '../carpati/notes.ts'
 import { queueEnglish } from './queue-lines.ts'
@@ -653,6 +654,7 @@ export const inEnglish = (line: string) =>
   lines.get(words(line)) ??
   queueEnglish(line) ??
   summerEnglish(line) ??
+  hagiEnglish(words(line)) ??
   nadiaEnglish(words(line)) ??
   pileEnglish(words(line)) ??
   wreckEnglish(words(line)) ??

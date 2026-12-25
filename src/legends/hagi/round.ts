@@ -332,6 +332,12 @@ export class Round {
     }
     this.voice.tick(dt)
   }
+  /** Puts the foot back down without kicking. */
+  lower() {
+    if (!this.charging) return
+    this.held = -1
+    this.armed = false
+  }
   private shoot() {
     const s = this.spot
     const n = this.ilie.length + (this.mode === 'lob' ? 40 : 0)

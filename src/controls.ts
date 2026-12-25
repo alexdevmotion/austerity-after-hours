@@ -56,6 +56,7 @@ export function bindControls(game: Game) {
   const clear = () => {
     game.keys.clear()
     game.sim.action.clear()
+    game.sim.life.legends.hagi.steady()
     dragStart = 0
     drag = false
   }

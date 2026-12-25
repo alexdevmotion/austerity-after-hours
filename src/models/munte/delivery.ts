@@ -226,7 +226,7 @@ export function parcelGeometry(kind: Cargo) {
 export function liftParcel(g: Gesture, cargo: Cargo, air: number, knee: number) {
   const hand = g.hands[0]
   const out = T.MathUtils.smoothstep(knee, 0.108, 0.264)
-  hand.x += 0.066 + out * (cargo === 'cheese' ? 0.112 : 0.09)
+  hand.x += 0.066 + out * (cargo === 'cheese' ? 0.128 : 0.09)
   hand.y += 0.063 + air * 0.117
   hand.z = 0.039 + hand.z * 0.57
   hand.grip = 1

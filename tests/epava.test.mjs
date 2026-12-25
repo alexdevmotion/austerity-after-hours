@@ -4,6 +4,9 @@ import { angle, distance } from '../src/world.ts'
 import { Simulation } from '../src/simulation.ts'
 import { Pocket } from '../src/life/pocket.ts'
 import { routes } from '../src/life/places.ts'
+import { PlayerKeys } from '../src/controller/input.ts'
+import { Buttons, X } from '../src/controller/pad.ts'
+import { Controller } from '../src/controller/play.ts'
 import { waterDepth } from '../src/water.ts'
 import { hullDistance } from '../src/city/litoral/hulls.ts'
 import { heading, toShip, toWorld } from '../src/litoral/epava/frame.ts'
@@ -261,6 +264,14 @@ test('A swimmer climbs the rope ladder, sees every room, finds everything and di
   assert.ok(!ship.aboard && water.active && !water.boat, 'swimming')
   assert.ok(height > 8.5)
   assert.ok(pocket.book.leap >= 88, 'mark ' + pocket.book.leap)
+  // Under he goes, and up again.
+  assert.ok(water.plunge.force > 0.7, 'force ' + water.plunge.force)
+  let deepest = 0
+  for (let i = 0; i < 100; i++) {
+    tick(g, 1, new Set())
+    deepest = Math.max(deepest, water.under)
+  }
+  assert.ok(deepest > 1 && deepest < 2 && water.under === 0, 'depth ' + deepest)
   assert.ok(hullDistance(g.hero.x, g.hero.z, true) > 0.61)
   // Home on her own strokes.
   g.viewYaw = Math.PI / 2
@@ -351,6 +362,30 @@ test('Nobody falls through a deck or gets wedged, wherever a drunk walk ends', (
     }
     assert.ok(far > 1.2, `wedged at ${sx}, ${sy}, ${sz}`)
   }
+})
+
+test('Aboard, X on a gamepad jumps, as its hint says', () => {
+  const v = outing()
+  const { g, ship, w } = v
+  const game = { sim: g, hud: { map: false }, keys: new PlayerKeys() }
+  const driver = new Controller(),
+    pad = new Buttons()
+  const hold = (button, n) => {
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === button, value: Number(i === button) }))
+    for (let i = 0; i < n; i++) {
+      pad.read({ axes: [0, 0, 0, 0], buttons, mapping: 'standard', connected: true, index: 0 }, g.time * 1000)
+      driver.play(game, pad, 1 / 60)
+      tick(g, 1, game.keys)
+    }
+  }
+  float(v, -50, 10.1)
+  press(v, 'KeyE')
+  climb(v, true, 'aft')
+  walk(v, -50, 5)
+  hold(-1, 5)
+  const deck = w.y
+  hold(X, 12)
+  assert.ok(ship.aboard && w.y > deck + 0.2, `${w.y - deck} m off the deck`)
 })
 
 test('Racing past the wreck never offers a ladder', () => {

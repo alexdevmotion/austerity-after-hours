@@ -1737,8 +1737,8 @@ export function makePerson(role: Role, seed = 0, outfit?: Outfit, guest?: Kit) {
   const open = near.geometry
   if (visage) {
     if (beardless(key)) visage.stubble = 0
-    // These outfits close the hand round a bag, a book or a hose.
-    const holding = /shopper|office|peco/.test(profile?.outfit ?? '')
+    // These outfits close the hand round a bag, a book, a hose or a ball.
+    const holding = beach || /shopper|office|peco/.test(profile?.outfit ?? '')
     near.geometry = withFace(near, visage, !holding)
   }
   const standing = near.geometry

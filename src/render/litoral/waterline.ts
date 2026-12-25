@@ -21,7 +21,7 @@ export function waterPosture(root: T.Group, g: Simulation) {
     return { row: w.row }
   }
   const y = swell(a.x, a.z, w.time, w.sea)
-  root.position.set(a.x, 0.006 + (y - 0.006) * w.blend, a.z)
+  root.position.set(a.x, 0.006 + (y - 0.006) * w.blend - w.under, a.z)
   return { swim: { phase: w.phase, effort: w.effort, fast: w.fast, immersion: w.blend } }
 }
 

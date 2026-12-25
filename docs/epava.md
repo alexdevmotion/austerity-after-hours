@@ -23,5 +23,5 @@ Harland & Wolff launched the ship in Belfast on 28 May 1942. She was completed t
 ```js
 const { sim } = game
 sim.life.setClock(6.2)
-sim.life.aquatics.ship.enter(56.9, 8.1, 1.9, -1)
+sim.life.aquatics.ship.enter(58.3, 8.1, 0.5, -1.3)
 ```

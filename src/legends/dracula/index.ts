@@ -4,6 +4,7 @@ import { PlayerKeys } from '../../controller/input.ts'
 import type { Form } from '../../life/counters.ts'
 import type { Life } from '../../life/life.ts'
 import { stations } from '../../life/places.ts'
+import { preferences, tilt } from '../../preferences.ts'
 import { distance, type Point } from '../../world.ts'
 import type { Legend } from '../legend.ts'
 import { chapters, Night, tasks } from './night.ts'
@@ -56,6 +57,9 @@ export class Dracula implements Legend {
   asking = 0
   /** A stick drawn on the glass, for players without keys or a pad. */
   readonly thumb = new PlayerKeys()
+  /** The right stick as last polled, and the seconds left to believe it: a
+   * pad that was put down is not polled any more. */
+  private readonly stick = { x: 0, y: 0, trust: 0 }
   private saved = 0
   private nights = 0
   private waved = false
@@ -124,6 +128,12 @@ export class Dracula implements Legend {
     if (!night) return
     this.time += dt
     this.asking = Math.max(0, this.asking - dt)
+    const { stick } = this
+    stick.trust -= dt
+    if (stick.trust > 0 && (stick.x || stick.y)) {
+      const speed = preferences.lookSpeed * dt
+      this.look(-stick.x * speed * 2.5, stick.y * speed * 1.76 * tilt())
+    }
     night.tick(this.thumb.size ? this.thumb : keys, dt)
     if (night.mode === 'shift' && night.chapter !== this.saved) {
       this.saved = night.chapter
@@ -237,7 +247,7 @@ export class Dracula implements Legend {
     keys.z = p.movement.y
     keys.sprint = p.down(RB) || p.down(RT)
     keys.brake = p.down(LT)
-    if (p.look.x || p.look.y) this.look(-p.look.x / 24, p.look.y / 34)
+    Object.assign(this.stick, p.look, { trust: 0.1 })
   }
   /** Once asks, twice leaves. The hour struck last is kept. A memory told
    * before is only cut short, and the night goes on. */

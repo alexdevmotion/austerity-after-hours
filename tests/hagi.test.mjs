@@ -12,6 +12,8 @@ import { goal, hagiStart, hagiStations, northGoal, pitch } from '../src/legends/
 import { lobBalls, lobSpot, pathMax, Round, spots, worth } from '../src/legends/hagi/round.ts'
 import { crossing, meter, meterTime, release, solve, solveLob, strike, sweet } from '../src/legends/hagi/strike.ts'
 import { distance } from '../src/world.ts'
+import { inEnglish } from '../src/audio/english.ts'
+import { Buttons } from '../src/controller/pad.ts'
 
 const dt = 1 / 60
 const none = new Set()
@@ -329,6 +331,42 @@ function visit(pocket = new Pocket()) {
   return { g, l: g.life, h: g.life.legends.hagi, p: pocket, feats }
 }
 
+test('A pause or a pad put down in the run-up keeps the kick for later', () => {
+  const { h } = visit()
+  h.start('round', true)
+  const hold = new Set(['Space'])
+  const run = (n, keys = none, poll) => {
+    for (let i = 0; i < n; i++) {
+      poll?.()
+      h.tick(keys, dt)
+    }
+  }
+  for (let i = 0; i < 3000 && h.round.phase !== 'aim'; i++) h.tick(none, dt)
+  run(5)
+  run(12, hold)
+  assert.ok(h.round.charging)
+  // The game clears held keys when it pauses, then carries on without them.
+  h.steady()
+  run(40)
+  assert.equal(h.round.phase, 'aim')
+  assert.ok(!h.round.charging)
+  // The same with a pad that stops being polled, stick and trigger still down.
+  const pad = new Buttons()
+  pad.supply = 1
+  pad.movement = { x: 0.6, y: 0 }
+  run(12, none, () => h.pad(pad))
+  assert.ok(h.round.charging)
+  run(40)
+  assert.equal(h.round.phase, 'aim')
+  const { x } = h.round.aim
+  run(40)
+  assert.equal(h.round.aim.x, x, 'the mark stays where it was left')
+  run(12, hold)
+  assert.ok(h.round.charging)
+  run(1)
+  assert.equal(h.round.phase, 'run')
+})
+
 test('Beating Hagi pays once, keeps the record and opens the lob', () => {
   const { l, h, p, feats } = visit()
   l.show('hagi')
@@ -419,6 +457,22 @@ test('Hagi has plenty to say and never leaves out a diacritic or a translation',
     return v.text
   })
   assert.equal(new Set(said).size, lines.save.length)
+})
+
+test('What Hagi says on a page and what the kids shout has English under it', () => {
+  const { h, p } = visit()
+  const texts = [h.page('hagi').text]
+  p.post('', 0, {}, { hagi: 1 })
+  texts.push(h.page('hagi').text)
+  for (const mode of ['round', 'lob'])
+    for (const won of [true, false])
+      texts.push(h.receipt({ mode, won, verdicts: [], total: { ilie: 0, hagi: 0 } }, 0, 0, '').text)
+  assert.equal(new Set(texts).size, 6)
+  for (const text of texts) {
+    const said = /^„([^”]+)”/.exec(text)
+    assert.ok(said && inEnglish(said[1]), text)
+  }
+  for (const [ro, en] of lines.kids) assert.equal(inEnglish('Puștii|' + ro), en)
 })
 
 test('The ground lies clear of the streets and Ilie starts on the grass beside Hagi', () => {

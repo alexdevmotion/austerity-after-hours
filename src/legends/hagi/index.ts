@@ -4,7 +4,7 @@ import type { Life } from '../../life/life.ts'
 import { distance, type Point } from '../../world.ts'
 import type { Legend } from '../legend.ts'
 import { Kickabout } from './kickabout.ts'
-import { Voice, lines } from './lines.ts'
+import { Voice, lines, quote } from './lines.ts'
 import { hagiStations, pitch } from './places.ts'
 import { lobBalls, Round, spots, worth, type Sticks } from './round.ts'
 
@@ -42,6 +42,8 @@ export class Hagi implements Legend {
   private pressed = false
   private button = false
   private readonly sticks: Sticks = { x: 0, y: 0, bend: 0, loft: 0 }
+  /** Seconds left to believe the last poll of the pad. */
+  private trust = 0
   private shout = 0
   constructor(readonly life: Life) {
     this.kickabout.onGoal = (ilie) => {
@@ -69,8 +71,7 @@ export class Hagi implements Legend {
     // The lamps come on for a visitor.
     if (l.hour < 18.9 && l.hour > 4) l.setClock(night)
     this.voice.hush()
-    this.pressed = this.button = false
-    this.sticks.x = this.sticks.y = this.sticks.bend = this.sticks.loft = 0
+    this.steady()
     this.result = undefined
     const form = (this.bits & wonRound ? 1 : 0) + Math.min(2, Math.floor(l.g.pocket.book.freeKicks / 45))
     this.round = new Round(mode, this.voice, this.rounds++ * 7919 + Math.floor(l.g.time * 60), quick, form)
@@ -78,9 +79,24 @@ export class Hagi implements Legend {
   tick(keys: Set<string>, dt: number) {
     const r = this.round
     if (!r) return
+    if (this.trust > 0 && (this.trust -= dt) <= 0) {
+      if (this.button) this.steady()
+      else this.centre()
+    }
     const down = this.pressed || this.button || keys.has('Space') || keys.has('Enter') || keys.has('KeyJ')
     r.tick(keys, this.sticks, down, dt)
     if (r.over && r.clock > (r.mode === 'lob' && r.won ? 3.4 : 2.6)) this.finish(r)
+  }
+  /** The game let go of the controls, not the player: it paused, or the pad
+   * was put down. A run-up that had begun waits for another press. */
+  steady() {
+    this.pressed = this.button = false
+    this.centre()
+    this.round?.lower()
+  }
+  private centre() {
+    this.trust = 0
+    this.sticks.x = this.sticks.y = this.sticks.bend = this.sticks.loft = 0
   }
   private finish(r: Round) {
     const l = this.life,
@@ -132,8 +148,8 @@ export class Hagi implements Legend {
         title: r.won ? 'Unghiul ăsta' : 'Mai sus, mai lung',
         speaker: 'Hagi',
         text: r.won
-          ? `„Să nu spui nimănui unde l-ai văzut.” Forty metres, over the keeper and under the bar. ${note}`
-          : '„Portarul a ajuns. Data viitoare să nu mai ajungă.” Aim for the far post and let the ball drop.',
+          ? `${quote('lobbed')} Forty metres, over the keeper and under the bar. ${note}`
+          : `${quote('caught')} Aim for the far post and let the ball drop.`,
         stamp: r.won ? '40 m' : undefined,
         choices: [
           { title: 'Încă o dată', detail: `${lobBalls} balls from the left`, select: () => this.start('lob') },
@@ -164,11 +180,7 @@ export class Hagi implements Legend {
       issuer: 'Terenul din cartier · Nocturnă',
       title: r.won ? 'L-ai bătut pe Hagi!' : 'Azi, Hagi',
       speaker: 'Hagi',
-      text:
-        (r.won ? '„Mi-ai luat seara, Ilie. Dar ți-o dau cu plăcere.” ' : '„Nu pleci supărat. Pleci antrenat.” ') +
-        story.join(' · ') +
-        '. ' +
-        note,
+      text: quote(r.won ? 'won' : 'lost') + ' ' + story.join(' · ') + '. ' + note,
       stamp: `${ilie} – ${hagi}`,
       choices: r.won ? [lob, again, leave] : [again, leave],
     }
@@ -183,8 +195,8 @@ export class Hagi implements Legend {
       title: 'Gheorghe Hagi',
       speaker: 'Hagi',
       text: won
-        ? '„A venit și omul meu cu apa.” The ball is wet, the keeper is awake and he remembers you.'
-        : '„Cinci lovituri tu, cinci eu. Cine pierde strânge plasa.” He is twenty-four, he plays number ten and he does not like to lose. Bend it over the wall or around it.',
+        ? `${quote('back')} The ball is wet, the keeper is awake and he remembers you.`
+        : `${quote('hello')} He is twenty-four, he plays number ten and he does not like to lose. Bend it over the wall or around it.`,
       stamp: won ? 'Nr. 10' : undefined,
       choices: [
         {
@@ -245,6 +257,7 @@ export class Hagi implements Legend {
     this.sticks.y = b.movement.y
     this.sticks.bend = b.look.x
     this.sticks.loft = b.look.y
+    this.trust = 0.1
     if (b.hit(3)) this.press('KeyR')
   }
   get status() {
@@ -264,7 +277,7 @@ export class Hagi implements Legend {
   }
   cancel() {
     this.round = undefined
-    this.pressed = this.button = false
+    this.steady()
     this.voice.hush()
   }
   reset() {

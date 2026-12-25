@@ -50,6 +50,8 @@ export class Nadia implements Legend {
   /** The go in progress, or the last one, whose marks stay on the board. */
   run?: Routine
   private playing = false
+  /** The right trigger, which works like the mouse button. */
+  private squeezed = false
   readonly coach: Coach = { ...nadiaStations.nadia, mood: 'rest', pace: 0 }
   /** Caption under the picture while the piece is on. */
   speech?: { line: Line; until: number; by?: string }
@@ -345,7 +347,8 @@ export class Nadia implements Legend {
         this.held = key
       } else if (this.held === key && !p.down(button)) this.release(key)
     }
-    if (p.hit(RT)) this.trigger(true)
+    const squeezed = p.down(RT)
+    if (squeezed !== this.squeezed) this.trigger((this.squeezed = squeezed))
   }
 
   page(id: string): Form {
@@ -417,7 +420,7 @@ export class Nadia implements Legend {
               'No step on the landing. The rest is tenths, and tenths can be found.',
             ]
           : [
-              'Citește deducerile de jos în sus. Ultima e cea pe care o ții minte.',
+              'Citește depunctările de jos în sus. Ultima e cea pe care o ții minte.',
               'Read the deductions from the bottom up. The last one is the one you remember.',
             ]
     const extra: Line[] = this.prize

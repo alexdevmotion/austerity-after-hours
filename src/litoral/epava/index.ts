@@ -427,7 +427,7 @@ export class Epava {
     g.hero.place({ x, z: zz, yaw })
     Object.assign(g.state.hero, { x, z: zz, yaw })
     g.viewYaw = angle(g.viewYaw)
-    sport.surface(Math.min(2.4, hypot(dx, dz)))
+    sport.surface(Math.min(2.4, hypot(dx, dz)), fall)
     this.cues.push({ kind: 'splash', loud: clamp(fall / 11, 0.12, 1) })
     if (this.leap && fall > 7) this.score(this.leap)
     this.leap = undefined

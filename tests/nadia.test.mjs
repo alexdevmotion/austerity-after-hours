@@ -11,6 +11,7 @@ import { beam } from '../src/legends/nadia/places.ts'
 import { Routine } from '../src/legends/nadia/routine.ts'
 import { barCount, notes } from '../src/legends/nadia/waltz.ts'
 import { inEnglish } from '../src/audio/english.ts'
+import { Buttons, RT } from '../src/controller/pad.ts'
 
 const dt = 1 / 60
 /** Plays by the card alone. `late` shifts every press, `steady` keeps him upright. */
@@ -294,6 +295,50 @@ test('Every key, the mouse, the screen buttons and the pad reach the same routin
   const keys = Object.assign(new Set(), { x: 0 })
   n.pad(buttons, keys)
   assert.equal(keys.x, -0.8)
+})
+
+test('The right trigger plays a whole routine, holds included', () => {
+  const { n } = visit()
+  n.start('concurs')
+  const pad = new Buttons()
+  const poll = (down) => {
+    pad.read(
+      {
+        axes: [0, 0, 0, 0],
+        buttons: Array.from({ length: 17 }, (_, i) => ({
+          pressed: down && i === RT,
+          value: Number(down && i === RT),
+        })),
+        mapping: 'standard',
+        connected: true,
+        index: 0,
+      },
+      n.time * 1000
+    )
+    n.pad(pad, Object.assign(new Set(), { x: 0 }))
+  }
+  const { run } = n
+  poll(false)
+  poll(true)
+  const missed = []
+  let since = 0,
+    holds = 0
+  for (let i = 0; i < 60 * 90 && run.phase === 'perform'; i++) {
+    const { next } = run
+    run.balance.lean = 0
+    if (next && next.left <= dt / 2 && next.kind !== 'release') {
+      poll(true)
+      since = 0
+    } else if (++since > 4 && next?.kind !== 'release') poll(false)
+    else if (next?.kind === 'release' && next.left <= dt / 2) {
+      poll(false)
+      holds++
+    } else poll(pad.down(RT))
+    n.tick(none, dt)
+    missed.push(...run.events.filter((e) => e.quality === 'ratat'))
+  }
+  assert.ok(holds > 0, 'something had to be held')
+  assert.deepEqual(missed, [])
 })
 
 test('Nadia never runs out of things to say, and each has a subtitle', () => {

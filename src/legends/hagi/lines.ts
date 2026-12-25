@@ -73,7 +73,7 @@ export const lines = {
     ],
   ],
   under: [['Pe sub zid! Ei au sărit, tu ai gândit.', 'Under the wall! They jumped, you thought.']],
-  kiss: [['Bară și gol! Bara e a doisprezecelea jucător.', 'Off the post and in! The post is the twelfth man.']],
+  kiss: [['Bară și gol! Bara e al doisprezecelea jucător.', 'Off the post and in! The post is the twelfth man.']],
   save: [
     [
       'A apărat, dar l-ai scos din casă. E un început.',
@@ -193,6 +193,28 @@ export const lines = {
   ],
 } as const satisfies Record<string, readonly Line[]>
 export type Topic = keyof typeof lines
+/** Said on a page, in front of the English text. */
+export const quotes = {
+  hello: [
+    'Cinci lovituri tu, cinci eu. Cine pierde strânge plasa.',
+    'Five kicks for you, five for me. Whoever loses takes down the net.',
+  ],
+  back: ['A venit și omul meu cu apa.', 'Here’s my man with the water.'],
+  won: [
+    'Mi-ai luat seara, Ilie. Dar ți-o dau cu plăcere.',
+    'You’ve taken my evening, Ilie. But you’re welcome to it.',
+  ],
+  lost: ['Nu pleci supărat. Pleci antrenat.', 'You’re not leaving upset. You’re leaving trained.'],
+  lobbed: ['Să nu spui nimănui unde l-ai văzut.', 'Don’t tell anyone where you saw that one.'],
+  caught: [
+    'Portarul a ajuns. Data viitoare să nu mai ajungă.',
+    'The keeper got there. Next time, see that he doesn’t.',
+  ],
+} as const satisfies Record<string, Line>
+const english = new Map<string, string>([...Object.values(lines).flat(), ...Object.values(quotes)])
+/** Subtitle for a line of his, or of the kids, without the speaker. */
+export const hagiEnglish = (text: string) => english.get(text)
+export const quote = (key: keyof typeof quotes) => `„${quotes[key][0]}”`
 
 /** Work through a topic before coming back to its first line. */
 export class Voice {

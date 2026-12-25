@@ -21,11 +21,15 @@ import {
 const tau = 2 * Math.PI
 const damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-dt * k))
 
+export type Plunge = { x: number; z: number; at: number; force: number }
+
 /** One continuous player body. Only its means of propulsion changes.
  * A ticket is checked on dry land. Saves use the last shore position,
  * never an empty rowboat in the middle of the shipping channel. */
 export class Aquatics {
   private readonly l: Life
+  /** The last fall into the water, for what it throws up. */
+  plunge?: Plunge
   /** The wreck, once somebody has climbed out of the water. */
   readonly ship: Epava
   constructor(life: Life) {
@@ -138,7 +142,7 @@ export class Aquatics {
     this.chain = this.pulse = this.cycle = this.impact = 0
     this.timing = ''
     this.struck = -1
-    this.result = undefined
+    this.result = this.plunge = undefined
     this.ship.reset()
   }
   page(where: Berth): Form {
@@ -281,8 +285,17 @@ export class Aquatics {
     this.flip = this.fast = false
     this.blend = 1
   }
-  /** Out of the wreck and into the sea beside it. */
-  surface(speed: number) {
+  /** Metres under after a fall: down at once, up in his own time. */
+  get under() {
+    const { plunge } = this
+    if (!plunge) return 0
+    const t = (this.time - plunge.at) / (0.5 + 0.9 * plunge.force)
+    return t < 1 ? 1.9 * plunge.force * Math.sin(Math.PI * t ** 0.7) : 0
+  }
+  /** Out of the wreck and into the sea beside it, `fall` metres a second. */
+  surface(speed: number, fall = 0) {
+    const { x, z } = this.g.hero
+    this.plunge = fall > 2 ? { x, z, at: this.time, force: clamp(fall / 11, 0, 1) } : undefined
     this.boat = this.fast = this.flip = false
     this.phase = this.effort = this.steer = 0
     this.drive = speed

@@ -49,6 +49,7 @@ export function cast(scene: T.Scene, quality: number) {
   bats.mesh.visible = false
   scene.add(bats.mesh)
   const effects = turningEffects(scene, quality)
+  /** Seated for the hall of 1462, then kept for the next time it is told. */
   let council: ReturnType<typeof boyar>[] = []
   let goblet: T.Mesh | undefined
   let frame: TurnFrame = turning(0)
@@ -69,9 +70,7 @@ export function cast(scene: T.Scene, quality: number) {
   }
   function dismiss() {
     for (const b of council) b.root.removeFromParent()
-    council = []
     goblet?.removeFromParent()
-    goblet = undefined
   }
   return {
     man,
@@ -82,7 +81,7 @@ export function cast(scene: T.Scene, quality: number) {
     },
     /** The night on duty. `seen` is false behind closed doors. */
     update(n: Night, time: number, dt: number, seen: boolean, cut: boolean) {
-      if (council.length) dismiss()
+      if (goblet?.parent) dismiss()
       const c = n.count
       const shot = n.scene?.name,
         t = n.scene?.time ?? 0
@@ -154,7 +153,7 @@ export function cast(scene: T.Scene, quality: number) {
       bats.mesh.visible = false
       effects.hide()
       if (!hall) {
-        if (council.length) dismiss()
+        if (goblet?.parent) dismiss()
         man.animate(time)
         root.visible = shot !== 'well'
         return torch ? man.tip(tip) : undefined
@@ -168,8 +167,8 @@ export function cast(scene: T.Scene, quality: number) {
         })
         goblet = cup('gold')
         goblet.position.set(oathSpot.x - 0.06, 0.812, oathSpot.z + 1.42)
-        into.add(...council.map((b) => b.root), goblet)
       }
+      if (!goblet!.parent) into.add(...council.map((b) => b.root), goblet!)
       const swears = shot === 'oath'
       if (swears && t < oathAt) {
         vlad.act = 'toast'
@@ -210,7 +209,7 @@ export function cast(scene: T.Scene, quality: number) {
     },
     /** Behind the counter, writing up the register, for the pages. */
     attend(time: number, first: boolean) {
-      if (council.length) dismiss()
+      if (goblet?.parent) dismiss()
       put(scene, 1.32, 0, 10, -Math.PI / 2, first)
       man.turn = 0
       Object.assign(vlad, rest, { hat: 'porter', act: (time * 0.09) % 1 < 0.62 ? 'write' : 'stand' })

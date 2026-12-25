@@ -1,6 +1,7 @@
 import { swell } from '../../litoral/waters.ts'
 import { oarlock, rowGrip } from '../../models/water-sports.ts'
 import { angle, clamp } from '../../world.ts'
+import type { Plunge } from '../../litoral/aquatics.ts'
 import type { Simulation } from '../../simulation.ts'
 import { boatFrame } from './rowboat.ts'
 
@@ -88,6 +89,7 @@ export class WakeTrail {
   private seed = 1989
   private wet = [false, false]
   private world?: Simulation
+  private plunge?: Plunge
 
   private noise() {
     this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0
@@ -153,6 +155,46 @@ export class WakeTrail {
       p.vy = (1.03 + 2.28 * this.noise()) * strength
       p.width = (0.009 + 0.023 * p.seed) * (0.72 + 0.28 * strength)
       p.alpha = 0.54 + 0.35 * this.noise()
+    }
+  }
+
+  /** Somebody from the height of a deck: a crown of drops, a column that
+   * stands up behind it, and foam that takes its time. */
+  private entry({ x, z, force }: Plunge) {
+    const a = this.point
+    const base = swell(x, z, a.time, a.sea)
+    for (let i = 0; i < 16; i++) {
+      const c = Math.cos((i / 16) * tau),
+        s = Math.sin((i / 16) * tau),
+        v = force * (1.25 + 0.4 * this.noise())
+      this.patch(crest, x + 0.4 * c, z + 0.4 * s, -s, c, v * c, v * s, 0.55, 0.62, 0.95 * force, 2.4)
+    }
+    for (let i = 0; i < 14; i++) {
+      const t = tau * this.noise(),
+        r = 0.75 * force * Math.sqrt(this.noise()),
+        c = Math.cos(t),
+        s = Math.sin(t)
+      this.patch(churn, x + r * c, z + r * s, c, s, 0.3 * c, 0.3 * s, 0.8, 0.8, 0.9 * force, 2.6 + this.noise())
+    }
+    for (let i = 0; i < this.spray.length * force; i++) {
+      const p = this.spray[this.dropHead++ % this.spray.length]
+      const t = tau * this.noise(),
+        c = Math.cos(t),
+        s = Math.sin(t),
+        column = i % 5 > 2
+      const out = force * (column ? 0.55 * this.noise() : 1 + 1.7 * this.noise())
+      p.kind = splash
+      p.born = a.time + (column ? 0.09 + 0.12 * this.noise() : 0)
+      p.life = 1.7
+      p.seed = this.noise()
+      p.x = x + 0.22 * c
+      p.z = z + 0.22 * s
+      p.y = base + 0.02
+      p.vx = out * c
+      p.vz = out * s
+      p.vy = force * (column ? 3.2 + 3.6 * this.noise() : 1.9 + 2.2 * this.noise())
+      p.width = (column ? 0.035 : 0.022) * (0.7 + p.seed)
+      p.alpha = 0.6 + 0.35 * this.noise()
     }
   }
 
@@ -356,7 +398,7 @@ export class WakeTrail {
   step(g: Simulation) {
     const a = g.hero,
       w = g.life.aquatics
-    if (!w.active) {
+    if (!w.active || w.ship.aboard) {
       this.clear()
       return
     }
@@ -423,6 +465,10 @@ export class WakeTrail {
       q.fast = m.fast
       this.shed(dx, dz)
       this.phase = q.phase
+    }
+    if (w.plunge !== this.plunge) {
+      this.plunge = w.plunge
+      if (w.plunge && m.time - w.plunge.at < 0.4) this.entry(w.plunge)
     }
     this.prior = m
     this.latest = b

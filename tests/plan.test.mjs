@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Simulation } from '../src/simulation.ts'
+import { limits } from '../src/plan/activity.ts'
 import { Archive, ghostAt, sample } from '../src/plan/archive.ts'
 import { Switchboard } from '../src/plan/boards.ts'
 import { paceAt, rallySplits } from '../src/plan/pace.ts'
@@ -125,7 +126,7 @@ test('Street jobs and the Garage use the same five check-ins. Every vehicle can 
       assert.equal(p.ride?.id ?? p.panel?.kind, id)
       p.cancel()
       g.save(g.state)
-      assert.equal(g.car.opening, null)
+      assert(g.car.opening === null)
     }
   assert.equal(archive.count, 0)
   assert.equal(story.length, 0)
@@ -285,7 +286,7 @@ test('Taxi fares stand on real bodies, cannot enter through a blocked door and b
   // through a seated passenger.
   const wall = g.space.wall({ ...doorPoint(g.car, -1), w: 0.52, d: 0.52 })
   g.vehicle(new Set(['ArrowRight']))
-  assert.equal(g.transfer, null)
+  assert(g.transfer === null)
   assert.equal(p.cab.seated, 0)
   wall.active = false
   g.vehicle(new Set(['ArrowRight']))
@@ -307,11 +308,12 @@ test('The clock, abort, detention and recovery each clear taxi door reservations
     for (let i = 0; i < 240 && !g.car.opening; i++) step(1)
     assert(g.car.opening)
     if (method === 'clock') {
-      p.ride.time = 124.999
+      p.ride.time = limits.taxi - 0.001
       step(1)
     } else if (method === 'detained') g.recover(true)
     else p.cancel()
-    assert.equal(g.car.opening, null, method)
+    // A failed `equal` would print the whole physics world and never finish.
+    assert(g.car.opening === null, method)
     assert(!p.cab.busy && !p.ride)
     assert.equal(archive.count, 0)
     assert(!p.cab.fares.some((a) => a.active))

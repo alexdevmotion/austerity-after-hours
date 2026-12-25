@@ -90,7 +90,7 @@ export const script = {
     '“Cup, gold, one piece. Struck off, replaced with aluminium. Director Pârvulescu.” The receipt is in his office.',
   ],
   receipts: [
-    'Ilie|„Vândut unui domn din Rotterdam, patru mii de mărci. Se ridică dimineață: cripta, lada 1431.” E un pasaj în bibliotecă, după raft.',
+    'Ilie|„Vândut unui domn din Rotterdam, patru mii de mărci. Se ridică dimineața: cripta, lada 1431.” E un pasaj în bibliotecă, după raft.',
     '“Sold to a gentleman from Rotterdam, four thousand marks. To be collected in the morning: the crypt, crate 1431.” There is a passage in the library, behind the shelves.',
   ],
   crate: [

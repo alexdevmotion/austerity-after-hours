@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { smallPrint } from '../../photo/album.ts'
+import { upstairs } from '../../pile/places.ts'
 import { shutterAt, type Scene } from '../../pile/scenes.ts'
 import type { Simulation } from '../../simulation.ts'
 import type { Performer } from '../legends/view.ts'
@@ -23,7 +24,8 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
   let shots: Shot[] = []
   let ready = false
   let lens: T.PerspectiveCamera
-  /** Build the stage while Ilie is still on the stairs. */
+  /** Build the stage while Ilie is still on the stairs. It holds a frame up, so
+   * nobody pays for it in the queue outside. */
   function prepare(camera: T.PerspectiveCamera) {
     stage = new Stage(renderer, quality())
     company = new Company(stage, dishes(), hero)
@@ -73,7 +75,10 @@ export function masaView(renderer: T.WebGLRenderer, quality: () => number, hero:
         food = dishes()
       if (!flat.ready || !food.ready) return
       lens = camera
-      if (!ready) prepare(camera)
+      if (!ready) {
+        if (!scene && !upstairs(g.player)) return
+        prepare(camera)
+      }
       if (playing && playing !== scene) end()
       if (!scene) return
       if (!playing) begin(scene)
